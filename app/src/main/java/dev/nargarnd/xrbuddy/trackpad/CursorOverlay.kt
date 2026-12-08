@@ -72,14 +72,26 @@ class CursorOverlay(context: Context, display: Display) {
         fitInsetsTypes = 0
     }
 
-    /** The cursor idled away: with [CursorDebug.hideIdleWindow], the window goes too. */
-    private var transparent = false
+    /**
+     * Sets the window's alpha. [params] keep it, so a window added again ([show]) gets it too; a
+     * window WindowManager no longer has (it went with its display) is logged and left alone.
+     */
+    private fun setAlpha(alpha: Float) {
+        params.alpha = alpha
+        if (!shown) return
+        try {
+            wm.updateViewLayout(root, params)
+        } catch (e: IllegalArgumentException) {
+            Log.w(AppLog.TAG, "Cursor: window alpha $alpha not applied: ${e.message}")
+        }
+    }
 
+    /** The cursor idled away: the window goes transparent or invisible ([CursorDebug.idleWindow]). */
     private fun idle() {
         when (CursorDebug.idleWindow) {
             CursorDebug.IdleWindow.Keep -> {}
             CursorDebug.IdleWindow.Hide -> root.visibility = View.INVISIBLE
-            CursorDebug.IdleWindow.Transparent -> if (shown) { params.alpha = 0f; transparent = true; runCatching { wm.updateViewLayout(root, params) } }
+            CursorDebug.IdleWindow.Transparent -> setAlpha(0f)
         }
     }
 
@@ -87,8 +99,8 @@ class CursorOverlay(context: Context, display: Display) {
     private fun back() {
         val wasHidden = root.visibility != View.VISIBLE
         if (wasHidden) root.visibility = View.VISIBLE
-        val wasTransparent = transparent
-        if (transparent && shown) { params.alpha = 1f; transparent = false; runCatching { wm.updateViewLayout(root, params) } }
+        val wasTransparent = params.alpha == 0f
+        if (wasTransparent) setAlpha(1f)
         if (!BuildConfig.DEBUG) return
         // How long the first move after idling takes to reach SurfaceFlinger, window kept or shown again.
         val t0 = SystemClock.uptimeNanos()
@@ -140,6 +152,19 @@ class CursorOverlay(context: Context, display: Display) {
             translationX = x - ORIGIN
             translationY = y - ORIGIN
             keepShown()
+        }
+
+        // The idle timer runs on the window's handler, which adding the window again (bringToFront)
+        // replaces: a timer left on the old one could no longer be cancelled by a move, and would
+        // idle the cursor away in the middle of one. It moves with the window instead.
+        override fun onDetachedFromWindow() {
+            removeCallbacks(hideRunnable)
+            super.onDetachedFromWindow()
+        }
+
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            if (visible) postDelayed(hideRunnable, IDLE_HIDE_MS)
         }
 
         fun keepShown() {

@@ -52,9 +52,11 @@ Checks: `info`, `imu_pose`, `imu_raw`, `imu_bypass`, `duty:<n>`, `mode:<hex>`, `
 `npu[:on|off|download|install:<path>|recompile|remove]` (AI 3D on the Snapdragon NPU: state, chip,
 compiled models; `install:` takes a file the app can read, such as
 `/sdcard/Android/data/dev.nargarnd.xrbuddy.debug/files/qnn-runtime-2.52.0.aar`; `recompile` forgets
-the compiled models, so the next AI 3D start runs the GPU-then-NPU path), `cursor[:idlewindow:<transparent|keep|hide>]` (what the cursor's full-screen window does while the
-cursor has idled away: transparent, the default, leaves no layer to compose; keep is the old
-behaviour; hide also frees its buffers but shows the next move later), `density:<dpi>` and
+the compiled models, so the next AI 3D start runs the GPU-then-NPU path),
+`cursor[:idlewindow:<transparent|keep|hide>]`
+(what the cursor's full-screen window does while the cursor has idled away: transparent, the
+default, leaves no layer to compose; keep is the old behaviour; hide also frees its buffers but
+shows the next move later), `density:<dpi>` and
 `letterbox[:on|off|reset]` (Settings › Density and "Letterbox portrait-only apps", applied at the next
 session start; `letterbox` alone says what Android did with that setting on the glasses display and
 the work display, and `reset` makes the next session check again).
