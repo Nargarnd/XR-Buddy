@@ -170,6 +170,13 @@ class DiagReceiver : BroadcastReceiver() {
             }
             // A trackpad tap: a click wherever the pointer currently is.
             "tap" -> app.session.pointer?.click() ?: app.log.log("diag: no pointer")
+            // The idle cursor's window: "hide" makes it invisible (no layer to compose), "keep" leaves it.
+            "cursor" -> {
+                val mode = rawArg?.removePrefix("idlewindow:")?.let { m -> dev.nargarnd.xrbuddy.trackpad.CursorDebug.IdleWindow.entries.firstOrNull { it.name.equals(m, true) } }
+                if (mode != null) dev.nargarnd.xrbuddy.trackpad.CursorDebug.idleWindow = mode
+                else if (rawArg != null) app.log.log("diag: cursor needs idlewindow:<keep|hide|transparent>")
+                app.log.log("diag: idle cursor window ${dev.nargarnd.xrbuddy.trackpad.CursorDebug.idleWindow}")
+            }
             "display" -> { app.log.log(app.displays.describe()); app.displays.refresh() }
             // The enable-display recovery: how often it ran and whether the display was listed disabled.
             "recovery" -> {
