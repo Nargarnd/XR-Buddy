@@ -93,7 +93,8 @@ class ShellClient(
             _state.value = State.Failed("Shizuku too old (pre v11)")
             return
         }
-        if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
+        val permission = permissionOrNull() ?: run { _state.value = State.Unavailable; return }
+        if (permission != PackageManager.PERMISSION_GRANTED) {
             _state.value = State.NeedsPermission
             return
         }
@@ -103,11 +104,32 @@ class ShellClient(
 
     fun requestPermission() {
         if (!Shizuku.pingBinder()) return
-        if (Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED) {
-            refresh(); return
+        when (permissionOrNull()) {
+            null -> return
+            PackageManager.PERMISSION_GRANTED -> refresh()
+            else -> try {
+                Shizuku.requestPermission(PERMISSION_REQUEST_CODE)
+            } catch (e: RuntimeException) {
+                notReady(e)
+            }
         }
-        Shizuku.requestPermission(PERMISSION_REQUEST_CODE)
     }
+
+    /**
+     * This app's Shizuku permission, or null while the server can't answer it. Just after the
+     * server starts, its binder answers a ping before this app is attached to it, and then every
+     * call throws ("Not an attached client"); a server that dies mid-call throws too. Until then
+     * Shizuku counts as not running: the binder listener, once the attach is done, and the setup
+     * screen's check every second call [refresh] again.
+     */
+    private fun permissionOrNull(): Int? = try {
+        Shizuku.checkSelfPermission()
+    } catch (e: RuntimeException) {
+        notReady(e)
+        null
+    }
+
+    private fun notReady(e: RuntimeException) = log("Shizuku not ready for this app yet (${e.message}); trying again")
 
     private fun bind() {
         _state.value = State.Binding
