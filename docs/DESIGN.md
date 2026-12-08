@@ -53,6 +53,8 @@ Home, raises the foreground service, builds the pointer and cursor overlay.
   callbacks (buttons, wear sensor) only arrive while it is open. Audio was verified unaffected.
 - **Pointer model.** Trackpad deltas → absolute position in glasses coordinates → injected mouse
   events; the system cursor never moves for injected events, so a small overlay draws our own.
+  The overlay window covers the display; while the cursor idles away it goes transparent, so the
+  display composes no layer for it.
 
 ## HyperOS and Android facts that matter
 

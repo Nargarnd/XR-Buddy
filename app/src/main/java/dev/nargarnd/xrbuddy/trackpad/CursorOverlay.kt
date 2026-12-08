@@ -8,11 +8,31 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
 import android.view.Display
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
+import dev.nargarnd.xrbuddy.BuildConfig
+import dev.nargarnd.xrbuddy.util.AppLog
+
+/** Debug switches for the cursor (diag `cursor:...`). */
+object CursorDebug {
+    enum class IdleWindow { Keep, Hide, Transparent }
+
+    /**
+     * What the idle cursor's window does (diag `cursor:idlewindow:<keep|hide|transparent>`):
+     * - Transparent (default): alpha 0, so SurfaceFlinger composes no layer for it; the surface and
+     *   its buffers stay, so the first move after idling is drawn as fast as before.
+     * - Keep: draws nothing in it, and the full-screen translucent layer is still composed on every
+     *   frame of the display (on Android 17's work display, by the GPU: about 1.7 points of GPU busy).
+     * - Hide: the window is invisible and its buffers are freed, but the first move after idling
+     *   takes about 4 ms more to reach SurfaceFlinger.
+     */
+    @Volatile var idleWindow = IdleWindow.Transparent
+}
 
 /**
  * Full-screen, non-touchable overlay window on the glasses display that draws the mouse cursor.
@@ -20,13 +40,15 @@ import android.widget.FrameLayout
  *
  * The arrow is a small view inside the full-screen window, moved by translation: a move redraws
  * only the old and the new cursor box instead of the whole window, and needs no new drawing.
+ * While the cursor idles away the window goes transparent ([CursorDebug.idleWindow]), so the display
+ * doesn't compose a full-screen layer that shows nothing.
  */
 class CursorOverlay(context: Context, display: Display) {
 
     private val windowContext = context.createDisplayContext(display)
         .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
     private val wm = windowContext.getSystemService(WindowManager::class.java)
-    private val view = CursorView(windowContext)
+    private val view = CursorView(windowContext, onIdle = ::idle, onBack = ::back)
     // Pinned to the top left: the translation is in screen pixels, whatever the layout direction
     // (TOP|START would put the view at the right edge in a right-to-left locale).
     private val root = FrameLayout(windowContext).apply {
@@ -48,6 +70,43 @@ class CursorOverlay(context: Context, display: Display) {
     ).apply {
         title = "XR Buddy cursor"
         fitInsetsTypes = 0
+    }
+
+    /**
+     * Sets the window's alpha. [params] keep it, so a window added again ([show]) gets it too; a
+     * window WindowManager no longer has (it went with its display) is logged and left alone.
+     */
+    private fun setAlpha(alpha: Float) {
+        params.alpha = alpha
+        if (!shown) return
+        try {
+            wm.updateViewLayout(root, params)
+        } catch (e: IllegalArgumentException) {
+            Log.w(AppLog.TAG, "Cursor: window alpha $alpha not applied: ${e.message}")
+        }
+    }
+
+    /** The cursor idled away: the window goes transparent or invisible ([CursorDebug.idleWindow]). */
+    private fun idle() {
+        when (CursorDebug.idleWindow) {
+            CursorDebug.IdleWindow.Keep -> {}
+            CursorDebug.IdleWindow.Hide -> root.visibility = View.INVISIBLE
+            CursorDebug.IdleWindow.Transparent -> setAlpha(0f)
+        }
+    }
+
+    /** The cursor is drawn again after idling: the window comes back first if it went. */
+    private fun back() {
+        val wasHidden = root.visibility != View.VISIBLE
+        if (wasHidden) root.visibility = View.VISIBLE
+        val wasTransparent = params.alpha == 0f
+        if (wasTransparent) setAlpha(1f)
+        if (!BuildConfig.DEBUG) return
+        // How long the first move after idling takes to reach SurfaceFlinger, window kept or shown again.
+        val t0 = SystemClock.uptimeNanos()
+        root.viewTreeObserver.registerFrameCommitCallback {
+            Log.i(AppLog.TAG, "Cursor: back after idle in %.1f ms (window %s)".format((SystemClock.uptimeNanos() - t0) / 1e6, when { wasHidden -> "shown again"; wasTransparent -> "opaque again"; else -> "kept" }))
+        }
     }
 
     fun show() {
@@ -75,11 +134,11 @@ class CursorOverlay(context: Context, display: Display) {
     fun setDragging(dragging: Boolean) = main.post { view.dragging = dragging; view.invalidate() }
     fun flash() = main.post { view.flash() }
 
-    private class CursorView(context: Context) : View(context) {
+    private class CursorView(context: Context, private val onIdle: () -> Unit, private val onBack: () -> Unit) : View(context) {
         var dragging = false
         private var visible = true
         private var flashUntil = 0L
-        private val hideRunnable = Runnable { visible = false; invalidate() }
+        private val hideRunnable = Runnable { visible = false; invalidate(); onIdle() }
 
         private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
         private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -95,15 +154,29 @@ class CursorOverlay(context: Context, display: Display) {
             keepShown()
         }
 
+        // The idle timer runs on the window's handler, which adding the window again (bringToFront)
+        // replaces: a timer left on the old one could no longer be cancelled by a move, and would
+        // idle the cursor away in the middle of one. It moves with the window instead.
+        override fun onDetachedFromWindow() {
+            removeCallbacks(hideRunnable)
+            super.onDetachedFromWindow()
+        }
+
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            if (visible) postDelayed(hideRunnable, IDLE_HIDE_MS)
+        }
+
         fun keepShown() {
             removeCallbacks(hideRunnable)
             postDelayed(hideRunnable, IDLE_HIDE_MS)
-            if (!visible) { visible = true; invalidate() }
+            if (!visible) { visible = true; invalidate(); onBack() }
         }
 
         /** Click ring. Also brings the cursor back if it idled away, so a click always shows where it landed. */
         fun flash() {
             flashUntil = System.currentTimeMillis() + 180
+            if (!visible) onBack()
             visible = true
             removeCallbacks(hideRunnable)
             postDelayed(hideRunnable, IDLE_HIDE_MS)
