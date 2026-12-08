@@ -80,6 +80,8 @@ class DiagReceiver : BroadcastReceiver() {
                     "pause" -> app.sbs.togglePause()
                     "seek" -> app.sbs.seekBy(value?.toLongOrNull() ?: 10_000)
                     "stop" -> app.sbs.stop()
+                    // What a film set aside and is kept to be put back (after a crash, or an unplug during a film).
+                    "hold" -> app.log.log(app.sbs.holdReport())
                     "format" -> SbsSession.Format.entries.firstOrNull { it.name.equals(value, true) }?.let { app.sbs.setFormat(it) }
                     "zoom" -> value?.toFloatOrNull()?.let { app.sbs.setZoom(it) }
                     "strength" -> SbsSession.Strength.entries.firstOrNull { it.name.equals(value, true) }?.let { app.sbs.setStrength(it) }
