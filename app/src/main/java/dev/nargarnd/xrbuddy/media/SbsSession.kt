@@ -60,6 +60,8 @@ class SbsSession(private val app: XrBuddyApp) {
 
     private companion object {
         const val MAX_RECENT = 12
+        /** [FilmHold] of the film that runs, while it runs. */
+        const val KEY_HOLD = "filmHold"
         const val RESUME_MIN_MS = 5_000L
         const val END_MARGIN_MS = 10_000L
     }
@@ -143,6 +145,36 @@ class SbsSession(private val app: XrBuddyApp) {
      * buttons) the film's switch to 3D SBS would have started a 3D desktop under the player.
      */
     private var restoreDesktopSetting = false
+
+    /**
+     * What a film that was running when the process died had set aside ([FilmHold], kept in the
+     * preferences): put back once a session runs, as [stop] would have. Null when there is none.
+     */
+    private var pendingHold: FilmHold? = FilmHold.decode(prefs.getString(KEY_HOLD, null))
+    private var recoverJob: Job? = null
+
+    init {
+        pendingHold?.let { held ->
+            val what = listOfNotNull(held.mode?.let { "mode ${it.label}" }, "the 3D desktop setting".takeIf { held.desktopSetting }, held.revertTo?.let { "canvas ${it.label}" })
+            log("SBS: the app stopped during a film; putting back what it set aside once a session runs (${what.joinToString(", ")})")
+            recoverJob = scope.launch {
+                app.session.state.first { it is SessionManager.State.Active }
+                if (_state.value !is State.Idle) return@launch // a film started first: begin() took the hold over
+                restoreMode = held.mode
+                restoreDesktopSetting = held.desktopSetting
+                revertTo = held.revertTo
+                pendingHold = null
+                stop(revert = true)
+            }
+        }
+    }
+
+    /** Keeps what [begin] set aside, so that a process that dies during the film puts it back on its next start. */
+    private fun keepHold() {
+        val h = FilmHold(restoreMode, restoreDesktopSetting, revertTo)
+        prefs.edit().apply { if (h.isEmpty) remove(KEY_HOLD) else putString(KEY_HOLD, h.encode()) }.apply()
+    }
+
     private var launchJob: Job? = null
     private var tickerJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
@@ -349,6 +381,16 @@ class SbsSession(private val app: XrBuddyApp) {
             app.session.updateSettings { it.copy(desktop3d = false) }
         }
         revertTo = if (now != Canvas.Sbs3D && !leaveDesktop) now else null
+        // A film started before an earlier one's hold came back (the app had died during it): the
+        // earlier hold is what the user had before either film, so it is what this film puts back.
+        pendingHold?.let { held ->
+            recoverJob?.cancel()
+            pendingHold = null
+            held.mode?.let { restoreMode = it }
+            restoreDesktopSetting = restoreDesktopSetting || held.desktopSetting
+            held.revertTo?.let { revertTo = it }
+        }
+        keepHold()
         if (leaveDesktop) {
             _state.value = State.Preparing("leaving the ${restoreMode?.label} for the film")
         } else if (now != Canvas.Sbs3D) {
@@ -512,6 +554,8 @@ class SbsSession(private val app: XrBuddyApp) {
         restoreMode = null
         val desktopSetting = restoreDesktopSetting
         restoreDesktopSetting = false
+        // Put back below (or nothing to put back): nothing is left for a next start of the app.
+        prefs.edit().remove(KEY_HOLD).apply()
         if (revert && mode != null && _autoRevert.value && app.glasses.usbPresent.value) {
             _state.value = State.Restoring
             log("SBS: done; back to ${mode.label}")
