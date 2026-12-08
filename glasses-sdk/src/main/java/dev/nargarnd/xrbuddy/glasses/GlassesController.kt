@@ -346,14 +346,30 @@ class GlassesController(
         } else {
             pendingPermissionFor = device.deviceName
             _state.update { it.copy(phase = Phase.WaitingPermission, device = device) }
-            val pi = PendingIntent.getBroadcast(
-                context, 0,
-                Intent(ACTION_USB_PERMISSION).setPackage(context.packageName),
-                PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
-            )
-            usb.requestPermission(device, pi)
+            usb.requestPermission(device, permissionIntent())
         }
     }
+
+    override fun askPermissionAgain() {
+        val device = findGlasses() ?: return
+        if (pendingPermissionFor != device.deviceName) return
+        // Granted meanwhile (the old dialog answered, its broadcast missed): open the link.
+        if (usb.hasPermission(device)) {
+            pendingPermissionFor = null
+            open(device)
+            return
+        }
+        // A new request shows a new dialog on top. An old one left behind does no harm: once this one
+        // is answered no request is open, and the receiver ignores a later answer to the old one.
+        log("connect: asking again for USB permission (the last dialog was not answered)")
+        usb.requestPermission(device, permissionIntent())
+    }
+
+    private fun permissionIntent(): PendingIntent = PendingIntent.getBroadcast(
+        context, 0,
+        Intent(ACTION_USB_PERMISSION).setPackage(context.packageName),
+        PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
 
     private fun open(device: UsbDevice) {
         _state.update { it.copy(phase = Phase.Connecting, device = device, lastError = "") }

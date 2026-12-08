@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -1121,6 +1122,25 @@ class SessionManager(
         callOverlay = null
     }
 
+    /**
+     * Opens the trackpad at the session start, but not over the glasses' USB permission dialog, which
+     * the start may just have asked for: the trackpad would hide it, and the glasses' controls would
+     * never connect. It opens once the dialog is answered, or after [PERMISSION_DIALOG_WAIT_MS].
+     */
+    private fun openTrackpadAfterPermissionDialog() {
+        trackpadJob?.cancel()
+        trackpadJob = scope.launch {
+            if (glasses.state.value.phase == GlassesController.Phase.WaitingPermission) {
+                log("Trackpad opens once the glasses' USB permission dialog is answered")
+                withTimeoutOrNull(PERMISSION_DIALOG_WAIT_MS) {
+                    glasses.state.first { it.phase != GlassesController.Phase.WaitingPermission }
+                } ?: log("USB permission dialog not answered in ${PERMISSION_DIALOG_WAIT_MS / 1000} s; opening the trackpad")
+            }
+            if (_state.value is State.Active) runCatching { openTrackpad() }
+        }
+    }
+    private var trackpadJob: kotlinx.coroutines.Job? = null
+
     fun openTrackpad() {
         // Pin to the phone display: a plain NEW_TASK launch follows the focused display (the glasses).
         val options = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(android.view.Display.DEFAULT_DISPLAY)
@@ -1258,7 +1278,7 @@ class SessionManager(
                     log("Desktop switch: reopened ${reopen.size} app(s) on display $work")
                 }
             }
-            if (_settings.value.openTrackpadOnStart) runCatching { openTrackpad() }
+            if (_settings.value.openTrackpadOnStart) openTrackpadAfterPermissionDialog()
         } catch (t: Throwable) {
             log("Session start failed: $t")
             desktop.stop()
@@ -1297,8 +1317,14 @@ class SessionManager(
         }
     }
 
-    /** Manual connect from the UI: same retry logic. */
-    fun connectGlasses() = connectGlassesWithRetry()
+    /**
+     * Manual connect from the UI: same retry logic. With a USB permission request still open its
+     * dialog was not answered (hidden, or gone), and the retries wait for it: ask again instead.
+     */
+    fun connectGlasses() {
+        if (glasses.state.value.phase == GlassesController.Phase.WaitingPermission) glasses.askPermissionAgain()
+        else connectGlassesWithRetry()
+    }
 
     /** Display the SBS player is showing on, or null. Set by SbsPlayerActivity. */
     private var playerDisplayId: Int? = null
@@ -1392,6 +1418,8 @@ class SessionManager(
         private const val KEY_LETTERBOX_PHYSICAL = "letterboxPhysical"
         private const val KEY_LETTERBOX_WORK = "letterboxWork"
         const val HOLD_MS = 700L
+        /** Longest the trackpad waits at a session start for the glasses' USB permission dialog. */
+        const val PERMISSION_DIALOG_WAIT_MS = 60_000L
         /** Longest the debug build waits for the release to stop its session ([takeGlasses]). */
         const val SIBLING_STOP_MS = 30_000L
         /** Longest a build waits for its USB link to close when the other build takes the glasses ([closeLinkForSibling]). */

@@ -79,6 +79,7 @@ class GlassesSelector(
 
     override fun findGlasses(): UsbDevice? = current.findGlasses()
     override fun connect() = current.connect()
+    override fun askPermissionAgain() = current.askPermissionAgain()
     // Only VITURE glasses take a refresh rate from the app; the session keeps the preference.
     override fun setPrefer120Hz(on: Boolean) { if (current === viture) viture.setPrefer120Hz(on) }
     override fun setCanvas(canvas: Canvas) = current.setCanvas(canvas)
