@@ -84,6 +84,9 @@ interface XrGlasses {
      */
     fun askPermissionAgain() {}
 
+    /** A USB permission request for the glasses is open: its dialog waits for the user. */
+    val permissionPending: Boolean get() = false
+
     fun setPrefer120Hz(on: Boolean)
     fun setCanvas(canvas: Canvas)
     fun applyStandardMode(dof: Int = Viture.DOF_3)

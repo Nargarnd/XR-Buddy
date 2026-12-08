@@ -29,7 +29,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -1130,11 +1129,9 @@ class SessionManager(
     private fun openTrackpadAfterPermissionDialog() {
         trackpadJob?.cancel()
         trackpadJob = scope.launch {
-            if (glasses.state.value.phase == GlassesController.Phase.WaitingPermission) {
+            if (glasses.permissionPending) {
                 log("Trackpad opens once the glasses' USB permission dialog is answered")
-                withTimeoutOrNull(PERMISSION_DIALOG_WAIT_MS) {
-                    glasses.state.first { it.phase != GlassesController.Phase.WaitingPermission }
-                } ?: log("USB permission dialog not answered in ${PERMISSION_DIALOG_WAIT_MS / 1000} s; opening the trackpad")
+                if (!awaitPermissionDialog()) log("USB permission dialog not answered in ${PERMISSION_DIALOG_WAIT_MS / 1000} s; opening the trackpad")
             }
             if (_state.value is State.Active) runCatching { openTrackpad() }
         }
@@ -1297,6 +1294,16 @@ class SessionManager(
         glassesJob = scope.launch {
             repeat(15) { attempt ->
                 if (_state.value !is State.Active && _state.value !is State.Starting) return@launch
+                if (glasses.permissionPending) {
+                    // Waiting on the user, not on USB: the attempts are for the device to enumerate.
+                    // Once the dialog is answered the link opens, and the next attempt applies the
+                    // standard mode, however late the answer came.
+                    if (!awaitPermissionDialog()) {
+                        log("Glasses USB permission dialog not answered; use Connect in the Glasses panel")
+                        return@launch
+                    }
+                    return@repeat
+                }
                 val phase = glasses.state.value.phase
                 if (phase == GlassesController.Phase.Connected) {
                     glasses.applyStandardMode()
@@ -1319,12 +1326,16 @@ class SessionManager(
 
     /**
      * Manual connect from the UI: same retry logic. With a USB permission request still open its
-     * dialog was not answered (hidden, or gone), and the retries wait for it: ask again instead.
+     * dialog was not answered (hidden, or gone): ask again first, so a new dialog shows on top.
      */
     fun connectGlasses() {
-        if (glasses.state.value.phase == GlassesController.Phase.WaitingPermission) glasses.askPermissionAgain()
-        else connectGlassesWithRetry()
+        if (glasses.permissionPending) glasses.askPermissionAgain()
+        connectGlassesWithRetry()
     }
+
+    /** Waits while the glasses' USB permission dialog is open; false when nobody answered it in time. */
+    private suspend fun awaitPermissionDialog(): Boolean =
+        withTimeoutOrNull(PERMISSION_DIALOG_WAIT_MS) { while (glasses.permissionPending) delay(250) } != null
 
     /** Display the SBS player is showing on, or null. Set by SbsPlayerActivity. */
     private var playerDisplayId: Int? = null
@@ -1385,6 +1396,7 @@ class SessionManager(
         sessionSize = null
         glasses.autoConnect = false
         glassesJob?.cancel()
+        trackpadJob?.cancel()
         lock.unlock("session stopping")
         hideCallCard()
         hideRunningOverlay()

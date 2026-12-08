@@ -350,9 +350,18 @@ class GlassesController(
         }
     }
 
+    override val permissionPending: Boolean get() = pendingPermissionFor != null
+
     override fun askPermissionAgain() {
-        val device = findGlasses() ?: return
-        if (pendingPermissionFor != device.deviceName) return
+        val device = findGlasses() ?: run { log("connect: no VITURE glasses on USB to ask permission for"); return }
+        if (pendingPermissionFor == null) { connect(device); return }
+        if (pendingPermissionFor != device.deviceName) {
+            // The open request is for a device name that is gone (a re-plug renamed it): start anew.
+            log("connect: the USB permission request was for ${pendingPermissionFor}; asking for ${device.deviceName}")
+            pendingPermissionFor = null
+            connect(device)
+            return
+        }
         // Granted meanwhile (the old dialog answered, its broadcast missed): open the link.
         if (usb.hasPermission(device)) {
             pendingPermissionFor = null
