@@ -201,6 +201,7 @@ class StereoView(context: Context) : GLSurfaceView(context) {
     /**
      * Main thread, when the view goes away: frees the decoder surface and the depth engine, if a
      * readback still holds it (the engine may go on to another view). The GL objects die with the context.
+     * The view is not used again afterwards: it would hand back every input it takes.
      */
     fun release(): Surface? {
         renderer.abandonPending()
@@ -858,8 +859,13 @@ class StereoView(context: Context) : GLSurfaceView(context) {
             if (fence == 0L) { engine.cancel(); return }
             val p = Pending(fence, buf, bytes, frameTime, engine)
             pending.set(p)
-            // The view was released while this frame was drawn: release() may have looked already.
-            if (released && pending.compareAndSet(p, null)) { GLES30.glDeleteSync(fence); freeEngine(p, "the view was released"); return }
+            // The view was released while this frame was drawn: release() may have looked already, and
+            // freed the engine if it took this readback. The fence is this thread's to delete either way.
+            if (released) {
+                if (pending.compareAndSet(p, null)) freeEngine(p, "the view was released")
+                GLES30.glDeleteSync(fence)
+                return
+            }
             GLES20.glFlush()
             pollPending(engine)
         }
@@ -921,7 +927,8 @@ class StereoView(context: Context) : GLSurfaceView(context) {
          */
         private fun freeEngine(p: Pending, why: String) {
             p.engine.cancel()
-            p.engine.note("Depth: a readback in flight was dropped ($why); the engine takes input again")
+            // A closed engine (the session stopped first) takes nothing again; don't say it does.
+            p.engine.note("Depth: a readback in flight was dropped ($why)" + if (p.engine.ready) "; the engine takes input again" else "")
         }
 
         private fun ensureFbo(w: Int, h: Int) {
