@@ -46,7 +46,8 @@ object DeviceReport {
         SessionManager.DisplayMode.entries.forEach { m -> app.session.unavailableReason(m)?.let { appendLine("  ${m.label}: $it") } }
         appendLine("Shizuku / shell: ${app.shell.state.value::class.simpleName}")
         appendLine("Display: ${app.session.recovery.summary()}")
-        appendLine("Apps on the glasses display: ${app.session.glassesHostApps()}; letterbox setting ${if (app.session.letterboxRefused.value) "overridden by Android" else "kept"}")
+        val (letterboxPhysical, letterboxWork) = app.session.letterboxChecks
+        appendLine("Apps on the glasses display: ${app.session.glassesHostApps()}; letterbox setting: glasses display ${letterboxPhysical?.let { "${it.wanted} ${it.outcome}" } ?: "not checked"}, work display ${letterboxWork?.let { "${it.wanted} ${it.outcome}" } ?: "not checked"}")
         appendLine("Depth model: ${DepthPerf.measures.value.entries.joinToString { (p, m) -> "${p.name} ${m.ms} ms on ${m.accelerator}" }.ifEmpty { "not run yet" }}")
         appendLine(app.npu.report())
     }

@@ -178,16 +178,19 @@ class DiagReceiver : BroadcastReceiver() {
             }
             // "Letterbox portrait-only apps": whether Android overrides it on this phone (the setting is
             // then greyed out); "reset" forgets that, so the next session tries the setting again.
-            // Settings › Density and "Letterbox portrait-only apps", as the Settings screen sets them
-            // (applied on the next session start).
-            "density" -> arg?.toIntOrNull()?.let { d -> app.session.updateSettings { it.copy(display = it.display.copy(density = d)) } }
-                ?: app.log.log("diag: density needs a dpi value")
+            // Settings › Density (applied at the next session start).
+            "density" -> arg?.toIntOrNull()?.takeIf { it in 80..640 }?.let { d ->
+                app.session.updateSettings { it.copy(display = it.display.copy(density = d)) }
+                app.log.log("diag: density $d dpi at the next session start")
+            } ?: app.log.log("diag: density needs a dpi value from 80 to 640")
+            // "Letterbox portrait-only apps": on|off sets it (next session start); alone, what Android did
+            // with it on each kind of display; reset forgets that, so the next session checks again.
             "letterbox" -> {
-                // A new value is checked again at the next session start (the greyed-out switch can't change it).
                 if (arg == "on" || arg == "off") app.session.updateSettings { it.copy(display = it.display.copy(ignoreOrientation = arg == "on")) }
-                if (arg == "on" || arg == "off" || arg == "reset") app.session.resetLetterboxCheck()
-                app.log.log("Letterbox setting: ${app.session.settings.value.display.ignoreOrientation}; " +
-                    if (app.session.letterboxRefused.value) "Android overrides it on this phone" else "Android keeps it")
+                if (arg == "reset") app.session.resetLetterboxCheck()
+                val (physical, work) = app.session.letterboxChecks
+                app.log.log("Letterbox setting: ${app.session.settings.value.display.ignoreOrientation}; glasses display: ${physical ?: "not checked"}; " +
+                    "work display: ${work ?: "not checked"}; forced value where apps run: ${app.session.letterboxForced.value ?: "none"}")
             }
             // Which glasses layer is used: "generic" treats VITURE glasses as display-only (to try the
             // generic path on them), "auto" goes back. "displays:accept|forget" answer for an unknown display.

@@ -54,8 +54,8 @@ compiled models; `install:` takes a file the app can read, such as
 `/sdcard/Android/data/dev.nargarnd.xrbuddy.debug/files/qnn-runtime-2.52.0.aar`; `recompile` forgets
 the compiled models, so the next AI 3D start runs the GPU-then-NPU path), `density:<dpi>` and
 `letterbox[:on|off|reset]` (Settings › Density and "Letterbox portrait-only apps", applied at the next
-session start; `letterbox` alone says whether Android overrides that setting on this phone, which
-greys it out, and `reset` makes the next session try it again).
+session start; `letterbox` alone says what Android did with that setting on the glasses display and
+the work display, and `reset` makes the next session check again).
 
 ## Outcome (2026-10-29, driven over adb)
 

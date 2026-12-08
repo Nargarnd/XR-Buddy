@@ -47,11 +47,11 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
         }
 
     /**
-     * Configures the glasses display apps run on, and journals what it changed. Returns whether
-     * Android keeps the letterbox setting asked for: false where it overrides it (Android 17 keeps
-     * ignoring orientation requests whatever is set). Read back only when the setting had to change.
+     * Configures the glasses display apps run on, and journals what it changed. Returns what Android
+     * did with the letterbox setting ([LetterboxCheck]); null when it could not be read. [known]: the
+     * outcome already known for this Android build, which saves reading the setting back.
      */
-    fun apply(shell: IShellService, displayId: Int, uniqueId: String?, prefs: Prefs): Boolean {
+    fun apply(shell: IShellService, displayId: Int, uniqueId: String?, prefs: Prefs, known: LetterboxCheck.Outcome? = null): LetterboxCheck.Outcome? {
         if (journal != null) {
             log("Journal not empty; restoring previous session first")
             restore(shell)
@@ -91,20 +91,38 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
             run("settings put global force_resizable_activities 1", shell)
             run("settings put global enable_non_resizable_multi_window 1", shell)
         }
-        return prevIgnore == prefs.ignoreOrientation || ignoreOrientation(shell, displayId).let { it == null || it == prefs.ignoreOrientation }
+        return when {
+            prevIgnore == null -> null
+            prevIgnore == prefs.ignoreOrientation -> LetterboxCheck.Outcome.Default
+            known != null -> known
+            else -> outcome(ignoreOrientation(shell, displayId), prefs.ignoreOrientation)
+        }
     }
 
     /**
      * The letterbox setting on the virtual work display, where apps run when the glasses display
      * can't host them (or in the 3D desktop and HUD). Nothing to journal: the display goes with the
-     * session. Set only when Android's value differs (one command otherwise); returns whether
-     * Android keeps [ignore] there. A value that can't be read counts as kept: nothing to grey out.
+     * session. With the outcome [known] for this Android build it runs one command at most (none
+     * for [LetterboxCheck.Outcome.Default] and [LetterboxCheck.Outcome.Forced]); otherwise it reads
+     * Android's value, sets [ignore] if it differs and reads it back. Null when it could not be read.
      */
-    fun applyOrientationTo(shell: IShellService, displayId: Int, ignore: Boolean): Boolean {
-        val now = ignoreOrientation(shell, displayId) ?: return true
-        if (now == ignore) return true
+    fun applyOrientationTo(shell: IShellService, displayId: Int, ignore: Boolean, known: LetterboxCheck.Outcome?): LetterboxCheck.Outcome? {
+        when (known) {
+            LetterboxCheck.Outcome.Default, LetterboxCheck.Outcome.Forced -> return known
+            LetterboxCheck.Outcome.Set -> { run("wm set-ignore-orientation-request -d $displayId $ignore", shell); return known }
+            null -> {}
+        }
+        val now = ignoreOrientation(shell, displayId) ?: return null
+        if (now == ignore) return LetterboxCheck.Outcome.Default
         run("wm set-ignore-orientation-request -d $displayId $ignore", shell)
-        return ignoreOrientation(shell, displayId).let { it == null || it == ignore }
+        return outcome(ignoreOrientation(shell, displayId), ignore)
+    }
+
+    /** After setting [wanted]: Android's value [now] says whether it took it. */
+    private fun outcome(now: Boolean?, wanted: Boolean): LetterboxCheck.Outcome? = when (now) {
+        null -> null
+        wanted -> LetterboxCheck.Outcome.Set
+        else -> LetterboxCheck.Outcome.Forced
     }
 
     /** What Android applies on [displayId] (not what was last set: Android may override it), or null if unreadable. */

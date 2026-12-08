@@ -37,9 +37,10 @@ Home, raises the foreground service, builds the pointer and cursor overlay.
 ## Rules
 
 - **Everything privileged goes through the one Shizuku service.** The app never calls hidden APIs.
-- **Every change is journaled and reversible.** Display density and orientation are written to a
-  persisted journal before they change, and restored on stop, on the next start after a crash, or
-  when a stale journal is found with Shizuku available.
+- **Every change is journaled and reversible.** The glasses display's density and orientation are
+  written to a persisted journal before they change, and restored on stop, on the next start after a
+  crash, or when a stale journal is found with Shizuku available. The virtual work display needs no
+  journal: it goes away with the session.
 - **Lock mode is fail-safe.** The panel is powered off through SurfaceControl, never the keyguard
   (the keyguard flickers the glasses). Unlock on: hold Volume Down, three fingers for 4 s, glasses
   unplugged, battery ≤ 10 %, glasses taken off (wear sensor), trackpad leaving the foreground, and
