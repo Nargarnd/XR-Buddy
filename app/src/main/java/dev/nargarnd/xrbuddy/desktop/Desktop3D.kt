@@ -77,9 +77,10 @@ class Desktop3D(
     /**
      * Opens the renderer on [physicalDisplayId] and creates the virtual display behind it. Returns its
      * id, or null. [useOverlay]: an overlay window instead of an activity (Android 17+). [plainSize]:
-     * the virtual display's size for [Look.Plain] (the glasses display's own).
+     * the virtual display's size for [Look.Plain] (the glasses display's own). [density]: the
+     * virtual display's, the user's choice for the glasses (Settings › Density).
      */
-    suspend fun start(physicalDisplayId: Int, look: Look, useOverlay: Boolean = false, plainSize: Size? = null): Int? {
+    suspend fun start(physicalDisplayId: Int, look: Look, density: Int = DENSITY, useOverlay: Boolean = false, plainSize: Size? = null): Int? {
         stop()
         this.look = look
         size = if (look is Look.Plain) plainSize ?: Size(WIDTH, HEIGHT) else Size(WIDTH, HEIGHT)
@@ -107,13 +108,13 @@ class Desktop3D(
         val id = withContext(Dispatchers.IO) {
             // At the glasses' refresh rate (120 Hz on the Beast's standard canvas), not the default 60.
             val hz = context.getSystemService(DisplayManager::class.java).getDisplay(physicalDisplayId)?.refreshRate ?: 60f
-            runCatching { service.createVirtualDisplayAt(NAME, size.width, size.height, DENSITY, FLAGS, surface, hz) }
-                .recoverCatching { service.createVirtualDisplay(NAME, size.width, size.height, DENSITY, FLAGS, surface) }
+            runCatching { service.createVirtualDisplayAt(NAME, size.width, size.height, density, FLAGS, surface, hz) }
+                .recoverCatching { service.createVirtualDisplay(NAME, size.width, size.height, density, FLAGS, surface) }
                 .getOrDefault(-1)
         }
         if (id < 0) { log("$label: creating the virtual display failed (see logcat XrBuddyShell)"); stop(); return null }
         displayId = id
-        log("$label: apps on display $id (${size.width}x${size.height} @$DENSITY), shown on display $physicalDisplayId" +
+        log("$label: apps on display $id (${size.width}x${size.height} @$density dpi), shown on display $physicalDisplayId" +
             (if (overlay != null) " by an overlay window" else "") +
             when {
                 look is Look.Plain -> ""
@@ -177,7 +178,7 @@ class Desktop3D(
     companion object {
         private const val NAME = "XR Buddy 3D desktop"
 
-        /** One eye of the 3D SBS canvas is 1920x1200; 240 dpi gives the same 1280x800 dp layout as the Standard canvas. */
+        /** One eye of the 3D SBS canvas is 1920x1200; 240 dpi (the default density) gives the 1280x800 dp layout the UI is designed for. */
         const val WIDTH = 1920
         const val HEIGHT = 1200
         const val DENSITY = 240

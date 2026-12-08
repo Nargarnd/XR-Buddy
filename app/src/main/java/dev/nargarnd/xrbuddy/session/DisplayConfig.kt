@@ -46,15 +46,19 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
             }.apply()
         }
 
-    fun apply(shell: IShellService, displayId: Int, uniqueId: String?, prefs: Prefs) {
+    /**
+     * Configures the glasses display apps run on, and journals what it changed. Returns whether
+     * Android keeps the letterbox setting asked for: false where it overrides it (Android 17 keeps
+     * ignoring orientation requests whatever is set). Read back only when the setting had to change.
+     */
+    fun apply(shell: IShellService, displayId: Int, uniqueId: String?, prefs: Prefs): Boolean {
         if (journal != null) {
             log("Journal not empty; restoring previous session first")
             restore(shell)
         }
         val densityOut = shell.exec("wm density -d $displayId")
         val prevDensity = Regex("""Override density: (\d+)""").find(densityOut)?.groupValues?.get(1)?.toInt()
-        val orientOut = shell.exec("wm get-ignore-orientation-request -d $displayId")
-        val prevIgnore = Regex("""ignoreOrientationRequest (true|false)""").find(orientOut)?.groupValues?.get(1)?.toBoolean()
+        val prevIgnore = ignoreOrientation(shell, displayId)
         // The global settings are read only when this session changes them: restore() puts them back
         // only then. Each read is a shell command (a process and a binder call to system_server).
         fun setting(name: String) = shell.exec("settings get global $name").trim().let { if (it == "null") null else it }
@@ -87,7 +91,26 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
             run("settings put global force_resizable_activities 1", shell)
             run("settings put global enable_non_resizable_multi_window 1", shell)
         }
+        return prevIgnore == prefs.ignoreOrientation || ignoreOrientation(shell, displayId).let { it == null || it == prefs.ignoreOrientation }
     }
+
+    /**
+     * The letterbox setting on the virtual work display, where apps run when the glasses display
+     * can't host them (or in the 3D desktop and HUD). Nothing to journal: the display goes with the
+     * session. Set only when Android's value differs (one command otherwise); returns whether
+     * Android keeps [ignore] there. A value that can't be read counts as kept: nothing to grey out.
+     */
+    fun applyOrientationTo(shell: IShellService, displayId: Int, ignore: Boolean): Boolean {
+        val now = ignoreOrientation(shell, displayId) ?: return true
+        if (now == ignore) return true
+        run("wm set-ignore-orientation-request -d $displayId $ignore", shell)
+        return ignoreOrientation(shell, displayId).let { it == null || it == ignore }
+    }
+
+    /** What Android applies on [displayId] (not what was last set: Android may override it), or null if unreadable. */
+    private fun ignoreOrientation(shell: IShellService, displayId: Int): Boolean? =
+        Regex("""ignoreOrientationRequest (true|false)""").find(shell.exec("wm get-ignore-orientation-request -d $displayId"))
+            ?.groupValues?.get(1)?.toBoolean()
 
     fun restore(shell: IShellService) {
         val j = journal ?: return

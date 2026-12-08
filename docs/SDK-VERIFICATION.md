@@ -52,7 +52,10 @@ Checks: `info`, `imu_pose`, `imu_raw`, `imu_bypass`, `duty:<n>`, `mode:<hex>`, `
 `npu[:on|off|download|install:<path>|recompile|remove]` (AI 3D on the Snapdragon NPU: state, chip,
 compiled models; `install:` takes a file the app can read, such as
 `/sdcard/Android/data/dev.nargarnd.xrbuddy.debug/files/qnn-runtime-2.52.0.aar`; `recompile` forgets
-the compiled models, so the next AI 3D start runs the GPU-then-NPU path).
+the compiled models, so the next AI 3D start runs the GPU-then-NPU path), `density:<dpi>` and
+`letterbox[:on|off|reset]` (Settings › Density and "Letterbox portrait-only apps", applied at the next
+session start; `letterbox` alone says whether Android overrides that setting on this phone, which
+greys it out, and `reset` makes the next session try it again).
 
 ## Outcome (2026-10-29, driven over adb)
 

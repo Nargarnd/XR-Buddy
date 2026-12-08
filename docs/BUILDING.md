@@ -107,7 +107,11 @@ in 16–19 ms against 31 ms on the GPU.
 ## How a session works
 
 1. Glasses plugged in → external display appears → `SessionManager` waits for the Shizuku service.
-2. `DisplayConfig` sets density 240 and letterboxing on the glasses display and journals the previous values.
+2. `DisplayConfig` sets the density (240 by default) and letterboxing on the glasses display and
+   journals the previous values, when apps run on that display. Where they can't (Android 17 without
+   desktop mode), the glasses display is left as it is: nothing on it depends on its density. The
+   virtual work display is created at the chosen density instead, and gets the letterbox setting.
+   If Android overrides that setting, the setting is greyed out until the next system update.
 3. `GlassesController` puts the Beast into native mode, applies the chosen canvas and refresh rate,
    on-glasses 3DoF, and recenters.
 4. `GlassesHomeActivity` is launched on the glasses display and stays resident (without a task there

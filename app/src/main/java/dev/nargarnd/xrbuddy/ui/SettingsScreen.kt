@@ -117,8 +117,12 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
                 }
             }
             Divider()
-            ToggleRow("Letterbox portrait-only apps", settings.display.ignoreOrientation, caption = "Applied on the next session start") { v ->
-                app.session.updateSettings { it.copy(display = it.display.copy(ignoreOrientation = v)) }
+            // Android 17 keeps its own value whatever is set; the switch then shows that value.
+            val letterboxRefused by app.session.letterboxRefused.collectAsStateWithLifecycle()
+            AvailableWhen(if (letterboxRefused) "Android sets this itself on this phone" else null) {
+                ToggleRow("Letterbox portrait-only apps", settings.display.ignoreOrientation != letterboxRefused, caption = "Applied on the next session start") { v ->
+                    app.session.updateSettings { it.copy(display = it.display.copy(ignoreOrientation = v)) }
+                }
             }
             Divider()
             ValueRow("Density", "${settings.display.density} dpi", mono = true)
