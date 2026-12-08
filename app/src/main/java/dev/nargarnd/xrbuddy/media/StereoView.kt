@@ -11,6 +11,7 @@ import android.view.Surface
 import dev.nargarnd.xrbuddy.media.depth.DepthEngine
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.concurrent.atomic.AtomicReference
 import javax.microedition.khronos.egl.EGLConfig
 import dev.nargarnd.xrbuddy.util.AppLog
 import javax.microedition.khronos.opengles.GL10
@@ -197,8 +198,14 @@ class StereoView(context: Context) : GLSurfaceView(context) {
         renderMode = RENDERMODE_WHEN_DIRTY
     }
 
-    /** Main thread, when the view goes away: frees the decoder surface. The GL objects die with the context. */
-    fun release(): Surface? = renderer.releaseSurface()
+    /**
+     * Main thread, when the view goes away: frees the decoder surface and the depth engine, if a
+     * readback still holds it (the engine may go on to another view). The GL objects die with the context.
+     */
+    fun release(): Surface? {
+        renderer.abandonPending()
+        return renderer.releaseSurface()
+    }
 
     /** Attribute and uniform handles of one linked program. */
     private class Program(vs: String, fs: String) {
@@ -306,7 +313,12 @@ class StereoView(context: Context) : GLSurfaceView(context) {
         // A synchronous glReadPixels stalled the GPU and cost a 60 fps picture ~10 fps.
         private var pbo = 0
         private var pboSize = 0
-        private var pending: Pending? = null
+        // A readback holds its engine (acquireInput set it busy) until it is handed over with submit()
+        // or cancel(): whoever drops one must cancel it, or the engine takes no input again. Set and
+        // collected on the GL thread; release() may take it on the main thread, so whoever takes it
+        // out of here first settles it.
+        private val pending = AtomicReference<Pending?>(null)
+        @Volatile private var released = false
         // The model's input prepared on the GPU (FRAGMENT_PREP into a float target), so
         // the depth thread copies it in one go instead of normalising every pixel. Null until this
         // context has been checked; false where float targets don't work (the RGBA path stays).
@@ -341,7 +353,9 @@ class StereoView(context: Context) : GLSurfaceView(context) {
 
             // GL objects of a previous context are gone; recreate lazily.
             fbo = 0; fboTex = 0; fboW = 0; fboH = 0
-            pbo = 0; pboSize = 0; pending = null
+            // A readback of the old context never completes: free its engine (its fence died with that context).
+            pending.getAndSet(null)?.let { freeEngine(it, "the GL context was recreated") }
+            pbo = 0; pboSize = 0
             prepOk = null; prepProgram = 0; prepFbo = 0; prepTex = 0; prepW = 0; prepH = 0
             depthTex = 0; depthW = 0; depthH = 0; hasDepth = false
             guideFbo = 0; guideTex = 0; guideW = 0; guideH = 0
@@ -795,7 +809,7 @@ class StereoView(context: Context) : GLSurfaceView(context) {
                 lag.depth(m.sourceTime)
                 motion.keyCur = motion.keyTime.indexOf(m.sourceTime).takeIf { motion.keyTex[0] != 0 } ?: -1
             }
-            if (!collectPending(engine) || !offer) return
+            if (!collectPending() || !offer) return
             if (frameTime == lastOfferedFrame || !engine.ready) return
             if (frameTime - lastOfferedFrame < StereoDebug.depthIntervalMs * 1_000_000L) return
             val layout = engine.floatLayout
@@ -842,21 +856,27 @@ class StereoView(context: Context) : GLSurfaceView(context) {
             val fence = GLES30.glFenceSync(GLES30.GL_SYNC_GPU_COMMANDS_COMPLETE, 0)
             // 0: no fence (no context current). Waiting on it would hold the engine busy for good.
             if (fence == 0L) { engine.cancel(); return }
-            pending = Pending(fence, buf, bytes, frameTime)
+            val p = Pending(fence, buf, bytes, frameTime, engine)
+            pending.set(p)
+            // The view was released while this frame was drawn: release() may have looked already.
+            if (released && pending.compareAndSet(p, null)) { GLES30.glDeleteSync(fence); freeEngine(p, "the view was released"); return }
             GLES20.glFlush()
             pollPending(engine)
         }
 
         /**
-         * Hands a finished readback to [engine]. False while the copy is still in flight. Called on
+         * Hands a finished readback to its engine. False while the copy is still in flight. Called on
          * every draw, when a depth map arrives and, so as not to wait for the next video frame, every
          * 2 ms on the GL thread.
          */
-        private fun collectPending(engine: DepthEngine): Boolean {
-            val p = pending ?: return true
+        private fun collectPending(): Boolean {
+            val p = pending.get() ?: return true
             val status = GLES30.glClientWaitSync(p.fence, 0, 0L)
             if (status != GLES30.GL_ALREADY_SIGNALED && status != GLES30.GL_CONDITION_SATISFIED) return false
             GLES30.glDeleteSync(p.fence)
+            // release() took it meanwhile and freed the engine: the buffer may already be another view's.
+            if (!pending.compareAndSet(p, null)) return true
+            val engine = p.engine
             GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, pbo)
             val mapped = GLES30.glMapBufferRange(GLES30.GL_PIXEL_PACK_BUFFER, 0, p.bytes, GLES30.GL_MAP_READ_BIT) as? java.nio.ByteBuffer
             if (mapped != null) {
@@ -864,7 +884,6 @@ class StereoView(context: Context) : GLSurfaceView(context) {
                 GLES30.glUnmapBuffer(GLES30.GL_PIXEL_PACK_BUFFER)
             }
             GLES30.glBindBuffer(GLES30.GL_PIXEL_PACK_BUFFER, 0)
-            pending = null
             if (mapped != null) engine.submit(p.frameTime) else engine.cancel()
             return true
         }
@@ -878,14 +897,31 @@ class StereoView(context: Context) : GLSurfaceView(context) {
                 queueEvent {
                     // No context (the surface is gone): stop; the first draw after it returns collects it.
                     if (EGL14.eglGetCurrentContext() == EGL14.EGL_NO_CONTEXT) return@queueEvent
-                    if (pending != null && lastEngine === engine && !collectPending(engine)) pollPending(engine)
+                    if (pending.get() != null && lastEngine === engine && !collectPending()) pollPending(engine)
                 }
             }, 2)
         }
 
+        /** GL thread, when the renderer leaves an engine: the readback in flight is dropped and its engine freed. */
         private fun dropPending() {
-            pending?.let { GLES30.glDeleteSync(it.fence) }
-            pending = null
+            val p = pending.getAndSet(null) ?: return
+            GLES30.glDeleteSync(p.fence)
+            freeEngine(p, "the renderer left the engine")
+        }
+
+        /** Main thread, from [release]: the GL thread won't collect a readback any more. */
+        fun abandonPending() {
+            released = true
+            pending.getAndSet(null)?.let { freeEngine(it, "the view was released") }
+        }
+
+        /**
+         * The readback's input buffer was never filled (that happens on collecting it), so the
+         * engine can take a new input at once, from this renderer or another view's.
+         */
+        private fun freeEngine(p: Pending, why: String) {
+            p.engine.cancel()
+            p.engine.note("Depth: a readback in flight was dropped ($why); the engine takes input again")
         }
 
         private fun ensureFbo(w: Int, h: Int) {
@@ -1028,8 +1064,8 @@ class StereoView(context: Context) : GLSurfaceView(context) {
         }
     }
 
-    /** A depth-input readback in flight: [fence] signals when the PBO holds the frame shown at [frameTime]. */
-    private class Pending(val fence: Long, val target: java.nio.ByteBuffer, val bytes: Int, val frameTime: Long)
+    /** A depth-input readback in flight for [engine]: [fence] signals when the PBO holds the frame shown at [frameTime]. */
+    private class Pending(val fence: Long, val target: java.nio.ByteBuffer, val bytes: Int, val frameTime: Long, val engine: DepthEngine)
 
     /**
      * Frame rate drawn, and how stale the depth is: for every new picture frame drawn with depth, the
