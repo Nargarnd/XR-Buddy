@@ -74,6 +74,7 @@ MIN_CONTENT = kotlin_const(BLACK_BARS, "MIN_CONTENT", 1.0)
 PAIR_SAMPLES = int(kotlin_const(BLACK_BARS, "PAIR_SAMPLES", 0))
 PAIR_SHARE = kotlin_const(BLACK_BARS, "PAIR_SHARE", 0.0)
 AGREE = int(kotlin_const(BLACK_BARS, "AGREE", 1))
+MIN_BAR_SAMPLES = int(kotlin_const(BLACK_BARS, "MIN_BAR_SAMPLES", 0))
 
 
 def sampled_luma(rgba: np.ndarray) -> np.ndarray:
@@ -122,7 +123,7 @@ class BlackBars:
             if on.size == 0:
                 return None
             # A pair of bars of the same size, or none (a dark band on one side is not a bar).
-            if abs(on[0] - (mx.size - 1 - on[-1])) > max(PAIR_SAMPLES, int(PAIR_SHARE * mx.size)):
+            if abs(on[0] - (mx.size - 1 - on[-1])) > max(PAIR_SAMPLES, int(PAIR_SHARE * mx.size))                     or max(on[0], mx.size - 1 - on[-1]) < MIN_BAR_SAMPLES:
                 return 0, size
             return max(0, on[0] * 4 - 3), min(size, on[-1] * 4 + 4)
 

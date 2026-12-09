@@ -44,7 +44,8 @@ class BlackBars(private val width: Int, private val height: Int, private val ste
 
     /**
      * The first to the last sample brighter than [BAR_LUMA], widened to the samples next to them
-     * (the edge lies somewhere in between); the whole axis for bars that don't pair up; null for none.
+     * (the edge lies somewhere in between); the whole axis for bars that don't pair up or are too
+     * thin to be bars (the dark border of an interface); null for none.
      */
     private fun span(max: IntArray, size: Int): Pair<Int, Int>? {
         var a = 0
@@ -53,7 +54,7 @@ class BlackBars(private val width: Int, private val height: Int, private val ste
         var b = max.size - 1
         while (max[b] <= BAR_LUMA) b--
         val tolerance = maxOf(PAIR_SAMPLES, (PAIR_SHARE * max.size).toInt())
-        if (kotlin.math.abs(a - (max.size - 1 - b)) > tolerance) return 0 to size
+        if (kotlin.math.abs(a - (max.size - 1 - b)) > tolerance || maxOf(a, max.size - 1 - b) < MIN_BAR_SAMPLES) return 0 to size
         return maxOf(0, a * step - (step - 1)) to minOf(size, b * step + step)
     }
 
@@ -68,6 +69,8 @@ class BlackBars(private val width: Int, private val height: Int, private val ste
         /** The two bars of a pair differ by at most this many samples, or this share of the samples. */
         const val PAIR_SAMPLES = 1
         const val PAIR_SHARE = 0.02f
+        /** A bar is at least this many samples deep (about 5 px of the model's input). */
+        const val MIN_BAR_SAMPLES = 2
         /** Bars leave at least this share of each dimension to the picture (a 2.39:1 film in 16:9: 74 %). */
         const val MIN_CONTENT = 0.4f
         /** Frames in a row that must agree on new bars. */
