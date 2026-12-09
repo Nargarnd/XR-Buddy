@@ -23,7 +23,7 @@ The same steps as the phone, in order:
 1. The picture is drawn down to the model's input size with `FRAGMENT_PLAIN` (`StereoView.feedDepth`).
 2. The model runs on LiteRT's CPU (the phone uses its GPU, so the numbers differ slightly).
 3. The output is normalised as `DepthNormalizer` does it in the SBS player: black bars found in the
-   model's input (`DepthEngine.contentBox`) are left out and put on the screen plane, the 2nd to
+   model's input (`BlackBars`, kept steady from frame to frame in a video) are left out and put on the screen plane, the 2nd to
    98th percentile goes to 0..255, and the partly equalised curve follows. A still frame is the
    first frame of a shot; a video keeps the history (the smoothing over time, reset on a scene cut).
    The 3D desktop and 3D Game run without the curve and the bars: `--curve 0 --no-bars`, which is
