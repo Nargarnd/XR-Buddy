@@ -69,7 +69,7 @@ data class StereoFrame(
     val showDepth: Boolean = false,
     /** HUD mode: one full-screen view (no eyes) drawn as neon outlines; overrides layout and immersive. */
     val hud: HudStyle? = null,
-    /** Immersive 3D: refine depth edges against the picture (off in the game profile, to save GPU time). */
+    /** Immersive 3D: refine depth edges against the picture. */
     val refine: Boolean = true,
     /** Immersive 3D: keep what stays still while the scene moves (a game's HUD) on the screen plane. */
     val pinStatic: Boolean = false,

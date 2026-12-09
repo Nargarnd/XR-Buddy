@@ -728,16 +728,14 @@ def main():
     p.add_argument("--strength", default="all", help="weak, medium, strong, all, or a list (weak,strong)")
     p.add_argument("--eye", default="1920x1080", help="one eye's panel size (the Beast in 3D SBS: 1920x1080)")
     p.add_argument("--tap-step", type=float, default=1.5, help="StereoDebug.tapStep: screen px between taps")
-    p.add_argument("--guide", action=argparse.BooleanOptionalAction, default=None,
-                   help="refine the depth against the picture; --no-guide is sbs:guide:0. Default: on, but off "
-                        "with --model game, which the phone runs without it (Desktop3D: refine = !game)")
+    p.add_argument("--guide", action=argparse.BooleanOptionalAction, default=True,
+                   help="refine the depth against the picture (default); --no-guide is sbs:guide:0")
     p.add_argument("--no-measure", dest="measure", action="store_false", help="skip measuring the offsets")
     p.add_argument("--curve", type=float,
-                   help=f"DepthNormalizer's curve: 0 = linear (the 3D desktop and 3D Game, and before the curve). Default: "
-                        f"{CURVE} as the SBS player has it (DepthEngine.open(film = true)), 0 with --model game")
-    p.add_argument("--bars", action=argparse.BooleanOptionalAction, default=None,
-                   help="leave black bars out of the normalisation and put them on the screen plane, as the SBS player "
-                        "does; --no-bars as the 3D desktop and 3D Game (and before). Default: on, off with --model game")
+                   help=f"DepthNormalizer's curve: default {CURVE} as in DepthNormalizer.kt; 0 = linear, as before the curve")
+    p.add_argument("--bars", action=argparse.BooleanOptionalAction, default=True,
+                   help="leave black bars out of the normalisation and put them on the screen plane (default); "
+                        "--no-bars as before")
     p.add_argument("--fps", type=float, default=30.0, help="video: frames a second to take from the clip")
     p.add_argument("--start", type=float, default=0.0, help="video: where to start, in seconds")
     p.add_argument("--duration", type=float, default=10.0, help="video: how many seconds")
@@ -747,12 +745,8 @@ def main():
     a.keep = {int(v) for v in a.keep.split(",") if v.strip()}
     if a.curve is not None:
         CURVE = a.curve
-    elif a.model == "game":
-        CURVE = 0.0
-    if a.bars is False or (a.bars is None and a.model == "game"):
+    if not a.bars:
         BAR_LUMA = -1
-    if a.guide is None:
-        a.guide = a.model != "game"
 
     all_shifts = strengths()
     wanted = list(all_shifts) if a.strength == "all" else [s.strip().lower() for s in a.strength.split(",")]

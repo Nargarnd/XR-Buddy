@@ -22,15 +22,13 @@ The same steps as the phone, in order:
 
 1. The picture is drawn down to the model's input size with `FRAGMENT_PLAIN` (`StereoView.feedDepth`).
 2. The model runs on LiteRT's CPU (the phone uses its GPU, so the numbers differ slightly).
-3. The output is normalised as `DepthNormalizer` does it in the SBS player: black bars found in the
+3. The output is normalised as `DepthNormalizer` does it: black bars found in the
    model's input (`BlackBars`, kept steady from frame to frame in a video) are left out and put on the screen plane, the 2nd to
    98th percentile goes to 0..255, and the partly equalised curve follows. A still frame is the
    first frame of a shot; a video keeps the history (the smoothing over time, reset on a scene cut).
-   The 3D desktop and 3D Game run without the curve and the bars: `--curve 0 --no-bars`, which is
-   also what the app did before them. `--model game` sets both.
+   `--curve 0 --no-bars` normalises as the app did before the curve and the bars.
 4. `FRAGMENT_DEPTH_GUIDE` refines it against the picture, into a 1280 px wide map
-   (`--no-guide` for plain bilinear depth, like `sbs:guide:0`). The game profile runs without the
-   refinement on the phone, so `--model game` turns it off unless you give `--guide`.
+   (`--no-guide` for plain bilinear depth, like `sbs:guide:0`).
 5. `FRAGMENT_IMMERSIVE` draws both eyes into a 3D SBS panel, the picture letterboxed into each half
    (`--eye`, default 1920x1080 for the VITURE Beast), with the tap count of `StereoView`.
 

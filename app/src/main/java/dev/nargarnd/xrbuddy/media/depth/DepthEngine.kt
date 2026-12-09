@@ -72,10 +72,6 @@ class DepthEngine private constructor(
     private val npu: NpuRuntime? = null,
     /** Identifies the model for [NpuRuntime]'s compile records. */
     private val modelKey: String = profile.name,
-    /** [DepthNormalizer]'s curve: 0 = the plain linear range. */
-    curve: Float = 0f,
-    /** Find black bars in the picture and leave them out ([DepthNormalizer]). */
-    private val bars: Boolean = false,
 ) {
     /**
      * Which bundled model to run: an APK asset, or a [delta] against the video model to rebuild it
@@ -189,7 +185,7 @@ class DepthEngine private constructor(
     private val normUs = AtomicLong()
     private val normCount = AtomicInteger()
     // Games flash and cut constantly: a steadier range keeps the whole scene from pumping in depth.
-    private val normalizer = DepthNormalizer(if (profile == Profile.Game) 0.06f else 0.12f, curve)
+    private val normalizer = DepthNormalizer(if (profile == Profile.Game) 0.06f else 0.12f)
 
     private var env: Environment? = null
     private var model: CompiledModel? = null
@@ -550,7 +546,7 @@ class DepthEngine private constructor(
         if (prev != null) for (i in hist.indices) d += abs(hist[i] - prev[i])
         // Half the L1 distance: share of pixels whose brightness class changed.
         val cut = prev == null || d * 0.5f > SCENE_CUT
-        if (bars) {
+        run {
             val b = blackBars?.takeIf { it.matches(inputWidth, inputHeight) } ?: BlackBars(inputWidth, inputHeight, step).also { blackBars = it }
             b.update(rowMax, colMax, cut)
             content = b.box
@@ -558,9 +554,9 @@ class DepthEngine private constructor(
         return cut
     }
 
-    /** Diag `sbs:depth`: the film shaping in use. */
+    /** Diag `sbs:depth`: the depth shaping in use. */
     fun shapingReport(): String = "Depth shaping: curve ${normalizer.curveAmount}, black bars " +
-        when { !bars -> "not looked for"; content == null -> "none"; else -> content!!.joinToString(",", "box ") }
+        (content?.joinToString(",", "box ") ?: "none")
 
     companion object {
         private val IMAGENET_MEAN = floatArrayOf(0.485f, 0.456f, 0.406f)
@@ -599,16 +595,10 @@ class DepthEngine private constructor(
         /** Debug (diag `sbs:profile:<video|game>`): forces the profile of engines opened from now on. */
         @Volatile var profileOverride: Profile? = null
 
-        /**
-         * [film]: for the SBS player's films and clips, with the depth curve and black bars
-         * ([DepthNormalizer]). Off for the 3D desktop and 3D Game: on a flat interface the curve
-         * turns the model's small differences into relief, which tears text and icons.
-         */
-        fun open(context: Context, log: (String) -> Unit, profile: Profile = Profile.Video, film: Boolean = false): DepthEngine {
+        fun open(context: Context, log: (String) -> Unit, profile: Profile = Profile.Video): DepthEngine {
             val p = profileOverride ?: profile
             val npu = (context.applicationContext as? dev.nargarnd.xrbuddy.XrBuddyApp)?.npu
-            return DepthEngine(sourceFor(context, p, log), p, log, npu, modelKey(context, p),
-                curve = if (film) DepthNormalizer.CURVE else 0f, bars = film)
+            return DepthEngine(sourceFor(context, p, log), p, log, npu, modelKey(context, p))
         }
 
         private fun sourceFor(context: Context, p: Profile, log: (String) -> Unit): Source {
