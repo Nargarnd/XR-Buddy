@@ -1314,13 +1314,16 @@ uniform int uShowDepth;     // debug: draw the depth map itself
 uniform int uTaps;          // taps actually used, at most MAX_TAPS
 $TONE_MAP
 const int MAX_TAPS = $MAX_TAPS;
-// Where the moved position advances more than STRETCH_HI times as fast as the picture column (its
-// slope read over +-GRAD_SPAN picture widths), a crossing is a gap, not a surface; under STRETCH_LO
-// it is a surface. FILL_MARGIN (picture widths) keeps the fill off the edge's own column; FILL_ROWS
-// (picture heights) spreads it over neighbouring rows.
-const float STRETCH_LO = 2.0;
-const float STRETCH_HI = 5.0;
+// Around a crossing (over +-GRAD_SPAN picture widths, at least one tap), a moved position that jumps
+// ahead by more than JUMP_HI taps beyond the span itself crosses a gap, not a surface; under JUMP_LO
+// it is a surface. A crossing whose depth is the near side's own (ON_NEAR of the step) is the near
+// object's edge, never a gap. FILL_MARGIN (picture widths) keeps the fill off the edge's own column;
+// FILL_ROWS (picture heights) spreads it over neighbouring rows.
+const float JUMP_LO = 1.5;
+const float JUMP_HI = 3.0;
 const float GRAD_SPAN = 0.0016;
+const float ON_NEAR_LO = 0.9;
+const float ON_NEAR_HI = 0.99;
 const float FILL_MARGIN = 0.0012;
 const float FILL_ROWS = 0.0015;
 
@@ -1359,18 +1362,23 @@ void main() {
             // crossing counts as the background beside the step, a little away from the edge;
             // between STRETCH_LO and STRETCH_HI as a blend, so soft depth edges don't flicker
             // between the two from one pixel to the next.
-            // The slope is read across a fixed span around the crossing, not between the two taps:
+            // The jump is read across a fixed span around the crossing, not between the two taps:
             // the taps sit at a different phase for every output pixel, and would call the same
-            // ramp a surface here and a gap next door.
+            // ramp a surface here and a gap next door. In taps, so every strength draws the line
+            // at the same width of uncovered background.
             float xc = mix(x0, x1, t);
-            float dl = depthAt(xc - GRAD_SPAN);
-            float dr = depthAt(xc + GRAD_SPAN);
-            float g = smoothstep(STRETCH_LO, STRETCH_HI, 1.0 + uShift * (dr - dl) / (2.0 * GRAD_SPAN));
-            float d = mix(mix(d0, d1, t), min(dl, dr), g);
+            float span = max(GRAD_SPAN, stepX);
+            float dl = depthAt(xc - span);
+            float dr = depthAt(xc + span);
+            float dc = mix(d0, d1, t);
+            float onNear = (dc - min(dl, dr)) / max(abs(dr - dl), 1e-3);
+            float g = smoothstep(JUMP_LO, JUMP_HI, uShift * (dr - dl) / stepX)
+                * (1.0 - smoothstep(ON_NEAR_LO, ON_NEAR_HI, onNear));
+            float d = mix(dc, min(dl, dr), g);
             if (d > nearest) {
                 nearest = d;
                 surf = xc;
-                fill = dl < dr ? xc - GRAD_SPAN - FILL_MARGIN : xc + GRAD_SPAN + FILL_MARGIN;
+                fill = dl < dr ? xc - span - FILL_MARGIN : xc + span + FILL_MARGIN;
                 gap = g;
             }
         }
@@ -1409,9 +1417,13 @@ uniform sampler2D uMotion;  // pin mask (FRAGMENT_PIN_MASK), picture coordinates
 uniform int uWarp;          // 1: read the depth where the picture was when the model saw it
 uniform sampler2D uFlow;    // FRAGMENT_FLOW: 0..1 encodes -uFlowRange..+uFlowRange, picture coordinates
 uniform vec2 uFlowRange;
-// A window whose depths span less than this is flat: the plain weighted average. Wider, it holds an
-// edge, and the side the colour matches is taken (within EDGE_SOFT of a tie, a blend of both).
+// A window whose depths span less than EDGE_RANGE is flat: the plain weighted average. From twice
+// that, if its depths fall into two groups well apart (a step, not a slope: SPLIT_GAP of the span
+// between the groups' means), the side the colour matches is taken (within EDGE_SOFT of a tie, a
+// blend of both); in between, a blend of the two answers.
 const float EDGE_RANGE = 0.08;
+const float SPLIT_GAP_LO = 0.55;
+const float SPLIT_GAP_HI = 0.75;
 const float EDGE_SOFT = 0.15;
 // Ties go to the near side: an object's antialiased border then moves with the object, instead of
 // staying behind as streaks of its colour in the uncovered background.
@@ -1430,13 +1442,13 @@ float refined(vec2 off) {
     float hi = 0.0;
     for (int y = -2; y <= 2; y++) {
         for (int x = -2; x <= 2; x++) {
-            int i = (y + 2) * 5 + x + 2;
             vec2 pic = vPic + vec2(float(x), float(y)) * uTexel;
             vec3 dc = colorAt(pic) - c0;
             float w = exp(-120.0 * dot(dc, dc) - 0.7 * float(x * x + y * y));
             float d = texture2D(uDepth, vec2(pic.x + off.x, 1.0 - pic.y - off.y)).r;
-            dv[i] = d;
-            wv[i] = w;
+            // Indexed by the loop indices themselves: GLSL ES 1.00 allows nothing else.
+            dv[(y + 2) * 5 + x + 2] = d;
+            wv[(y + 2) * 5 + x + 2] = w;
             sum += w * d;
             wsum += w;
             lo = min(lo, d);
@@ -1447,6 +1459,8 @@ float refined(vec2 off) {
     // Across a depth edge that average is a ramp of in-between depths, which the view synthesis
     // stretches into streaks. There, split the window at the middle of its range and take the side
     // whose colours match this pixel better: the edge then follows the picture's edge as a step.
+    // A smooth slope is not split: its middle row would fall to either side by rounding, and the
+    // depth would jump by half the window's span from one pixel to the next.
     if (hi - lo < EDGE_RANGE) return mean;
     float mid = 0.5 * (lo + hi);
     float wn = 0.0;
@@ -1456,8 +1470,11 @@ float refined(vec2 off) {
     for (int i = 0; i < 25; i++) {
         if (dv[i] > mid) { wn += wv[i]; dn += wv[i] * dv[i]; } else { wf += wv[i]; df += wv[i] * dv[i]; }
     }
+    float near = dn / max(wn, 1e-6);
+    float far = df / max(wf, 1e-6);
     float a = smoothstep(0.5 - EDGE_NEAR_BIAS - EDGE_SOFT, 0.5 - EDGE_NEAR_BIAS + EDGE_SOFT, wn / (wn + wf));
-    return mix(df / max(wf, 1e-6), dn / max(wn, 1e-6), a);
+    float step = smoothstep(EDGE_RANGE, 2.0 * EDGE_RANGE, hi - lo) * smoothstep(SPLIT_GAP_LO, SPLIT_GAP_HI, (near - far) / (hi - lo));
+    return mix(mean, mix(far, near, a), step);
 }
 
 void main() {

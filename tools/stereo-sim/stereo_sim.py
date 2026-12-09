@@ -30,6 +30,7 @@ STEREO_VIEW = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/StereoView.kt
 SBS_SESSION = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/SbsSession.kt"
 DEPTH_NORMALIZER = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/depth/DepthNormalizer.kt"
 DEPTH_ENGINE = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/depth/DepthEngine.kt"
+BLACK_BARS = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/depth/BlackBars.kt"
 MODELS = {
     "video": REPO / "app/src/main/assets/models/depth_anything_v2_small_308x546.tflite",
     "game": REPO / "app/src/main/assets/models/depth_anything_v2_small_224x392.tflite",
@@ -68,38 +69,72 @@ def kotlin_const(path: Path, name: str, default: float) -> float:
 
 CURVE = kotlin_const(DEPTH_NORMALIZER, "CURVE", 0.0)
 CURVE_CLIP = kotlin_const(DEPTH_NORMALIZER, "CURVE_CLIP", 0.0)
-BAR_LUMA = int(kotlin_const(DEPTH_ENGINE, "BAR_LUMA", -1))
-MIN_CONTENT = kotlin_const(DEPTH_ENGINE, "MIN_CONTENT", 1.0)
-BAR_PAIR_SAMPLES = int(kotlin_const(DEPTH_ENGINE, "BAR_PAIR_SAMPLES", 0))
-BAR_PAIR_SHARE = kotlin_const(DEPTH_ENGINE, "BAR_PAIR_SHARE", 0.0)
+BAR_LUMA = int(kotlin_const(BLACK_BARS, "BAR_LUMA", -1))
+MIN_CONTENT = kotlin_const(BLACK_BARS, "MIN_CONTENT", 1.0)
+PAIR_SAMPLES = int(kotlin_const(BLACK_BARS, "PAIR_SAMPLES", 0))
+PAIR_SHARE = kotlin_const(BLACK_BARS, "PAIR_SHARE", 0.0)
+AGREE = int(kotlin_const(BLACK_BARS, "AGREE", 1))
 
 
-def content_box(rgba: np.ndarray):
-    """DepthEngine.contentBox: the picture inside black bars of the model's input (top row first),
-    as (left, top, right, bottom), from every 4th row and column; None for no bars."""
-    if BAR_LUMA < 0:
-        return None
-    h, w = rgba.shape[:2]
-    luma = (77 * rgba[::4, ::4, 0].astype(np.int32) + 150 * rgba[::4, ::4, 1] + 29 * rgba[::4, ::4, 2]) >> 8
+def sampled_luma(rgba: np.ndarray) -> np.ndarray:
+    """DepthEngine.sceneCut's samples: every 4th row and column, (77 R + 150 G + 29 B) >> 8."""
+    c = rgba[::4, ::4, :3].astype(np.int32)
+    return (77 * c[..., 0] + 150 * c[..., 1] + 29 * c[..., 2]) >> 8
 
-    def span(mx, size):
-        on = np.where(mx > BAR_LUMA)[0]
-        if on.size == 0:
+
+class BlackBars:
+    """BlackBars.kt: the picture inside black bars of the model's input (top row first), from the
+    brightest sampled luma of each row and column, kept steady over frames. [box] is (left, top,
+    right, bottom), or None for no bars."""
+
+    def __init__(self):
+        self.box = None
+        self.decided = False
+        self.candidate = None
+        self.agree = 0
+
+    def update(self, rgba: np.ndarray, cut: bool):
+        if BAR_LUMA < 0:
+            return
+        found = self.find(rgba)
+        if found is None:  # too dark to tell: keep the last answer
+            return
+        nxt = found or None
+        if cut or not self.decided:
+            self.box, self.decided, self.candidate, self.agree = nxt, True, None, 0
+        elif nxt == self.box:
+            self.candidate, self.agree = None, 0
+        elif nxt == self.candidate:
+            self.agree += 1
+            if self.agree >= AGREE:
+                self.box, self.candidate, self.agree = nxt, None, 0
+        else:
+            self.candidate, self.agree = nxt, 1
+
+    @staticmethod
+    def find(rgba: np.ndarray):
+        """None: can't tell; (): no bars; else the box."""
+        h, w = rgba.shape[:2]
+        luma = sampled_luma(rgba)
+
+        def span(mx, size):
+            on = np.where(mx > BAR_LUMA)[0]
+            if on.size == 0:
+                return None
+            # A pair of bars of the same size, or none (a dark band on one side is not a bar).
+            if abs(on[0] - (mx.size - 1 - on[-1])) > max(PAIR_SAMPLES, int(PAIR_SHARE * mx.size)):
+                return 0, size
+            return max(0, on[0] * 4 - 3), min(size, on[-1] * 4 + 4)
+
+        rows, cols = span(luma.max(1), h), span(luma.max(0), w)
+        if rows is None or cols is None:
             return None
-        # A pair of bars of the same size, or none (a dark band on one side is not a bar).
-        if abs(on[0] - (mx.size - 1 - on[-1])) > max(BAR_PAIR_SAMPLES, int(BAR_PAIR_SHARE * mx.size)):
-            return 0, size
-        return max(0, on[0] * 4 - 3), min(size, on[-1] * 4 + 4)
-
-    rows, cols = span(luma.max(1), h), span(luma.max(0), w)
-    if rows is None or cols is None:
-        return None
-    (top, bottom), (left, right) = rows, cols
-    if (top, bottom, left, right) == (0, h, 0, w):
-        return None
-    if bottom - top < MIN_CONTENT * h or right - left < MIN_CONTENT * w:
-        return None
-    return int(left), int(top), int(right), int(bottom)
+        (top, bottom), (left, right) = rows, cols
+        if (top, bottom, left, right) == (0, h, 0, w):
+            return ()
+        if bottom - top < MIN_CONTENT * h or right - left < MIN_CONTENT * w:
+            return None
+        return int(left), int(top), int(right), int(bottom)
 
 
 # ---- the depth model and DepthNormalizer ----
@@ -192,9 +227,10 @@ class Normalizer:
         self.lo = self.hi = None
         self.eq = None
         self.prev_hist = None
+        self.bars = BlackBars()
 
     def scene_cut(self, rgba: np.ndarray) -> bool:
-        luma = (77 * rgba[::4, ::4, 0].astype(np.int32) + 150 * rgba[::4, ::4, 1] + 29 * rgba[::4, ::4, 2]) >> 8
+        luma = sampled_luma(rgba)
         hist = np.bincount((luma * 32 >> 8).ravel(), minlength=32) / luma.size
         prev, self.prev_hist = self.prev_hist, hist
         return prev is None or 0.5 * np.abs(hist - prev).sum() > 0.35
@@ -245,6 +281,8 @@ class StereoSim:
         self.quad = self.ctx.buffer(np.array([-1, -1, 1, -1, -1, 1, 1, 1], dtype="f4").tobytes())
         self.model = DepthModel(model)
         self.model_path = model
+        # DepthEngine's range smoothing: steadier for the game profile.
+        self.ema = 0.06 if Path(model) == MODELS["game"] else 0.12
         self._warned = set()
 
     def _warn_unset(self, prog, names):
@@ -304,10 +342,12 @@ class StereoSim:
         if raw is None:
             raw = m.run(rgba)
         out["raw"] = raw
-        # Top row first, 255 = nearest.
-        box = content_box(rgba)
-        out["box"] = box
-        depth = normalize(raw, box) if normalizer is None else normalizer.process(raw, normalizer.scene_cut(rgba), box)
+        # Top row first, 255 = nearest. A still frame is the first of a shot.
+        norm = normalizer or Normalizer(ema=self.ema)
+        cut = norm.scene_cut(rgba)
+        norm.bars.update(rgba, cut)
+        out["box"] = norm.bars.box
+        depth = norm.process(raw, cut, norm.bars.box)
         out["depth_model"] = Image.fromarray(depth)
         depth_tex = self._texture((m.width, m.height), 1, depth.tobytes())
 
@@ -645,7 +685,7 @@ def run_video(sim: StereoSim, path: Path, out_dir: Path, shifts: dict, args) -> 
                                         str(out_dir / f"{name}_sbs.mp4")], stdin=subprocess.PIPE)
                 for name in shifts}
     new_raws = []
-    norm = Normalizer()
+    norm = Normalizer(ema=sim.ema)
     t0 = time.perf_counter()
     i = 0
     while True:

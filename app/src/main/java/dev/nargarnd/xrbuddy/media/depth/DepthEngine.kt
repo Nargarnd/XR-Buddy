@@ -217,7 +217,8 @@ class DepthEngine private constructor(
     private lateinit var pixels: ByteArray
     private var prevThumb: FloatArray? = null
     /** The picture inside black bars, from the last [sceneCut]: left, top, right, bottom in input pixels; null = no bars. */
-    private var content: IntArray? = null
+    @Volatile private var content: IntArray? = null
+    private var blackBars: BlackBars? = null
 
     private var runs = 0
     private var inferMs = 0L
@@ -526,7 +527,7 @@ class DepthEngine private constructor(
      * Compares the luma histogram of a coarse sample of the frame with the previous one; a large
      * change resets the normalizer. A histogram ignores where things are, so motion and camera pans
      * (even of high-contrast texture) don't count, while a cut to a different shot does.
-     * The same samples find black bars ([content]).
+     * The same samples find black bars ([content], [BlackBars]).
      */
     // Inline: a lambda called through an interface boxes each sample, which cost 1-5 ms a map.
     private inline fun sceneCut(lumaAt: (Int) -> Int): Boolean {
@@ -542,49 +543,26 @@ class DepthEngine private constructor(
             if (l > rowMax[y / step]) rowMax[y / step] = l
             if (l > colMax[x / step]) colMax[x / step] = l
         }
-        content = if (bars) contentBox(rowMax, colMax, step) else null
         for (i in hist.indices) hist[i] /= n
         val prev = prevThumb
         prevThumb = hist
-        if (prev == null) return true
         var d = 0f
-        for (i in hist.indices) d += abs(hist[i] - prev[i])
-        return d * 0.5f > SCENE_CUT // half the L1 distance: share of pixels whose brightness class changed
+        if (prev != null) for (i in hist.indices) d += abs(hist[i] - prev[i])
+        // Half the L1 distance: share of pixels whose brightness class changed.
+        val cut = prev == null || d * 0.5f > SCENE_CUT
+        if (bars) {
+            val b = blackBars?.takeIf { it.matches(inputWidth, inputHeight) } ?: BlackBars(inputWidth, inputHeight, step).also { blackBars = it }
+            b.update(rowMax, colMax, cut)
+            content = b.box
+        }
+        return cut
     }
 
-    /**
-     * The picture inside black bars: the sampled rows and columns from the first to the last that has
-     * a pixel brighter than [BAR_LUMA], widened to the samples next to them (the edge lies somewhere
-     * in between). Bars come in pairs of the same size (a letterboxed or pillarboxed picture is
-     * centred), so a dark band on one side only, as in a dark interface or a night scene, is not
-     * one. Null for no bars, or when they would leave too little: a dark scene, not bars.
-     */
-    private fun contentBox(rowMax: IntArray, colMax: IntArray, step: Int): IntArray? {
-        fun span(max: IntArray, size: Int): Pair<Int, Int>? {
-            var a = 0
-            while (a < max.size && max[a] <= BAR_LUMA) a++
-            if (a == max.size) return null
-            var b = max.size - 1
-            while (max[b] <= BAR_LUMA) b--
-            val tolerance = maxOf(BAR_PAIR_SAMPLES, (BAR_PAIR_SHARE * max.size).toInt())
-            if (kotlin.math.abs(a - (max.size - 1 - b)) > tolerance) return 0 to size
-            return maxOf(0, a * step - (step - 1)) to minOf(size, b * step + step)
-        }
-        val (top, bottom) = span(rowMax, inputHeight) ?: return null
-        val (left, right) = span(colMax, inputWidth) ?: return null
-        if (top == 0 && bottom == inputHeight && left == 0 && right == inputWidth) return null
-        if (bottom - top < MIN_CONTENT * inputHeight || right - left < MIN_CONTENT * inputWidth) return null
-        return intArrayOf(left, top, right, bottom)
-    }
+    /** Diag `sbs:depth`: the film shaping in use. */
+    fun shapingReport(): String = "Depth shaping: curve ${normalizer.curveAmount}, black bars " +
+        when { !bars -> "not looked for"; content == null -> "none"; else -> content!!.joinToString(",", "box ") }
 
     companion object {
-        /** Brightest luma (0..255) a black bar may have. */
-        private const val BAR_LUMA = 10
-        /** The two bars of a pair differ by at most this many samples, or this share of the samples. */
-        private const val BAR_PAIR_SAMPLES = 1
-        private const val BAR_PAIR_SHARE = 0.02f
-        /** Bars leave at least this share of each dimension to the picture (a 2.39:1 film in 16:9: 74 %). */
-        private const val MIN_CONTENT = 0.4f
         private val IMAGENET_MEAN = floatArrayOf(0.485f, 0.456f, 0.406f)
         private val IMAGENET_STD = floatArrayOf(0.229f, 0.224f, 0.225f)
         private const val SCENE_CUT = 0.35f

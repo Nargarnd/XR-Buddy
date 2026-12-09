@@ -38,6 +38,9 @@ class DepthNormalizer(
     /** The sampled values of the picture ([process]), reused map after map. */
     private var picked = FloatArray(0)
 
+    /** How much of the equalised curve is used. */
+    val curveAmount: Float get() = curve
+
     fun reset() { lo = Float.NaN; hi = Float.NaN; eq[0] = Float.NaN }
 
     /**

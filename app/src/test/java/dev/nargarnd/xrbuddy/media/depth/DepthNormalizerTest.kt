@@ -131,6 +131,42 @@ class DepthNormalizerTest {
         assertTrue(unboxed.copyOfRange(top * w, bottom * w).max() < withBars.copyOfRange(top * w, bottom * w).max())
     }
 
+    /**
+     * Pillarbox bars on a map whose width is no multiple of the sampling stride: the statistics come
+     * from exactly the sampled values inside the box, the column carried along without a division.
+     */
+    @Test fun pillarboxBarsOnAnOddWidth() {
+        val w = 547; val h = 300; val left = 61; val right = 487
+        val raw = depthMap(w, h)
+        for (i in raw.indices) if (i % w < left || i % w >= right) raw[i] = 30f
+        val got = bytes(DepthNormalizer(curve = 0f), raw, w, h, content = intArrayOf(left, 0, right, h))
+        // The same statistics written out with i % w, over every 4th value inside the box.
+        val picked = raw.indices.filter { it % 4 == 0 && it % w in left until right }.map { raw[it] }
+        val min = picked.min(); val max = picked.max(); val span = max - min
+        val hist = IntArray(1024)
+        for (v in picked) hist[((v - min) * (1023 / span)).toInt().coerceIn(0, 1023)]++
+        fun pct(p: Float): Int { var acc = 0; for (b in 0 until 1024) { acc += hist[b]; if (acc > (p * picked.size).toInt()) return b }; return 1023 }
+        val lo = min + pct(0.02f) * span / 1023; val hi = min + pct(0.98f) * span / 1023
+        val scale = 255f / (hi - lo); val offset = 0.5f - lo * scale
+        for (i in raw.indices) {
+            val want = if (i % w < left || i % w >= right) 128 else (raw[i] * scale + offset).let { if (it <= 0.5f) 0 else if (it >= 255.5f) 255 else it.toInt() }
+            assertEquals("value $i", want, got[i])
+        }
+    }
+
+    /** reset() forgets the curve as well as the range: the next map starts afresh. */
+    @Test fun resetForgetsTheCurve() {
+        val w = 300; val h = 200
+        val a = FloatArray(w * h) { i -> 1f + (i / w).toFloat() / h }
+        val b = FloatArray(w * h) { i -> if (i / w < 160) 1f + 0.1f * (i / w) / h else 2f }
+        val n = DepthNormalizer(0.12f, curve = 1f)
+        bytes(n, a, w, h)
+        n.reset()
+        val afterReset = bytes(n, b, w, h, reset = false)
+        val fresh = bytes(DepthNormalizer(0.12f, curve = 1f), b, w, h)
+        assertTrue(afterReset.contentEquals(fresh))
+    }
+
     /** The curve keeps the order of depths, and spreads the levels most of the picture shares. */
     @Test fun theCurveSpreadsCrowdedDepthsAndKeepsTheirOrder() {
         val w = 300; val h = 200
