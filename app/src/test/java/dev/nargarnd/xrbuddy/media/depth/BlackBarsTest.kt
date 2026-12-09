@@ -48,6 +48,12 @@ class BlackBarsTest {
         assertNull(b.box)
     }
 
+    @Test fun aDarkStripOnOneEdgeOnlyIsNoBar() {
+        val b = BlackBars(w, h, step)
+        b.feed(intArrayOf(0, 0, 538, h)) // two samples dark on the right, none on the left: within the pair tolerance
+        assertNull(b.box)
+    }
+
     @Test fun aThinDarkBorderIsNoBar() {
         val b = BlackBars(w, h, step)
         b.feed(intArrayOf(4, 0, 542, h)) // an interface's dark one-sample border on both sides

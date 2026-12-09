@@ -69,9 +69,9 @@ data class StereoFrame(
     val showDepth: Boolean = false,
     /** HUD mode: one full-screen view (no eyes) drawn as neon outlines; overrides layout and immersive. */
     val hud: HudStyle? = null,
-    /** Immersive 3D: refine depth edges against the picture. */
-    val refine: Boolean = true,
     /** Immersive 3D: keep what stays still while the scene moves (a game's HUD) on the screen plane. */
+    /** Immersive 3D: refine depth edges against the picture (off in 3D Game: about 0.6 ms a frame there). */
+    val refine: Boolean = true,
     val pinStatic: Boolean = false,
     /**
      * Immersive 3D: move the depth map along with the picture's motion since the frame it was
@@ -1360,7 +1360,7 @@ void main() {
             // over a gap the near side uncovered: interpolating there would stretch the step's own
             // column (the object's border) across the gap, a different colour per row. Such a
             // crossing counts as the background beside the step, a little away from the edge;
-            // between STRETCH_LO and STRETCH_HI as a blend, so soft depth edges don't flicker
+            // between JUMP_LO and JUMP_HI as a blend, so soft depth edges don't flicker
             // between the two from one pixel to the next.
             // The jump is read across a fixed span around the crossing, not between the two taps:
             // the taps sit at a different phase for every output pixel, and would call the same
@@ -1473,8 +1473,8 @@ float refined(vec2 off) {
     float near = dn / max(wn, 1e-6);
     float far = df / max(wf, 1e-6);
     float a = smoothstep(0.5 - EDGE_NEAR_BIAS - EDGE_SOFT, 0.5 - EDGE_NEAR_BIAS + EDGE_SOFT, wn / (wn + wf));
-    float step = smoothstep(EDGE_RANGE, 2.0 * EDGE_RANGE, hi - lo) * smoothstep(SPLIT_GAP_LO, SPLIT_GAP_HI, (near - far) / (hi - lo));
-    return mix(mean, mix(far, near, a), step);
+    float split = smoothstep(EDGE_RANGE, 2.0 * EDGE_RANGE, hi - lo) * smoothstep(SPLIT_GAP_LO, SPLIT_GAP_HI, (near - far) / (hi - lo));
+    return mix(mean, mix(far, near, a), split);
 }
 
 void main() {

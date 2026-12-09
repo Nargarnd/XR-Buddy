@@ -132,7 +132,7 @@ class Desktop3D(
         _frame.value = when (look) {
             is Look.Stereo -> StereoFrame(
                 EyeLayout.Mono, WIDTH.toFloat() / HEIGHT,
-                immersive = if (_depth.value != null) look.strength.shift else 0f, pinStatic = look.game, warpDepth = look.game,
+                immersive = if (_depth.value != null) look.strength.shift else 0f, refine = !look.game, pinStatic = look.game, warpDepth = look.game,
             )
             is Look.Hud -> StereoFrame(EyeLayout.Mono, WIDTH.toFloat() / HEIGHT, hud = look.style)
             Look.Plain -> null

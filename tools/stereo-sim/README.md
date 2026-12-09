@@ -28,7 +28,8 @@ The same steps as the phone, in order:
    first frame of a shot; a video keeps the history (the smoothing over time, reset on a scene cut).
    `--curve 0 --no-bars` normalises as the app did before the curve and the bars.
 4. `FRAGMENT_DEPTH_GUIDE` refines it against the picture, into a 1280 px wide map
-   (`--no-guide` for plain bilinear depth, like `sbs:guide:0`).
+   (`--no-guide` for plain bilinear depth, like `sbs:guide:0`). The game profile runs without the
+   refinement on the phone, so `--model game` turns it off unless you give `--guide`.
 5. `FRAGMENT_IMMERSIVE` draws both eyes into a 3D SBS panel, the picture letterboxed into each half
    (`--eye`, default 1920x1080 for the VITURE Beast), with the tap count of `StereoView`.
 

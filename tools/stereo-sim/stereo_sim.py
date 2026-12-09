@@ -123,7 +123,9 @@ class BlackBars:
             if on.size == 0:
                 return None
             # A pair of bars of the same size, or none (a dark band on one side is not a bar).
-            if abs(on[0] - (mx.size - 1 - on[-1])) > max(PAIR_SAMPLES, int(PAIR_SHARE * mx.size))                     or max(on[0], mx.size - 1 - on[-1]) < MIN_BAR_SAMPLES:
+            end = mx.size - 1 - on[-1]
+            if min(on[0], end) == 0 or abs(on[0] - end) > max(PAIR_SAMPLES, int(PAIR_SHARE * mx.size)) \
+                    or max(on[0], end) < MIN_BAR_SAMPLES:
                 return 0, size
             return max(0, on[0] * 4 - 3), min(size, on[-1] * 4 + 4)
 
@@ -729,8 +731,9 @@ def main():
     p.add_argument("--strength", default="all", help="weak, medium, strong, all, or a list (weak,strong)")
     p.add_argument("--eye", default="1920x1080", help="one eye's panel size (the Beast in 3D SBS: 1920x1080)")
     p.add_argument("--tap-step", type=float, default=1.5, help="StereoDebug.tapStep: screen px between taps")
-    p.add_argument("--guide", action=argparse.BooleanOptionalAction, default=True,
-                   help="refine the depth against the picture (default); --no-guide is sbs:guide:0")
+    p.add_argument("--guide", action=argparse.BooleanOptionalAction, default=None,
+                   help="refine the depth against the picture; --no-guide is sbs:guide:0. Default: on, but off "
+                        "with --model game, which the phone runs without it (Desktop3D: refine = !game)")
     p.add_argument("--no-measure", dest="measure", action="store_false", help="skip measuring the offsets")
     p.add_argument("--curve", type=float,
                    help=f"DepthNormalizer's curve: default {CURVE} as in DepthNormalizer.kt; 0 = linear, as before the curve")
@@ -748,6 +751,8 @@ def main():
         CURVE = a.curve
     if not a.bars:
         BAR_LUMA = -1
+    if a.guide is None:
+        a.guide = a.model != "game"
 
     all_shifts = strengths()
     wanted = list(all_shifts) if a.strength == "all" else [s.strip().lower() for s in a.strength.split(",")]

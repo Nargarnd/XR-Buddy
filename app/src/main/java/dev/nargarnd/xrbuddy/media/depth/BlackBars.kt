@@ -44,8 +44,9 @@ class BlackBars(private val width: Int, private val height: Int, private val ste
 
     /**
      * The first to the last sample brighter than [BAR_LUMA], widened to the samples next to them
-     * (the edge lies somewhere in between); the whole axis for bars that don't pair up or are too
-     * thin to be bars (the dark border of an interface); null for none.
+     * (the edge lies somewhere in between); the whole axis for bars that don't pair up (dark on one
+     * side only, or much more on one side than the other) or are too thin to be bars (the dark border
+     * of an interface); null for none.
      */
     private fun span(max: IntArray, size: Int): Pair<Int, Int>? {
         var a = 0
@@ -54,7 +55,8 @@ class BlackBars(private val width: Int, private val height: Int, private val ste
         var b = max.size - 1
         while (max[b] <= BAR_LUMA) b--
         val tolerance = maxOf(PAIR_SAMPLES, (PAIR_SHARE * max.size).toInt())
-        if (kotlin.math.abs(a - (max.size - 1 - b)) > tolerance || maxOf(a, max.size - 1 - b) < MIN_BAR_SAMPLES) return 0 to size
+        val end = max.size - 1 - b
+        if (minOf(a, end) == 0 || kotlin.math.abs(a - end) > tolerance || maxOf(a, end) < MIN_BAR_SAMPLES) return 0 to size
         return maxOf(0, a * step - (step - 1)) to minOf(size, b * step + step)
     }
 
