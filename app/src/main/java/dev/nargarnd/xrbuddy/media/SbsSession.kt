@@ -72,8 +72,12 @@ class SbsSession(private val app: XrBuddyApp) {
 
     enum class Format(val label: String) { Auto("Auto"), Full("Full"), Half("Half"), TopBottom("T-B"), Mono("2D"), Immersive("AI 3D") }
 
-    /** Immersive 3D depth strength: how far (fraction of the picture width) the nearest and farthest points move in each eye. */
-    enum class Strength(val label: String, val shift: Float) { Weak("Weak", 0.004f), Medium("Medium", 0.007f), Strong("Strong", 0.011f) }
+    /**
+     * Immersive 3D depth strength: how far (fraction of the picture width) the nearest and farthest
+     * points move in each eye. Kept moderate: from about 0.01 a near object's jump opens gaps beside it
+     * wide enough to warp whatever stands next to it, and no fill can show what it hides.
+     */
+    enum class Strength(val label: String, val shift: Float) { Weak("Weak", 0.0035f), Medium("Medium", 0.0055f), Strong("Strong", 0.008f) }
 
     sealed interface State {
         data object Idle : State
