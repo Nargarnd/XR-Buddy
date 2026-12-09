@@ -1124,14 +1124,15 @@ class SessionManager(
     /**
      * Opens the trackpad at the session start, but not over the glasses' USB permission dialog, which
      * the start may just have asked for: the trackpad would hide it, and the glasses' controls would
-     * never connect. It opens once the dialog is answered, or after [PERMISSION_DIALOG_WAIT_MS].
+     * never connect. It opens once the dialog is answered, however long that takes: opened earlier,
+     * it would hide the dialog again. Stopping the session ends the wait.
      */
     private fun openTrackpadAfterPermissionDialog() {
         trackpadJob?.cancel()
         trackpadJob = scope.launch {
             if (glasses.permissionPending) {
                 log("Trackpad opens once the glasses' USB permission dialog is answered")
-                if (!awaitPermissionDialog()) log("USB permission dialog not answered in ${PERMISSION_DIALOG_WAIT_MS / 1000} s; opening the trackpad")
+                awaitPermissionDialog()
             }
             if (_state.value is State.Active) runCatching { openTrackpad() }
         }
@@ -1298,10 +1299,7 @@ class SessionManager(
                     // Waiting on the user, not on USB: the attempts are for the device to enumerate.
                     // Once the dialog is answered the link opens, and the next attempt applies the
                     // standard mode, however late the answer came.
-                    if (!awaitPermissionDialog()) {
-                        log("Glasses USB permission dialog not answered; use Connect in the Glasses panel")
-                        return@launch
-                    }
+                    awaitPermissionDialog()
                     return@repeat
                 }
                 val phase = glasses.state.value.phase
@@ -1333,9 +1331,13 @@ class SessionManager(
         connectGlassesWithRetry()
     }
 
-    /** Waits while the glasses' USB permission dialog is open; false when nobody answered it in time. */
-    private suspend fun awaitPermissionDialog(): Boolean =
-        withTimeoutOrNull(PERMISSION_DIALOG_WAIT_MS) { while (glasses.permissionPending) delay(250) } != null
+    /**
+     * Waits while the glasses' USB permission dialog is open, with no limit: it stays on top until
+     * it is answered (dismissing it answers no). A session stop cancels the waiting jobs.
+     */
+    private suspend fun awaitPermissionDialog() {
+        while (glasses.permissionPending) delay(250)
+    }
 
     /** Display the SBS player is showing on, or null. Set by SbsPlayerActivity. */
     private var playerDisplayId: Int? = null
@@ -1430,8 +1432,6 @@ class SessionManager(
         private const val KEY_LETTERBOX_PHYSICAL = "letterboxPhysical"
         private const val KEY_LETTERBOX_WORK = "letterboxWork"
         const val HOLD_MS = 700L
-        /** Longest the trackpad waits at a session start for the glasses' USB permission dialog. */
-        const val PERMISSION_DIALOG_WAIT_MS = 60_000L
         /** Longest the debug build waits for the release to stop its session ([takeGlasses]). */
         const val SIBLING_STOP_MS = 30_000L
         /** Longest a build waits for its USB link to close when the other build takes the glasses ([closeLinkForSibling]). */
