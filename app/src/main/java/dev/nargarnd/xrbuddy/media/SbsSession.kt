@@ -196,8 +196,10 @@ class SbsSession(private val app: XrBuddyApp) {
         pendingHold = held
         recoverJob?.cancel()
         recoverJob = scope.launch {
+            val canvasJob = launch { canvasWithoutSession(held) }
             combine(app.session.state, _state, app.glasses.usbPresent) { s, sbs, usb -> s is SessionManager.State.Active && sbs is State.Idle && usb }
                 .first { it }
+            canvasJob.cancel()
             pendingHold = null
             restoreMode = held.mode
             restoreDesktopSetting = held.desktopSetting
@@ -207,6 +209,25 @@ class SbsSession(private val app: XrBuddyApp) {
             revertTo = held.revertTo?.takeIf { app.glasses.currentCanvas.let { c -> c == null || c == Canvas.Sbs3D } }
             stop(revert = true)
         }
+    }
+
+    /**
+     * The glasses are back on USB with no session (re-plugged after a film that ended with them
+     * unplugged, or the app restarted after it died during one): they are still in the film's 3D SBS
+     * canvas, where the phone's mirrored screen shows split in two. Put them back on the canvas they
+     * had before the film, or Standard when the film left a mode (that mode needs a session, and comes
+     * back with it).
+     */
+    private suspend fun canvasWithoutSession(held: FilmHold) {
+        val target = held.revertTo ?: Canvas.Standard
+        combine(app.session.state, _state, app.glasses.usbPresent) { s, sbs, usb -> s is SessionManager.State.Idle && sbs is State.Idle && usb }
+            .first { it }
+        // Known once the link has read it: it opens on the attach, or after the USB permission.
+        if (app.glasses.currentCanvas == null) app.glasses.connect()
+        val now = app.glasses.state.first { Canvas.of(it.displayMode) != null }.let { Canvas.of(it.displayMode) }
+        if (now != Canvas.Sbs3D || app.session.state.value !is SessionManager.State.Idle) return
+        log("SBS: the glasses are back without a session; canvas back to ${target.label} until the session puts the rest back")
+        app.glasses.setCanvas(target)
     }
 
     private fun saveHold(h: FilmHold?) {
