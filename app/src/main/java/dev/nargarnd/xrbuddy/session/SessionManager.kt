@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
@@ -446,6 +448,55 @@ class SessionManager(
         }
 
     /**
+     * The 3D SBS canvas a 3D desktop or 3D Game session left the glasses in when they were unplugged
+     * ([stopSessionLocked]). Plugged in again with no session starting, they show the phone's mirrored
+     * screen split in two: [leaveSbsWithoutSession] puts them on the 2D canvas from before the
+     * desktop ([SbsLeft.Reverted]), and the next session switches them back to 3D SBS so the desktop
+     * comes back ([sbsAfterUnplug]). Kept in the preferences: the app may restart in between.
+     */
+    enum class SbsLeft { Unplugged, Reverted }
+    var sbsLeft: SbsLeft? = prefs.getString(KEY_SBS_LEFT, null)?.let { n -> SbsLeft.entries.firstOrNull { it.name == n } }
+        private set
+    private var leaveSbsJob: kotlinx.coroutines.Job? = null
+
+    private fun setSbsLeft(v: SbsLeft?) {
+        sbsLeft = v
+        prefs.edit().apply { if (v == null) remove(KEY_SBS_LEFT) else putString(KEY_SBS_LEFT, v.name) }.apply()
+    }
+
+    /** The glasses display is back and no session starts by itself: see [sbsLeft]. */
+    private fun leaveSbsWithoutSession() {
+        if (sbsLeft != SbsLeft.Unplugged || leaveSbsJob?.isActive == true) return
+        leaveSbsJob = scope.launch {
+            // Checked again on every change until it is done (a session start that fails, glasses
+            // unplugged again before their canvas was read); a session that runs cancels it.
+            combine(_state, glasses.usbPresent, glasses.state) { s, usb, g -> ((s is State.Idle || s is State.Error) && usb) to Canvas.of(g.displayMode) }
+                .distinctUntilChanged()
+                // Known once the link has read it. With no session the link opens only on demand, and
+                // asks for the USB permission if this build has none: needed to switch the canvas.
+                .onEach { (free, canvas) -> if (free && canvas == null) glasses.connect() }
+                .first { (free, canvas) -> free && canvas != null }
+            if (glasses.currentCanvas != Canvas.Sbs3D) { setSbsLeft(null); return@launch } // moved by their buttons
+            val back = _settings.value.desktopRevertCanvas.takeIf { it != Canvas.Sbs3D } ?: Canvas.Standard
+            log("Glasses back without a session, still in the 3D desktop's 3D SBS canvas; canvas back to ${back.label} until a session starts")
+            setSbsLeft(SbsLeft.Reverted)
+            canvasTo(back)
+        }
+    }
+
+    /** A session is active: bring back the 3D desktop [leaveSbsWithoutSession] set aside. */
+    private fun sbsAfterUnplug(look: Desktop3D.Look?) {
+        val left = sbsLeft ?: return
+        leaveSbsJob?.cancel()
+        setSbsLeft(null)
+        val s = _settings.value
+        if (left == SbsLeft.Reverted && s.desktop3d && look !is Desktop3D.Look.Stereo && glasses.currentCanvas != Canvas.Sbs3D) {
+            log("${if (s.desktopGame) "3D Game" else "3D desktop"} back after the re-plug; switching the glasses to 3D SBS")
+            canvasTo(Canvas.Sbs3D)
+        }
+    }
+
+    /**
      * A mode change's canvas switch. While the other build holds the glasses ([SiblingBuild]) it is
      * not sent: the setting is kept for this build's next session.
      */
@@ -596,8 +647,9 @@ class SessionManager(
                     // Nothing to recover from any more; a replug gets a clean auto-start. A start that
                     // failed late may have left Glasses Home or the service behind: take it all down.
                     stopSession()
-                } else if (info != null && (current is State.Idle || current is State.Error) && _settings.value.autoStart && mayAutoStart()) {
-                    withContext(NonCancellable) { startSession(info) }
+                } else if (info != null && (current is State.Idle || current is State.Error)) {
+                    if (_settings.value.autoStart && mayAutoStart()) withContext(NonCancellable) { startSession(info) }
+                    else leaveSbsWithoutSession()
                 } else if (info != null && current is State.Active && current.displayId != info.displayId) {
                     // Samsung (One UI) replaces the display between two 3840-wide canvases (Wide -> 3D)
                     // without ever reporting it gone: the session would stay on a display that no
@@ -1222,6 +1274,7 @@ class SessionManager(
             launcher.launchHome(work, service)
             context.startForegroundService(Intent(context, SessionService::class.java))
             State.Active(info.displayId, work, plainWork = look == Desktop3D.Look.Plain && work != info.displayId).let { setupPointer(pointerTarget(it)); _state.value = it }
+            sbsAfterUnplug(look)
             sessionSize = info.width to info.height
             sessionPlug = info.plug
             log("Session active on display ${info.displayId}" + if (work != info.displayId) " (${look?.let(::lookName)} on display $work)" else "")
@@ -1375,6 +1428,9 @@ class SessionManager(
             log("Shell not available; display configuration will be restored on next start")
         }
         _state.value = State.Idle
+        if (!userRequested && !glasses.usbPresent.value && sessionLook is Desktop3D.Look.Stereo) {
+            setSbsLeft(SbsLeft.Unplugged)
+        }
         if (userRequested || !glasses.usbPresent.value) {
             context.stopService(Intent(context, SessionService::class.java))
             log("Session stopped")
@@ -1389,6 +1445,7 @@ class SessionManager(
     val hasPendingRestore: Boolean get() = displayConfig.journal != null
 
     companion object {
+        private const val KEY_SBS_LEFT = "sbsLeftByUnplug"
         private const val KEY_LETTERBOX_PHYSICAL = "letterboxPhysical"
         private const val KEY_LETTERBOX_WORK = "letterboxWork"
         const val HOLD_MS = 700L

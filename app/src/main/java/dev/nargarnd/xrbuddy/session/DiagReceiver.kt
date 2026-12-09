@@ -290,7 +290,7 @@ class DiagReceiver : BroadcastReceiver() {
                 "forget" -> app.glassesStore.forgetAll()
                 else -> app.log.log("diag: displays needs accept|reject|forget")
             }
-            "state" -> app.log.log("session state = ${app.session.state.value}; display mode = ${app.session.displayMode().name}; glasses = ${if (app.viture != null) "viture" else "display-only"}; glasses phase = ${app.glasses.state.value.phase}; link releaseWhenIdle = ${app.glasses.releaseWhenIdle}")
+            "state" -> app.log.log("session state = ${app.session.state.value}; display mode = ${app.session.displayMode().name}; glasses = ${if (app.viture != null) "viture" else "display-only"}; glasses phase = ${app.glasses.state.value.phase}; link releaseWhenIdle = ${app.glasses.releaseWhenIdle}; 3D SBS left by an unplug = ${app.session.sbsLeft ?: "no"}")
             "start" -> app.session.requestStart()
             // The app's garbage so far, from ART's own counters: diff two reports for a rate.
             "gc" -> app.log.log("gc: " + listOf("gc-count", "gc-time", "bytes-allocated", "bytes-freed")

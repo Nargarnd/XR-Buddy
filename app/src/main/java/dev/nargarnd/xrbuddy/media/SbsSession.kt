@@ -31,6 +31,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -63,6 +64,8 @@ class SbsSession(private val app: XrBuddyApp) {
         const val MAX_RECENT = 12
         /** [FilmHold] of the film that runs, while it runs. */
         const val KEY_HOLD = "filmHold"
+        /** Glasses back with no session: how long a session that starts by itself is given first. */
+        const val NO_SESSION_SETTLE_MS = 3_000L
         const val RESUME_MIN_MS = 5_000L
         const val END_MARGIN_MS = 10_000L
     }
@@ -216,18 +219,30 @@ class SbsSession(private val app: XrBuddyApp) {
      * unplugged, or the app restarted after it died during one): they are still in the film's 3D SBS
      * canvas, where the phone's mirrored screen shows split in two. Put them back on the canvas they
      * had before the film, or Standard when the film left a mode (that mode needs a session, and comes
-     * back with it).
+     * back with it). Checked again on every change until it is done: a session that fails to start, or
+     * glasses unplugged again before their canvas was read, leave the job waiting, not finished.
      */
     private suspend fun canvasWithoutSession(held: FilmHold) {
+        // The 3D desktop setting alone: the film left the canvas as it was.
+        if (held.mode == null && held.revertTo == null) return
         val target = held.revertTo ?: Canvas.Standard
-        combine(app.session.state, _state, app.glasses.usbPresent) { s, sbs, usb -> s is SessionManager.State.Idle && sbs is State.Idle && usb }
-            .first { it }
-        // Known once the link has read it: it opens on the attach, or after the USB permission.
-        if (app.glasses.currentCanvas == null) app.glasses.connect()
-        val now = app.glasses.state.first { Canvas.of(it.displayMode) != null }.let { Canvas.of(it.displayMode) }
-        if (now != Canvas.Sbs3D || app.session.state.value !is SessionManager.State.Idle) return
-        log("SBS: the glasses are back without a session; canvas back to ${target.label} until the session puts the rest back")
-        app.glasses.setCanvas(target)
+        fun free() = app.session.state.value.let { it is SessionManager.State.Idle || it is SessionManager.State.Error } &&
+            _state.value is State.Idle && app.glasses.usbPresent.value && app.displays.display.value != null
+        while (true) {
+            combine(app.session.state, _state, app.glasses.usbPresent, app.displays.display, app.glasses.state) { _, _, _, _, g -> free() to Canvas.of(g.displayMode) }
+                .distinctUntilChanged()
+                // Known once the link has read it. With no session the link opens only on demand, and
+                // asks for the USB permission if this build has none: needed to switch the canvas.
+                .onEach { (free, canvas) -> if (free && canvas == null) app.glasses.connect() }
+                .first { (free, canvas) -> free && canvas != null }
+            // A session that starts by itself on the re-plug puts everything back: no switch before it.
+            delay(NO_SESSION_SETTLE_MS)
+            if (!free()) continue
+            if (app.glasses.currentCanvas != Canvas.Sbs3D) return
+            log("SBS: the glasses are back without a session; canvas back to ${target.label} until the session puts the rest back")
+            app.glasses.setCanvas(target)
+            return
+        }
     }
 
     private fun saveHold(h: FilmHold?) {
