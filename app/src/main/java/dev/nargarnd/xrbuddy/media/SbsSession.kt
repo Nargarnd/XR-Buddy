@@ -263,7 +263,7 @@ class SbsSession(private val app: XrBuddyApp) {
     private fun updateDepth() {
         val want = player != null && _format.value == Format.Immersive
         if (want && _depth.value == null) {
-            _depth.value = DepthEngine.open(app, log)
+            _depth.value = DepthEngine.open(app, log, film = true)
         } else if (!want) {
             _depth.value?.close()
             _depth.value = null

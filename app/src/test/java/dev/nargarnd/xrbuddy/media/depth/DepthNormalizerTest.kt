@@ -7,7 +7,10 @@ import java.nio.ByteBuffer
 import kotlin.math.abs
 import kotlin.math.sin
 
-/** DepthNormalizer since 0.4.0: range from a quarter of the values, same bytes as before. */
+/**
+ * DepthNormalizer: the range from a quarter of the values (same bytes as before 0.4.0 without the
+ * curve), the partly equalised curve, and black bars.
+ */
 class DepthNormalizerTest {
 
     /** The normalisation as it was before 0.4.0: statistics over every value. */
@@ -37,7 +40,7 @@ class DepthNormalizerTest {
         val w = 546; val h = 308
         val raw = depthMap(w, h)
         val out = ByteBuffer.allocateDirect(w * h)
-        DepthNormalizer().process(raw, w, h, out, reset = true)
+        DepthNormalizer(curve = 0f).process(raw, w, h, out, reset = true)
         val ours = ByteArray(w * h).also { out.get(it) }
         val ref = reference(raw)
         var worst = 0; var off = 0
@@ -52,7 +55,7 @@ class DepthNormalizerTest {
     @Test fun smallMapsUseEveryValue() {
         val raw = depthMap(100, 60)
         val out = ByteBuffer.allocateDirect(raw.size)
-        DepthNormalizer().process(raw, 100, 60, out, reset = true)
+        DepthNormalizer(curve = 0f).process(raw, 100, 60, out, reset = true)
         val ours = ByteArray(raw.size).also { out.get(it) }
         assertTrue(ours.contentEquals(reference(raw)))
     }
@@ -87,7 +90,7 @@ class DepthNormalizerTest {
     /** A reused (pooled) output buffer gets the same bytes, map after map. */
     @Test fun sameBytesInAReusedBuffer() {
         val w = 546; val h = 308; val n = w * h
-        val ours = DepthNormalizer(0.12f)
+        val ours = DepthNormalizer(0.12f, curve = 0f)
         val before = After15(0.12f)
         val out = ByteBuffer.allocateDirect(n)
         val got = ByteArray(n)
@@ -101,6 +104,74 @@ class DepthNormalizerTest {
             out.get(got); out.rewind()
             assertTrue("map $k differs", got.contentEquals(before.process(raw, n, cut)))
         }
+    }
+
+    private fun bytes(n: DepthNormalizer, raw: FloatArray, w: Int, h: Int, reset: Boolean = true, content: IntArray? = null): IntArray {
+        val out = ByteBuffer.allocateDirect(w * h)
+        n.process(raw, w, h, out, reset, content)
+        return IntArray(w * h) { out.get(it).toInt() and 0xff }
+    }
+
+    /** Bars sit on the screen plane and take no part in the range: the picture gets the same bytes as without them. */
+    @Test fun barsAreLeftOut() {
+        val w = 546; val h = 308; val top = 30; val bottom = 278
+        val picture = depthMap(w, h)
+        val barred = picture.copyOf()
+        // The model gives bars some arbitrary depth, here far nearer than anything in the picture.
+        for (i in barred.indices) if (i / w < top || i / w >= bottom) barred[i] = 20f
+        val box = intArrayOf(0, top, w, bottom)
+        val withBars = bytes(DepthNormalizer(curve = 0f), barred, w, h, content = box)
+        val without = bytes(DepthNormalizer(curve = 0f), picture, w, h, content = box)
+        for (i in withBars.indices) {
+            if (i / w < top || i / w >= bottom) assertEquals("bar at $i", 128, withBars[i])
+            else assertEquals("picture at $i", without[i], withBars[i])
+        }
+        // And without the box the bars would have taken the top of the range from the picture.
+        val unboxed = bytes(DepthNormalizer(curve = 0f), barred, w, h)
+        assertTrue(unboxed.copyOfRange(top * w, bottom * w).max() < withBars.copyOfRange(top * w, bottom * w).max())
+    }
+
+    /** The curve keeps the order of depths, and spreads the levels most of the picture shares. */
+    @Test fun theCurveSpreadsCrowdedDepthsAndKeepsTheirOrder() {
+        val w = 300; val h = 200
+        // 80 % of the picture between 1.0 and 1.5 (a far wall with relief), 20 % at 5 (a near object).
+        val raw = FloatArray(w * h) { i -> if (i % w < 240) 1f + 0.5f * (i / w) / h else 5f }
+        val linear = bytes(DepthNormalizer(curve = 0f), raw, w, h)
+        val curved = bytes(DepthNormalizer(curve = 0.5f), raw, w, h)
+        val wallLinear = linear.filterIndexed { i, _ -> i % w < 240 }
+        val wallCurved = curved.filterIndexed { i, _ -> i % w < 240 }
+        assertTrue("the wall gets more relief", wallCurved.max() - wallCurved.min() > wallLinear.max() - wallLinear.min())
+        assertTrue("the near object stays in front", curved.filterIndexed { i, _ -> i % w >= 240 }.min() > wallCurved.max())
+        val order = raw.indices.sortedBy { raw[it] }
+        for (k in 1 until order.size) assertTrue(curved[order[k]] >= curved[order[k - 1]])
+    }
+
+    /** Like the range, the curve moves a little per map and jumps at a scene cut. */
+    @Test fun theCurveIsSmoothedOverTime() {
+        val w = 300; val h = 200
+        // The same 2nd..98th percentile range (1 to 2: a tenth of each map at either end), so only the
+        // spread in between differs: even in a, crowded near 1 in b.
+        fun map(crowded: Boolean) = FloatArray(w * h) { i ->
+            val y = i / w
+            when {
+                y < 20 -> 1f
+                y >= 180 -> 2f
+                crowded -> 1f + 0.1f * (y - 20) / 160
+                else -> 1f + (y - 20).toFloat() / 160
+            }
+        }
+        val a = map(crowded = false)
+        val b = map(crowded = true)
+        val n = DepthNormalizer(0.12f, curve = 1f)
+        bytes(n, a, w, h)
+        val smoothed = bytes(n, b, w, h, reset = false)
+        val cut = bytes(DepthNormalizer(0.12f, curve = 1f), b, w, h)
+        val linear = bytes(DepthNormalizer(0.12f, curve = 0f), b, w, h)
+        // The crowded part: at a cut fully spread, smoothed only a little of the way from linear.
+        val part = (40 * w until 160 * w)
+        fun spread(v: IntArray) = part.maxOf { v[it] } - part.minOf { v[it] }
+        assertTrue("cut ${spread(cut)} > smoothed ${spread(smoothed)} > linear ${spread(linear)}",
+            spread(cut) > spread(smoothed) && spread(smoothed) > spread(linear))
     }
 
     @Test fun theFloatTargetHoldsTheWholeTensor() {

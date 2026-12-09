@@ -9,6 +9,7 @@ the same frames before it goes to the glasses (#2). Nothing here is part of the 
 pip install moderngl numpy pillow ai-edge-litert   # in a virtual environment outside the repository
 python tools\stereo-sim\stereo_sim.py --scene all -o build\stereo-sim
 python tools\stereo-sim\stereo_sim.py frame.png -o build\stereo-sim\frame --strength medium
+python tools\stereo-sim\stereo_sim.py clip.mp4 -o build\stereo-sim\clip --start 5 --duration 10
 ```
 
 It needs a GPU with OpenGL 3.3 and the models from Git LFS (`git lfs pull`). The output folder above
@@ -21,8 +22,12 @@ The same steps as the phone, in order:
 
 1. The picture is drawn down to the model's input size with `FRAGMENT_PLAIN` (`StereoView.feedDepth`).
 2. The model runs on LiteRT's CPU (the phone uses its GPU, so the numbers differ slightly).
-3. The output is normalised as `DepthNormalizer` does for the first frame of a shot: 2nd to 98th
-   percentile to 0..255. With one still frame there is no history to smooth.
+3. The output is normalised as `DepthNormalizer` does it in the SBS player: black bars found in the
+   model's input (`DepthEngine.contentBox`) are left out and put on the screen plane, the 2nd to
+   98th percentile goes to 0..255, and the partly equalised curve follows. A still frame is the
+   first frame of a shot; a video keeps the history (the smoothing over time, reset on a scene cut).
+   The 3D desktop and 3D Game run without the curve and the bars: `--curve 0 --no-bars`, which is
+   also what the app did before them. `--model game` sets both.
 4. `FRAGMENT_DEPTH_GUIDE` refines it against the picture, into a 1280 px wide map
    (`--no-guide` for plain bilinear depth, like `sbs:guide:0`). The game profile runs without the
    refinement on the phone, so `--model game` turns it off unless you give `--guide`.
@@ -38,6 +43,20 @@ copy to keep in step. To compare with `main`, render both: `--shaders` takes any
 size, the uniforms and texture units) is this copy of `stereo_sim.py`. A shader change that adds a
 uniform needs a matching line in `StereoSim.render`. Until then the tool warns that the uniform runs
 at 0.
+
+## Video
+
+With a video file as the input, it runs the clip frame by frame at `--fps` (default 30) from
+`--start` for `--duration` seconds, and writes one full SBS video per strength, `<strength>_sbs.mp4`
+(3840x1080 for the Beast's panel): both eyes side by side at full width, to watch on the glasses in
+a player's Full SBS mode with no AI 3D of its own. It needs `ffmpeg` and `ffprobe` on the path.
+
+The model's raw output for each frame goes into `depth_cache.npy` in the output folder (about 0.6 s
+a frame on the CPU). A second run with the same clip, times and model reads it from there instead of
+running the model (60 ms a frame), so a change to the shaders or the curve can be rendered again
+quickly. To compare with `main`, copy the cache into a second folder and render there with
+`--shaders` and `--curve 0 --no-bars`. `--keep 30,240` also saves those frames as PNG (the panel
+and the guided depth). There are no measurements in this mode.
 
 ## Output
 
@@ -78,8 +97,8 @@ the repository.
 
 ## What it is not
 
-It is one still frame on a desktop GPU, not the glasses. It has no motion, so it does not show the
-range smoothing over time, the warp or the pinning of static overlays. It gives no frame times, and
+It is a desktop GPU, not the glasses. A still frame has no motion; a video has the range and curve
+smoothing over time, but not the warp or the pinning of static overlays (the game profile's). It gives no frame times, and
 it does not tell whether the result is comfortable to look at: that is judged on the glasses. A
 shader that compiles here can still fail on the phone's GLSL ES compiler; check `adb logcat` for
 `compile failed` or `link failed` the first time AI 3D starts.

@@ -28,6 +28,8 @@ from PIL import Image
 REPO = Path(__file__).resolve().parents[2]
 STEREO_VIEW = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/StereoView.kt"
 SBS_SESSION = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/SbsSession.kt"
+DEPTH_NORMALIZER = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/depth/DepthNormalizer.kt"
+DEPTH_ENGINE = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/depth/DepthEngine.kt"
 MODELS = {
     "video": REPO / "app/src/main/assets/models/depth_anything_v2_small_308x546.tflite",
     "game": REPO / "app/src/main/assets/models/depth_anything_v2_small_224x392.tflite",
@@ -55,6 +57,49 @@ def strengths(path: Path = SBS_SESSION) -> dict:
     if not found:
         raise SystemExit(f"no Strength entries found in {path}")
     return {name.lower(): float(shift) for name, shift in found}
+
+
+def kotlin_const(path: Path, name: str, default: float) -> float:
+    """A `const val` number of a Kotlin file, so the normalisation here follows the app's; [default]
+    for a copy that predates it."""
+    m = re.search(rf"const val {name}(?::\s*\w+)? = ([\d.]+)f?\b", path.read_text(encoding="utf-8"))
+    return float(m.group(1)) if m else default
+
+
+CURVE = kotlin_const(DEPTH_NORMALIZER, "CURVE", 0.0)
+CURVE_CLIP = kotlin_const(DEPTH_NORMALIZER, "CURVE_CLIP", 0.0)
+BAR_LUMA = int(kotlin_const(DEPTH_ENGINE, "BAR_LUMA", -1))
+MIN_CONTENT = kotlin_const(DEPTH_ENGINE, "MIN_CONTENT", 1.0)
+BAR_PAIR_SAMPLES = int(kotlin_const(DEPTH_ENGINE, "BAR_PAIR_SAMPLES", 0))
+BAR_PAIR_SHARE = kotlin_const(DEPTH_ENGINE, "BAR_PAIR_SHARE", 0.0)
+
+
+def content_box(rgba: np.ndarray):
+    """DepthEngine.contentBox: the picture inside black bars of the model's input (top row first),
+    as (left, top, right, bottom), from every 4th row and column; None for no bars."""
+    if BAR_LUMA < 0:
+        return None
+    h, w = rgba.shape[:2]
+    luma = (77 * rgba[::4, ::4, 0].astype(np.int32) + 150 * rgba[::4, ::4, 1] + 29 * rgba[::4, ::4, 2]) >> 8
+
+    def span(mx, size):
+        on = np.where(mx > BAR_LUMA)[0]
+        if on.size == 0:
+            return None
+        # A pair of bars of the same size, or none (a dark band on one side is not a bar).
+        if abs(on[0] - (mx.size - 1 - on[-1])) > max(BAR_PAIR_SAMPLES, int(BAR_PAIR_SHARE * mx.size)):
+            return 0, size
+        return max(0, on[0] * 4 - 3), min(size, on[-1] * 4 + 4)
+
+    rows, cols = span(luma.max(1), h), span(luma.max(0), w)
+    if rows is None or cols is None:
+        return None
+    (top, bottom), (left, right) = rows, cols
+    if (top, bottom, left, right) == (0, h, 0, w):
+        return None
+    if bottom - top < MIN_CONTENT * h or right - left < MIN_CONTENT * w:
+        return None
+    return int(left), int(top), int(right), int(bottom)
 
 
 # ---- the depth model and DepthNormalizer ----
@@ -95,24 +140,90 @@ class DepthModel:
         return self.interp.get_tensor(self.out_index).reshape(self.height, self.width).astype(np.float32)
 
 
-def normalize(raw: np.ndarray, low=0.02, high=0.98, bins=1024) -> np.ndarray:
-    """DepthNormalizer.process for a first frame (no history): 2nd..98th percentile to 0..255, the
-    percentiles taken from every 4th value of maps with 40,000 values or more."""
-    flat = raw.ravel()
-    sample = flat[::4] if flat.size >= 40_000 else flat
+def normalize(raw: np.ndarray, box=None) -> np.ndarray:
+    """DepthNormalizer.process for a first frame (no history)."""
+    return Normalizer().process(raw, True, box)
+
+
+def _sampled(a: np.ndarray, box) -> np.ndarray:
+    """The values DepthNormalizer takes its statistics from: every 4th of maps with 40,000 values or
+    more, those in a bar left out."""
+    idx = np.arange(0, a.size, 4 if a.size >= 40_000 else 1)
+    if box is not None:
+        left, top, right, bottom = box
+        y, x = idx // a.shape[1], idx % a.shape[1]
+        idx = idx[(x >= left) & (x < right) & (y >= top) & (y < bottom)]
+    return a.ravel()[idx]
+
+
+def percentile_range(raw: np.ndarray, low=0.02, high=0.98, bins=1024, box=None):
+    """DepthNormalizer's 2nd and 98th percentiles."""
+    sample = _sampled(raw, box)
+    if sample.size == 0:
+        sample = np.zeros(1, np.float32)
     lo_v, hi_v = float(sample.min()), float(sample.max())
     span = max(hi_v - lo_v, 1e-6)
-    idx = ((sample - lo_v) * ((bins - 1) / span)).astype(np.int32)
+    idx = np.clip(((sample - lo_v) * ((bins - 1) / span)).astype(np.int32), 0, bins - 1)
     hist = np.bincount(idx, minlength=bins)
     acc = np.cumsum(hist)
 
     def pct(p):
         return lo_v + int(np.searchsorted(acc, int(p * sample.size), side="right")) * span / (bins - 1)
 
-    lo, hi = pct(low), pct(high)
+    return pct(low), pct(high)
+
+
+def to_bytes(raw: np.ndarray, lo: float, hi: float) -> np.ndarray:
+    """lo..hi to 0..255, rounded and clamped as DepthNormalizer does it."""
     scale = 255.0 / max(hi - lo, 1e-6)
     v = raw * scale + (0.5 - lo * scale)
     return np.where(v <= 0.5, 0, np.where(v >= 255.5, 255, v)).astype(np.uint8)
+
+
+class Normalizer:
+    """DepthNormalizer with its history, for a video: the 2nd..98th percentile range and the partly
+    equalised curve, both smoothed over time with an exponential average (DepthEngine: 0.12 for the
+    video profile), reset on a scene cut found as DepthEngine.sceneCut does (half the L1 distance of
+    32-bin luma histograms > 0.35); black bars left out and on the screen plane."""
+
+    def __init__(self, ema=0.12, curve=None):
+        self.ema = ema
+        self.curve = CURVE if curve is None else curve
+        self.lo = self.hi = None
+        self.eq = None
+        self.prev_hist = None
+
+    def scene_cut(self, rgba: np.ndarray) -> bool:
+        luma = (77 * rgba[::4, ::4, 0].astype(np.int32) + 150 * rgba[::4, ::4, 1] + 29 * rgba[::4, ::4, 2]) >> 8
+        hist = np.bincount((luma * 32 >> 8).ravel(), minlength=32) / luma.size
+        prev, self.prev_hist = self.prev_hist, hist
+        return prev is None or 0.5 * np.abs(hist - prev).sum() > 0.35
+
+    def process(self, raw: np.ndarray, cut: bool, box=None) -> np.ndarray:
+        lo, hi = percentile_range(raw, box=box)
+        fresh = cut or self.lo is None
+        if fresh:
+            self.lo, self.hi = lo, hi
+        else:
+            self.lo += self.ema * (lo - self.lo)
+            self.hi += self.ema * (hi - self.hi)
+        b = to_bytes(raw, self.lo, self.hi)
+        if self.curve > 0:
+            levels = np.bincount(_sampled(b, box), minlength=256).astype(np.float64)
+            total = max(levels.sum(), 1)
+            if CURVE_CLIP > 0:
+                cap = CURVE_CLIP * total / 256
+                levels = np.minimum(levels, cap) + (np.maximum(levels - cap, 0).sum() / 256)
+            target = 255 * (np.cumsum(levels) - levels * 0.5) / total
+            self.eq = target if fresh or self.eq is None else self.eq + self.ema * (target - self.eq)
+            lut = np.clip(((1 - self.curve) * np.arange(256) + self.curve * self.eq + 0.5).astype(np.int32), 0, 255).astype(np.uint8)
+            b = lut[b]
+        if box is not None:
+            left, top, right, bottom = box
+            inner = b[top:bottom, left:right].copy()
+            b[:] = 128
+            b[top:bottom, left:right] = inner
+        return b
 
 
 # ---- the GL passes ----
@@ -133,6 +244,7 @@ class StereoSim:
         self.max_taps = int(taps.group(1)) if taps else 32  # older copies had the 32 written in the shader
         self.quad = self.ctx.buffer(np.array([-1, -1, 1, -1, -1, 1, 1, 1], dtype="f4").tobytes())
         self.model = DepthModel(model)
+        self.model_path = model
         self._warned = set()
 
     def _warn_unset(self, prog, names):
@@ -168,8 +280,11 @@ class StereoSim:
         tex.filter = (moderngl.LINEAR, moderngl.LINEAR)
         return tex
 
-    def render(self, image: Image.Image, shifts: dict, eye=(1920, 1080), guide=True, tap_step=1.5) -> dict:
-        """Depth maps and both eyes' views of [image] (one eye's picture, Mono) at each of [shifts]."""
+    def render(self, image: Image.Image, shifts: dict, eye=(1920, 1080), guide=True, tap_step=1.5,
+               raw=None, normalizer=None) -> dict:
+        """Depth maps and both eyes' views of [image] (one eye's picture, Mono) at each of [shifts].
+        [raw]: the model's output for this picture, if already known (a video's cache); [normalizer]:
+        a Normalizer with history, for the frames of a video."""
         img = image.convert("RGBA")
         w, h = img.size
         aspect = w / h
@@ -186,8 +301,13 @@ class StereoSim:
         self._draw(self.plain, fbo, {**picture, "uScale": (1.0, 1.0), "uCrop": (0.0, 1.0, 1.0, -1.0)}, [("sTex", src)])
         rgba = np.frombuffer(fbo.read(components=4), np.uint8).reshape(m.height, m.width, 4)
         out["model_input"] = Image.fromarray(rgba[..., :3].copy())
-        raw = m.run(rgba)
-        depth = normalize(raw)  # top row first, 255 = nearest
+        if raw is None:
+            raw = m.run(rgba)
+        out["raw"] = raw
+        # Top row first, 255 = nearest.
+        box = content_box(rgba)
+        out["box"] = box
+        depth = normalize(raw, box) if normalizer is None else normalizer.process(raw, normalizer.scene_cut(rgba), box)
         out["depth_model"] = Image.fromarray(depth)
         depth_tex = self._texture((m.width, m.height), 1, depth.tobytes())
 
@@ -487,9 +607,80 @@ def run(sim: StereoSim, name: str, image: Image.Image, out_dir: Path, shifts: di
     return lines
 
 
+VIDEO_SUFFIXES = {".mp4", ".mkv", ".mov", ".webm", ".m4v"}
+
+
+def video_size(path: Path):
+    import subprocess
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                          "-of", "csv=p=0", str(path)], capture_output=True, text=True, check=True).stdout
+    w, h = out.strip().split(",")[:2]
+    return int(w), int(h)
+
+
+def run_video(sim: StereoSim, path: Path, out_dir: Path, shifts: dict, args) -> list:
+    """A clip through AI 3D, frame by frame at [args.fps], into one full SBS video per strength
+    (both eyes side by side at full width, for a player's Full SBS mode). The model's raw output is
+    kept in out_dir/depth_cache.npy, so another shader or curve reuses it without running the model."""
+    import json
+    import subprocess
+    out_dir.mkdir(parents=True, exist_ok=True)
+    w, h = video_size(path)
+    m = sim.model
+    meta = {"video": str(path.resolve()), "fps": args.fps, "start": args.start, "duration": args.duration,
+            "model": str(Path(sim.model_path).name), "size": [int(m.height), int(m.width)]}
+    cache, meta_file = out_dir / "depth_cache.npy", out_dir / "depth_cache.json"
+    frames_n = int(round(args.duration * args.fps))
+    raws = None
+    if cache.is_file() and meta_file.is_file() and json.loads(meta_file.read_text()) == meta:
+        raws = np.load(cache, mmap_mode="r")
+        print(f"depth: {len(raws)} frames from {cache}")
+    decode = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-ss", str(args.start), "-t", str(args.duration),
+                               "-i", str(path), "-vf", f"fps={args.fps}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                              stdout=subprocess.PIPE)
+    eye_w, eye_h = args.eye
+    encoders = {name: subprocess.Popen(["ffmpeg", "-loglevel", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
+                                        "-s", f"{2 * eye_w}x{eye_h}", "-r", str(args.fps), "-i", "-",
+                                        "-c:v", "libx264", "-preset", "medium", "-crf", "17", "-pix_fmt", "yuv420p",
+                                        str(out_dir / f"{name}_sbs.mp4")], stdin=subprocess.PIPE)
+                for name in shifts}
+    new_raws = []
+    norm = Normalizer()
+    t0 = time.perf_counter()
+    i = 0
+    while True:
+        buf = decode.stdout.read(w * h * 3)
+        if len(buf) < w * h * 3:
+            break
+        img = Image.frombytes("RGB", (w, h), buf)
+        raw = np.asarray(raws[i], np.float32) if raws is not None and i < len(raws) else None
+        r = sim.render(img, shifts, eye=args.eye, guide=args.guide, tap_step=args.tap_step, raw=raw, normalizer=norm)
+        if raws is None:
+            new_raws.append(r["raw"].astype(np.float16))
+        for name, view in r["views"].items():
+            encoders[name].stdin.write(view["sbs"].tobytes())
+        if i in args.keep:
+            Image.fromarray(np.asarray(r["depth_guided"])).save(out_dir / f"frame{i:05d}_depth_guided.png")
+            for name, view in r["views"].items():
+                view["sbs"].save(out_dir / f"frame{i:05d}_{name}_sbs.png")
+        i += 1
+        if i % 50 == 0:
+            print(f"  {i}/{frames_n} frames, {(time.perf_counter() - t0) / i * 1000:.0f} ms a frame", flush=True)
+    decode.wait()
+    for e in encoders.values():
+        e.stdin.close()
+        e.wait()
+    if raws is None and new_raws:
+        np.save(cache, np.stack(new_raws))
+        meta_file.write_text(json.dumps(meta))
+    return [f"{path.name}: {i} frames at {args.fps} fps, model {m.width}x{m.height}, depth "
+            f"{'guided' if args.guide else 'bilinear (no guide)'} -> " + ", ".join(f"{n}_sbs.mp4" for n in shifts)]
+
+
 def main():
+    global CURVE, BAR_LUMA
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("input", nargs="?", help="one eye's picture (PNG), Mono")
+    p.add_argument("input", nargs="?", help="one eye's picture (PNG), Mono; or a video (.mp4 ...): full SBS videos out")
     p.add_argument("--scene", choices=[*SCENES, "all"], help="a built-in synthetic scene instead of a file")
     p.add_argument("-o", "--output", required=True, help="output directory (one per scene with --scene all)")
     p.add_argument("--shaders", type=Path, default=STEREO_VIEW, help="the StereoView.kt to take the shaders from")
@@ -501,8 +692,25 @@ def main():
                    help="refine the depth against the picture; --no-guide is sbs:guide:0. Default: on, but off "
                         "with --model game, which the phone runs without it (Desktop3D: refine = !game)")
     p.add_argument("--no-measure", dest="measure", action="store_false", help="skip measuring the offsets")
+    p.add_argument("--curve", type=float,
+                   help=f"DepthNormalizer's curve: 0 = linear (the 3D desktop and 3D Game, and before the curve). Default: "
+                        f"{CURVE} as the SBS player has it (DepthEngine.open(film = true)), 0 with --model game")
+    p.add_argument("--bars", action=argparse.BooleanOptionalAction, default=None,
+                   help="leave black bars out of the normalisation and put them on the screen plane, as the SBS player "
+                        "does; --no-bars as the 3D desktop and 3D Game (and before). Default: on, off with --model game")
+    p.add_argument("--fps", type=float, default=30.0, help="video: frames a second to take from the clip")
+    p.add_argument("--start", type=float, default=0.0, help="video: where to start, in seconds")
+    p.add_argument("--duration", type=float, default=10.0, help="video: how many seconds")
+    p.add_argument("--keep", default="", help="video: frame numbers to also save as PNG (comma list)")
     a = p.parse_args()
     a.eye = tuple(int(v) for v in a.eye.lower().split("x"))
+    a.keep = {int(v) for v in a.keep.split(",") if v.strip()}
+    if a.curve is not None:
+        CURVE = a.curve
+    elif a.model == "game":
+        CURVE = 0.0
+    if a.bars is False or (a.bars is None and a.model == "game"):
+        BAR_LUMA = -1
     if a.guide is None:
         a.guide = a.model != "game"
 
@@ -520,6 +728,8 @@ def main():
         names = list(SCENES) if a.scene == "all" else [a.scene]
         for name in names:
             print("\n".join(run(sim, name, SCENES[name](), out / name if len(names) > 1 else out, shifts, a)))
+    elif a.input and Path(a.input).suffix.lower() in VIDEO_SUFFIXES:
+        print("\n".join(run_video(sim, Path(a.input), out, shifts, a)))
     elif a.input:
         print("\n".join(run(sim, Path(a.input).stem, Image.open(a.input), out, shifts, a)))
     else:

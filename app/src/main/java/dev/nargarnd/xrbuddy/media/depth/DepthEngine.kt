@@ -72,6 +72,10 @@ class DepthEngine private constructor(
     private val npu: NpuRuntime? = null,
     /** Identifies the model for [NpuRuntime]'s compile records. */
     private val modelKey: String = profile.name,
+    /** [DepthNormalizer]'s curve: 0 = the plain linear range. */
+    curve: Float = 0f,
+    /** Find black bars in the picture and leave them out ([DepthNormalizer]). */
+    private val bars: Boolean = false,
 ) {
     /**
      * Which bundled model to run: an APK asset, or a [delta] against the video model to rebuild it
@@ -185,7 +189,7 @@ class DepthEngine private constructor(
     private val normUs = AtomicLong()
     private val normCount = AtomicInteger()
     // Games flash and cut constantly: a steadier range keeps the whole scene from pumping in depth.
-    private val normalizer = DepthNormalizer(if (profile == Profile.Game) 0.06f else 0.12f)
+    private val normalizer = DepthNormalizer(if (profile == Profile.Game) 0.06f else 0.12f, curve)
 
     private var env: Environment? = null
     private var model: CompiledModel? = null
@@ -212,6 +216,8 @@ class DepthEngine private constructor(
     /** [rgba] copied out in one go: indexing a ByteBuffer per byte is several times slower. */
     private lateinit var pixels: ByteArray
     private var prevThumb: FloatArray? = null
+    /** The picture inside black bars, from the last [sceneCut]: left, top, right, bottom in input pixels; null = no bars. */
+    private var content: IntArray? = null
 
     private var runs = 0
     private var inferMs = 0L
@@ -479,7 +485,8 @@ class DepthEngine private constructor(
         }
 
         val w = inputWidth; val h = inputHeight
-        if (DepthDebug.overlap && normHandler.post { publish(raw, w, h, cut, frameTime, report = true) }) {
+        val box = content
+        if (DepthDebug.overlap && normHandler.post { publish(raw, w, h, cut, frameTime, report = true, box) }) {
             // The input and the model are free again: the next frame can go in while this one is
             // normalised on the other thread (the normaliser keeps its order there).
             busy.set(false)
@@ -488,18 +495,21 @@ class DepthEngine private constructor(
         }
         // Without overlap, as before, but still on the norm thread: the normaliser is never shared.
         val done = CountDownLatch(1)
-        if (normHandler.post { try { publish(raw, w, h, cut, frameTime, report = false) } finally { done.countDown() } }) done.await()
+        if (normHandler.post { try { publish(raw, w, h, cut, frameTime, report = false, box) } finally { done.countDown() } }) done.await()
         return PUBLISHED
     }
 
-    /** [normThread]: normalises [raw] into a pooled buffer and publishes it; with [report], tells [onResult]. */
-    private fun publish(raw: FloatArray, w: Int, h: Int, cut: Boolean, frameTime: Long, report: Boolean) {
+    /**
+     * [normThread]: normalises [raw] into a pooled buffer and publishes it; with [report], tells
+     * [onResult]. [box]: the picture inside black bars ([content]), or null.
+     */
+    private fun publish(raw: FloatArray, w: Int, h: Int, cut: Boolean, frameTime: Long, report: Boolean, box: IntArray?) {
         val t = SystemClock.elapsedRealtimeNanos()
         // Caught here: this thread has no runCatching around it, and a throw would end the app.
         val out = try {
             if (invert) for (i in raw.indices) raw[i] = -raw[i]
             (freeMaps.poll() ?: ByteBuffer.allocateDirect(w * h).order(ByteOrder.nativeOrder()))
-                .also { normalizer.process(raw, w, h, it, reset = cut) }
+                .also { normalizer.process(raw, w, h, it, reset = cut, content = box) }
         } catch (e: RuntimeException) {
             log("Depth: normalisation failed: ${e.message}"); return
         } catch (e: OutOfMemoryError) {
@@ -516,17 +526,23 @@ class DepthEngine private constructor(
      * Compares the luma histogram of a coarse sample of the frame with the previous one; a large
      * change resets the normalizer. A histogram ignores where things are, so motion and camera pans
      * (even of high-contrast texture) don't count, while a cut to a different shot does.
+     * The same samples find black bars ([content]).
      */
     // Inline: a lambda called through an interface boxes each sample, which cost 1-5 ms a map.
     private inline fun sceneCut(lumaAt: (Int) -> Int): Boolean {
         val hist = FloatArray(HIST_BINS)
         val step = 4
+        val rowMax = IntArray((inputHeight + step - 1) / step)
+        val colMax = IntArray((inputWidth + step - 1) / step)
         var n = 0
         for (y in 0 until inputHeight step step) for (x in 0 until inputWidth step step) {
             val l = lumaAt(y * inputWidth + x)
             hist[l * HIST_BINS shr 8]++
             n++
+            if (l > rowMax[y / step]) rowMax[y / step] = l
+            if (l > colMax[x / step]) colMax[x / step] = l
         }
+        content = if (bars) contentBox(rowMax, colMax, step) else null
         for (i in hist.indices) hist[i] /= n
         val prev = prevThumb
         prevThumb = hist
@@ -536,7 +552,39 @@ class DepthEngine private constructor(
         return d * 0.5f > SCENE_CUT // half the L1 distance: share of pixels whose brightness class changed
     }
 
+    /**
+     * The picture inside black bars: the sampled rows and columns from the first to the last that has
+     * a pixel brighter than [BAR_LUMA], widened to the samples next to them (the edge lies somewhere
+     * in between). Bars come in pairs of the same size (a letterboxed or pillarboxed picture is
+     * centred), so a dark band on one side only, as in a dark interface or a night scene, is not
+     * one. Null for no bars, or when they would leave too little: a dark scene, not bars.
+     */
+    private fun contentBox(rowMax: IntArray, colMax: IntArray, step: Int): IntArray? {
+        fun span(max: IntArray, size: Int): Pair<Int, Int>? {
+            var a = 0
+            while (a < max.size && max[a] <= BAR_LUMA) a++
+            if (a == max.size) return null
+            var b = max.size - 1
+            while (max[b] <= BAR_LUMA) b--
+            val tolerance = maxOf(BAR_PAIR_SAMPLES, (BAR_PAIR_SHARE * max.size).toInt())
+            if (kotlin.math.abs(a - (max.size - 1 - b)) > tolerance) return 0 to size
+            return maxOf(0, a * step - (step - 1)) to minOf(size, b * step + step)
+        }
+        val (top, bottom) = span(rowMax, inputHeight) ?: return null
+        val (left, right) = span(colMax, inputWidth) ?: return null
+        if (top == 0 && bottom == inputHeight && left == 0 && right == inputWidth) return null
+        if (bottom - top < MIN_CONTENT * inputHeight || right - left < MIN_CONTENT * inputWidth) return null
+        return intArrayOf(left, top, right, bottom)
+    }
+
     companion object {
+        /** Brightest luma (0..255) a black bar may have. */
+        private const val BAR_LUMA = 10
+        /** The two bars of a pair differ by at most this many samples, or this share of the samples. */
+        private const val BAR_PAIR_SAMPLES = 1
+        private const val BAR_PAIR_SHARE = 0.02f
+        /** Bars leave at least this share of each dimension to the picture (a 2.39:1 film in 16:9: 74 %). */
+        private const val MIN_CONTENT = 0.4f
         private val IMAGENET_MEAN = floatArrayOf(0.485f, 0.456f, 0.406f)
         private val IMAGENET_STD = floatArrayOf(0.229f, 0.224f, 0.225f)
         private const val SCENE_CUT = 0.35f
@@ -573,10 +621,16 @@ class DepthEngine private constructor(
         /** Debug (diag `sbs:profile:<video|game>`): forces the profile of engines opened from now on. */
         @Volatile var profileOverride: Profile? = null
 
-        fun open(context: Context, log: (String) -> Unit, profile: Profile = Profile.Video): DepthEngine {
+        /**
+         * [film]: for the SBS player's films and clips, with the depth curve and black bars
+         * ([DepthNormalizer]). Off for the 3D desktop and 3D Game: on a flat interface the curve
+         * turns the model's small differences into relief, which tears text and icons.
+         */
+        fun open(context: Context, log: (String) -> Unit, profile: Profile = Profile.Video, film: Boolean = false): DepthEngine {
             val p = profileOverride ?: profile
             val npu = (context.applicationContext as? dev.nargarnd.xrbuddy.XrBuddyApp)?.npu
-            return DepthEngine(sourceFor(context, p, log), p, log, npu, modelKey(context, p))
+            return DepthEngine(sourceFor(context, p, log), p, log, npu, modelKey(context, p),
+                curve = if (film) DepthNormalizer.CURVE else 0f, bars = film)
         }
 
         private fun sourceFor(context: Context, p: Profile, log: (String) -> Unit): Source {
