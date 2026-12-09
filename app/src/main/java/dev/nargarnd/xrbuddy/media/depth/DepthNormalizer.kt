@@ -35,6 +35,8 @@ class DepthNormalizer(
     /** The equalised curve (level -> 0..255), smoothed over time; NaN until the first map. */
     private val eq = FloatArray(LEVELS) { Float.NaN }
     private val lut = ByteArray(LEVELS)
+    /** The sampled values of the picture ([process]), reused map after map. */
+    private var picked = FloatArray(0)
 
     fun reset() { lo = Float.NaN; hi = Float.NaN; eq[0] = Float.NaN }
 
@@ -49,29 +51,32 @@ class DepthNormalizer(
         val right = content?.get(2) ?: width
         val bottom = content?.get(3) ?: height
         val bars = left > 0 || top > 0 || right < width || bottom < height
-        // The range comes from every STRIDE-th value (42,000 of the video model's 168,000): plenty for
-        // the 2nd and 98th percentiles, at a quarter of the cost. Values in a bar are skipped.
+        // The statistics come from every STRIDE-th value (42,000 of the video model's 168,000):
+        // plenty for the 2nd and 98th percentiles, at a quarter of the cost. Values in a bar are
+        // skipped; the column and row are carried along, so there is no division per value.
         val stride = if (n >= 4 * MIN_SAMPLES) STRIDE else 1
+        if (picked.size < (n + stride - 1) / stride) picked = FloatArray((n + stride - 1) / stride)
+        var count = 0
+        var i = 0
+        var x = 0
+        var y = 0
+        while (i < n) {
+            if (!bars || (x >= left && x < right && y >= top && y < bottom)) picked[count++] = raw[i]
+            i += stride
+            x += stride
+            while (x >= width) { x -= width; y++ }
+        }
         var min = Float.POSITIVE_INFINITY
         var max = Float.NEGATIVE_INFINITY
-        var i = 0
-        while (i < n) {
-            if (!bars || inside(i, width, left, top, right, bottom)) { val v = raw[i]; if (v < min) min = v; if (v > max) max = v }
-            i += stride
-        }
-        if (min > max) { min = 0f; max = 0f } // nothing but bars
+        for (k in 0 until count) { val v = picked[k]; if (v < min) min = v; if (v > max) max = v }
+        if (count == 0) { min = 0f; max = 0f } // nothing but bars
         val span = (max - min).coerceAtLeast(1e-6f)
 
         hist.fill(0)
         val toBin = (BINS - 1) / span
-        var samples = 0
-        i = 0
-        while (i < n) {
-            if (!bars || inside(i, width, left, top, right, bottom)) { hist[((raw[i] - min) * toBin).toInt().coerceIn(0, BINS - 1)]++; samples++ }
-            i += stride
-        }
-        val pLo = min + percentileBin(LOW, samples) * span / (BINS - 1)
-        val pHi = min + percentileBin(HIGH, samples) * span / (BINS - 1)
+        for (k in 0 until count) hist[((picked[k] - min) * toBin).toInt().coerceIn(0, BINS - 1)]++
+        val pLo = min + percentileBin(LOW, count) * span / (BINS - 1)
+        val pHi = min + percentileBin(HIGH, count) * span / (BINS - 1)
 
         if (reset || lo.isNaN()) { lo = pLo; hi = pHi } else { lo += ema * (pLo - lo); hi += ema * (pHi - hi) }
         val inv = 1f / (hi - lo).coerceAtLeast(1e-6f)
@@ -81,17 +86,26 @@ class DepthNormalizer(
         val scale = inv * 255f
         val offset = 0.5f - lo * scale
         val b = bytes
-        for (j in 0 until n) {
-            val v = raw[j] * scale + offset
-            b[j] = (if (v <= 0.5f) 0 else if (v >= 255.5f) 255 else v.toInt()).toByte()
+        if (curve > 0f) {
+            updateCurve(count, scale, offset, reset)
+            // The linear level and the curve in one pass.
+            val t = lut
+            for (j in 0 until n) {
+                val v = raw[j] * scale + offset
+                b[j] = t[if (v <= 0.5f) 0 else if (v >= 255.5f) 255 else v.toInt()]
+            }
+        } else {
+            for (j in 0 until n) {
+                val v = raw[j] * scale + offset
+                b[j] = (if (v <= 0.5f) 0 else if (v >= 255.5f) 255 else v.toInt()).toByte()
+            }
         }
-        if (curve > 0f) applyCurve(b, n, width, stride, reset, bars, left, top, right, bottom)
         if (bars) {
-            // Bars on the screen plane, row by row: no division per value.
-            for (y in 0 until height) {
-                val row = y * width
-                if (y < top || y >= bottom) b.fill(SCREEN, row, row + width)
-                else { b.fill(SCREEN, row, row + left); b.fill(SCREEN, row + right, row + width) }
+            // Bars on the screen plane, row by row.
+            for (row in 0 until height) {
+                val r0 = row * width
+                if (row < top || row >= bottom) b.fill(SCREEN, r0, r0 + width)
+                else { b.fill(SCREEN, r0, r0 + left); b.fill(SCREEN, r0 + right, r0 + width) }
             }
         }
 
@@ -101,18 +115,17 @@ class DepthNormalizer(
     }
 
     /**
-     * Equalises [b] in place, [curve] of the way: each level goes to its place in the cumulative
-     * histogram of the picture's levels (bars left out), smoothed over time.
+     * The curve ([lut]) for this map, [curve] of the way to equalised: each linear level goes to its
+     * place in the cumulative histogram of the picture's levels (the sampled values, bars left out),
+     * smoothed over time.
      */
-    private fun applyCurve(b: ByteArray, n: Int, width: Int, stride: Int, reset: Boolean, bars: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+    private fun updateCurve(count: Int, scale: Float, offset: Float, reset: Boolean) {
         levels.fill(0)
-        var total = 0
-        var i = 0
-        while (i < n) {
-            if (!bars || inside(i, width, left, top, right, bottom)) { levels[b[i].toInt() and 0xff]++; total++ }
-            i += stride
+        for (k in 0 until count) {
+            val v = picked[k] * scale + offset
+            levels[if (v <= 0.5f) 0 else if (v >= 255.5f) 255 else v.toInt()]++
         }
-        if (total == 0) total = 1
+        val total = maxOf(count, 1)
         // Contrast-limited: no level counts for more than CURVE_CLIP times the average, the excess
         // shared out evenly. The curve's slope then stays within reach of the straight line, so a
         // flat page, where most of the map shares a few levels, doesn't have the model's noise on it
@@ -124,20 +137,13 @@ class DepthNormalizer(
         val fresh = reset || eq[0].isNaN()
         var acc = 0f
         for (l in 0 until LEVELS) {
-            val count = minOf(levels[l].toFloat(), cap) + share
+            val c = minOf(levels[l].toFloat(), cap) + share
             // The middle of the level's own share, so an all-one-level map stays where it is.
-            val target = 255f * (acc + count * 0.5f) / total
-            acc += count
+            val target = 255f * (acc + c * 0.5f) / total
+            acc += c
             eq[l] = if (fresh) target else eq[l] + ema * (target - eq[l])
         }
         for (l in 0 until LEVELS) lut[l] = ((1f - curve) * l + curve * eq[l] + 0.5f).toInt().coerceIn(0, 255).toByte()
-        for (j in 0 until n) b[j] = lut[b[j].toInt() and 0xff]
-    }
-
-    private fun inside(i: Int, width: Int, left: Int, top: Int, right: Int, bottom: Int): Boolean {
-        val y = i / width
-        val x = i - y * width
-        return x in left until right && y in top until bottom
     }
 
     private fun percentileBin(p: Float, n: Int): Int {
