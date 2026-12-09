@@ -77,6 +77,16 @@ interface XrGlasses {
     /** Opens the control link (no-op without one). */
     fun connect()
 
+    /**
+     * The user asked to connect while a USB permission request is still unanswered: its dialog may be
+     * hidden under another activity, or gone without an answer. Asks again, so Android shows a dialog
+     * on top. No-op without a control link or an open request.
+     */
+    fun askPermissionAgain() {}
+
+    /** A USB permission request for the glasses is open: its dialog waits for the user. */
+    val permissionPending: Boolean get() = false
+
     fun setPrefer120Hz(on: Boolean)
     fun setCanvas(canvas: Canvas)
     fun applyStandardMode(dof: Int = Viture.DOF_3)
