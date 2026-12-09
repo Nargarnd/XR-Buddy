@@ -29,6 +29,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -163,6 +164,19 @@ class SbsSession(private val app: XrBuddyApp) {
         FilmHold.decode(prefs.getString(KEY_HOLD, null))?.let { held ->
             log("SBS: the app stopped during a film; putting back what it set aside once a session runs (${describe(held)})")
             recoverWhenActive(held)
+        }
+        // Glasses unplugged during a film. Android 17 moves the player's task to the phone and leaves
+        // it stopped behind the app, neither resumed nor destroyed, so [onPlayerActivityGone] never
+        // comes: stop here. The display alone goes away for a canvas re-plug, with the glasses on USB.
+        scope.launch {
+            combine(app.displays.display, app.glasses.usbPresent) { d, usb -> d == null && !usb }
+                .distinctUntilChanged()
+                .collect { gone ->
+                    if (gone && (_state.value is State.Playing || _state.value is State.Preparing)) {
+                        log("SBS: the glasses were unplugged during the film; stopping")
+                        stop(revert = false)
+                    }
+                }
         }
     }
 
