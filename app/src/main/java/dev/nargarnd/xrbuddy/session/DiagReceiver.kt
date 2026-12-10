@@ -20,7 +20,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *
  * Checks: info | imu_pose | imu_raw | imu_bypass | duty:<0..100> | mode:<hex code> | keep |
  *         standard | usb | sdklog:<0..3> | link:<ondemand|session|always> | connect | wear | hz120:<0|1> |
- *         display | state | start | stop | gc | recovery[:reset] |
+ *         display | state | start | launch:<package/class> | stop | gc | recovery[:reset] |
  *         sbs:<play | file:<path> | preview:<path> | pause | seek:<ms> | stop | format:<name> | zoom:<x> |
  *              strength:<weak|medium|strong> | depthview:<0|1> | depthinvert:<0|1> | gpuprep:<0|1> |
  *              depthredraw:<0|1> | depthoverlap:<0|1>> |
@@ -294,6 +294,17 @@ class DiagReceiver : BroadcastReceiver() {
             }
             "state" -> app.log.log("session state = ${app.session.state.value}; display mode = ${app.session.displayMode().name}; glasses = ${if (app.viture != null) "viture" else "display-only"}; glasses phase = ${app.glasses.state.value.phase}; link releaseWhenIdle = ${app.glasses.releaseWhenIdle}; 3D SBS left by an unplug = ${app.session.sbsLeft ?: "no"}")
             "start" -> app.session.requestStart()
+            // As a tap in Glasses Home: launch:<package/class> on the session's apps display (case kept).
+            "launch" -> {
+                val component = rawArg?.let { android.content.ComponentName.unflattenFromString(it) }
+                val active = app.session.state.value as? SessionManager.State.Active
+                val shell = app.shell.service
+                if (component == null || active == null || shell == null) app.log.log("diag: launch needs <package/class>, an active session and the shell")
+                else kotlin.concurrent.thread(name = "diag-launch") {
+                    val id = app.session.appsDisplayId(active)
+                    app.log.log("Launch ${component.flattenToShortString()} on $id: ${AppLauncher.summary(app.session.launcher.launch(shell, component, id))}")
+                }
+            }
             // The app's garbage so far, from ART's own counters: diff two reports for a rate.
             "gc" -> app.log.log("gc: " + listOf("gc-count", "gc-time", "bytes-allocated", "bytes-freed")
                 .joinToString(", ") { "$it=${android.os.Debug.getRuntimeStat("art.gc.$it")}" })

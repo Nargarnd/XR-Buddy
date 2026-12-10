@@ -77,6 +77,7 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.lifecycleScope
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.glasses.Canvas
+import dev.nargarnd.xrbuddy.session.AppLauncher
 import dev.nargarnd.xrbuddy.session.SessionManager
 import dev.nargarnd.xrbuddy.session.TaskLister
 import dev.nargarnd.xrbuddy.ui.dofName
@@ -147,7 +148,7 @@ class GlassesHomeActivity : ComponentActivity() {
                                 app.log.log("Cannot launch $label: shell service not bound")
                             } else {
                                 val out = app.session.launcher.launch(shell, component, displayId)
-                                app.log.log("Launch $label on $displayId: ${out.lines().firstOrNull { it.contains("Status") } ?: out.take(80)}")
+                                app.log.log("Launch $label on $displayId: ${AppLauncher.summary(out)}")
                             }
                         }
                     },

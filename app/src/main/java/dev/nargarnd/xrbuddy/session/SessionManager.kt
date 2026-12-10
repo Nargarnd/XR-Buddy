@@ -1089,7 +1089,7 @@ class SessionManager(
             if (top == null) { log("focus glasses: only Glasses Home on display $id; nothing to focus"); return@launch }
             // No `am task focus` on HyperOS 3: re-starting the top activity on its display resumes the
             // existing task in place and makes the glasses the top-focused display.
-            val out = service.exec("am start -W --display $id -n ${top.component.flattenToShortString()}")
+            val out = service.exec("am start -W --display $id -n ${AppLauncher.shellQuote(top.component.flattenToShortString())}")
             val focused = service.exec("dumpsys window displays | grep mTopFocusedDisplayId").trim()
             log("focus glasses: ${top.packageName} -> ${out.lines().firstOrNull { it.startsWith("Status") || it.startsWith("Warning") || it.startsWith("Error") } ?: out.take(60)}; $focused")
         }
