@@ -22,13 +22,13 @@ Needs Android 15 or later (arm64), USB-C video output (DisplayPort alt mode), an
 | Xiaomi Recents on the glasses (experiment) | Verified | Greyed (Xiaomi only) |
 | Lock mode (phone panel off) | Verified | Not guaranteed: falls back to a black overlay if the panel can't be powered off |
 | AI 3D (depth model) | GPU, ~14–30 ms per map | Measured on first use; greyed when only the CPU can run it (over 100 ms) |
-| AI 3D on the NPU (Qualcomm runtime supplied by the user) | Verified: 16–19 ms per map (SM8850, Hexagon v81) | Snapdragon 8 Gen 1 to 8 Elite Gen 5 expected; greyed with the reason on other chips |
+| AI 3D on the NPU (Qualcomm runtime supplied by the user) | Verified: 16–19 ms per map (SM8850, Hexagon v81) | Verified on the Galaxy Tab S8 (SM8450, Hexagon v69): 45–48 ms per map, against 86–88 ms on its GPU. Other Snapdragon 8 Gen 1 to 8 Elite Gen 5 expected; greyed with the reason on other chips |
 | 3840-wide output for 3D | Verified | Some phones only mirror their own screen; then 3D can't work |
 
 Also tested with the VITURE Beast: **Samsung Galaxy Tab S8** (SM-X700, Snapdragon 8 Gen 1, One UI,
 Android 15). Guided setup, session, Glasses Home, trackpad, every display mode, SBS player, camera
 peek and lock mode work; the regression smoke test passes. The depth model takes ~94 ms (3D) and
-~34 ms (3D Game) on its GPU. DeX did not take over the glasses display. Pixel's desktop mode is
+~34 ms (3D Game) on its GPU, and 45–48 ms (3D) on its NPU. DeX did not take over the glasses display. Pixel's desktop mode is
 untried.
 
 ## Glasses
