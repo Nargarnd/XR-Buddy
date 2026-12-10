@@ -38,6 +38,12 @@ object DepthDebug {
      * as before (it still runs on the second thread, so the normaliser is never shared).
      */
     @Volatile var overlap = true
+
+    /**
+     * Makes the NPU setup test fail after the model has been compiled and run on the NPU (diag
+     * `npu:failtest:<0|1>`): a setup that fails as it can on a phone the NPU path isn't verified on.
+     */
+    @Volatile var npuFailTest = false
 }
 
 /**
@@ -644,7 +650,7 @@ class DepthEngine private constructor(
                         val (gpuOut, _) = try { runOnce(gpu, source) } finally { gpu.close() }
                         val r = NpuRuntime.correlation(npuOut, gpuOut)
                         val detail = "compiled in $compileMs ms, one inference $npuMs ms, correlation with the GPU %.5f".format(r)
-                        if (r < NpuRuntime.MIN_CORRELATION || npuOut.any { !it.isFinite() }) return Prepared(false, detail)
+                        if (r < NpuRuntime.MIN_CORRELATION || npuOut.any { !it.isFinite() } || DepthDebug.npuFailTest) return Prepared(false, detail)
                         npu.markCompiled(profile, key)
                         return Prepared(true, detail)
                     } finally { reference.close() }

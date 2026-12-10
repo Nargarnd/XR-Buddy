@@ -49,10 +49,12 @@ Checks: `info`, `imu_pose`, `imu_raw`, `imu_bypass`, `duty:<n>`, `mode:<hex>`, `
 `distance:<n>`, `film:<n>`, `preset:<name>`, `sbs:<play|file:<path>|pause|seek:<ms>|stop|format:<auto|full|half>|gpuprep:<0|1>|depthredraw:<0|1>|depthoverlap:<0|1>|depth>` (depth: the depth curve and the black bars of the AI 3D that runs, a film's or the 3D desktop's; gpuprep: the depth input prepared on the GPU or the CPU; depthredraw:1: a full redraw for every depth map, as before 0.4.0; depthoverlap:0: each map normalised before the model takes the next input, as before 0.4.0),
 `display`, `state`, `start`, `stop` (as the Stop button), `gc` (ART's garbage counters so far: collections, their time, bytes allocated and freed), `sibling` (whether the release or the debug build holds the glasses;
 [BUILDING.md](BUILDING.md)), `audio` (the glasses' sound outputs and the one preferred for media),
-`npu[:on|off|download|install:<path>|recompile|remove]` (AI 3D on the Snapdragon NPU: state, chip,
-compiled models; `install:` takes a file the app can read, such as
-`/sdcard/Android/data/dev.nargarnd.xrbuddy.debug/files/qnn-runtime-2.52.0.aar`; `recompile` forgets
-the compiled models, so the next AI 3D start runs the GPU-then-NPU path),
+`npu[:on|off|download|install:<path>|failtest:<0|1>|recompile|remove]` (AI 3D on the Snapdragon NPU:
+state, chip, compiled models, the last setup failure; `install:` takes a file the app can read, such as
+`/sdcard/Android/data/dev.nargarnd.xrbuddy.debug/files/qnn-runtime-2.52.0.aar`; `failtest:1` makes
+the next setups fail after the NPU has compiled and run the model, as on a phone where the test
+doesn't pass; `recompile` forgets the compiled models, so the next AI 3D start runs the
+GPU-then-NPU path),
 `cursor[:idlewindow:<transparent|keep|hide>]`
 (what the cursor's full-screen window does while the cursor has idled away: transparent, the
 default, leaves no layer to compose; keep is the old behaviour; hide also frees its buffers but
