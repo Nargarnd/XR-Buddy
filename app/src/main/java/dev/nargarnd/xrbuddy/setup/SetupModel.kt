@@ -154,9 +154,12 @@ object SetupModel {
         }
     }
 
-    /** Where the key service is, from the Accessibility page that [manualIntent] opens. */
+    /**
+     * Where the key service is, from the Accessibility page that [manualIntent] opens. Settings list
+     * it under the service's own label ("XR Buddy volume keys"), not the app's name.
+     */
     fun keysWhere(context: Context): String =
-        "In Accessibility, open ${PhoneProfile.accessibilityAppsSection} › ${context.applicationInfo.loadLabel(context.packageManager)}."
+        "In Accessibility, open ${PhoneProfile.accessibilityAppsSection} › ${context.getString(dev.nargarnd.xrbuddy.R.string.key_service_label)}."
 
     fun appInfoIntent(context: Context) =
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))

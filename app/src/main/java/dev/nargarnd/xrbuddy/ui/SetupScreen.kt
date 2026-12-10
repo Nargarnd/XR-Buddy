@@ -84,7 +84,7 @@ internal fun SetupScreen(onBack: () -> Unit, onWizard: () -> Unit) {
                 "Volume keys while locked", setup.keys && keysConnected,
                 detail = when {
                     setup.keys && keysConnected -> "Accessibility service: hold Volume Down to unlock."
-                    keysListed -> "Enabled but not running (Android stops it when the app updates). XR Buddy re-enables it through Shizuku when a session starts; or toggle it off and on in Accessibility settings."
+                    keysListed -> "Enabled but not running (Android stops it when the app updates). XR Buddy re-enables it through Shizuku when a session starts; or toggle it off and on in Accessibility settings. ${SetupModel.keysWhere(context)}"
                     KeyAccessibilityService.wasEnabledOnce(context) -> "Dropped by Android after a force-stop (swiping the app away does that on HyperOS). XR Buddy re-adds it through Shizuku when a session starts; or enable it again here. ${SetupModel.keysWhere(context)}"
                     else -> "Accessibility service: hold Volume Down to unlock. ${SetupModel.keysWhere(context)} Greyed out? Sideloaded apps need App info › ⋮ › Allow restricted settings first."
                 },
