@@ -94,6 +94,9 @@ interface XrGlasses {
      */
     val controlUnavailable: String? get() = null
 
+    /** What a 3840-wide output means on these glasses when they can't be asked: side-by-side 3D, or ultrawide. */
+    val wideCanvas: Canvas get() = Canvas.Sbs3D
+
     fun setPrefer120Hz(on: Boolean)
     fun setCanvas(canvas: Canvas)
     fun applyStandardMode(dof: Int = Viture.DOF_3)

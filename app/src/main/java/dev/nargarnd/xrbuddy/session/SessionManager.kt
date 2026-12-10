@@ -332,14 +332,7 @@ class SessionManager(
     fun canvasUnavailable(canvas: Canvas): String? {
         if (canvas in glasses.capabilities.value.canvases) {
             val why = glasses.controlUnavailable ?: return null
-            // Without the link the controller's last canvas can be stale: the display's width says more.
-            val width = displays.display.value?.width
-            val there = when {
-                width == null -> glasses.currentCanvas == canvas
-                canvas == Canvas.Standard -> width < 3840
-                else -> width >= 3840 && (glasses.currentCanvas ?: _settings.value.canvas) == canvas
-            }
-            return if (there) null else why
+            return if (canvasShown(canvas, displays.display.value?.width, glasses.currentCanvas, glasses.wideCanvas)) null else why
         }
         if (glasses.currentCanvas == canvas) return null
         val name = glasses.state.value.marketName.ifEmpty { "the glasses" }
@@ -1401,6 +1394,11 @@ class SessionManager(
      */
     fun connectGlasses() {
         if (glasses.permissionPending) glasses.askPermissionAgain()
+        // The retries run only with a session; without one, one attempt asks for the permission.
+        if (_state.value !is State.Active && _state.value !is State.Starting) {
+            if (!glasses.permissionPending) glasses.connect()
+            return
+        }
         connectGlassesWithRetry()
     }
 
@@ -1505,6 +1503,17 @@ class SessionManager(
     val hasPendingRestore: Boolean get() = displayConfig.journal != null
 
     companion object {
+        /**
+         * Whether the glasses display shows [canvas], for glasses the app can't ask: the width
+         * settles 2D against 3840 wide (the controller's last canvas can be stale without the link),
+         * and a 3840-wide output is what the controller last read, else what [wide] says it means.
+         */
+        internal fun canvasShown(canvas: Canvas, width: Int?, current: Canvas?, wide: Canvas): Boolean = when {
+            width == null -> current == canvas
+            width < 3840 -> canvas == Canvas.Standard
+            else -> canvas == (current?.takeIf { it != Canvas.Standard } ?: wide)
+        }
+
         private const val KEY_SBS_LEFT = "sbsLeftByUnplug"
         private const val KEY_LETTERBOX_PHYSICAL = "letterboxPhysical"
         private const val KEY_LETTERBOX_WORK = "letterboxWork"
