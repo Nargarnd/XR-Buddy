@@ -252,8 +252,9 @@ class GlassesController(
                     val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
                     // De-duplicate: only act on the grant we are waiting for, once.
                     if (pendingPermissionFor != device.deviceName) return
-                    pendingPermissionFor = null
+                    // Before the request is closed: a waiter that sees it closed must also see the answer.
                     permissionDenied = !granted
+                    pendingPermissionFor = null
                     if (granted) open(device) else {
                         log("USB permission denied for ${device.productName}")
                         _state.update { it.copy(phase = Phase.Disconnected, lastError = "USB permission denied") }
@@ -359,7 +360,8 @@ class GlassesController(
     override val permissionPending: Boolean get() = pendingPermissionFor != null
 
     /** The last USB permission request was refused; a new request (Connect) clears it. */
-    @Volatile private var permissionDenied = false
+    @Volatile override var permissionDenied = false
+        private set
 
     override val controlUnavailable: String? get() = when {
         _state.value.phase == Phase.Connected -> null

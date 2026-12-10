@@ -1366,6 +1366,9 @@ class SessionManager(
                     // Once the dialog is answered the link opens, and the next attempt applies the
                     // standard mode, however late the answer came.
                     awaitPermissionDialog()
+                    // Refused: asking again on the next attempt would put the dialog straight back.
+                    // Connect (Glasses panel) asks again when the user wants to.
+                    if (glasses.permissionDenied) { log("Glasses: USB access refused; Connect in the Glasses panel asks again"); return@launch }
                     return@repeat
                 }
                 val phase = glasses.state.value.phase

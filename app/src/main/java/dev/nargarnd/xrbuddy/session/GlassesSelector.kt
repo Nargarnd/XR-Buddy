@@ -81,6 +81,7 @@ class GlassesSelector(
     override fun connect() = current.connect()
     override fun askPermissionAgain() = current.askPermissionAgain()
     override val permissionPending: Boolean get() = current.permissionPending
+    override val permissionDenied: Boolean get() = current.permissionDenied
     override val controlUnavailable: String? get() = current.controlUnavailable
     override val wideCanvas: Canvas
         get() = displays.display.value?.let { d -> if (store.wideIsSbs(d.key, d.model?.wideIsSbs ?: true)) Canvas.Sbs3D else Canvas.UltraWide }

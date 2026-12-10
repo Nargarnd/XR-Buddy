@@ -87,6 +87,9 @@ interface XrGlasses {
     /** A USB permission request for the glasses is open: its dialog waits for the user. */
     val permissionPending: Boolean get() = false
 
+    /** The last USB permission request for the glasses was refused; a new request clears it. */
+    val permissionDenied: Boolean get() = false
+
     /**
      * Why the app can't send commands to these glasses now (switch their canvas, set brightness...),
      * as what the user can do about it; null when it can, also when the link opens on demand. Glasses
