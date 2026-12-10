@@ -56,16 +56,21 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
 import dev.nargarnd.xrbuddy.XrBuddyApp
-import dev.nargarnd.xrbuddy.glasses.Viture
-import dev.nargarnd.xrbuddy.media.FilmTracks
 import dev.nargarnd.xrbuddy.media.SbsSession
 import dev.nargarnd.xrbuddy.session.SessionManager
 import dev.nargarnd.xrbuddy.ui.SeekBar
 import dev.nargarnd.xrbuddy.ui.clock
+import dev.nargarnd.xrbuddy.ui.theme.Divider
+import dev.nargarnd.xrbuddy.ui.theme.IconSquare
+import dev.nargarnd.xrbuddy.ui.theme.RadioRow
+import dev.nargarnd.xrbuddy.ui.theme.RoundIconButton
+import dev.nargarnd.xrbuddy.ui.theme.SecondaryButton
+import dev.nargarnd.xrbuddy.ui.theme.SectionLabel
 import dev.nargarnd.xrbuddy.ui.theme.Segmented
 import dev.nargarnd.xrbuddy.ui.theme.StatusDot
 import dev.nargarnd.xrbuddy.ui.theme.ValueSlider
 import dev.nargarnd.xrbuddy.ui.theme.Xr
+import dev.nargarnd.xrbuddy.ui.theme.XrCard
 
 private enum class Panel { Volume, Tracks }
 
@@ -110,7 +115,7 @@ internal fun FilmRemote(app: XrBuddyApp) {
             // ---- status pill and lock, as on the trackpad
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(
-                    Modifier.clip999().background(Xr.SurfaceHi.copy(alpha = 0.9f)).padding(horizontal = 14.dp, vertical = 10.dp),
+                    Modifier.clip(RoundedCornerShape(999.dp)).background(Xr.SurfaceHi.copy(alpha = 0.9f)).padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     StatusDot(if (playing != null) Xr.Good else Xr.TextDim)
@@ -150,17 +155,17 @@ internal fun FilmRemote(app: XrBuddyApp) {
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                        RoundButton(Icons.Filled.Replay10, "Back 10 seconds", 64, enabled = playing != null) { sbs.seekBy(-10_000) }
-                        RoundButton(
+                        RoundIconButton(Icons.Filled.Replay10, "Back 10 seconds", 64.dp, enabled = playing != null) { sbs.seekBy(-10_000) }
+                        RoundIconButton(
                             if (playing?.paused == false) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                            if (playing?.paused == false) "Pause" else "Play", 88, primary = true, enabled = playing != null,
+                            if (playing?.paused == false) "Pause" else "Play", 88.dp, primary = true, enabled = playing != null,
                         ) { sbs.togglePause() }
-                        RoundButton(Icons.Filled.Forward10, "Forward 10 seconds", 64, enabled = playing != null) { sbs.seekBy(10_000) }
+                        RoundIconButton(Icons.Filled.Forward10, "Forward 10 seconds", 64.dp, enabled = playing != null) { sbs.seekBy(10_000) }
                     }
                     // Strength means something only when the film is turned into 3D.
                     if (format == SbsSession.Format.Immersive) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("AI 3D STRENGTH", Modifier.fillMaxWidth(), color = Xr.TextDim, fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.08.em, textAlign = TextAlign.Center)
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SectionLabel("AI 3D strength") }
                             Segmented(SbsSession.Strength.entries.map { it.ordinal to it.label }, selected = strength.ordinal, modifier = Modifier.fillMaxWidth()) { i ->
                                 app.setDepthStrength(SbsSession.Strength.entries[i])
                             }
@@ -169,22 +174,24 @@ internal fun FilmRemote(app: XrBuddyApp) {
                 }
 
                 when (panel) {
-                    Panel.Volume -> PanelCard(Modifier.align(Alignment.BottomCenter)) {
+                    Panel.Volume -> XrCard(Modifier.align(Alignment.BottomCenter), raised = true, padding = 16.dp) {
+                        // The model's own range (15 on the Beast, 8 on the older VITURE models).
+                        val max = caps.volumeMax.coerceAtLeast(1)
                         ValueSlider(
-                            "Glasses volume", glasses.volume.coerceAtLeast(0).toFloat(), 0f..Viture.BEAST_VOLUME_MAX.toFloat(), Viture.BEAST_VOLUME_MAX - 1,
-                            valueText = { "${it.toInt()}/${Viture.BEAST_VOLUME_MAX}" },
+                            "Glasses volume", glasses.volume.coerceIn(0, max).toFloat(), 0f..max.toFloat(), max - 1,
+                            valueText = { "${it.toInt()}/$max" },
                         ) { app.glasses.setVolume(it.toInt()) }
                     }
-                    Panel.Tracks -> PanelCard(Modifier.align(Alignment.BottomCenter)) {
+                    Panel.Tracks -> XrCard(Modifier.align(Alignment.BottomCenter), raised = true, padding = 16.dp) {
                         Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                             if (tracks.audio.isNotEmpty()) {
-                                PanelLabel("Audio")
-                                tracks.audio.forEach { t -> ChoiceRow(t.label, t.selected) { sbs.selectTrack(C.TRACK_TYPE_AUDIO, t.key) } }
-                                Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(1.dp).background(Xr.Line))
+                                SectionLabel("Audio", Modifier.padding(start = 4.dp, bottom = 6.dp))
+                                tracks.audio.forEach { t -> RadioRow(t.label, t.selected) { sbs.selectTrack(C.TRACK_TYPE_AUDIO, t.key) } }
+                                Divider(Modifier.padding(vertical = 8.dp))
                             }
-                            PanelLabel("Subtitles")
-                            ChoiceRow("Off", tracks.textOff) { sbs.selectTrack(C.TRACK_TYPE_TEXT, null) }
-                            tracks.text.forEach { t -> ChoiceRow(t.label, t.selected) { sbs.selectTrack(C.TRACK_TYPE_TEXT, t.key) } }
+                            SectionLabel("Subtitles", Modifier.padding(start = 4.dp, bottom = 6.dp))
+                            RadioRow("Off", tracks.textOff) { sbs.selectTrack(C.TRACK_TYPE_TEXT, null) }
+                            tracks.text.forEach { t -> RadioRow(t.label, t.selected) { sbs.selectTrack(C.TRACK_TYPE_TEXT, t.key) } }
                             Row(
                                 Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp))
                                     .border(1.dp, Xr.Border, RoundedCornerShape(12.dp))
@@ -207,19 +214,20 @@ internal fun FilmRemote(app: XrBuddyApp) {
 
             // ---- volume, subtitles and audio, stop
             Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                SquareToggle(Icons.AutoMirrored.Filled.VolumeUp, "Glasses volume", on = panel == Panel.Volume, enabled = volumeReason == null) {
-                    if (volumeReason != null) { panel = null; note = volumeReason } else { note = null; panel = if (panel == Panel.Volume) null else Panel.Volume }
-                }
-                SquareToggle(Icons.Filled.ClosedCaption, "Subtitles and audio", on = panel == Panel.Tracks, enabled = playing != null) {
-                    note = null; panel = if (panel == Panel.Tracks) null else Panel.Tracks
-                }
-                Row(
-                    Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, Xr.Border, RoundedCornerShape(16.dp)).clickable { sbs.stop() },
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(Icons.Filled.Stop, null, Modifier.size(20.dp), tint = Xr.Text)
-                    Text("Stop and exit", color = Xr.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                }
+                // Accent while its panel is open; faint when greyed out (a tap then says why).
+                val volumeOn = panel == Panel.Volume
+                IconSquare(
+                    Icons.AutoMirrored.Filled.VolumeUp, "Glasses volume", size = 56.dp, shape = RoundedCornerShape(16.dp),
+                    tint = when { volumeOn -> Xr.OnAccent; volumeReason == null -> Xr.Text; else -> Xr.TextFaint },
+                    background = if (volumeOn) Xr.Accent else Xr.SurfaceHi,
+                ) { if (volumeReason != null) { panel = null; note = volumeReason } else { note = null; panel = if (volumeOn) null else Panel.Volume } }
+                val tracksOn = panel == Panel.Tracks
+                IconSquare(
+                    Icons.Filled.ClosedCaption, "Subtitles and audio", size = 56.dp, shape = RoundedCornerShape(16.dp),
+                    tint = when { tracksOn -> Xr.OnAccent; playing != null -> Xr.Text; else -> Xr.TextFaint },
+                    background = if (tracksOn) Xr.Accent else Xr.SurfaceHi,
+                ) { if (playing != null) { note = null; panel = if (tracksOn) null else Panel.Tracks } }
+                SecondaryButton("Stop and exit", Icons.Filled.Stop, Modifier.weight(1f)) { sbs.stop() }
             }
         }
 
@@ -228,55 +236,5 @@ internal fun FilmRemote(app: XrBuddyApp) {
                 Text("Locked. Hold Volume Down to unlock.", color = Color.DarkGray)
             }
         }
-    }
-}
-
-private fun Modifier.clip999() = this.then(Modifier.clip(RoundedCornerShape(999.dp)))
-
-@Composable
-private fun RoundButton(icon: ImageVector, description: String, sizeDp: Int, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(
-        Modifier.size(sizeDp.dp).clip(CircleShape).background(if (primary && enabled) Xr.Accent else Xr.SurfaceHi).clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, description, Modifier.size(if (primary) 40.dp else 28.dp), tint = when { !enabled -> Xr.TextFaint; primary -> Xr.OnAccent; else -> Xr.Text })
-    }
-}
-
-/** A 56 dp square that opens a panel: accent while it is open, faint when greyed out (tapping says why). */
-@Composable
-private fun SquareToggle(icon: ImageVector, description: String, on: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(if (on) Xr.Accent else Xr.SurfaceHi).clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, description, Modifier.size(24.dp), tint = when { on -> Xr.OnAccent; enabled -> Xr.Text; else -> Xr.TextFaint })
-    }
-}
-
-@Composable
-private fun PanelCard(modifier: Modifier, content: @Composable () -> Unit) {
-    Box(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Xr.SurfaceHi).border(1.dp, Xr.Border, RoundedCornerShape(20.dp))
-            .padding(horizontal = 16.dp, vertical = 14.dp),
-    ) { content() }
-}
-
-@Composable
-private fun PanelLabel(text: String) {
-    Text(text.uppercase(), color = Xr.TextDim, fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.08.em, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp))
-}
-
-@Composable
-private fun ChoiceRow(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
-            .background(if (selected) Xr.AccentSoft else Color.Transparent).clickable(onClick = onClick).padding(horizontal = 10.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(Modifier.size(18.dp).border(2.dp, if (selected) Xr.Accent else Xr.TextFaint, CircleShape), contentAlignment = Alignment.Center) {
-            if (selected) Box(Modifier.size(8.dp).background(Xr.Accent, CircleShape))
-        }
-        Text(label, color = Xr.Text, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

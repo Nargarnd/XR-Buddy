@@ -36,7 +36,7 @@ data class VitureModel(
     fun capabilities(camera: Boolean) = GlassesCapabilities(
         canvases = if (native) Canvas.entries.toSet() else setOf(Canvas.Standard, Canvas.Sbs3D),
         refresh120 = native, dof = native, recenter = native,
-        brightness = true, volume = true, dimming = film != FilmKind.None,
+        brightness = true, volume = true, volumeMax = volumeMax, dimming = film != FilmKind.None,
         displaySize = native, displayDistance = native, sideMode = native,
         wearSensor = wearSensor, camera = camera,
     )

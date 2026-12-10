@@ -22,6 +22,8 @@ data class GlassesCapabilities(
     val recenter: Boolean = false,
     val brightness: Boolean = false,
     val volume: Boolean = false,
+    /** The highest volume level the app can set (0 without [volume]). */
+    val volumeMax: Int = 0,
     /** Electrochromic dimming. */
     val dimming: Boolean = false,
     val displaySize: Boolean = false,
@@ -39,7 +41,7 @@ data class GlassesCapabilities(
         /** Everything the app does with the VITURE Beast today. */
         val VITURE_BEAST = GlassesCapabilities(
             canvases = Canvas.entries.toSet(), refresh120 = true, dof = true, recenter = true,
-            brightness = true, volume = true, dimming = true, displaySize = true, displayDistance = true,
+            brightness = true, volume = true, volumeMax = Viture.BEAST_VOLUME_MAX, dimming = true, displaySize = true, displayDistance = true,
             sideMode = true, wearSensor = true, camera = true,
         )
     }

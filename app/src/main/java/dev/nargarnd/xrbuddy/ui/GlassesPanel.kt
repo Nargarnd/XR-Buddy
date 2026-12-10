@@ -266,8 +266,8 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             AvailableWhen(missing(caps.brightness), showReason = !displayOnly) { ValueSlider("Brightness", s.brightness.toFloat(), 0f..Viture.BEAST_BRIGHTNESS_MAX.toFloat(), Viture.BEAST_BRIGHTNESS_MAX - 1,
                 { v -> if (s.brightness < 0) "—" else "${v.toInt()} / ${Viture.BEAST_BRIGHTNESS_MAX}" }) { glasses.setBrightness(it.toInt()) } }
-            AvailableWhen(missing(caps.volume), showReason = !displayOnly) { ValueSlider("Volume", s.volume.toFloat(), 0f..Viture.BEAST_VOLUME_MAX.toFloat(), Viture.BEAST_VOLUME_MAX - 1,
-                { v -> if (s.volume < 0) "—" else "${v.toInt()} / ${Viture.BEAST_VOLUME_MAX}" }) { glasses.setVolume(it.toInt()) } }
+            AvailableWhen(missing(caps.volume), showReason = !displayOnly) { ValueSlider("Volume", s.volume.toFloat(), 0f..caps.volumeMax.coerceAtLeast(1).toFloat(), caps.volumeMax.coerceAtLeast(1) - 1,
+                { v -> if (s.volume < 0) "—" else "${v.toInt()} / ${caps.volumeMax}" }) { glasses.setVolume(it.toInt()) } }
             AvailableWhen(missing(caps.dimming), showReason = !displayOnly) { ValueSlider("Lens tint", s.film.toFloat(), 0f..Viture.BEAST_FILM_STEPS.toFloat(), Viture.BEAST_FILM_STEPS - 1,
                 { v -> if (s.film < 0) "—" else "${v.toInt()} / ${Viture.BEAST_FILM_STEPS}" }) { glasses.setFilmSteps(it.toInt()) } }
         }

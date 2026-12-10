@@ -383,6 +383,44 @@ fun AvailableWhen(reason: String?, showReason: Boolean = true, content: @Composa
     }
 }
 
+/** Round icon button: the film remote's transport (−10 s, play/pause, +10 s); [primary] fills it with the accent. */
+@Composable
+fun RoundIconButton(icon: ImageVector, description: String, size: Dp, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        Modifier.size(size).clip(CircleShape).background(if (primary && enabled) Xr.Accent else Xr.SurfaceHi).clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, description, Modifier.size(if (primary) size * 0.45f else size * 0.44f), tint = when { !enabled -> Xr.TextFaint; primary -> Xr.OnAccent; else -> Xr.Text })
+    }
+}
+
+/** Outlined full-height button next to a row of icon squares (the film remote's Stop and exit). */
+@Composable
+fun SecondaryButton(text: String, icon: ImageVector? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.height(56.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, Xr.Border, RoundedCornerShape(16.dp)).clickable(onClick = onClick),
+        horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) Icon(icon, null, Modifier.size(20.dp), tint = Xr.Text)
+        Text(text, color = Xr.Text, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** One choice of a list where exactly one is picked (audio and subtitle tracks). */
+@Composable
+fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp))
+            .background(if (selected) Xr.AccentSoft else Color.Transparent).clickable(onClick = onClick).padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(18.dp).border(2.dp, if (selected) Xr.Accent else Xr.TextFaint, CircleShape), contentAlignment = Alignment.Center) {
+            if (selected) Box(Modifier.size(8.dp).background(Xr.Accent, CircleShape))
+        }
+        Text(label, color = Xr.Text, fontSize = 15.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
+
 /** Square icon button on the raised surface (recenter, lock). */
 @Composable
 fun IconSquare(icon: ImageVector, description: String, size: Dp = 48.dp, shape: Shape = RoundedCornerShape(14.dp), tint: Color = Xr.Text, background: Color = Xr.SurfaceHi, onClick: () -> Unit) {

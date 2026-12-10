@@ -137,7 +137,8 @@ private fun SbsPlayerScreen(sbs: SbsSession) {
             onRelease = { view -> view.release()?.let(sbs::detachSurface) },
             modifier = Modifier.fillMaxSize(),
         )
-        Subtitles(sbs)
+        // Above the title and clock while they show (paused, or just after a tap), not under them.
+        Subtitles(sbs, raised = overlay || playing == null || playing.paused)
         if (overlay || playing == null || playing.paused) {
             // One copy per eye.
             Row(Modifier.fillMaxSize()) {
@@ -169,13 +170,13 @@ private fun SbsPlayerScreen(sbs: SbsSession) {
  * when the file places them in its upper half); picture cues (PGS) keep their size.
  */
 @Composable
-private fun Subtitles(sbs: SbsSession) {
+private fun Subtitles(sbs: SbsSession, raised: Boolean) {
     val cues by sbs.cues.collectAsStateWithLifecycle()
     if (cues.isEmpty()) return
     val (top, bottom) = cues.partition { it.line != Cue.DIMEN_UNSET && it.lineType == Cue.LINE_TYPE_FRACTION && it.line < 0.5f }
     Row(Modifier.fillMaxSize()) {
         repeat(2) {
-            BoxWithConstraints(Modifier.weight(1f).fillMaxSize().padding(horizontal = 48.dp, vertical = 56.dp)) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 56.dp, bottom = if (raised) 132.dp else 56.dp)) {
                 val eyeWidth = maxWidth
                 if (top.isNotEmpty()) CueStack(top, eyeWidth, Modifier.align(Alignment.TopCenter))
                 if (bottom.isNotEmpty()) CueStack(bottom, eyeWidth, Modifier.align(Alignment.BottomCenter))

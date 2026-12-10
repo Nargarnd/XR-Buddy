@@ -1439,7 +1439,8 @@ class SessionManager(
         val target = pointerTarget(s)
         if (target != pointerDisplayId) setupPointer(target)
         // The film remote drives the player: no cursor over the film (#36).
-        if (displayId != null) overlay?.hide() else overlay?.show()
+        // The glasses display can be going away as the player closes: adding the window then throws.
+        runCatching { if (displayId != null) overlay?.hide() else overlay?.show() }.onFailure { log("Cursor overlay: $it") }
     }
 
     /** Until this uptime a session start doesn't open the trackpad: a film just stopped, and the phone goes back to the SBS screen. */
