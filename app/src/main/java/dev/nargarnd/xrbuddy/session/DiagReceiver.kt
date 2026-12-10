@@ -80,6 +80,15 @@ class DiagReceiver : BroadcastReceiver() {
                     "pause" -> app.sbs.togglePause()
                     "seek" -> app.sbs.seekBy(value?.toLongOrNull() ?: 10_000)
                     "stop" -> app.sbs.stop()
+                    // The film remote's tracks (#36): list them, pick one, subtitles off, or a subtitle file the app can read.
+                    "tracks" -> app.log.log("SBS tracks: " + app.sbs.tracks.value.let { t ->
+                        "audio ${t.audio.joinToString { "${it.key}=${it.label}${if (it.selected) "*" else ""}" }}; " +
+                            "subtitles ${if (t.textOff) "off*" else "off"} ${t.text.joinToString { "${it.key}=${it.label}${if (it.selected) "*" else ""}" }}; " +
+                            "cues now ${app.sbs.cues.value.size}"
+                    })
+                    "audio" -> value?.let { app.sbs.selectTrack(androidx.media3.common.C.TRACK_TYPE_AUDIO, it) }
+                    "text" -> app.sbs.selectTrack(androidx.media3.common.C.TRACK_TYPE_TEXT, value?.takeIf { it != "off" })
+                    "subfile" -> value?.let { app.log.log("SBS: subtitle file: " + (app.sbs.loadSubtitles(android.net.Uri.fromFile(java.io.File(it))) ?: "loaded")) }
                     // The shaping of the depth (curve, black bars) of the AI 3D running: a film's, or the 3D desktop's.
                     "depth" -> app.log.log((app.sbs.depth.value ?: app.session.desktop.depth.value)?.shapingReport() ?: "Depth shaping: no AI 3D running")
                     // What a film set aside and is kept to be put back (after a crash, or an unplug during a film).

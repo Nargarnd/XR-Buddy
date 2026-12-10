@@ -91,7 +91,9 @@ smaller for it.
   unlock, and answer calls with Volume Up without looking at the phone.
 - **Five ways to show**: Standard 1920×1200 at 120 Hz, Wide 3840×1200, 3D, 3D Game and HUD, switched
   from the trackpad, even in the middle of a stream.
-- **SBS video player**: full and half side-by-side files, or any 2D video turned into 3D.
+- **SBS video player**: full and half side-by-side files, or any 2D video turned into 3D. While a film
+  plays the phone is its remote: timeline, ±10 s, the AI 3D strength, the glasses' volume, audio
+  tracks, and subtitles (the film's own, or an .srt, .vtt or .ass file), drawn in both eyes.
 - **Camera peek**: see the room through the glasses' camera without taking them off, in a corner
   window over the desktop or across the whole view.
 - **Head tracking**: Anchor, Follow or Off, and recenter from the phone or the notification.

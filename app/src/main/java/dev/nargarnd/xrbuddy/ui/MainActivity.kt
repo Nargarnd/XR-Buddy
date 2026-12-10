@@ -86,12 +86,26 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         handleUsbIntent(intent)
+        handleScreenIntent(intent)
         setContent { XrTheme { Root() } }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleUsbIntent(intent)
+        handleScreenIntent(intent)
+    }
+
+    /** [EXTRA_SCREEN] "sbs": the SBS screen, as when a film stops on the film remote. */
+    private fun handleScreenIntent(intent: Intent?) {
+        if (intent?.getStringExtra(EXTRA_SCREEN) == SCREEN_SBS) screenRequests.value = Screen.Sbs
+    }
+
+    companion object {
+        const val EXTRA_SCREEN = "dev.nargarnd.xrbuddy.SCREEN"
+        const val SCREEN_SBS = "sbs"
+        /** A screen to show, asked by an intent; Root shows it and clears it. */
+        internal val screenRequests = kotlinx.coroutines.flow.MutableStateFlow<Screen?>(null)
     }
 
     override fun onResume() {
@@ -123,6 +137,8 @@ private fun Root() {
         if (SetupModel.essentialsOk(context, app.shell.state.value)) SetupModel.setWizardDone(context, true)
         else screen = Screen.Wizard
     }
+    val screenRequest by MainActivity.screenRequests.collectAsStateWithLifecycle()
+    LaunchedEffect(screenRequest) { screenRequest?.let { screen = it; MainActivity.screenRequests.value = null } }
     val showRequest by SetupModel.showRequests.collectAsStateWithLifecycle()
     LaunchedEffect(showRequest) { if (showRequest > 0) screen = Screen.Wizard }
     // Advanced and Diagnostics are reached from Settings, so Back returns there.

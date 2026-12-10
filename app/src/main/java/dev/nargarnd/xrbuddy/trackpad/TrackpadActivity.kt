@@ -106,9 +106,29 @@ class TrackpadActivity : ComponentActivity() {
         }
         setContent {
             XrTheme {
-                TrackpadScreen(app, onOpenSettings = {
+                // While a film plays the phone is its remote, not a trackpad (#36).
+                val film by app.sbs.state.collectAsStateWithLifecycle()
+                if (film.isFilm) FilmRemote(app)
+                else TrackpadScreen(app, onOpenSettings = {
                     startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 })
+            }
+        }
+        // The film stopped (Stop and exit, Back, its end) while the remote was in front: back to the SBS screen.
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                var wasFilm = app.sbs.state.value.isFilm
+                app.sbs.state.collect { s ->
+                    if (wasFilm && !s.isFilm) {
+                        app.log.log("Film remote: the film stopped; back to the SBS screen")
+                        startActivity(
+                            Intent(this@TrackpadActivity, MainActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                                .putExtra(MainActivity.EXTRA_SCREEN, MainActivity.SCREEN_SBS),
+                        )
+                    }
+                    wasFilm = s.isFilm
+                }
             }
         }
     }
@@ -125,6 +145,10 @@ class TrackpadActivity : ComponentActivity() {
 
     private companion object { const val DIM_BRIGHTNESS = 0.1f }
 }
+
+/** A film is starting or playing in the SBS player: the phone shows the film remote. */
+private val dev.nargarnd.xrbuddy.media.SbsSession.State.isFilm: Boolean
+    get() = this is dev.nargarnd.xrbuddy.media.SbsSession.State.Playing || this is dev.nargarnd.xrbuddy.media.SbsSession.State.Preparing
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

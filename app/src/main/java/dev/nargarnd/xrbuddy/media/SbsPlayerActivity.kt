@@ -27,7 +27,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.media3.common.text.Cue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -126,6 +137,7 @@ private fun SbsPlayerScreen(sbs: SbsSession) {
             onRelease = { view -> view.release()?.let(sbs::detachSurface) },
             modifier = Modifier.fillMaxSize(),
         )
+        Subtitles(sbs)
         if (overlay || playing == null || playing.paused) {
             // One copy per eye.
             Row(Modifier.fillMaxSize()) {
@@ -146,6 +158,47 @@ private fun SbsPlayerScreen(sbs: SbsSession) {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The film's subtitles, drawn once per eye at the same place in each half, so they sit at the
+ * glasses' screen depth whatever the format. Text cues go at the bottom of each half (at the top
+ * when the file places them in its upper half); picture cues (PGS) keep their size.
+ */
+@Composable
+private fun Subtitles(sbs: SbsSession) {
+    val cues by sbs.cues.collectAsStateWithLifecycle()
+    if (cues.isEmpty()) return
+    val (top, bottom) = cues.partition { it.line != Cue.DIMEN_UNSET && it.lineType == Cue.LINE_TYPE_FRACTION && it.line < 0.5f }
+    Row(Modifier.fillMaxSize()) {
+        repeat(2) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxSize().padding(horizontal = 48.dp, vertical = 56.dp)) {
+                val eyeWidth = maxWidth
+                if (top.isNotEmpty()) CueStack(top, eyeWidth, Modifier.align(Alignment.TopCenter))
+                if (bottom.isNotEmpty()) CueStack(bottom, eyeWidth, Modifier.align(Alignment.BottomCenter))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CueStack(cues: List<Cue>, eyeWidth: androidx.compose.ui.unit.Dp, modifier: Modifier) {
+    val style = TextStyle(
+        color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, lineHeight = 32.sp,
+        shadow = Shadow(Color.Black, Offset(0f, 2f), blurRadius = 6f),
+    )
+    Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        cues.forEach { cue ->
+            val bitmap = cue.bitmap
+            val text = cue.text
+            if (bitmap != null) {
+                val width = if (cue.size != Cue.DIMEN_UNSET) eyeWidth * cue.size else with(LocalDensity.current) { bitmap.width.toDp() }
+                Image(bitmap.asImageBitmap(), null, Modifier.width(width))
+            } else if (!text.isNullOrBlank()) {
+                Text(text.toString(), style = style, modifier = Modifier.background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 8.dp, vertical = 2.dp))
             }
         }
     }

@@ -1349,7 +1349,7 @@ class SessionManager(
                     log("Desktop switch: reopened ${reopen.size} app(s) on display $work")
                 }
             }
-            if (_settings.value.openTrackpadOnStart) openTrackpadAfterPermissionDialog()
+            if (_settings.value.openTrackpadOnStart && android.os.SystemClock.uptimeMillis() > trackpadHeldUntil) openTrackpadAfterPermissionDialog()
         } catch (t: Throwable) {
             log("Session start failed: $t")
             desktop.stop()
@@ -1438,7 +1438,15 @@ class SessionManager(
         val s = _state.value as? State.Active ?: return
         val target = pointerTarget(s)
         if (target != pointerDisplayId) setupPointer(target)
+        // The film remote drives the player: no cursor over the film (#36).
+        if (displayId != null) overlay?.hide() else overlay?.show()
     }
+
+    /** Until this uptime a session start doesn't open the trackpad: a film just stopped, and the phone goes back to the SBS screen. */
+    private var trackpadHeldUntil = 0L
+
+    /** A film stopped: the session restart its canvas revert causes leaves the phone on the SBS screen. */
+    fun holdTrackpadAfterFilm() { trackpadHeldUntil = android.os.SystemClock.uptimeMillis() + TRACKPAD_HOLD_MS }
 
     private fun pointerTarget(s: State.Active) = playerDisplayId?.takeIf { it == s.displayId } ?: s.workDisplayId
 
@@ -1449,7 +1457,8 @@ class SessionManager(
         val display = displayManager.getDisplay(displayId) ?: return
         val (w, h) = CursorOverlay.logicalSize(context, display)
         overlay = if (android.provider.Settings.canDrawOverlays(context) && _settings.value.drawCursor) {
-            runCatching { CursorOverlay(context, display).also { it.show() } }
+            // No cursor while the SBS player is on the glasses (onPlayerShown shows it again after).
+            runCatching { CursorOverlay(context, display).also { if (playerDisplayId == null) it.show() } }
                 .onFailure { log("Cursor overlay failed: $it") }.getOrNull()
         } else {
             log("No 'display over other apps' permission: cursor will not be drawn on the glasses")
@@ -1538,6 +1547,8 @@ class SessionManager(
         private const val KEY_LETTERBOX_PHYSICAL = "letterboxPhysical"
         private const val KEY_LETTERBOX_WORK = "letterboxWork"
         const val HOLD_MS = 700L
+        /** How long after a film stops a session start leaves the trackpad closed (the canvas revert re-plugs within seconds). */
+        const val TRACKPAD_HOLD_MS = 20_000L
         /** Longest the debug build waits for the release to stop its session ([takeGlasses]). */
         const val SIBLING_STOP_MS = 30_000L
         /** Longest a build waits for its USB link to close when the other build takes the glasses ([closeLinkForSibling]). */
