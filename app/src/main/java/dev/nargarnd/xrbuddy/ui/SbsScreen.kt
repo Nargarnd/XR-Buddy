@@ -220,7 +220,7 @@ internal fun SbsScreen(onBack: () -> Unit) {
         }
 
         Text(
-            "Playing switches the glasses to the 3D SBS canvas (the display blinks, the session restarts) and switches back when done. The trackpad cursor shows in one eye only while in SBS.",
+            "Playing switches the glasses to the 3D SBS canvas (the display blinks, the session restarts) and switches back when done. Meanwhile the phone is the film's remote, and the glasses show no cursor.",
             color = Xr.TextDim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp),
         )
     }
