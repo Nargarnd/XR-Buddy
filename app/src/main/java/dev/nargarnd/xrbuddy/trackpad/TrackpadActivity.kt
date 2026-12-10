@@ -203,11 +203,12 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit) {
                         // Modes these glasses can't show are greyed; tapping one says why.
                         val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
                         val glassesDisplay by app.displays.display.collectAsStateWithLifecycle()
+                        val link = dev.nargarnd.xrbuddy.ui.glassesControlInputs(app)
                         var why by remember { mutableStateOf<String?>(null) }
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             SessionManager.DisplayMode.entries.forEach { m ->
                                 val selected = m == mode
-                                val reason = remember(caps, glassesDisplay, glasses) { app.session.unavailableReason(m) }
+                                val reason = remember(caps, glassesDisplay, *link) { app.session.unavailableReason(m) }
                                 Box(
                                     Modifier.weight(1f).height(48.dp).alpha(if (reason != null && !selected) 0.38f else 1f).clip(RoundedCornerShape(12.dp))
                                         .background(if (selected) Xr.Accent else Xr.Surface)

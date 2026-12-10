@@ -68,7 +68,7 @@ class SiblingBuild(private val context: Context, private val shell: ShellClient,
     /** What the other build says; null when it isn't installed, isn't running or doesn't answer. Blocking IPC. */
     fun state(): State? {
         val b = call(METHOD_STATE)
-        asked = true
+        _known.value = true
         if (b == null) return null
         return State(holding = b.getBoolean(KEY_HOLDING), busy = b.getBoolean(KEY_BUSY)).also { learned(it.holding) }
     }
@@ -86,13 +86,16 @@ class SiblingBuild(private val context: Context, private val shell: ShellClient,
     }
 
     /** [state] was asked once (answered or not), or the other build told us. */
-    @Volatile private var asked = false
+    private val _known = MutableStateFlow(false)
+
+    /** Whether the other build's word on the glasses is known yet: until then it may hold them. For the UI. */
+    val known: StateFlow<Boolean> = _known
 
     /**
      * Whether the other build may be driving the glasses: installed, and holding them by its last
      * word, or not asked yet (just after this process started). Not blocking on IPC.
      */
-    fun mayHoldGlasses(): Boolean = installed() && (!asked || _holds.value)
+    fun mayHoldGlasses(): Boolean = installed() && (!_known.value || _holds.value)
 
     /** Asks the other build to stop its session and give up the glasses; true when it agreed. Blocking IPC. */
     fun requestYield(): Boolean = call(METHOD_YIELD)?.getBoolean(KEY_OK) == true
@@ -103,7 +106,7 @@ class SiblingBuild(private val context: Context, private val shell: ShellClient,
     }
 
     /** The other build told us (through [SiblingProvider]). */
-    internal fun received(holding: Boolean) { asked = true; learned(holding) }
+    internal fun received(holding: Boolean) { _known.value = true; learned(holding) }
 
     /** When this object was made: just after the process started, the shell service is still binding. */
     private val createdAt = SystemClock.uptimeMillis()

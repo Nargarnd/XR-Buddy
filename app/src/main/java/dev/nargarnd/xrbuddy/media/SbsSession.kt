@@ -471,8 +471,7 @@ class SbsSession(private val app: XrBuddyApp) {
         if (leaveDesktop) {
             _state.value = State.Preparing("leaving the ${restoreMode?.label} for the film")
         } else if (now != Canvas.Sbs3D) {
-            _state.value = State.Preparing("switching the glasses to 3D SBS")
-            app.glasses.setCanvas(Canvas.Sbs3D)
+            switchToSbs()
         } else {
             _state.value = State.Preparing("opening the player on the glasses")
         }
@@ -484,8 +483,7 @@ class SbsSession(private val app: XrBuddyApp) {
                     app.session.state.first { it is SessionManager.State.Active && it.plainWork }
                 }
                 if (plain == null) { log("SBS: the session did not come back in Standard; giving up"); stop(); return@launch }
-                _state.value = State.Preparing("switching the glasses to 3D SBS")
-                app.glasses.setCanvas(Canvas.Sbs3D)
+                switchToSbs()
             }
             val display = withTimeoutOrNull(45_000) {
                 combine(app.session.state, app.displays.display) { s, d ->
@@ -494,7 +492,7 @@ class SbsSession(private val app: XrBuddyApp) {
                 }.first { it != null }
             }
             if (display == null) {
-                log("SBS: the glasses did not come back in 3D SBS; giving up")
+                log("SBS: the glasses did not come back in 3D SBS; giving up" + (app.session.canvasUnavailable(Canvas.Sbs3D)?.let { " ($it)" } ?: ""))
                 stop()
                 return@launch
             }
@@ -504,6 +502,17 @@ class SbsSession(private val app: XrBuddyApp) {
             val active = app.session.state.value as? SessionManager.State.Active
             launchPlayer(active?.let { app.session.appsDisplayId(it) } ?: display.displayId)
         }
+    }
+
+    /**
+     * Asks the glasses for 3D SBS. When the app can't switch them (no USB link, or glasses it doesn't
+     * control) the wait goes on, as their own buttons can still do it, but the step says why.
+     */
+    private fun switchToSbs() {
+        val why = app.session.canvasUnavailable(Canvas.Sbs3D)
+        if (why != null) log("SBS: can't switch the glasses to 3D SBS: $why; waiting for them")
+        _state.value = State.Preparing(why ?: "switching the glasses to 3D SBS")
+        app.glasses.setCanvas(Canvas.Sbs3D)
     }
 
     /**

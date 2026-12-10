@@ -190,9 +190,11 @@ internal fun SbsScreen(onBack: () -> Unit) {
             // Glasses the app can't put in 3D themselves: say how, rather than show a squashed pair.
             val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
             val glassesDisplay by app.displays.display.collectAsStateWithLifecycle()
-            val sbsReason = remember(caps, glassesDisplay) { app.session.unavailableReason(SessionManager.DisplayMode.Desktop3D) }
+            // The link's state too: without it the app can't switch the glasses to 3D either.
+            val link = glassesControlInputs(app)
+            val sbsReason = remember(caps, glassesDisplay, *link) { app.session.canvasUnavailable(dev.nargarnd.xrbuddy.glasses.Canvas.Sbs3D) }
             if (format != SbsSession.Format.Mono && sbsReason != null) {
-                Text("$sbsReason to see it in 3D.", color = Xr.Warn, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
+                Text("To see it in 3D: ${sbsReason.replaceFirstChar { it.lowercase() }}.", color = Xr.Warn, fontSize = 13.sp, modifier = Modifier.padding(bottom = 6.dp))
             }
             // AI 3D on a phone that can only run the depth model slowly: say so (it still plays).
             val depthSlow = remember(format) { dev.nargarnd.xrbuddy.media.depth.DepthPerf.tooSlow(dev.nargarnd.xrbuddy.media.depth.DepthEngine.Profile.Video) }

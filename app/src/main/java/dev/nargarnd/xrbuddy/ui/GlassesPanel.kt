@@ -118,6 +118,21 @@ private fun matches(p: GlassesPreset, s: GlassesState): Boolean {
 }
 
 /**
+ * Every input of [XrGlasses.controlUnavailable], as `remember` keys: a reason built from it is read
+ * again when the link, the USB device, the glasses display, the session or the other build's hold changes.
+ */
+@Composable
+fun glassesControlInputs(app: XrBuddyApp): Array<Any?> {
+    val link by app.glasses.state.collectAsStateWithLifecycle()
+    val usb by app.glasses.usbPresent.collectAsStateWithLifecycle()
+    val session by app.session.state.collectAsStateWithLifecycle()
+    val otherHolds by app.session.sibling.holds.collectAsStateWithLifecycle()
+    val otherKnown by app.session.sibling.known.collectAsStateWithLifecycle()
+    val display by app.displays.display.collectAsStateWithLifecycle()
+    return arrayOf(link, usb, session, otherHolds, otherKnown, display)
+}
+
+/**
  * The glasses controls as a bottom sheet (main screen "All controls", trackpad eye button).
  * Content scrolls: with the distance slider present the panel is taller than the phone screen.
  */
@@ -130,7 +145,9 @@ fun GlassesSheet(app: XrBuddyApp, onDismiss: () -> Unit) {
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding(),
         ) {
-            GlassesPanel(app.glasses, app.presets)
+            val inputs = glassesControlInputs(app)
+            val noControl = remember(*inputs) { app.glasses.controlUnavailable }
+            GlassesPanel(app.glasses, app.presets, noControl, onConnect = { app.session.connectGlasses() })
         }
     }
 }
@@ -173,7 +190,7 @@ fun DepthAndHudControls(app: XrBuddyApp) {
  * glasses show (Standard / Wide / 3D / HUD) is the trackpad's Mode button.
  */
 @Composable
-fun GlassesPanel(glasses: XrGlasses, presets: PresetStore) {
+fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = null, onConnect: () -> Unit = {}) {
     val s by glasses.state.collectAsStateWithLifecycle()
     val presetList by presets.presets.collectAsStateWithLifecycle()
     var saveDialog by remember { mutableStateOf(false) }
@@ -205,7 +222,14 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore) {
         if (displayOnly) {
             Text("$name are display-only: XR Buddy can't change their settings. Use the buttons on the glasses.", color = Xr.TextMuted, fontSize = 13.sp)
         }
-        if (!connected) {
+        // Why the link can't open (no USB control, a permission not given): the modes and controls
+        // that need it do nothing until then. Connect asks for the permission again.
+        if (noControl != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(noControl, Modifier.weight(1f), color = Xr.Warn, fontSize = 13.sp)
+                QuietButton("Connect", color = Xr.Accent, onClick = onConnect)
+            }
+        } else if (!connected) {
             Text(
                 if (s.phase == GlassesController.Phase.Error && s.lastError.isNotEmpty()) s.lastError
                 else "Values refresh when a control is used; the USB link opens on demand.",

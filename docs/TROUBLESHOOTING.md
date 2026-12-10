@@ -72,10 +72,25 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
 
 ## Other common problems
 
+- **Wide, 3D and 3D Game are greyed, and the Glasses panel shows a message with Connect.** XR Buddy
+  switches VITURE glasses through their USB control link, and the link can't open now. The message
+  says why:
+  - "Allow USB access to the glasses": the USB permission dialog was not answered, or the answer
+    was no. Tap Connect in the Glasses panel and allow it.
+  - "Plug the glasses in again": the phone sees the glasses' display but not their USB control.
+  - "Stop the session in the other XR Buddy build, which has the glasses": the other build (release
+    or debug) holds them.
+
+  The SBS player waits for 3D SBS meanwhile; the glasses' own 3D button also works.
+
 - **"Faster AI 3D on the NPU" says the file isn't the one XR Buddy needs.** Only the Qualcomm
   release the app knows is accepted (the popup names it, e.g. `qnn-runtime-2.52.0.aar`). Tap Set up
   › Download, which fetches exactly that file. A changed file or another version is refused before
   anything in it is used (the check is the file's content, not its name), and AI 3D stays on the GPU.
+- **"Faster AI 3D on the NPU" says XR Buddy couldn't prepare the NPU.** The model compiled for
+  the NPU failed, or its test result didn't match the CPU's. AI 3D stays on the GPU. The line under
+  the message, and Diagnostics › Copy device report (`last setup failure`), say which step failed:
+  please add it to a bug report.
 - **AI 3D starts on the GPU after a system update.** The NPU model is compiled for one phone build;
   after an update it compiles again in the background (about 15 s) and AI 3D switches to the NPU by
   itself.

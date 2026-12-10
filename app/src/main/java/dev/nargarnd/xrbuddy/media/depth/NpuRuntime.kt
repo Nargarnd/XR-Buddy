@@ -50,8 +50,8 @@ class NpuRuntime(private val context: Context, private val log: (String) -> Unit
         data object Checking : State
         data class Preparing(val step: String) : State
         data class Ready(val version: String, val enabled: Boolean) : State
-        /** Setup stopped; [message] says what to do. The GPU is used. */
-        data class Failed(val message: String) : State
+        /** Setup stopped; [message] says what to do, [detail] which step failed and how. The GPU is used. */
+        data class Failed(val message: String, val detail: String) : State
     }
 
     private val prefs = context.getSharedPreferences("npu", Context.MODE_PRIVATE)
@@ -242,18 +242,20 @@ class NpuRuntime(private val context: Context, private val log: (String) -> Unit
             prefs.edit().let { e -> DepthEngine.Profile.entries.forEach { e.remove(compiledKey(it)) }; e.apply() }
             for (profile in DepthEngine.Profile.entries) {
                 _state.value = State.Preparing("Preparing AI 3D for your phone (about 10 s)…")
+                // The last such line before a stop or a hang says which model it was.
+                log("NPU: compiling and testing the ${profile.name} model for Hexagon v$hex")
                 val result = runCatching { DepthEngine.prepareNpu(context, profile, this, test = true, log = log) }
                 val err = result.exceptionOrNull() ?: result.getOrNull()?.takeIf { !it.ok }?.let { IllegalStateException(it.detail) }
                 if (err != null) {
                     target.deleteRecursively(); cacheDir.deleteRecursively()
-                    return fail("XR Buddy couldn't prepare the NPU on this phone, so AI 3D stays on the GPU.", "${profile.name}: ${err.message}")
+                    return fail("XR Buddy couldn't prepare the NPU on this phone, so AI 3D stays on the GPU.", "${profile.name}: ${err.message ?: err.toString()}")
                 }
                 result.getOrNull()?.detail?.let { log("NPU: ${profile.name}: $it") }
             }
         } finally { preparing = null }
         // Another version that was installed before: its files go.
         root.listFiles()?.filter { it.name != release.version }?.forEach { it.deleteRecursively() }
-        prefs.edit().putString(KEY_VERSION, release.version).putBoolean(KEY_ENABLED, true).commit()
+        prefs.edit().putString(KEY_VERSION, release.version).putBoolean(KEY_ENABLED, true).remove(KEY_LAST_FAILURE).commit()
         log("NPU: ready in ${SystemClock.elapsedRealtime() - t0} ms")
         _state.value = State.Ready(release.version, enabled = true)
     }
@@ -262,8 +264,10 @@ class NpuRuntime(private val context: Context, private val log: (String) -> Unit
 
     private fun fail(message: String, detail: String) {
         log("NPU: setup failed: $detail")
+        // Kept for the device report: a user often restarts the app before sending one.
+        prefs.edit().putString(KEY_LAST_FAILURE, detail).apply()
         // A refused file leaves a runtime that is already set up as it was.
-        _state.value = initialState().takeIf { it is State.Ready } ?: State.Failed(message)
+        _state.value = initialState().takeIf { it is State.Ready } ?: State.Failed(message, detail)
     }
 
     /**
@@ -401,6 +405,7 @@ class NpuRuntime(private val context: Context, private val log: (String) -> Unit
             is State.Ready -> "Qualcomm runtime ${s.version}, ${if (s.enabled) "on" else "off"}"
             is State.Failed -> "setup failed: ${s.message}"
         })
+        prefs.getString(KEY_LAST_FAILURE, null)?.let { append("; last setup failure: $it") }
         append("; chip ${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}${hexagon?.let { " (Hexagon v$it)" } ?: ""}")
         DepthEngine.Profile.entries.forEach { p -> append("; ${p.name} compiled: ${prefs.getString(compiledKey(p), null)?.substringAfterLast('|')?.let { File(cacheDir, it).isFile } ?: false}") }
         val cached = cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
@@ -452,7 +457,7 @@ class NpuRuntime(private val context: Context, private val log: (String) -> Unit
             return md.digest().joinToString("") { "%02x".format(it) }
         }
 
-        /** Pearson correlation of two depth outputs (the NPU's against the GPU's in the setup test). */
+        /** Pearson correlation of two depth outputs (the NPU's against the CPU's in the setup test). */
         fun correlation(a: FloatArray, b: FloatArray): Double {
             require(a.size == b.size && a.isNotEmpty())
             val ma = a.average(); val mb = b.average()
@@ -471,6 +476,7 @@ class NpuRuntime(private val context: Context, private val log: (String) -> Unit
         private const val KEY_VERSION = "version"
         private const val KEY_ENABLED = "enabled"
         private const val KEY_DOWNLOAD = "download"
+        private const val KEY_LAST_FAILURE = "lastFailure"
 
         /** Free space a setup needs: the copy of the file, the libraries and the compiled models, with room to spare. */
         private const val SPACE_NEEDED = 350_000_000L

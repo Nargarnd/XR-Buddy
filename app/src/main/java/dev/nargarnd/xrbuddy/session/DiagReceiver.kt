@@ -29,7 +29,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *         vd:<create:<flags> | shell:<flags> | shot | close> |
  *         camera:<on | small | full | next | off | dump | uvc | sdk | auto> |
  *         depthmodels[:reset] | sibling | audio |
- *         npu[:<on | off | download | install:<path> | recompile | remove>] | power[:<seconds>]
+ *         npu[:<on | off | download | install:<path> | failtest:<0|1> | recompile | remove>] | power[:<seconds>]
  */
 class DiagReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -245,7 +245,8 @@ class DiagReceiver : BroadcastReceiver() {
                     arg == "download" -> app.npu.download()
                     arg == "recompile" -> app.npu.forgetCompiled()
                     arg == "remove" -> app.npu.remove()
-                    arg?.startsWith("install:") == true -> app.npu.install(java.io.File(arg.removePrefix("install:")))
+                    arg?.startsWith("install:") == true -> app.npu.install(java.io.File(rawArg!!.substringAfter(':')))
+                    arg?.startsWith("failtest:") == true -> dev.nargarnd.xrbuddy.media.depth.DepthDebug.npuFailTest = arg.endsWith(":1")
                 }
                 app.log.log(app.npu.report())
             }
@@ -292,7 +293,7 @@ class DiagReceiver : BroadcastReceiver() {
                 "forget" -> app.glassesStore.forgetAll()
                 else -> app.log.log("diag: displays needs accept|reject|forget")
             }
-            "state" -> app.log.log("session state = ${app.session.state.value}; display mode = ${app.session.displayMode().name}; glasses = ${if (app.viture != null) "viture" else "display-only"}; glasses phase = ${app.glasses.state.value.phase}; link releaseWhenIdle = ${app.glasses.releaseWhenIdle}; 3D SBS left by an unplug = ${app.session.sbsLeft ?: "no"}")
+            "state" -> app.log.log("session state = ${app.session.state.value}; display mode = ${app.session.displayMode().name}; glasses = ${if (app.viture != null) "viture" else "display-only"}; glasses phase = ${app.glasses.state.value.phase}; control = ${app.glasses.controlUnavailable ?: "ok"}; link releaseWhenIdle = ${app.glasses.releaseWhenIdle}; 3D SBS left by an unplug = ${app.session.sbsLeft ?: "no"}")
             "start" -> app.session.requestStart()
             // As a tap in Glasses Home: launch:<package/class> on the session's apps display (case kept).
             "launch" -> {

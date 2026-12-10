@@ -81,6 +81,13 @@ class GlassesSelector(
     override fun connect() = current.connect()
     override fun askPermissionAgain() = current.askPermissionAgain()
     override val permissionPending: Boolean get() = current.permissionPending
+    override val permissionDenied: Boolean get() = current.permissionDenied
+    // No glasses at all (no display, nothing on USB): nothing to explain yet.
+    override val controlUnavailable: String?
+        get() = if (displays.display.value == null && !usbPresent.value) null else current.controlUnavailable
+    override val wideCanvas: Canvas
+        get() = displays.display.value?.let { d -> if (store.wideIsSbs(d.key, d.model?.wideIsSbs ?: true)) Canvas.Sbs3D else Canvas.UltraWide }
+            ?: Canvas.Sbs3D
     // Only VITURE glasses take a refresh rate from the app; the session keeps the preference.
     override fun setPrefer120Hz(on: Boolean) { if (current === viture) viture.setPrefer120Hz(on) }
     override fun setCanvas(canvas: Canvas) = current.setCanvas(canvas)

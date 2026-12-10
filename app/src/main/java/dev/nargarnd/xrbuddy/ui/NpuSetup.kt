@@ -58,6 +58,8 @@ fun NpuControls(app: XrBuddyApp) {
             is NpuRuntime.State.Failed -> {
                 ValueRow(TITLE, "Set up", onClick = { explain = true })
                 Caption(s.message, warn = true)
+                // What failed, for a bug report: the device report keeps it too.
+                Caption("Details: ${s.detail}")
             }
             is NpuRuntime.State.Downloading -> {
                 ValueRow(TITLE, s.percent?.let { "Downloading… $it %" } ?: "Downloading…")

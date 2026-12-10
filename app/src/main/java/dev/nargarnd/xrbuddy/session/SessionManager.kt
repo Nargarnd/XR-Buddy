@@ -321,7 +321,20 @@ class SessionManager(
             else -> null
         }
         if (depth != null) return depth
-        if (canvas in glasses.capabilities.value.canvases || glasses.currentCanvas == canvas) return null
+        return canvasUnavailable(canvas)
+    }
+
+    /**
+     * Why the glasses can't go to [canvas] now; null when they can, or are there already. Glasses the
+     * app switches itself need their USB control link: without it a switch would do nothing, and the
+     * session would carry on in the old canvas (a "3D" desktop shown flat on a 1920-wide display).
+     */
+    fun canvasUnavailable(canvas: Canvas): String? {
+        if (canvas in glasses.capabilities.value.canvases) {
+            val why = glasses.controlUnavailable ?: return null
+            return if (canvasShown(canvas, displays.display.value?.width, glasses.currentCanvas, glasses.wideCanvas)) null else why
+        }
+        if (glasses.currentCanvas == canvas) return null
         val name = glasses.state.value.marketName.ifEmpty { "the glasses" }
         return when (canvas) {
             Canvas.Standard -> "Switch to 2D with the buttons on $name"
@@ -474,7 +487,8 @@ class SessionManager(
                 .distinctUntilChanged()
                 // Known once the link has read it. With no session the link opens only on demand, and
                 // asks for the USB permission if this build has none: needed to switch the canvas.
-                .onEach { (free, canvas) -> if (free && canvas == null) glasses.connect() }
+                // A refusal changes the state too: asking again on it would loop the dialog.
+                .onEach { (free, canvas) -> if (free && canvas == null && !glasses.permissionDenied) glasses.connect() }
                 .first { (free, canvas) -> free && canvas != null }
             if (glasses.currentCanvas != Canvas.Sbs3D) { setSbsLeft(null); return@launch } // moved by their buttons
             val back = _settings.value.desktopRevertCanvas.takeIf { it != Canvas.Sbs3D } ?: Canvas.Standard
@@ -1345,6 +1359,9 @@ class SessionManager(
     private var glassesJob: kotlinx.coroutines.Job? = null
     private fun connectGlassesWithRetry() {
         glassesJob?.cancel()
+        // Refused by the user: a session start (a display re-plug restarts it) doesn't ask again;
+        // Connect does, and unplugging the glasses forgets the refusal.
+        if (glasses.permissionDenied) { log("Glasses: USB access was refused; not asking again until Connect"); return }
         glassesJob = scope.launch {
             repeat(15) { attempt ->
                 if (_state.value !is State.Active && _state.value !is State.Starting) return@launch
@@ -1353,6 +1370,9 @@ class SessionManager(
                     // Once the dialog is answered the link opens, and the next attempt applies the
                     // standard mode, however late the answer came.
                     awaitPermissionDialog()
+                    // Refused: asking again on the next attempt would put the dialog straight back.
+                    // Connect (Glasses panel) asks again when the user wants to.
+                    if (glasses.permissionDenied) { log("Glasses: USB access refused; Connect in the Glasses panel asks again"); return@launch }
                     return@repeat
                 }
                 val phase = glasses.state.value.phase
@@ -1380,7 +1400,13 @@ class SessionManager(
      * dialog was not answered (hidden, or gone): ask again first, so a new dialog shows on top.
      */
     fun connectGlasses() {
-        if (glasses.permissionPending) glasses.askPermissionAgain()
+        // A new request clears the refusal, so the retries below go on.
+        if (glasses.permissionPending) glasses.askPermissionAgain() else if (glasses.permissionDenied) glasses.connect()
+        // The retries run only with a session; without one, one attempt asks for the permission.
+        if (_state.value !is State.Active && _state.value !is State.Starting) {
+            if (!glasses.permissionPending) glasses.connect()
+            return
+        }
         connectGlassesWithRetry()
     }
 
@@ -1485,6 +1511,17 @@ class SessionManager(
     val hasPendingRestore: Boolean get() = displayConfig.journal != null
 
     companion object {
+        /**
+         * Whether the glasses display shows [canvas], for glasses the app can't ask: the width
+         * settles 2D against 3840 wide (the controller's last canvas can be stale without the link),
+         * and a 3840-wide output is what the controller last read, else what [wide] says it means.
+         */
+        internal fun canvasShown(canvas: Canvas, width: Int?, current: Canvas?, wide: Canvas): Boolean = when {
+            width == null -> current == canvas
+            width < 3840 -> canvas == Canvas.Standard
+            else -> canvas == (current?.takeIf { it != Canvas.Standard } ?: wide)
+        }
+
         private const val KEY_SBS_LEFT = "sbsLeftByUnplug"
         private const val KEY_LETTERBOX_PHYSICAL = "letterboxPhysical"
         private const val KEY_LETTERBOX_WORK = "letterboxWork"
