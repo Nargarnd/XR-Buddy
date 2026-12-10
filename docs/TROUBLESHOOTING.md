@@ -72,6 +72,16 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
 
 ## Other common problems
 
+- **Wide, 3D and 3D Game are greyed, and the Glasses panel shows a message with Connect.** XR Buddy
+  switches VITURE glasses through their USB control link, and the link can't open now. The message
+  says why:
+  - "Allow USB access to the glasses": the USB permission dialog was not answered, or the answer
+    was no. Tap Connect in the Glasses panel and allow it.
+  - "Plug the glasses in again": the phone sees the glasses' display but not their USB control.
+  - "The other XR Buddy build has the glasses": stop the session in the other build.
+
+  The SBS player waits for 3D SBS meanwhile; the glasses' own 3D button also works.
+
 - **"Faster AI 3D on the NPU" says the file isn't the one XR Buddy needs.** Only the Qualcomm
   release the app knows is accepted (the popup names it, e.g. `qnn-runtime-2.52.0.aar`). Tap Set up
   › Download, which fetches exactly that file. A changed file or another version is refused before

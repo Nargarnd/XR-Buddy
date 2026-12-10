@@ -321,7 +321,27 @@ class SessionManager(
             else -> null
         }
         if (depth != null) return depth
-        if (canvas in glasses.capabilities.value.canvases || glasses.currentCanvas == canvas) return null
+        return canvasUnavailable(canvas)
+    }
+
+    /**
+     * Why the glasses can't go to [canvas] now; null when they can, or are there already. Glasses the
+     * app switches itself need their USB control link: without it a switch would do nothing, and the
+     * session would carry on in the old canvas (a "3D" desktop shown flat on a 1920-wide display).
+     */
+    fun canvasUnavailable(canvas: Canvas): String? {
+        if (canvas in glasses.capabilities.value.canvases) {
+            val why = glasses.controlUnavailable ?: return null
+            // Without the link the controller's last canvas can be stale: the display's width says more.
+            val width = displays.display.value?.width
+            val there = when {
+                width == null -> glasses.currentCanvas == canvas
+                canvas == Canvas.Standard -> width < 3840
+                else -> width >= 3840 && (glasses.currentCanvas ?: _settings.value.canvas) == canvas
+            }
+            return if (there) null else why
+        }
+        if (glasses.currentCanvas == canvas) return null
         val name = glasses.state.value.marketName.ifEmpty { "the glasses" }
         return when (canvas) {
             Canvas.Standard -> "Switch to 2D with the buttons on $name"

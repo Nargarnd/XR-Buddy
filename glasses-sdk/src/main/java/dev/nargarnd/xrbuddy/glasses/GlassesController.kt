@@ -253,6 +253,7 @@ class GlassesController(
                     // De-duplicate: only act on the grant we are waiting for, once.
                     if (pendingPermissionFor != device.deviceName) return
                     pendingPermissionFor = null
+                    permissionDenied = !granted
                     if (granted) open(device) else {
                         log("USB permission denied for ${device.productName}")
                         _state.update { it.copy(phase = Phase.Disconnected, lastError = "USB permission denied") }
@@ -345,12 +346,25 @@ class GlassesController(
             open(device)
         } else {
             pendingPermissionFor = device.deviceName
+            permissionDenied = false
             _state.update { it.copy(phase = Phase.WaitingPermission, device = device) }
             usb.requestPermission(device, permissionIntent())
         }
     }
 
     override val permissionPending: Boolean get() = pendingPermissionFor != null
+
+    /** The last USB permission request was refused; a new request (Connect) clears it. */
+    @Volatile private var permissionDenied = false
+
+    override val controlUnavailable: String? get() = when {
+        _state.value.phase == Phase.Connected -> null
+        !_usbPresent.value -> "Plug the glasses in again: XR Buddy has no USB link to control them"
+        !linkAllowed() -> "The other XR Buddy build has the glasses: stop its session first"
+        pendingPermissionFor != null -> "Allow USB access to the glasses on the phone (Glasses › Connect asks again)"
+        permissionDenied -> "Allow USB access to the glasses: Glasses › Connect"
+        else -> null
+    }
 
     override fun askPermissionAgain() {
         val device = findGlasses() ?: run { log("connect: no VITURE glasses on USB to ask permission for"); return }

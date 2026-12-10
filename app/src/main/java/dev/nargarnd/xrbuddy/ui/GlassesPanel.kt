@@ -130,7 +130,7 @@ fun GlassesSheet(app: XrBuddyApp, onDismiss: () -> Unit) {
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp).padding(bottom = 24.dp).navigationBarsPadding(),
         ) {
-            GlassesPanel(app.glasses, app.presets)
+            GlassesPanel(app.glasses, app.presets, onConnect = { app.session.connectGlasses() })
         }
     }
 }
@@ -173,7 +173,7 @@ fun DepthAndHudControls(app: XrBuddyApp) {
  * glasses show (Standard / Wide / 3D / HUD) is the trackpad's Mode button.
  */
 @Composable
-fun GlassesPanel(glasses: XrGlasses, presets: PresetStore) {
+fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, onConnect: () -> Unit = {}) {
     val s by glasses.state.collectAsStateWithLifecycle()
     val presetList by presets.presets.collectAsStateWithLifecycle()
     var saveDialog by remember { mutableStateOf(false) }
@@ -205,7 +205,16 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore) {
         if (displayOnly) {
             Text("$name are display-only: XR Buddy can't change their settings. Use the buttons on the glasses.", color = Xr.TextMuted, fontSize = 13.sp)
         }
-        if (!connected) {
+        // Why the link can't open (no USB control, a permission not given): the modes and controls
+        // that need it do nothing until then. Connect asks for the permission again.
+        val usb by glasses.usbPresent.collectAsStateWithLifecycle()
+        val noControl = remember(s, usb) { glasses.controlUnavailable }
+        if (noControl != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(noControl, Modifier.weight(1f), color = Xr.Warn, fontSize = 13.sp)
+                QuietButton("Connect", color = Xr.Accent, onClick = onConnect)
+            }
+        } else if (!connected) {
             Text(
                 if (s.phase == GlassesController.Phase.Error && s.lastError.isNotEmpty()) s.lastError
                 else "Values refresh when a control is used; the USB link opens on demand.",

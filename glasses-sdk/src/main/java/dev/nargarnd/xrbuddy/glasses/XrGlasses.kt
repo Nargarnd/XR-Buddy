@@ -87,6 +87,13 @@ interface XrGlasses {
     /** A USB permission request for the glasses is open: its dialog waits for the user. */
     val permissionPending: Boolean get() = false
 
+    /**
+     * Why the app can't send commands to these glasses now (switch their canvas, set brightness...),
+     * as what the user can do about it; null when it can, also when the link opens on demand. Glasses
+     * with nothing to control return null: their [capabilities] already say it.
+     */
+    val controlUnavailable: String? get() = null
+
     fun setPrefer120Hz(on: Boolean)
     fun setCanvas(canvas: Canvas)
     fun applyStandardMode(dof: Int = Viture.DOF_3)
