@@ -248,7 +248,7 @@ class NpuRuntime(private val context: Context, private val log: (String) -> Unit
                 val err = result.exceptionOrNull() ?: result.getOrNull()?.takeIf { !it.ok }?.let { IllegalStateException(it.detail) }
                 if (err != null) {
                     target.deleteRecursively(); cacheDir.deleteRecursively()
-                    return fail("XR Buddy couldn't prepare the NPU on this phone, so AI 3D stays on the GPU.", "${profile.name}: ${err.message ?: err}")
+                    return fail("XR Buddy couldn't prepare the NPU on this phone, so AI 3D stays on the GPU.", "${profile.name}: ${err.message ?: err.toString()}")
                 }
                 result.getOrNull()?.detail?.let { log("NPU: ${profile.name}: $it") }
             }

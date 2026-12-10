@@ -635,22 +635,34 @@ class DepthEngine private constructor(
         fun prepareNpu(context: Context, profile: Profile, npu: NpuRuntime, test: Boolean, log: (String) -> Unit): Prepared {
             val source = sourceFor(context, profile, log)
             val key = modelKey(context, profile)
-            val env = npu.environment()
+            // Each step names itself in its error, with the error's type: a report then tells a
+            // failed compile from a failed run or a failed reference run.
+            fun <T> step(name: String, block: () -> T): T =
+                try { block() } catch (t: Throwable) { throw IllegalStateException("$name failed: $t", t) }
+            val env = step("the NPU environment") { npu.environment() }
             try {
                 val t = SystemClock.uptimeMillis()
-                val model = source.compile(NpuRuntime.options(), env)
+                val model = step("the compile for the NPU") { source.compile(NpuRuntime.options(), env) }
                 val compileMs = SystemClock.uptimeMillis() - t
                 try {
                     if (!test) { npu.markCompiled(profile, key); return Prepared(true, "compiled in $compileMs ms") }
-                    val (npuOut, npuMs) = runOnce(model, source)
+                    val (npuOut, npuMs) = step("the test run on the NPU") { runOnce(model, source) }
                     val reference = Environment.create()
                     try {
-                        val gpu = runCatching { source.compile(CompiledModel.Options(Accelerator.GPU), reference) }
-                            .getOrElse { source.compile(CompiledModel.Options(Accelerator.CPU), reference) }
-                        val (gpuOut, _) = try { runOnce(gpu, source) } finally { gpu.close() }
+                        val gpuOut = step("the reference run on the GPU") {
+                            val gpu = runCatching { source.compile(CompiledModel.Options(Accelerator.GPU), reference) }
+                                .getOrElse { source.compile(CompiledModel.Options(Accelerator.CPU), reference) }
+                            try { runOnce(gpu, source).first } finally { gpu.close() }
+                        }
                         val r = NpuRuntime.correlation(npuOut, gpuOut)
                         val detail = "compiled in $compileMs ms, one inference $npuMs ms, correlation with the GPU %.5f".format(r)
-                        if (r < NpuRuntime.MIN_CORRELATION || npuOut.any { !it.isFinite() } || DepthDebug.npuFailTest) return Prepared(false, detail)
+                        val failed = when {
+                            npuOut.any { !it.isFinite() } -> "the NPU output has values that aren't numbers"
+                            r < NpuRuntime.MIN_CORRELATION -> "under the ${NpuRuntime.MIN_CORRELATION} the test needs"
+                            DepthDebug.npuFailTest -> "failed on purpose (diag npu:failtest)"
+                            else -> null
+                        }
+                        if (failed != null) return Prepared(false, "$detail: $failed")
                         npu.markCompiled(profile, key)
                         return Prepared(true, detail)
                     } finally { reference.close() }
