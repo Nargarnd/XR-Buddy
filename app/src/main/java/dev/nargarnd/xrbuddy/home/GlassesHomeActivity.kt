@@ -87,6 +87,7 @@ import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -194,6 +195,9 @@ class GlassesHomeActivity : ComponentActivity() {
 /** Running apps are read again at least this often while Home is in front: #8. */
 private const val RUNNING_SAFETY_TICK_MS = 45_000L
 
+/** The second read after Home comes to the front, once a task that just finished is gone. */
+private const val RUNNING_SETTLE_MS = 1_500L
+
 private data class RunningEntry(val task: TaskLister.RunningTask, val label: String, val icon: ImageBitmap, val launch: ComponentName)
 
 /**
@@ -258,7 +262,16 @@ private fun HomeContent(
     val running by produceState<List<RunningEntry>>(emptyList(), apps) {
         val exclude = PhoneProfile.notRunningApps(context)
         val kicks = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
-        launch { lifecycle.currentStateFlow.collect { if (it == androidx.lifecycle.Lifecycle.State.RESUMED) kicks.trySend(Unit) } }
+        // On coming to the front, and again a moment later: an app that finished itself to show Home
+        // is still listed while Android destroys its activity, after Home is already resumed.
+        launch {
+            lifecycle.currentStateFlow.collectLatest {
+                if (it != androidx.lifecycle.Lifecycle.State.RESUMED) return@collectLatest
+                kicks.trySend(Unit)
+                delay(RUNNING_SETTLE_MS)
+                kicks.trySend(Unit)
+            }
+        }
         launch { TaskLister.changes.collect { kicks.trySend(Unit) } }
         while (true) {
             withTimeoutOrNull(RUNNING_SAFETY_TICK_MS) { kicks.receive() }
