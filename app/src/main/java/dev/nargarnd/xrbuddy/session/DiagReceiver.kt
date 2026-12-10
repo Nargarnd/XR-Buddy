@@ -29,7 +29,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *         vd:<create:<flags> | shell:<flags> | shot | close> |
  *         camera:<on | small | full | next | off | dump | uvc | sdk | auto> |
  *         depthmodels[:reset] | sibling | audio |
- *         npu[:<on | off | download | install:<path> | recompile | remove>] | power[:<seconds>]
+ *         npu[:<on | off | download | install:<path> | failtest:<0|1> | recompile | remove>] | power[:<seconds>]
  */
 class DiagReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -245,7 +245,8 @@ class DiagReceiver : BroadcastReceiver() {
                     arg == "download" -> app.npu.download()
                     arg == "recompile" -> app.npu.forgetCompiled()
                     arg == "remove" -> app.npu.remove()
-                    arg?.startsWith("install:") == true -> app.npu.install(java.io.File(arg.removePrefix("install:")))
+                    arg?.startsWith("install:") == true -> app.npu.install(java.io.File(rawArg!!.substringAfter(':')))
+                    arg?.startsWith("failtest:") == true -> dev.nargarnd.xrbuddy.media.depth.DepthDebug.npuFailTest = arg.endsWith(":1")
                 }
                 app.log.log(app.npu.report())
             }
