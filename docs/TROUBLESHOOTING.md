@@ -78,7 +78,8 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
   - "Allow USB access to the glasses": the USB permission dialog was not answered, or the answer
     was no. Tap Connect in the Glasses panel and allow it.
   - "Plug the glasses in again": the phone sees the glasses' display but not their USB control.
-  - "The other XR Buddy build has the glasses": stop the session in the other build.
+  - "Stop the session in the other XR Buddy build, which has the glasses": the other build (release
+    or debug) holds them.
 
   The SBS player waits for 3D SBS meanwhile; the glasses' own 3D button also works.
 

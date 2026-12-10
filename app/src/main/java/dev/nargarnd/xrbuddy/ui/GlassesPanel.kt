@@ -119,7 +119,7 @@ private fun matches(p: GlassesPreset, s: GlassesState): Boolean {
 
 /**
  * Every input of [XrGlasses.controlUnavailable], as `remember` keys: a reason built from it is read
- * again when the link, the USB device, the session or the other build's hold changes.
+ * again when the link, the USB device, the glasses display, the session or the other build's hold changes.
  */
 @Composable
 fun glassesControlInputs(app: XrBuddyApp): Array<Any?> {
@@ -128,7 +128,8 @@ fun glassesControlInputs(app: XrBuddyApp): Array<Any?> {
     val session by app.session.state.collectAsStateWithLifecycle()
     val otherHolds by app.session.sibling.holds.collectAsStateWithLifecycle()
     val otherKnown by app.session.sibling.known.collectAsStateWithLifecycle()
-    return arrayOf(link, usb, session, otherHolds, otherKnown)
+    val display by app.displays.display.collectAsStateWithLifecycle()
+    return arrayOf(link, usb, session, otherHolds, otherKnown, display)
 }
 
 /**

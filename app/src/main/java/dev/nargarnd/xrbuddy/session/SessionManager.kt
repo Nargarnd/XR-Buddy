@@ -487,7 +487,8 @@ class SessionManager(
                 .distinctUntilChanged()
                 // Known once the link has read it. With no session the link opens only on demand, and
                 // asks for the USB permission if this build has none: needed to switch the canvas.
-                .onEach { (free, canvas) -> if (free && canvas == null) glasses.connect() }
+                // A refusal changes the state too: asking again on it would loop the dialog.
+                .onEach { (free, canvas) -> if (free && canvas == null && !glasses.permissionDenied) glasses.connect() }
                 .first { (free, canvas) -> free && canvas != null }
             if (glasses.currentCanvas != Canvas.Sbs3D) { setSbsLeft(null); return@launch } // moved by their buttons
             val back = _settings.value.desktopRevertCanvas.takeIf { it != Canvas.Sbs3D } ?: Canvas.Standard
@@ -1358,6 +1359,9 @@ class SessionManager(
     private var glassesJob: kotlinx.coroutines.Job? = null
     private fun connectGlassesWithRetry() {
         glassesJob?.cancel()
+        // Refused by the user: a session start (a display re-plug restarts it) doesn't ask again;
+        // Connect does, and unplugging the glasses forgets the refusal.
+        if (glasses.permissionDenied) { log("Glasses: USB access was refused; not asking again until Connect"); return }
         glassesJob = scope.launch {
             repeat(15) { attempt ->
                 if (_state.value !is State.Active && _state.value !is State.Starting) return@launch
@@ -1396,7 +1400,8 @@ class SessionManager(
      * dialog was not answered (hidden, or gone): ask again first, so a new dialog shows on top.
      */
     fun connectGlasses() {
-        if (glasses.permissionPending) glasses.askPermissionAgain()
+        // A new request clears the refusal, so the retries below go on.
+        if (glasses.permissionPending) glasses.askPermissionAgain() else if (glasses.permissionDenied) glasses.connect()
         // The retries run only with a session; without one, one attempt asks for the permission.
         if (_state.value !is State.Active && _state.value !is State.Starting) {
             if (!glasses.permissionPending) glasses.connect()
