@@ -93,7 +93,8 @@ Central), downloaded by the app with Android's download manager or picked by the
 3. Both depth models are compiled for the NPU into LiteRT's compile cache (`no_backup/npu-cache`,
    environment option 18, `kLiteRtEnvOptionTagCompilerCacheDir`, set through the native call behind
    `Environment.create` because the Kotlin API doesn't name it), and each model's output is
-   compared with the GPU's on a fixed picture. Only then is the setup recorded: a setup cut short
+   compared with the CPU's on a fixed picture (the CPU, not the GPU: on the Galaxy Tab S8 the GPU
+   gave a flat output in this test). Only then is the setup recorded: a setup cut short
    is resumed from a finished download, or cleaned up at the next start.
 
 `DepthEngine` then runs on the NPU when its model is compiled for this runtime, phone build and app

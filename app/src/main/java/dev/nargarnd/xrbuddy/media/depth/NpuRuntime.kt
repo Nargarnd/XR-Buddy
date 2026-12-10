@@ -457,7 +457,7 @@ class NpuRuntime(private val context: Context, private val log: (String) -> Unit
             return md.digest().joinToString("") { "%02x".format(it) }
         }
 
-        /** Pearson correlation of two depth outputs (the NPU's against the GPU's in the setup test). */
+        /** Pearson correlation of two depth outputs (the NPU's against the CPU's in the setup test). */
         fun correlation(a: FloatArray, b: FloatArray): Double {
             require(a.size == b.size && a.isNotEmpty())
             val ma = a.average(); val mb = b.average()

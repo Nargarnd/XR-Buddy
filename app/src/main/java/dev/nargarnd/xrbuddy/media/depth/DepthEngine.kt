@@ -629,7 +629,7 @@ class DepthEngine private constructor(
 
         /**
          * NPU setup ([NpuRuntime]): compiles [profile]'s model for the NPU, which fills the compile
-         * cache, and with [test] runs one inference on a fixed picture on the NPU and on the GPU and
+         * cache, and with [test] runs one inference on a fixed picture on the NPU and on the CPU and
          * compares the two. Blocking: seconds.
          */
         fun prepareNpu(context: Context, profile: Profile, npu: NpuRuntime, test: Boolean, log: (String) -> Unit): Prepared {
@@ -649,20 +649,24 @@ class DepthEngine private constructor(
                     val (npuOut, npuMs) = step("the test run on the NPU") { runOnce(model, source) }
                     val reference = Environment.create()
                     try {
-                        val gpuOut = step("the reference run on the GPU") {
-                            val gpu = runCatching { source.compile(CompiledModel.Options(Accelerator.GPU), reference) }
-                                .getOrElse { source.compile(CompiledModel.Options(Accelerator.CPU), reference) }
-                            try { runOnce(gpu, source).first } finally { gpu.close() }
+                        // The reference runs on the CPU (XNNPACK): on the Galaxy Tab S8 (Adreno 730) the GPU
+                        // gave the same value for every pixel in this test and failed a working NPU.
+                        val refOut = step("the reference run on the CPU") {
+                            val cpu = source.compile(CompiledModel.Options(Accelerator.CPU), reference)
+                            try { runOnce(cpu, source).first } finally { cpu.close() }
                         }
-                        val r = NpuRuntime.correlation(npuOut, gpuOut)
-                        val detail = "compiled in $compileMs ms, one inference $npuMs ms, correlation with the GPU %.5f".format(r)
+                        val r = NpuRuntime.correlation(npuOut, refOut)
+                        val detail = "compiled in $compileMs ms, one inference $npuMs ms, correlation with the CPU %.5f".format(r)
                         val failed = when {
                             npuOut.any { !it.isFinite() } -> "the NPU output has values that aren't numbers"
+                            npuOut.all { it == npuOut[0] } -> "the NPU output is ${npuOut[0]} everywhere"
                             r < NpuRuntime.MIN_CORRELATION -> "under the ${NpuRuntime.MIN_CORRELATION} the test needs"
                             DepthDebug.npuFailTest -> "failed on purpose (diag npu:failtest)"
                             else -> null
                         }
-                        if (failed != null) return Prepared(false, "$detail: $failed")
+                        // Both outputs' ranges tell a broken NPU output from a broken reference.
+                        fun range(o: FloatArray) = "%.4g..%.4g".format(o.min(), o.max())
+                        if (failed != null) return Prepared(false, "$detail: $failed (NPU output ${range(npuOut)}, reference ${range(refOut)})")
                         npu.markCompiled(profile, key)
                         return Prepared(true, detail)
                     } finally { reference.close() }
