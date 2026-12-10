@@ -142,19 +142,21 @@ object SetupModel {
         val pkgUri = Uri.parse("package:${context.packageName}")
         return when (item) {
             Item.Overlay -> Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkgUri)
-            Item.Keys -> {
-                // Jump straight to our service's page; Settings falls back to the list if it ignores the extras.
-                val component = ComponentName(context, KeyAccessibilityService::class.java).flattenToString()
-                Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                    .putExtra(":settings:fragment_args_key", component)
-                    .putExtra(":settings:show_fragment_args", android.os.Bundle().apply { putString(":settings:fragment_args_key", component) })
-            }
+            // The top of Accessibility settings: no route opens our service's own page. The extras
+            // `:settings:fragment_args_key` / `:settings:show_fragment_args` are ignored by HyperOS 4
+            // and One UI 7, and ACCESSIBILITY_DETAILS_SETTINGS needs a system permission (#6).
+            // [keysWhere] tells the user the rest of the way.
+            Item.Keys -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
             @Suppress("BatteryLife")
             Item.Battery -> Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri)
             Item.Autostart -> Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"))
             Item.Notifications, Item.Phone -> null // runtime permissions: asked with the system dialog
         }
     }
+
+    /** Where the key service is, from the Accessibility page that [manualIntent] opens. */
+    fun keysWhere(context: Context): String =
+        "In Accessibility, open ${PhoneProfile.accessibilityAppsSection} › ${context.applicationInfo.loadLabel(context.packageManager)}."
 
     fun appInfoIntent(context: Context) =
         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))

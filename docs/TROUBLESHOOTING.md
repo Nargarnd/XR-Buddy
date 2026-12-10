@@ -103,7 +103,9 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
   which happens after an update or a force-stop. XR Buddy re-enables it at the next session start.
   Until then, three fingers on the screen for four seconds unlocks.
 - **The guided setup can't turn on "Volume keys while locked".** For an APK installed from outside
-  the Play Store, open App info › ⋮ › Allow restricted settings, then try again.
+  the Play Store, open App info › ⋮ › Allow restricted settings, then try again. To turn it on by
+  hand, "Open settings" opens Accessibility: XR Buddy is under Downloaded apps (Installed apps on
+  Samsung). Android lets no app open its own entry there directly.
 - **Sound through the glasses crackles.** Glasses such as the VITURE Beast have two sound outputs:
   their USB audio and DisplayPort audio over the display link. On the POCO F8 Ultra the Beast's USB
   audio crackles, with or without XR Buddy; its DisplayPort audio is clean. Android plays on the

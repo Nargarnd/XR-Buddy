@@ -1,7 +1,6 @@
 package dev.nargarnd.xrbuddy.ui
 
 import android.Manifest
-import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -30,10 +29,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.os.bundleOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.session.KeyAccessibilityService
+import dev.nargarnd.xrbuddy.setup.SetupModel
 import dev.nargarnd.xrbuddy.shell.ShellClient
 import dev.nargarnd.xrbuddy.ui.theme.Divider
 import dev.nargarnd.xrbuddy.ui.theme.Pill
@@ -86,18 +85,12 @@ internal fun SetupScreen(onBack: () -> Unit, onWizard: () -> Unit) {
                 detail = when {
                     setup.keys && keysConnected -> "Accessibility service: hold Volume Down to unlock."
                     keysListed -> "Enabled but not running (Android stops it when the app updates). XR Buddy re-enables it through Shizuku when a session starts; or toggle it off and on in Accessibility settings."
-                    KeyAccessibilityService.wasEnabledOnce(context) -> "Dropped by Android after a force-stop (swiping the app away does that on HyperOS). XR Buddy re-adds it through Shizuku when a session starts; or enable it again here."
-                    else -> "Accessibility service: hold Volume Down to unlock. Greyed out? Sideloaded apps need App info › ⋮ › Allow restricted settings first."
+                    KeyAccessibilityService.wasEnabledOnce(context) -> "Dropped by Android after a force-stop (swiping the app away does that on HyperOS). XR Buddy re-adds it through Shizuku when a session starts; or enable it again here. ${SetupModel.keysWhere(context)}"
+                    else -> "Accessibility service: hold Volume Down to unlock. ${SetupModel.keysWhere(context)} Greyed out? Sideloaded apps need App info › ⋮ › Allow restricted settings first."
                 },
                 action = "Open settings",
             ) {
-                // Jump straight to our service's page; Settings falls back to the list if it ignores the extras.
-                val component = ComponentName(context, KeyAccessibilityService::class.java).flattenToString()
-                context.startActivity(
-                    Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
-                        .putExtra(EXTRA_FRAGMENT_ARG_KEY, component)
-                        .putExtra(EXTRA_SHOW_FRAGMENT_ARGS, bundleOf(EXTRA_FRAGMENT_ARG_KEY to component)),
-                )
+                SetupModel.manualIntent(context, SetupModel.Item.Keys)?.let { context.startActivity(it) }
             }
             SetupItem("Answer calls while locked", setup.phone, detail = "Phone permission: hold Volume Up to answer.", action = "Grant", divider = false) {
                 phoneLauncher.launch(arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.ANSWER_PHONE_CALLS))
@@ -131,10 +124,6 @@ internal fun SetupScreen(onBack: () -> Unit, onWizard: () -> Unit) {
         )
     }
 }
-
-/** Undocumented but long-standing Settings extras that preselect one accessibility service. */
-private const val EXTRA_FRAGMENT_ARG_KEY = ":settings:fragment_args_key"
-private const val EXTRA_SHOW_FRAGMENT_ARGS = ":settings:show_fragment_args"
 
 @Composable
 private fun SetupItem(title: String, ok: Boolean, detail: String, action: String, divider: Boolean = true, onAction: () -> Unit) {

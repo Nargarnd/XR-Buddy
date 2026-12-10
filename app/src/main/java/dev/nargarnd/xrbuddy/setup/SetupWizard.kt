@@ -403,6 +403,8 @@ private fun ItemRow(item: Item, ok: Boolean, showManual: Boolean, last: Boolean,
             Column(Modifier.weight(1f)) {
                 Text(item.title + if (item.optional) "  · optional" else "", color = Xr.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(item.why, color = Xr.TextDim, fontSize = 13.sp, lineHeight = 18.sp)
+                // Settings opens at the top of Accessibility: say the rest of the way.
+                if (showManual && item == Item.Keys) Text(SetupModel.keysWhere(LocalContext.current), color = Xr.TextDim, fontSize = 13.sp, lineHeight = 18.sp)
             }
             if (showManual) {
                 Spacer(Modifier.width(10.dp))
