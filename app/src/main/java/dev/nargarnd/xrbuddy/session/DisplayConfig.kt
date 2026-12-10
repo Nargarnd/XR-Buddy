@@ -52,15 +52,17 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
      * Configures the glasses display apps run on, and journals what it changed. Returns what Android
      * did with the letterbox setting ([LetterboxCheck]); null when it could not be read. [known]: the
      * outcome already known for this Android build, which saves reading the setting back.
+     * [densityNow]: the display's density as Android reports it now, null if unknown; see [keeps].
      */
-    fun apply(shell: IShellService, displayId: Int, displayUniqueId: String?, prefs: Prefs, known: LetterboxCheck.Outcome? = null): LetterboxCheck.Outcome? {
+    fun apply(shell: IShellService, displayId: Int, displayUniqueId: String?, prefs: Prefs, known: LetterboxCheck.Outcome? = null, densityNow: Int? = null): LetterboxCheck.Outcome? {
         val uniqueId = displayUniqueId ?: uniqueIdOf(shell, displayId)
         val kept = journal
-        if (kept != null && uniqueId != null && kept.uniqueId == uniqueId && kept.applied == prefs) {
+        if (keeps(kept, uniqueId, prefs, densityNow)) {
             // A restart on the same glasses (a mode switch re-plugs the display, often under a new
             // id): WindowManager keeps the density and letterbox setting per unique id, so they are
             // still in place. Setting them again would change the density twice (restore, apply) and
             // make the apps there relaunch. Only the id moves, for the orientation restore.
+            kept!!
             if (kept.displayId != displayId) journal = kept.copy(displayId = displayId)
             log("Display $displayId: configuration kept from the last session on the same glasses")
             return known
@@ -138,7 +140,7 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
      * id still reaches a display that was re-plugged under a new id. Null if not found.
      */
     private fun uniqueIdOf(shell: IShellService, displayId: Int): String? =
-        UNIQUE_ID.find(shell.exec("dumpsys display | grep -m1 'displayId $displayId,'"))?.groupValues?.get(1)
+        uniqueIdIn(shell.exec("dumpsys display | grep -m1 'displayId $displayId,.*uniqueId \"'"))
 
     /** After setting [wanted]: Android's value [now] says whether it took it. */
     private fun outcome(now: Boolean?, wanted: Boolean): LetterboxCheck.Outcome? = when (now) {
@@ -184,5 +186,18 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
     companion object {
         private const val KEY_JOURNAL = "journal"
         private val UNIQUE_ID = Regex("""uniqueId "([^"]+)"""")
+
+        /** The first `uniqueId "…"` in [dump] (a line of `dumpsys display`), or null. */
+        internal fun uniqueIdIn(dump: String): String? = UNIQUE_ID.find(dump)?.groupValues?.get(1)
+
+        /**
+         * Whether a start on the display [uniqueId] keeps the configuration that [journal] records:
+         * the same glasses, the same settings, and the density still in place ([densityNow], as
+         * Android reports it; checked on One UI 7 only, so it is not taken on trust). A journal
+         * written before [Journal.applied] existed never matches.
+         */
+        internal fun keeps(journal: Journal?, uniqueId: String?, prefs: Prefs, densityNow: Int?): Boolean =
+            journal != null && uniqueId != null && journal.uniqueId == uniqueId && journal.applied == prefs &&
+                densityNow == prefs.density
     }
 }

@@ -667,7 +667,8 @@ class SessionManager(
                 } else if (info != null && current is State.Active && current.displayId != info.displayId) {
                     // Samsung (One UI) replaces the display between two 3840-wide canvases (Wide -> 3D)
                     // without ever reporting it gone: the session would stay on a display that no
-                    // longer exists. Same as a re-plug: restore and start again on the new one.
+                    // longer exists. Same as a re-plug: start again on the new one, keeping the display
+                    // configuration when it is the same glasses (DisplayConfig.apply checks).
                     log("Glasses display replaced ${current.displayId} -> ${info.displayId}; restarting the session")
                     stopSession(keepDisplayConfig = true) // apply() restores first if it isn't the same glasses
                     withContext(NonCancellable) { startSession(info) }
@@ -1266,7 +1267,12 @@ class SessionManager(
             withContext(Dispatchers.IO) {
                 if (hostApps) {
                     val known = LetterboxCheck.cached(_letterboxPhysical.value, build, wanted)
-                    val outcome = displayConfig.apply(service, info.displayId, info.uniqueId, displayPrefs, known)
+                    // Android's own density for the display (no shell command): a configuration kept
+                    // across a restart is kept only if WindowManager really still has it.
+                    val densityNow = displayManager.getDisplay(info.displayId)?.let { d ->
+                        android.util.DisplayMetrics().also { @Suppress("DEPRECATION") d.getRealMetrics(it) }.densityDpi
+                    }
+                    val outcome = displayConfig.apply(service, info.displayId, info.uniqueId, displayPrefs, known, densityNow)
                     withContext(Dispatchers.Main) { recordLetterbox(work = false, wanted, outcome) }
                 } else {
                     // Apps can't run on the glasses display (Android 17 mirroring): its density and
@@ -1466,8 +1472,7 @@ class SessionManager(
      * Always runs to the end (NonCancellable): cancelled half-way it would leave the state at
      * Restoring, which nothing recovers from. On HyperOS a canvas re-plug brings the display back
      * with the same id while the stop is still restoring the display configuration.
-     */
-    /**
+     *
      * [keepDisplayConfig]: a restart on the same glasses, where the next start keeps the display
      * configuration as it is ([DisplayConfig.apply]); the journal stays to restore it on a real stop,
      * an unplug or after a crash.
