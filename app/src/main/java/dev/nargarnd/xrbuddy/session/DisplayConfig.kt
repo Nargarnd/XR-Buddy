@@ -24,6 +24,8 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
         val prevForceResizable: String? = null,
         val prevNonResizableMw: String? = null,
         val changedFreeform: Boolean = false,
+        /** What this journal's session set; a restart with the same settings on the same glasses keeps it. */
+        val applied: Prefs? = null,
     )
 
     @Serializable
@@ -51,8 +53,19 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
      * did with the letterbox setting ([LetterboxCheck]); null when it could not be read. [known]: the
      * outcome already known for this Android build, which saves reading the setting back.
      */
-    fun apply(shell: IShellService, displayId: Int, uniqueId: String?, prefs: Prefs, known: LetterboxCheck.Outcome? = null): LetterboxCheck.Outcome? {
-        if (journal != null) {
+    fun apply(shell: IShellService, displayId: Int, displayUniqueId: String?, prefs: Prefs, known: LetterboxCheck.Outcome? = null): LetterboxCheck.Outcome? {
+        val uniqueId = displayUniqueId ?: uniqueIdOf(shell, displayId)
+        val kept = journal
+        if (kept != null && uniqueId != null && kept.uniqueId == uniqueId && kept.applied == prefs) {
+            // A restart on the same glasses (a mode switch re-plugs the display, often under a new
+            // id): WindowManager keeps the density and letterbox setting per unique id, so they are
+            // still in place. Setting them again would change the density twice (restore, apply) and
+            // make the apps there relaunch. Only the id moves, for the orientation restore.
+            if (kept.displayId != displayId) journal = kept.copy(displayId = displayId)
+            log("Display $displayId: configuration kept from the last session on the same glasses")
+            return known
+        }
+        if (kept != null) {
             log("Journal not empty; restoring previous session first")
             restore(shell)
         }
@@ -78,6 +91,7 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
             prevForceResizable = prevForceResizable,
             prevNonResizableMw = prevNonResizableMw,
             changedFreeform = prefs.freeform,
+            applied = prefs,
         )
 
         log("Display $displayId: density ${prevDensity ?: "default"} -> ${prefs.density}, ignoreOrientation ${prevIgnore} -> ${prefs.ignoreOrientation}")
@@ -117,6 +131,14 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
         run("wm set-ignore-orientation-request -d $displayId $ignore", shell)
         return outcome(ignoreOrientation(shell, displayId), ignore)
     }
+
+    /**
+     * [displayId]'s unique id as `dumpsys display` gives it, for when Display.toString() leaves it out
+     * (One UI 7 does). WindowManager keeps a display's settings per unique id, and a restore by unique
+     * id still reaches a display that was re-plugged under a new id. Null if not found.
+     */
+    private fun uniqueIdOf(shell: IShellService, displayId: Int): String? =
+        UNIQUE_ID.find(shell.exec("dumpsys display | grep -m1 'displayId $displayId,'"))?.groupValues?.get(1)
 
     /** After setting [wanted]: Android's value [now] says whether it took it. */
     private fun outcome(now: Boolean?, wanted: Boolean): LetterboxCheck.Outcome? = when (now) {
@@ -159,5 +181,8 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
         }
     }
 
-    companion object { private const val KEY_JOURNAL = "journal" }
+    companion object {
+        private const val KEY_JOURNAL = "journal"
+        private val UNIQUE_ID = Regex("""uniqueId "([^"]+)"""")
+    }
 }

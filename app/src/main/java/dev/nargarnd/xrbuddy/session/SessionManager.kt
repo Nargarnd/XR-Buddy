@@ -533,7 +533,7 @@ class SessionManager(
      * as no change at all, so nothing else would start the session again.
      */
     private suspend fun restartNow() {
-        stopSession()
+        stopSession(keepDisplayConfig = true)
         val info = settledDisplay() ?: run { log("Session restart: the glasses display did not come back"); return }
         startSession(info)
     }
@@ -669,7 +669,7 @@ class SessionManager(
                     // without ever reporting it gone: the session would stay on a display that no
                     // longer exists. Same as a re-plug: restore and start again on the new one.
                     log("Glasses display replaced ${current.displayId} -> ${info.displayId}; restarting the session")
-                    stopSession()
+                    stopSession(keepDisplayConfig = true) // apply() restores first if it isn't the same glasses
                     withContext(NonCancellable) { startSession(info) }
                 } else if (info != null && current is State.Active && current.displayId == info.displayId && sessionPlug != info.plug) {
                     // A re-plug shorter than the monitor's confirmation: the display is back under the
@@ -677,7 +677,7 @@ class SessionManager(
                     // with the old one (HyperOS then mirrors the phone). On Android 17 every canvas
                     // or refresh change on the Beast is such a re-plug, about 1.1 s long.
                     log("Glasses display ${info.displayId} was re-plugged (${info.width}x${info.height} @${"%.0f".format(info.refreshRate)} Hz); restarting the session")
-                    stopSession()
+                    stopSession(keepDisplayConfig = true)
                     withContext(NonCancellable) { startSession(info) }
                 } else if (info != null && current is State.Active && current.displayId == info.displayId &&
                     sessionSize != null && sessionSize != info.width to info.height
@@ -686,7 +686,7 @@ class SessionManager(
                     // place. The session must still restart: Android moved Glasses Home off the display
                     // (leaving HyperOS to mirror the phone) and the 3D desktop depends on the new size.
                     log("Glasses display resized ${sessionSize?.let { "${it.first}x${it.second}" }} -> ${info.width}x${info.height}; restarting the session")
-                    stopSession()
+                    stopSession(keepDisplayConfig = true)
                     withContext(NonCancellable) { startSession(info) }
                 }
                 if (info == null && lastDisplayId >= 0 && glasses.usbPresent.value) reenableDisplay(lastDisplayId)
@@ -1467,11 +1467,16 @@ class SessionManager(
      * Restoring, which nothing recovers from. On HyperOS a canvas re-plug brings the display back
      * with the same id while the stop is still restoring the display configuration.
      */
-    private suspend fun stopSession(userRequested: Boolean = false) = withContext(NonCancellable) {
-        sessionMutex.withLock { stopSessionLocked(userRequested) }
+    /**
+     * [keepDisplayConfig]: a restart on the same glasses, where the next start keeps the display
+     * configuration as it is ([DisplayConfig.apply]); the journal stays to restore it on a real stop,
+     * an unplug or after a crash.
+     */
+    private suspend fun stopSession(userRequested: Boolean = false, keepDisplayConfig: Boolean = false) = withContext(NonCancellable) {
+        sessionMutex.withLock { stopSessionLocked(userRequested, keepDisplayConfig) }
     }
 
-    private suspend fun stopSessionLocked(userRequested: Boolean) {
+    private suspend fun stopSessionLocked(userRequested: Boolean, keepDisplayConfig: Boolean = false) {
         if (_state.value is State.Idle || _state.value is State.Restoring) return
         _state.value = State.Restoring
         sessionSize = null
@@ -1488,7 +1493,9 @@ class SessionManager(
         dev.nargarnd.xrbuddy.home.GlassesHomeActivity.current?.let { runCatching { it.finishAndRemoveTask() } }
         desktop.stop()
         val service = shell.service
-        if (service != null) {
+        if (keepDisplayConfig && displayConfig.journal != null) {
+            log("Display configuration kept for the restart")
+        } else if (service != null) {
             withContext(Dispatchers.IO) { runCatching { displayConfig.restore(service) }.onFailure { log("restore failed: $it") } }
         } else {
             log("Shell not available; display configuration will be restored on next start")

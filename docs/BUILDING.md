@@ -121,7 +121,10 @@ in 16–19 ms against 31 ms on the GPU.
 5. `GlassesAudio` makes the glasses' DisplayPort audio Android's preferred output for media, through
    the shell service (shell holds `MODIFY_AUDIO_ROUTING`), when the glasses offer it: their USB audio
    crackles on some phones. It is removed 5 s after the session ends. Diag `audio`.
-6. Unplugging restores everything from the journal; a stale journal is restored on the next start.
+6. Unplugging or stopping restores everything from the journal; a stale journal is restored on the
+   next start. A restart on the same glasses (a mode switch re-plugs or replaces the display) keeps
+   the configuration and the journal: WindowManager keeps a display's density and letterbox setting
+   per unique id, so setting them again would only make the apps there reconfigure twice.
 7. The foreground service stays up while the glasses are on USB, so a display re-plug (canvas or
    refresh change) resumes the session by itself. On Android 17 (HyperOS) such a re-plug lasts
    about 1.1 s and the display comes back under the same id: `GlassesDisplayMonitor` reports it as

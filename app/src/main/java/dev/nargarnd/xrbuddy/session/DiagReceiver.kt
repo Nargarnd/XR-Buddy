@@ -20,7 +20,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *
  * Checks: info | imu_pose | imu_raw | imu_bypass | duty:<0..100> | mode:<hex code> | keep |
  *         standard | usb | sdklog:<0..3> | link:<ondemand|session|always> | connect | wear | hz120:<0|1> |
- *         display | state | start | home | tasks | launch:<package/class> | stop | gc | recovery[:reset] |
+ *         display | state | start | autostart:<on|off> | home | tasks | launch:<package/class> | stop | gc | recovery[:reset] |
  *         sbs:<play | file:<path> | preview:<path> | pause | seek:<ms> | stop | format:<name> | zoom:<x> |
  *              strength:<weak|medium|strong> | depthview:<0|1> | depthinvert:<0|1> | gpuprep:<0|1> |
  *              depthredraw:<0|1> | depthoverlap:<0|1>> |
@@ -300,6 +300,8 @@ class DiagReceiver : BroadcastReceiver() {
             }
             "state" -> app.log.log("session state = ${app.session.state.value}; display mode = ${app.session.displayMode().name}; glasses = ${if (app.viture != null) "viture" else "display-only"}; glasses phase = ${app.glasses.state.value.phase}; control = ${app.glasses.controlUnavailable ?: "ok"}; link releaseWhenIdle = ${app.glasses.releaseWhenIdle}; 3D SBS left by an unplug = ${app.session.sbsLeft ?: "no"}")
             "start" -> app.session.requestStart()
+            // Settings › Start when the glasses connect, for tests that switch the canvas without a session.
+            "autostart" -> app.session.updateSettings { it.copy(autoStart = arg != "off") }
             // As the trackpad's Home button: Glasses Home to the front.
             "home" -> app.session.goHome()
             // How often the running apps were listed (`am stack list`), and what it cost: #8.
