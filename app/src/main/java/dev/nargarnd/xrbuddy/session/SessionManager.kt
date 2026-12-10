@@ -1073,7 +1073,7 @@ class SessionManager(
             val overlay = runningOverlay ?: RunningAppsOverlay(
                 context, display,
                 onOpen = { t -> hideRunningOverlay(); scope.launch(Dispatchers.IO) { shell.service?.let { launcher.launch(it, t.component, id) } } },
-                onClose = { t -> scope.launch(Dispatchers.IO) { shell.service?.exec("am force-stop ${t.packageName}"); log("Closed ${t.packageName}") }; scope.launch { delay(500); showRecentsRefresh() } },
+                onClose = { t -> scope.launch(Dispatchers.IO) { shell.service?.exec("am force-stop ${t.packageName}"); log("Closed ${t.packageName}"); TaskLister.changed() }; scope.launch { delay(500); showRecentsRefresh() } },
                 onHome = { hideRunningOverlay(); goHome() },
                 onDismiss = { hideRunningOverlay() },
             ).also { runningOverlay = it }

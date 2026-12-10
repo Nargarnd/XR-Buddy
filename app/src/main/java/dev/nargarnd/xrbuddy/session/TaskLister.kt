@@ -1,7 +1,13 @@
 package dev.nargarnd.xrbuddy.session
 
 import android.content.ComponentName
+import android.os.SystemClock
 import dev.nargarnd.xrbuddy.shell.IShellService
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 
 /** Tasks currently hosted on a display, parsed from `am stack list` (format verified on HyperOS 3). */
 object TaskLister {
@@ -15,6 +21,17 @@ object TaskLister {
         val packageName: String get() = component.packageName
     }
 
+    private val _changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** XR Buddy itself started or closed a task: a list of running apps on screen reads them again. */
+    val changes: SharedFlow<Unit> = _changes
+
+    fun changed() { _changes.tryEmit(Unit) }
+
+    /** `am stack list` calls in this process and their total time (diag `tasks`). */
+    val calls = AtomicInteger()
+    val totalMs = AtomicLong()
+
     private val rootTask = Regex("""RootTask id=(\d+) .*?displayId=(\d+)""")
     private val task = Regex("""^\s+taskId=(\d+): (\S+)/(\S+) bounds=\S+ userId=\d+ visible=(true|false)""")
 
@@ -23,7 +40,9 @@ object TaskLister {
      * [excludePackages] (our own launcher, system recents, "unknown" placeholders).
      */
     fun runningOnDisplay(shell: IShellService, displayId: Int, excludePackages: Set<String>): List<RunningTask> {
+        val t = SystemClock.elapsedRealtime()
         val out = shell.exec("am stack list")
+        calls.incrementAndGet(); totalMs.addAndGet(SystemClock.elapsedRealtime() - t)
         val result = mutableListOf<RunningTask>()
         var currentDisplay = -1
         var sawTaskInRoot = false

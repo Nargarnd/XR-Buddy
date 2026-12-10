@@ -32,6 +32,7 @@ class AppLauncher(private val context: Context, private val log: (String) -> Uni
                 out = shell.exec(cmd)
             }
         }
+        TaskLister.changed()
         return out
     }
 
