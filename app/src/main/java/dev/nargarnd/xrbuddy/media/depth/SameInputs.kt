@@ -13,7 +13,13 @@ internal class SameInputs(private val size: Int) {
     private val inputs = ArrayDeque<FloatArray>()
     private val outputs = ArrayDeque<FloatArray>()
 
-    /** The output kept for an input equal to [input] (every value bit for bit), or null. */
+    /**
+     * The output kept for an input equal to [input] (every value bit for bit), or null.
+     *
+     * Two equal inputs of the video model (504 K values) take 91 µs to compare on the POCO F8 Ultra
+     * (`dalvikvm`; `Arrays.mismatch` 176 µs, a loop on the raw bits 333 µs). In a debuggable build
+     * ART runs it far slower: 14.5 ms, so a debug build's prep stage is not a measure of this.
+     */
     fun find(input: FloatArray): FloatArray? {
         for (i in inputs.indices) if (inputs[i].contentEquals(input)) return outputs[i]
         return null
