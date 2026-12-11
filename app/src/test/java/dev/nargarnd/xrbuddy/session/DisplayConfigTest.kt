@@ -47,4 +47,49 @@ class DisplayConfigTest {
         // dumpsys's own complaint when grep stops reading early carries no id.
         assertNull(DisplayConfig.uniqueIdIn("Failed to write while dumping service display: Broken pipe"))
     }
+
+    // The phone's own panels around a density command (MagicOS copies an external display's override).
+
+    @Test fun panelIdsAreReadOnceEachInOrder() =
+        assertEquals(listOf(0, 1), DisplayConfig.panelIds("displayId 0\ndisplayId 0\r\ndisplayId 1\n"))
+
+    @Test fun noPanelIdsFromAnEmptyOrFailedRead() {
+        assertEquals(emptyList<Int>(), DisplayConfig.panelIds(""))
+        assertEquals(emptyList<Int>(), DisplayConfig.panelIds("Error: shell not ready"))
+    }
+
+    @Test fun panelsAreReadWithAndWithoutAnOverride() = assertEquals(
+        mapOf(0 to null, 1 to 240),
+        DisplayConfig.panelDensities("display 0\nPhysical density: 480\ndisplay 1\nPhysical density: 480\nOverride density: 240\n"),
+    )
+
+    @Test fun aPanelThatCannotBeReadIsLeftOut() = assertEquals(
+        mapOf(1 to null),
+        DisplayConfig.panelDensities("display 0\nError: the display id is invalid\ndisplay 1\nPhysical density: 480"),
+    )
+
+    @Test fun noPanelsWhenTheDumpHasNone() {
+        assertEquals(emptyMap<Int, Int?>(), DisplayConfig.panelDensities(""))
+        assertEquals(emptyMap<Int, Int?>(), DisplayConfig.panelDensities("Physical density: 480\nOverride density: 240"))
+    }
+
+    @Test fun windowsLineEndingsAreRead() =
+        assertEquals(mapOf(1 to 240), DisplayConfig.panelDensities("display 1\r\nPhysical density: 480\r\nOverride density: 240\r\n"))
+
+    @Test fun aPanelThatTookTheGlassesDensityIsReset() =
+        assertEquals(mapOf(1 to null), DisplayConfig.strays(mapOf(0 to null, 1 to null), mapOf(0 to null, 1 to 240), target = 4))
+
+    @Test fun aPanelsOwnOverrideIsPutBack() =
+        assertEquals(mapOf(1 to 420), DisplayConfig.strays(mapOf(1 to 420), mapOf(1 to 240), target = 4))
+
+    @Test fun unchangedPanelsAreLeftAlone() =
+        assertEquals(emptyMap<Int, Int?>(), DisplayConfig.strays(mapOf(0 to null, 1 to 420), mapOf(0 to null, 1 to 420), target = 4))
+
+    @Test fun theTargetIsNeverPutBack() =
+        assertEquals(emptyMap<Int, Int?>(), DisplayConfig.strays(mapOf(0 to null), mapOf(0 to 240), target = 0))
+
+    @Test fun aPanelMissingFromOneReadingIsLeftAlone() {
+        assertEquals(emptyMap<Int, Int?>(), DisplayConfig.strays(mapOf(0 to null, 1 to null), mapOf(0 to null), target = 4))
+        assertEquals(emptyMap<Int, Int?>(), DisplayConfig.strays(mapOf(0 to null), mapOf(0 to null, 1 to 240), target = 4))
+    }
 }

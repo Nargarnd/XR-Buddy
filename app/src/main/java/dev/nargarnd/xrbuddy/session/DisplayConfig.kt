@@ -97,7 +97,7 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
         )
 
         log("Display $displayId: density ${prevDensity ?: "default"} -> ${prefs.density}, ignoreOrientation ${prevIgnore} -> ${prefs.ignoreOrientation}")
-        run("wm density ${prefs.density} -d $displayId", shell)
+        setDensity("wm density ${prefs.density} -d $displayId", displayId, shell)
         run("wm set-ignore-orientation-request -d $displayId ${prefs.ignoreOrientation}", shell)
         if (prefs.forceDesktopMode) {
             run("settings put global force_desktop_mode_on_external_displays 1", shell)
@@ -158,7 +158,7 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
         val j = journal ?: return
         val target = if (j.uniqueId != null) "-u ${j.uniqueId}" else "-d ${j.displayId}"
         log("Restoring display ${j.displayId} configuration")
-        run("wm density ${j.prevDensityOverride ?: "reset"} $target", shell)
+        setDensity("wm density ${j.prevDensityOverride ?: "reset"} $target", j.displayId, shell)
         // The orientation command has no -u form; harmless if the display is gone.
         run("wm set-ignore-orientation-request -d ${j.displayId} ${j.prevIgnoreOrientation ?: "reset"}", shell)
         if (j.changedForceDesktop) {
@@ -176,6 +176,35 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
         journal = null
     }
 
+    /** The phone's built-in panels (display ids), read once per process; see [setDensity]. */
+    @Volatile private var panels: List<Int>? = null
+
+    /**
+     * Runs the density command [cmd] for the glasses display [displayId] and puts back what it changed
+     * on the phone's own panels. MagicOS (Honor Magic V3, Android 17) also writes an external display's
+     * density override to the built-in panel that is off (the inner one, folded), and a reset of the
+     * glasses' density leaves that copy: the panel then shows everything at half size until it is
+     * reset by hand. Only a phone with two or more panels is checked, as the copy goes to the panel
+     * that is off: there each density command costs two more shell calls (about 0.1 s each on the
+     * Magic V3); elsewhere one `dumpsys display` per process. A phone whose panels can't be read is
+     * left as before.
+     */
+    private fun setDensity(cmd: String, displayId: Int, shell: IShellService) {
+        val ids = panels ?: panelIds(shell.exec(
+            "dumpsys display | grep -E 'mBaseDisplayInfo=.*type INTERNAL' | grep -oE 'displayId [0-9]+'"
+        )).also { if (it.isNotEmpty()) panels = it }  // none read (shell not ready?): ask again next time
+        if (ids.size < 2) { run(cmd, shell); return }
+        val read = ids.joinToString("; ") { "echo display $it; wm density -d $it" }
+        val before = panelDensities(shell.exec(read))
+        run(cmd, shell)
+        if (before.isEmpty()) return
+        val after = panelDensities(shell.exec(read))
+        for ((id, density) in strays(before, after, displayId)) {
+            log("Display $id: density changed with display $displayId's (vendor bug), put back to ${density ?: "default"}")
+            run("wm density ${density ?: "reset"} -d $id", shell)
+        }
+    }
+
     private fun run(cmd: String, shell: IShellService) {
         val out = shell.exec(cmd)
         if (out.isNotBlank() && (out.contains("Error", true) || out.contains("Exception") || out.contains("not found", true))) {
@@ -186,6 +215,42 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
     companion object {
         private const val KEY_JOURNAL = "journal"
         private val UNIQUE_ID = Regex("""uniqueId "([^"]+)"""")
+        private val PANEL = Regex("""^display (\d+)$""")
+        private val OVERRIDE = Regex("""Override density: (\d+)""")
+        private val DISPLAY_ID = Regex("""displayId (\d+)""")
+
+        /** The display ids in [out] (`displayId N` lines), each once, in order. */
+        internal fun panelIds(out: String): List<Int> =
+            DISPLAY_ID.findAll(out).map { it.groupValues[1].toInt() }.distinct().toList()
+
+        /**
+         * The density override of each built-in panel in [out] ("display N" lines, each followed by
+         * `wm density -d N`): N to the override, or to null when there is none. A panel whose density
+         * could not be read is left out.
+         */
+        internal fun panelDensities(out: String): Map<Int, Int?> {
+            val result = mutableMapOf<Int, Int?>()
+            var id: Int? = null
+            var read = false
+            fun close() { id?.takeIf { read }?.let { result.putIfAbsent(it, null) } }
+            for (line in out.lines().map { it.trim() }) {
+                val panel = PANEL.find(line)
+                if (panel != null) { close(); id = panel.groupValues[1].toInt(); read = false; continue }
+                val i = id ?: continue
+                if (line.startsWith("Physical density:")) read = true
+                OVERRIDE.find(line)?.let { result[i] = it.groupValues[1].toInt(); read = true }
+            }
+            close()
+            return result
+        }
+
+        /**
+         * The panels whose density [after] differs from [before], with the value to put back (null:
+         * reset). [target] is the display the command was for, never put back; a panel missing from
+         * either reading is left alone.
+         */
+        internal fun strays(before: Map<Int, Int?>, after: Map<Int, Int?>, target: Int): Map<Int, Int?> =
+            before.filterKeys { it != target && it in after && after[it] != before[it] }
 
         /** The first `uniqueId "…"` in [dump] (a line of `dumpsys display`), or null. */
         internal fun uniqueIdIn(dump: String): String? = UNIQUE_ID.find(dump)?.groupValues?.get(1)
