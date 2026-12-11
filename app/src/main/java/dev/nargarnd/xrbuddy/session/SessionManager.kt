@@ -29,6 +29,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.map
@@ -726,11 +727,32 @@ class SessionManager(
         }
         // Glasses plugged in before Shizuku was running (first run: the guided setup starts it): the
         // auto-start failed then; try once more each time Shizuku becomes ready.
+        //
+        // The shell service's process can also die under a session and be bound again (ShellClient).
+        // What the session got from the old service is gone with it (the work display belongs to that
+        // process), so an active session starts again on the new one. A session the user stopped stays
+        // stopped: for that one, only Shizuku becoming ready counts.
         scope.launch {
-            shell.state.map { it is ShellClient.State.Ready }.distinctUntilChanged().collect { ready ->
-                val info = displays.display.value
+            var wasReady = false // whether the last state other than Binding was Ready
+            var lastService: android.os.IBinder? = null
+            shell.state.filter { it !is ShellClient.State.Binding }.collect { now ->
+                val becameReady = !wasReady
+                wasReady = now is ShellClient.State.Ready
+                if (now !is ShellClient.State.Ready) return@collect
+                val service = now.service.asBinder()
+                val newService = service !== lastService
+                lastService = service
+                if (!becameReady && !newService) return@collect // the same service, reported again
+                // A start or stop under way may have the old service: judge the session as it leaves it.
+                sessionMutex.withLock { }
+                val info = displays.display.value ?: return@collect
                 val current = _state.value
-                if (ready && info != null && (current is State.Idle || current is State.Error) && _settings.value.autoStart && mayAutoStart()) {
+                if (current is State.Active) {
+                    if (sessionShell !== service) {
+                        log("The shell service was started again; restarting the session")
+                        restartNow()
+                    }
+                } else if ((current is State.Error || current is State.Idle && becameReady) && _settings.value.autoStart && mayAutoStart()) {
                     log("Shizuku ready with the glasses already plugged in; starting the session")
                     startSession(info)
                 }
@@ -1237,6 +1259,9 @@ class SessionManager(
      */
     private val sessionMutex = Mutex()
 
+    /** The shell service (its binder) the running session started with; a session on a dead one is restarted. */
+    @Volatile private var sessionShell: android.os.IBinder? = null
+
     private suspend fun startSession(info: GlassesDisplayMonitor.Info) = sessionMutex.withLock { startSessionLocked(info) }
 
     private suspend fun startSessionLocked(info: GlassesDisplayMonitor.Info) {
@@ -1259,6 +1284,7 @@ class SessionManager(
             log("Session start aborted: shell not ready")
             return
         }
+        sessionShell = service.asBinder()
         try {
             _state.value = State.Starting(info.displayId, "configuring display")
             val hostApps = glassesHostApps()

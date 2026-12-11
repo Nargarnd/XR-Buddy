@@ -63,4 +63,11 @@ class AppLauncherTest {
         assertNull(AppLauncher.refusal(out))
         assertEquals("Status: ok", AppLauncher.summary(out))
     }
+
+    /** A shell service whose process died under the call: a refusal with its reason, as Android's own. */
+    @Test fun aDeadShellServiceIsARefusal() {
+        val out = AppLauncher.shellGone("DeadObjectException")
+        assertEquals("Error: the shell service is not available (DeadObjectException)", AppLauncher.refusal(out))
+        assertEquals(AppLauncher.refusal(out), AppLauncher.summary(out))
+    }
 }

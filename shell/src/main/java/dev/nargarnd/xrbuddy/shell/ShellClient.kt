@@ -4,7 +4,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
+import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -41,6 +44,9 @@ class ShellClient(
         .version(SERVICE_VERSION)
         .tag("xrbuddy")
 
+    private val main = Handler(Looper.getMainLooper())
+    private val rebind = RebindPolicy()
+
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, binder: IBinder?) {
             if (binder == null || !binder.pingBinder()) {
@@ -50,14 +56,31 @@ class ShellClient(
             val service = IShellService.Stub.asInterface(binder)
             val uid = runCatching { service.uid }.getOrDefault(-1)
             log("Shell service bound, uid=$uid")
+            rebind.bound(SystemClock.elapsedRealtime())
             _state.value = State.Ready(service, uid)
         }
 
+        /**
+         * The service's process died (Android stopped it, or it failed). The state must not keep the
+         * dead service: every call to it throws. It is bound again after this callback: Shizuku drops
+         * its record of the connection only when the callback returns, and a bind before that is
+         * attached to the dropped record and never hears of the new service.
+         */
         override fun onServiceDisconnected(name: ComponentName) {
-            log("Shell service disconnected")
-            refresh()
+            if (!rebind.died(SystemClock.elapsedRealtime())) {
+                log("Shell service disconnected ${rebind.quickDeaths} times right after its start; not binding it again")
+                _state.value = State.Failed("The shell service keeps stopping")
+                return
+            }
+            log("Shell service disconnected; binding it again")
+            _state.value = State.Binding
+            main.removeCallbacks(bindAgain)
+            main.postDelayed(bindAgain, REBIND_DELAY_MS)
         }
     }
+
+    /** Binds the service again unless something else settled the state meanwhile (Shizuku gone, a refresh). */
+    private val bindAgain = Runnable { if (_state.value is State.Binding) refresh() }
 
     private val binderReceived = Shizuku.OnBinderReceivedListener { refresh() }
     private val binderDead = Shizuku.OnBinderDeadListener {
@@ -81,6 +104,7 @@ class ShellClient(
         Shizuku.removeBinderReceivedListener(binderReceived)
         Shizuku.removeBinderDeadListener(binderDead)
         Shizuku.removeRequestPermissionResultListener(permissionResult)
+        main.removeCallbacks(bindAgain)
     }
 
     /** Re-evaluates Shizuku state and binds the service when possible. */
@@ -151,5 +175,7 @@ class ShellClient(
     companion object {
         const val PERMISSION_REQUEST_CODE = 0x5A1
         const val SERVICE_VERSION = 5
+        /** From the service's death to the new bind: lets Shizuku's server drop the dead service first. */
+        private const val REBIND_DELAY_MS = 300L
     }
 }
