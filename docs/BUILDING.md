@@ -105,6 +105,17 @@ compiling at every start would hold up depth for about 9 s. On the POCO F8 Ultra
 setup about 25 s from the tap, 234 MB kept; the model loads from the cache in about 0.1 s and runs
 in 16–19 ms against 31 ms on the GPU.
 
+An input equal to one of the last two, value for value, skips the model: `DepthEngine` keeps the last
+two inputs with their outputs (`SameInputs`) and normalises the kept output again, so the map and the
+normaliser's smoothing are what the model run would give. On the 3D desktop that is a caret that
+blinks between two states, or an app that redraws without a change; a page that doesn't change gives
+no new frames at all. Measured on the POCO F8 Ultra (GPU, Settings on the 3D desktop): with the
+search field's caret blinking, every input (about 2.7 a second) matched and GPU load went from
+30–32 % to 24–26 %; while scrolling, 8 of 496 matched; on a film, none, and the comparison does not
+show in the prep stage (3–5 ms either way). Diag `sbs:depthsame:0` runs the model on equal inputs
+too and checks that it gives the kept output again (`sbs:depth` reports it: 0 of 556 differed on
+the POCO's GPU).
+
 ## How a session works
 
 1. Glasses plugged in → external display appears → `SessionManager` waits for the Shizuku service.

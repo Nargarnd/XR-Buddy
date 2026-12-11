@@ -23,7 +23,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *         display | state | start | autostart:<on|off> | home | tasks | launch:<package/class> | stop | gc | recovery[:reset] |
  *         sbs:<play | file:<path> | preview:<path> | pause | seek:<ms> | stop | format:<name> | zoom:<x> |
  *              strength:<weak|medium|strong> | depthview:<0|1> | depthinvert:<0|1> | gpuprep:<0|1> |
- *              depthredraw:<0|1> | depthoverlap:<0|1>> |
+ *              depthredraw:<0|1> | depthoverlap:<0|1> | depthsame:<0|1>> |
  *         desktop3d:<on|off|weak|medium|strong> |
  *         hud:<on|off|color:<name|#RRGGBB>|fill:<x>|glow:<x>|stroke:<x>|debug:<0|1>> |
  *         vd:<create:<flags> | shell:<flags> | shot | close> |
@@ -123,6 +123,8 @@ class DiagReceiver : BroadcastReceiver() {
                     "depthredraw" -> dev.nargarnd.xrbuddy.media.StereoDebug.depthRedraw = value == "1"
                     // Normalise each depth map on a second thread while the model runs on (1) or not (0).
                     "depthoverlap" -> dev.nargarnd.xrbuddy.media.depth.DepthDebug.overlap = value != "0"
+                    // An input equal to one of the last two reuses its model output (1) or runs the model (0); counted either way (`depth`).
+                    "depthsame" -> dev.nargarnd.xrbuddy.media.depth.DepthDebug.skipSameInput = value != "0"
                     "tapstep" -> value?.toFloatOrNull()?.let { dev.nargarnd.xrbuddy.media.StereoDebug.tapStep = it.coerceIn(0.5f, 8f) }
                     "profile" -> dev.nargarnd.xrbuddy.media.depth.DepthEngine.profileOverride =
                         dev.nargarnd.xrbuddy.media.depth.DepthEngine.Profile.entries.firstOrNull { it.name.equals(value, true) }

@@ -44,6 +44,13 @@ object DepthDebug {
      * `npu:failtest:<0|1>`): a setup that fails as it can on a phone the NPU path isn't verified on.
      */
     @Volatile var npuFailTest = false
+
+    /**
+     * An input equal to one of the last two reuses that one's model output ([SameInputs]); off (diag
+     * `sbs:depthsame:0`): every input runs the model, as before. The inputs are compared and counted
+     * either way, so the share of equal inputs can be measured with the model running.
+     */
+    @Volatile var skipSameInput = true
 }
 
 /**
@@ -224,6 +231,23 @@ class DepthEngine private constructor(
 
     private var runs = 0
     private var inferMs = 0L
+
+    /** The last inputs and their model outputs: an equal input reuses the output ([DepthDebug.skipSameInput]). */
+    private val sameInputs = SameInputs(SAME_INPUTS_KEPT)
+    /** Inputs since the last stage report, and how many of them were equal to a kept one. */
+    private var inputsSinceReport = 0
+    private var sameSinceReport = 0
+    /** Since the engine started, for diag `sbs:depth`: inputs, inputs equal to a kept one, model runs skipped. */
+    @Volatile private var inputsTotal = 0
+    @Volatile private var sameTotal = 0
+    @Volatile private var skippedTotal = 0
+    /**
+     * With skipping off, the model's output for an input equal to a kept one is compared with the
+     * kept output: how many were compared, and how many differed in any value. Shows whether this
+     * accelerator gives the same output for the same input, which skipping relies on.
+     */
+    @Volatile private var comparedTotal = 0
+    @Volatile private var differedTotal = 0
     /** Accumulated stage times (ms): prepare, write, run, read, normalize. */
     private val stageMs = LongArray(5)
 
@@ -325,6 +349,8 @@ class DepthEngine private constructor(
         model = m
         accelerator = a
         runs = 0; inferMs = 0; stageMs.fill(0); normUs.set(0); normCount.set(0)
+        // Another accelerator may give slightly other values: the kept outputs are this model's no longer.
+        sameInputs.clear()
     }
 
     /** Depth thread: the NPU model has been compiled in the background; load it from the cache. */
@@ -432,7 +458,17 @@ class DepthEngine private constructor(
         } else {
             cut = prepareOnCpu(px)
         }
-        return runModel(m, frameTime, cut, tPrep)
+        val kept = sameInputs.find(input)
+        inputsSinceReport++; inputsTotal++
+        if (kept != null) { sameSinceReport++; sameTotal++ }
+        if (kept != null && DepthDebug.skipSameInput) {
+            // The model would give the same output again: only the normaliser runs, as it would on
+            // that output, so its smoothing and the map stay as they are with the model running.
+            skippedTotal++
+            if (cut) log("Depth: scene cut, normalization reset")
+            return dispatch(kept, frameTime, cut)
+        }
+        return runModel(m, frameTime, cut, tPrep, kept)
     }
 
     /** The CPU path: the RGBA picture to the input tensor, one multiply-add per value. */
@@ -459,7 +495,7 @@ class DepthEngine private constructor(
     }
 
     /** [PUBLISHED], or [HANDED_OFF] when it freed the worker itself ([submit]). */
-    private fun runModel(m: CompiledModel, frameTime: Long, cut: Boolean, tPrep: Long): Int {
+    private fun runModel(m: CompiledModel, frameTime: Long, cut: Boolean, tPrep: Long, kept: FloatArray? = null): Int {
         val t0 = SystemClock.uptimeMillis()
         inputs[0].writeFloat(input)
         val t1 = SystemClock.uptimeMillis()
@@ -468,6 +504,9 @@ class DepthEngine private constructor(
         // A new array each time: LiteRT 2.3 has no read into an existing one.
         val raw = outputs[0].readFloat()
         val t3 = SystemClock.uptimeMillis()
+        if (kept != null) { comparedTotal++; if (!kept.contentEquals(raw)) differedTotal++ }
+        // Kept for an equal input later; the input array is the cache's now, the next goes in another.
+        input = sameInputs.remember(input, raw)
         val ms = t3 - t0
         stageMs[0] += t0 - tPrep; stageMs[1] += t1 - t0; stageMs[2] += t2 - t1; stageMs[3] += t3 - t2
 
@@ -482,11 +521,22 @@ class DepthEngine private constructor(
             val norms = normCount.getAndSet(0)
             stageMs[4] = if (norms > 0) normUs.getAndSet(0) / 1000 * n / norms else 0
             log("Depth: ${inferMs / n} ms per inference (model only); stages prep/write/run/read/norm = " +
-                stageMs.joinToString("/") { (it / n).toString() } + " ms")
+                stageMs.joinToString("/") { (it / n).toString() } + " ms; same input " +
+                "$sameSinceReport of $inputsSinceReport" + if (DepthDebug.skipSameInput) " (model skipped)" else " (model run)")
             DepthPerf.record(profile, accelerator.toString(), inferMs / n)
-            inferMs = 0; stageMs.fill(0)
+            inferMs = 0; stageMs.fill(0); inputsSinceReport = 0; sameSinceReport = 0
         }
+        return dispatch(raw, frameTime, cut)
+    }
 
+    /**
+     * Normalises the model output [raw] and publishes the map: on the norm thread while the model
+     * takes the next input ([DepthDebug.overlap]), else waiting for it. [raw] is only read: it may be
+     * kept ([sameInputs]) for a later input. [PUBLISHED], or [HANDED_OFF] when it freed the worker.
+     */
+    private fun dispatch(kept: FloatArray, frameTime: Long, cut: Boolean): Int {
+        // publish() turns an inverted output round in place: that one gets its own copy.
+        val raw = if (invert) kept.copyOf() else kept
         val w = inputWidth; val h = inputHeight
         val box = content
         if (DepthDebug.overlap && normHandler.post { publish(raw, w, h, cut, frameTime, report = true, box) }) {
@@ -562,13 +612,17 @@ class DepthEngine private constructor(
 
     /** Diag `sbs:depth`: the depth shaping in use. */
     fun shapingReport(): String = "Depth shaping: curve ${normalizer.curveAmount}, black bars " +
-        (content?.joinToString(",", "box ") ?: "none")
+        (content?.joinToString(",", "box ") ?: "none") +
+        "; inputs $inputsTotal, same as one of the last $SAME_INPUTS_KEPT: $sameTotal, model runs skipped: $skippedTotal" +
+        if (DepthDebug.skipSameInput) "" else " (skipping off; model output for those: $differedTotal of $comparedTotal differed from the kept one)"
 
     companion object {
         private val IMAGENET_MEAN = floatArrayOf(0.485f, 0.456f, 0.406f)
         private val IMAGENET_STD = floatArrayOf(0.229f, 0.224f, 0.225f)
         private const val SCENE_CUT = 0.35f
         private const val HIST_BINS = 32
+        /** Inputs kept with their outputs ([SameInputs]): two, for a caret that blinks between two states. */
+        private const val SAME_INPUTS_KEPT = 2
         /** Depth-map buffers kept for reuse ([freeMaps]). */
         private const val MAP_POOL = 4
         /** What a run did ([infer]): no map; a map published here; a map handed to the norm thread. */
