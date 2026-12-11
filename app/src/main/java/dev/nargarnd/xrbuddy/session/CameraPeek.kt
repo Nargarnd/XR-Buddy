@@ -160,9 +160,9 @@ class CameraPeek(
         _on.value = true
         _waiting.value = true
         if (context.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-            val s = shell.service
-            if (s == null) { log("Camera: CAMERA permission missing and no shell service to grant it"); stop(); return }
-            s.exec("pm grant ${context.packageName} ${Manifest.permission.CAMERA}")
+            if (shell.call("Camera: CAMERA not granted") { it.exec("pm grant ${context.packageName} ${Manifest.permission.CAMERA}") } == null) {
+                log("Camera: CAMERA permission missing and no shell service to grant it"); stop(); return
+            }
             if (context.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
                 log("Camera: could not grant CAMERA"); stop(); return
             }

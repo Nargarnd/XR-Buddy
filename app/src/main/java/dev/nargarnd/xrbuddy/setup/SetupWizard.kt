@@ -80,7 +80,8 @@ fun SetupWizard(onFinish: () -> Unit) {
     // Live re-check: on resume (back from Settings / Shizuku) and once a second while open.
     var tick by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) { app.shell.refresh(); tick++; onPauseOrDispose { } }
-    LaunchedEffect(Unit) { while (true) { delay(1_000); app.shell.refresh(); tick++ } }
+    // retry = false: this check repeats by itself, so it leaves a service that kept dying at its start down.
+    LaunchedEffect(Unit) { while (true) { delay(1_000); app.shell.refresh(retry = false); tick++ } }
     @Suppress("UNUSED_EXPRESSION") tick
 
     val installed = SetupModel.shizukuInstalled(context)

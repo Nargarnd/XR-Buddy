@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.RemoteException
 import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,7 +57,7 @@ class ShellClient(
             val service = IShellService.Stub.asInterface(binder)
             val uid = runCatching { service.uid }.getOrDefault(-1)
             log("Shell service bound, uid=$uid")
-            rebind.bound(SystemClock.elapsedRealtime())
+            gaveUp = false
             _state.value = State.Ready(service, uid)
         }
 
@@ -69,6 +70,7 @@ class ShellClient(
         override fun onServiceDisconnected(name: ComponentName) {
             if (!rebind.died(SystemClock.elapsedRealtime())) {
                 log("Shell service disconnected ${rebind.quickDeaths} times right after its start; not binding it again")
+                gaveUp = true
                 _state.value = State.Failed("The shell service keeps stopping")
                 return
             }
@@ -81,6 +83,9 @@ class ShellClient(
 
     /** Binds the service again unless something else settled the state meanwhile (Shizuku gone, a refresh). */
     private val bindAgain = Runnable { if (_state.value is State.Binding) refresh() }
+
+    /** The service kept dying at its start ([RebindPolicy]): only a [refresh] that [retries][refresh] binds it. */
+    private var gaveUp = false
 
     private val binderReceived = Shizuku.OnBinderReceivedListener { refresh() }
     private val binderDead = Shizuku.OnBinderDeadListener {
@@ -107,8 +112,12 @@ class ShellClient(
         main.removeCallbacks(bindAgain)
     }
 
-    /** Re-evaluates Shizuku state and binds the service when possible. */
-    fun refresh() {
+    /**
+     * Re-evaluates Shizuku state and binds the service when possible. Main thread. [retry] false (a
+     * check that repeats by itself, such as the guided setup's every second) leaves a service that
+     * kept dying at its start down; the user opening the app or starting a session binds it again.
+     */
+    fun refresh(retry: Boolean = true) {
         if (!Shizuku.pingBinder()) {
             _state.value = State.Unavailable
             return
@@ -123,6 +132,9 @@ class ShellClient(
             return
         }
         if (_state.value is State.Ready) return
+        // A rebind after a death is on its way ([bindAgain]): binding now would come before it.
+        if (main.hasCallbacks(bindAgain)) return
+        if (gaveUp && !retry) return
         bind()
     }
 
@@ -156,6 +168,8 @@ class ShellClient(
     private fun notReady(e: RuntimeException) = log("Shizuku not ready for this app yet (${e.message}); trying again")
 
     private fun bind() {
+        // Counted from the bind, not the connect: a service that dies before it answers counts too.
+        rebind.binding(SystemClock.elapsedRealtime())
         _state.value = State.Binding
         try {
             Shizuku.bindUserService(args, connection)
@@ -167,6 +181,21 @@ class ShellClient(
     val service: IShellService?
         get() = (_state.value as? State.Ready)?.service
 
+    /**
+     * [block] on the bound service: null when none is bound, or when its process died during the call
+     * ([RemoteException], logged with [what]; the service is then bound again). For calls whose
+     * failure needs no other answer than the log line.
+     */
+    fun <T> call(what: String, block: (IShellService) -> T): T? {
+        val s = service ?: return null
+        return try {
+            block(s)
+        } catch (e: RemoteException) {
+            log("$what: the shell service is gone ($e)")
+            null
+        }
+    }
+
     /** Suspends until the service is bound (or throws after [timeoutMs]). */
     suspend fun await(timeoutMs: Long = 8_000): IShellService = withTimeout(timeoutMs) {
         (state.first { it is State.Ready } as State.Ready).service
@@ -175,7 +204,10 @@ class ShellClient(
     companion object {
         const val PERMISSION_REQUEST_CODE = 0x5A1
         const val SERVICE_VERSION = 5
-        /** From the service's death to the new bind: lets Shizuku's server drop the dead service first. */
+        /**
+         * From the service's death to the new bind. The bind must only come after the disconnect
+         * callback has returned (see onServiceDisconnected); the rest is a margin, not a measured need.
+         */
         private const val REBIND_DELAY_MS = 300L
     }
 }

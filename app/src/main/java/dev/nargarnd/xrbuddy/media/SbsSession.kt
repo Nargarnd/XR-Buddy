@@ -677,7 +677,7 @@ class SbsSession(private val app: XrBuddyApp) {
         } catch (t: Throwable) {
             log("SBS: startActivity on display $displayId failed (${t.message}); falling back to shell")
             thread(name = "launch-sbs") {
-                app.shell.service?.exec("am start -W --display $displayId -f 0x10000000 -n ${app.packageName}/${SbsPlayerActivity::class.java.name}")
+                app.shell.call("SBS: player not started through the shell") { it.exec("am start -W --display $displayId -f 0x10000000 -n ${app.packageName}/${SbsPlayerActivity::class.java.name}") }
             }
         }
     }

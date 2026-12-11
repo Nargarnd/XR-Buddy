@@ -68,7 +68,7 @@ class CallMonitor(
                 .onSuccess { log("Call answered"); return@launch }
                 .onFailure { log("acceptRingingCall failed: $it; using key event") }
         }
-        shell.service?.exec("input keyevent KEYCODE_CALL")
+        shell.call("Call not answered") { it.exec("input keyevent KEYCODE_CALL") }
     }
 
     fun hangUp() = scope.launch {
@@ -77,6 +77,6 @@ class CallMonitor(
                 .onSuccess { log("Call ended/rejected"); return@launch }
                 .onFailure { log("endCall failed: $it; using key event") }
         }
-        shell.service?.exec("input keyevent KEYCODE_ENDCALL")
+        shell.call("Call not ended") { it.exec("input keyevent KEYCODE_ENDCALL") }
     }
 }

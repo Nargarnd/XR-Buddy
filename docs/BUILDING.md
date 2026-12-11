@@ -135,10 +135,13 @@ in 16–19 ms against 31 ms on the GPU.
    `ShellClient` binds the service again (state `Binding`, then `Ready` with the new service), and a
    running session restarts on it: the work display belonged to the old process, so its apps are back
    on the phone and can be opened on the glasses again. A service that dies three times in a row
-   within 10 s of its start is left down (state `Failed`, `RebindPolicy`); opening XR Buddy on the
-   phone or starting a session binds it again. To try it: `adb shell 'kill $(pidof dev.nargarnd.xrbuddy.debug:shell)'`;
-   the log shows `Shell service disconnected; binding it again`, `Shell service bound`, and with a
-   session `The shell service was started again; restarting the session`.
+   within 10 s of its bind is left down (state `Failed`, `RebindPolicy`); opening XR Buddy on the
+   phone or starting a session binds it again, the guided setup's check every second does not. A
+   service bound again does not start a session the user stopped (`ShellReady`). A call to a service
+   that dies under it is logged and dropped, not thrown (`ShellClient.call`). To try it:
+   `adb shell 'kill $(pidof dev.nargarnd.xrbuddy.debug:shell)'`; the log shows
+   `Shell service disconnected; binding it again`, `Shell service bound`, then
+   `Shell service ready: <restart|autostart|nothing> (before: …, session: …)`.
 
 ## Debugging over adb (debug builds)
 

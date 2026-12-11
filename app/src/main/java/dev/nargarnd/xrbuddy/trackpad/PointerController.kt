@@ -1,5 +1,6 @@
 package dev.nargarnd.xrbuddy.trackpad
 
+import android.os.RemoteException
 import android.os.SystemClock
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -24,9 +25,20 @@ class PointerController(
     @Volatile var y: Float = height / 2f; private set
 
     private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "pointer").apply { isDaemon = true } }
-    /** Swallows submissions after release(): the trackpad may still deliver a trailing event. */
+    /**
+     * Swallows submissions after release(): the trackpad may still deliver a trailing event. A shell
+     * service that died during a call loses that event, with one log line, instead of the app.
+     */
     private val worker = java.util.concurrent.Executor { r ->
-        if (!executor.isShutdown) runCatching { executor.execute(r) }
+        if (!executor.isShutdown) runCatching { executor.execute { guarded(r) } }
+    }
+    @Volatile private var goneLogged = false
+
+    private fun guarded(r: Runnable) = try {
+        r.run()
+    } catch (e: RemoteException) {
+        if (!goneLogged) log("Pointer: the shell service is gone ($e); events dropped until it is back")
+        goneLogged = true
     }
     private val moveScheduled = AtomicBoolean(false)
     @Volatile private var dragging = false

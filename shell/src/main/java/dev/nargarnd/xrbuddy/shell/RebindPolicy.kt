@@ -2,19 +2,19 @@ package dev.nargarnd.xrbuddy.shell
 
 /**
  * Whether a shell service whose process died is bound again ([ShellClient]). A service that dies
- * is started again by itself; one that dies [limit] times in a row within [quickMs] of its start
- * is left down, as a service that fails at its start would otherwise be started without end.
+ * is started again by itself; one that dies [limit] times in a row within [quickMs] of its bind is
+ * left down, as a service that fails at its start would otherwise be started without end.
  * Free of Android, so the rule runs in unit tests. One thread only.
  */
 class RebindPolicy(private val quickMs: Long = QUICK_MS, private val limit: Int = LIMIT) {
     private var boundAt = NEVER
 
-    /** Deaths in a row that came within [quickMs] of the service's start. */
+    /** Deaths in a row that came within [quickMs] of the service's bind. */
     var quickDeaths = 0
         private set
 
-    /** The service is bound, at [now] (ms on any steady clock). */
-    fun bound(now: Long) {
+    /** The service is being bound, at [now] (ms on any steady clock). */
+    fun binding(now: Long) {
         boundAt = now
     }
 

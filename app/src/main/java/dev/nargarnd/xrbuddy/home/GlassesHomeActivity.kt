@@ -156,12 +156,7 @@ class GlassesHomeActivity : ComponentActivity() {
                     },
                     onClose = { pkg ->
                         lifecycleScope.launch(Dispatchers.IO) {
-                            try {
-                                app.shell.service?.exec("am force-stop $pkg")
-                                app.log.log("Closed $pkg")
-                            } catch (e: android.os.RemoteException) {
-                                app.log.log("Could not close $pkg: the shell service is gone ($e)")
-                            }
+                            app.shell.call("Could not close $pkg") { it.exec("am force-stop $pkg") }?.let { app.log.log("Closed $pkg") }
                             TaskLister.changed()
                         }
                     },
