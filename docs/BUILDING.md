@@ -105,6 +105,28 @@ compiling at every start would hold up depth for about 9 s. On the POCO F8 Ultra
 setup about 25 s from the tap, 234 MB kept; the model loads from the cache in about 0.1 s and runs
 in 16–19 ms against 31 ms on the GPU.
 
+An input equal to one of the last two, value for value, skips the model: `DepthEngine` keeps the last
+two inputs with their outputs (`SameInputs`) and normalises the kept output again, so the map and the
+normaliser's smoothing are what the model run would give. On the 3D desktop that is a caret that
+blinks between two states, or an app that redraws without a change; a page that doesn't change gives
+no new frames at all. A skipped input holds the engine as long as the last model run did, so an app
+that posts unchanged frames at the display rate doesn't feed it faster than the model would. The
+last two inputs and outputs take about 5 MB more per engine (video model). Measured on the POCO F8
+Ultra (GPU):
+
+- Settings on the 3D desktop, caret blinking in the search field: every input (about 2.7 a second)
+  matched; GPU load 30–32 % with the model run, 24–26 % with it skipped. Scrolling: 8 of 496 matched.
+  A film: none.
+- A still picture at 60 fps in AI 3D (every input matches), debug build: the model on every input
+  17 inputs/s and 848 ms of app CPU per second; skipped without the hold 42/s and 1090 ms; with it
+  21/s and 830 ms.
+- Comparing two equal inputs (504 K values, the whole array): 91 µs in `dalvikvm`. A debuggable
+  build runs it far slower (14.5 ms), so its prep stage and `sbs:depth`'s "comparing" time
+  overstate the cost; an input that differs stops at its first different value.
+
+Diag `sbs:depthsame:0` runs the model on equal inputs too and checks that it gives the kept output
+again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's GPU).
+
 ## How a session works
 
 1. Glasses plugged in → external display appears → `SessionManager` waits for the Shizuku service.
