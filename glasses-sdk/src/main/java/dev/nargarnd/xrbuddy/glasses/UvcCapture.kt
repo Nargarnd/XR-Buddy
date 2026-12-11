@@ -119,7 +119,17 @@ class UvcCapture(private val log: (String) -> Unit) {
         connection = null; streaming = null; zeroBandwidth = null
     }
 
-    private fun deliver(jpeg: ByteArray, lost: Boolean) = onFrame?.invoke(jpeg, width, height, System.nanoTime(), lost)
+    /**
+     * Frames the capture dropped since the start, before they reached [onFrame]: the camera marked
+     * them as broken, or they did not start as a JPEG (their first packet was lost).
+     */
+    @Volatile var dropped = 0
+        private set
+
+    private fun deliver(jpeg: ByteArray, lost: Boolean, droppedSoFar: Int) {
+        dropped = droppedSoFar
+        onFrame?.invoke(jpeg, width, height, System.nanoTime(), lost)
+    }
 
     companion object {
         private val loaded = runCatching { System.loadLibrary("uvc_capture") }.isSuccess
@@ -131,11 +141,11 @@ class UvcCapture(private val log: (String) -> Unit) {
         private const val PACKETS_PER_URB = 8
         private const val URBS = 16
 
-        /** Called by libuvc_capture's thread with one complete frame; [lost]: data was lost on USB meanwhile. */
+        /** Called by libuvc_capture's thread with one complete frame; [lost]: data was lost on USB meanwhile; [dropped]: frames it dropped so far. */
         @JvmStatic
         @Keep
-        fun onNativeFrame(handle: Long, jpeg: ByteArray, lost: Boolean) {
-            captures[handle]?.deliver(jpeg, lost)
+        fun onNativeFrame(handle: Long, jpeg: ByteArray, lost: Boolean, dropped: Int) {
+            captures[handle]?.deliver(jpeg, lost, dropped)
         }
 
         @JvmStatic private external fun nativeStart(fd: Int, endpoint: Int, packetSize: Int, packetsPerUrb: Int, urbs: Int): Long

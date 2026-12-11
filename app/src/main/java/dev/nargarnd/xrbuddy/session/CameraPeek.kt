@@ -100,6 +100,16 @@ class CameraPeek(
     private val framesLost = java.util.concurrent.atomic.AtomicInteger(0)
     private val lostCheckedBad = java.util.concurrent.atomic.AtomicInteger(0)
     private val lostCheckedOk = java.util.concurrent.atomic.AtomicInteger(0)
+    /**
+     * Times between frames from the camera since the last stats line (ms). A steady gap longer than
+     * the agreed frame interval is the camera's exposure; single long gaps are frames that never
+     * arrived. Written by the capture thread, read for the stats line.
+     */
+    private val gaps = IntArray(256)
+    @Volatile private var gapCount = 0
+    private var lastFrameNs = 0L
+    /** The capture's dropped frames ([UvcCapture.dropped]) at the last stats line. */
+    private var droppedAtStats = 0
     private val checkMs = java.util.concurrent.atomic.AtomicLong(0)
     private val decodeMs = java.util.concurrent.atomic.AtomicLong(0)
     /** Debug (diag camera:dump): raw frames still to write to files/camdump. */
@@ -257,6 +267,7 @@ class CameraPeek(
         framesIn.set(0)
         framesBad.set(0)
         framesLost.set(0); lostCheckedBad.set(0); lostCheckedOk.set(0)
+        gapCount = 0; lastFrameNs = 0L; droppedAtStats = 0
         shownSequence.set(0)
         decodedSince = SystemClock.uptimeMillis()
         val rc = if (useSdk()) {
@@ -306,6 +317,9 @@ class CameraPeek(
     private fun onFrame(jpeg: ByteArray, width: Int, height: Int, timestamp: Long, lost: Boolean = false) {
         framesIn.incrementAndGet()
         if (lost) framesLost.incrementAndGet()
+        val n = gapCount
+        if (lastFrameNs != 0L && n < gaps.size) { gaps[n] = ((timestamp - lastFrameNs) / 1_000_000).toInt(); gapCount = n + 1 }
+        lastFrameNs = timestamp
         if (dumpLeft > 0) {
             val n = dumpLeft--
             runCatching { java.io.File(context.filesDir, "camdump").apply { mkdirs() }.resolve("f%03d_%s.jpg".format(40 - n, if (JpegCheck.isIntact(jpeg)) "ok" else "bad")).writeBytes(jpeg) }
@@ -348,14 +362,36 @@ class CameraPeek(
         val now = SystemClock.uptimeMillis()
         if (now - decodedSince >= 5_000) {
             val secs = (now - decodedSince) / 1000f
-            log("Camera: %.0f fps from the camera, %d bad, %d lost data on USB (%d of them bad, %d whole), %.0f shown (%dx%d), check %d ms, decode %d ms".format(
+            val sorted = gaps.copyOf(gapCount).also { it.sort(); gapCount = 0 }
+            val dropped = uvc?.dropped ?: 0
+            log("Camera: %.0f fps from the camera, %d bad, %d lost data on USB (%d of them bad, %d whole), %.0f shown (%dx%d), check %d ms, decode %d ms; frame gaps %d/%d/%d ms (min/median/max), %d dropped in the capture".format(
                 framesIn.getAndSet(0) / secs, framesBad.getAndSet(0), framesLost.getAndSet(0),
                 lostCheckedBad.getAndSet(0), lostCheckedOk.getAndSet(0), n / secs, w, h,
                 checkMs.getAndSet(0) / maxOf(1, n), decodeMs.getAndSet(0) / maxOf(1, n),
+                sorted.firstOrNull() ?: 0, sorted.getOrNull(sorted.size / 2) ?: 0, sorted.lastOrNull() ?: 0, dropped - droppedAtStats,
             ))
+            droppedAtStats = dropped
             framesShown.set(0)
             decodedSince = now
         }
+    }
+
+    /** Debug (diag camera:info): what the camera offers and its exposure controls, to the log. The camera must be on. */
+    fun info() {
+        val d = device; val c = connection
+        if (d == null || c == null) { log("Camera: turn it on first (camera:on)"); return }
+        decoders[1].post { runCatching { dev.nargarnd.xrbuddy.glasses.UvcInfo.report(d, c) }.getOrElse { listOf("uvc info failed: $it") }.forEach(log) }
+    }
+
+    /** Debug (diag camera:set:<control>:<value>): sets one of the camera's controls. The camera must be on. */
+    fun setControl(key: String, value: Int) {
+        val d = device; val c = connection
+        val control = dev.nargarnd.xrbuddy.glasses.UvcInfo.Control.entries.firstOrNull { it.key == key }
+        if (d == null || c == null || control == null) {
+            log("Camera: camera:set needs the camera on and one of ${dev.nargarnd.xrbuddy.glasses.UvcInfo.Control.entries.joinToString { it.key }}")
+            return
+        }
+        decoders[1].post { log(runCatching { dev.nargarnd.xrbuddy.glasses.UvcInfo.set(d, c, control, value) }.getOrElse { "uvc set failed: $it" }) }
     }
 
     /**

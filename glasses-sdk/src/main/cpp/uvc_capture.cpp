@@ -89,7 +89,7 @@ void deliver(JNIEnv* env, Capture* c, jlong handle) {
     if (jpeg && !c->frameError) {
         jbyteArray arr = env->NewByteArray((jsize) c->frame.size());
         env->SetByteArrayRegion(arr, 0, (jsize) c->frame.size(), reinterpret_cast<const jbyte*>(c->frame.data()));
-        env->CallStaticVoidMethod(g_class, g_onFrame, handle, arr, (jboolean) c->frameLost);
+        env->CallStaticVoidMethod(g_class, g_onFrame, handle, arr, (jboolean) c->frameLost, (jint) c->dropped);
         env->DeleteLocalRef(arr);
         c->frames++;
         if (c->frameLost) c->lost++;
@@ -182,7 +182,7 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
     jclass cls = env->FindClass("dev/nargarnd/xrbuddy/glasses/UvcCapture");
     if (!cls) return JNI_ERR;
     g_class = static_cast<jclass>(env->NewGlobalRef(cls));
-    g_onFrame = env->GetStaticMethodID(g_class, "onNativeFrame", "(J[BZ)V");
+    g_onFrame = env->GetStaticMethodID(g_class, "onNativeFrame", "(J[BZI)V");
     return g_onFrame ? JNI_VERSION_1_6 : JNI_ERR;
 }
 
