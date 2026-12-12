@@ -20,13 +20,16 @@ import java.util.concurrent.TimeUnit
  * A reply's payload starts with a status byte (0 = ok). The glasses also send unsolicited reports
  * (button presses, wear sensor) whose first payload byte is the value.
  *
+ * Gen2 glasses also stream their raw IMU over the same interface, one sample a report
+ * ([openRawStream], [decodeRaw]).
+ *
  * Only the Beast is verified on hardware; the rest follows the SDK's per-model branches.
  */
 class HidLink(private val log: (String) -> Unit) : VitureLink {
     override val kind = "hid"
     @Volatile override var stateListener: ((Int, Int) -> Unit)? = null
-    override var poseListener: ((FloatArray, Long) -> Unit)? = null
-    override var rawListener: ((FloatArray, Long, Long) -> Unit)? = null
+    @Volatile override var poseListener: ((FloatArray, Long) -> Unit)? = null
+    @Volatile override var rawListener: ((FloatArray, Long, Long) -> Unit)? = null
 
     /** One decoded report: message id and payload. */
     class Packet(val msgId: Int, val payload: ByteArray)
@@ -82,9 +85,47 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
             val c = connection ?: break
             val n = c.bulkTransfer(epIn, buf, buf.size, 200)
             if (n <= 0) continue
+            if (tapLeft > 0) { tapLeft--; log("hid tap: " + (0 until n).joinToString(" ") { "%02x".format(buf[it]) }) }
+            // IMU samples first: up to 500 a second, and they are neither replies nor state reports.
+            if (!v1 && isImu(buf, n)) { imuReport(buf, n); continue }
             val p = (if (v1) parseV1(buf, n) else parseV2(buf, n)) ?: continue
             if (!reportIfAny(p)) replies.offer(p)
         }
+    }
+
+    /** Reports still to log byte for byte (diag `imu_tap`): the way to see what the glasses really send. */
+    @Volatile var tapLeft = 0
+
+    /** Reader thread only: the sample handed to [rawListener], reused for every report. */
+    private val imuData = FloatArray(RAW_VALUES)
+    private val imuTimes = LongArray(2)
+
+    /** True from [openRawStream] to [closeRawStream]: IMU reports are expected. */
+    @Volatile private var streaming = false
+    /** Uptime of the last stop command, by [closeRawStream] or by [stopStrayStream]. */
+    @Volatile private var stopSentAt = 0L
+
+    private fun imuReport(b: ByteArray, n: Int) {
+        if (!streaming) { stopStrayStream(); return }
+        val listener = rawListener ?: return
+        // Pose reports (0x308) are not decoded: the Beast's firmware refuses the pose stream.
+        if (decodeRaw(b, n, imuData, imuTimes)) listener(imuData, imuTimes[0], imuTimes[1])
+    }
+
+    /**
+     * IMU reports that nobody asked for: a stream that an earlier process left open (it was killed
+     * or replaced with the stream open). They would wake this thread up to 500 times a second for
+     * nothing, so the stream is stopped. Reader thread: the command goes out without waiting for
+     * its reply, at most once a second, and not in the moment after a stop that is taking effect.
+     */
+    private fun stopStrayStream() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - stopSentAt < 1_000) return
+        stopSentAt = now
+        val c = connection ?: return
+        val packet = buildV2(IMU_STREAM, byteArrayOf(0, 0))
+        val sent = c.bulkTransfer(epOut, packet, packet.size, 200) >= 0
+        log("hid: IMU reports with no stream open (left open by an earlier process?); stop ${if (sent) "sent" else "failed"}")
     }
 
     /** Dispatches an unsolicited report; false when [p] is a reply. */
@@ -174,7 +215,9 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
     override val sdkVersion = "XR Buddy HID"
     override fun marketName(pid: Int) = VitureModel.of(pid)?.name ?: "VITURE"
     override fun supportsNativeDof(pid: Int) = VitureModel.of(pid)?.native == true
-    override fun supportsImuFrequency(pid: Int, mode: Int, frequency: Int) = false
+    /** The raw stream of Gen2 glasses, at the rates the Beast delivers (it refuses 1000 Hz). No pose stream. */
+    override fun supportsImuFrequency(pid: Int, mode: Int, frequency: Int) =
+        mode == Viture.IMU_MODE_RAW && VitureModel.of(pid)?.family == VitureFamily.Gen2 && frequency in Viture.IMU_60HZ..Viture.IMU_500HZ
     override fun deviceType() = if (v1) Viture.DEVICE_GEN1 else Viture.DEVICE_GEN2
     override fun glassesVersion(): String {
         val r = request(model.ids.version) ?: return ""
@@ -246,13 +289,68 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
 
     override fun openPoseStream(frequency: Int) = Viture.ERROR_NOT_SUPPORTED
     override fun closePoseStream() = Viture.SUCCESS
-    override fun openRawStream(frequency: Int) = Viture.ERROR_NOT_SUPPORTED
-    override fun closeRawStream() = Viture.SUCCESS
+
+    /**
+     * Starts the raw IMU stream: message 0x0301 with `[2 = raw, rate code]` (the rate codes of
+     * [Viture.IMU_60HZ]..). The samples then arrive as reports 0x309 on this interface, whatever
+     * the glasses' DoF. The array given to [rawListener] is reused: a listener copies what it keeps.
+     */
+    override fun openRawStream(frequency: Int): Int {
+        if (v1) return Viture.ERROR_NOT_SUPPORTED
+        if (frequency !in Viture.IMU_60HZ..Viture.IMU_1000HZ) return Viture.ERROR_INVALID_PARAM
+        streaming = true // before the command: the first samples can come before its reply is read
+        return set(IMU_STREAM, byteArrayOf(IMU_RAW, frequency.toByte())).also { if (it != Viture.SUCCESS) streaming = false }
+    }
+    override fun closeRawStream(): Int {
+        if (v1) return Viture.SUCCESS
+        streaming = false
+        stopSentAt = android.os.SystemClock.uptimeMillis()
+        return set(IMU_STREAM, byteArrayOf(0, 0))
+    }
 
     companion object {
         const val REPORT = 64
         private const val REPLY = 0x2000
         private const val FILM_STEPS = 8f
+        private const val IMU_STREAM = 0x0301
+        private const val IMU_RAW: Byte = 2
+        /** Values of a raw sample: gyro xyz, accel xyz, mag xyz, temperature. */
+        const val RAW_VALUES = 10
+        private const val RAW_PAYLOAD = 56
+
+        /** True for an IMU stream report (V2): id 0x308 (pose) or 0x309 (raw) under a top nibble of 6 or 7. */
+        fun isImu(b: ByteArray, n: Int): Boolean {
+            if (n < 8) return false
+            val id = (b[2].toInt() and 0xff) or ((b[3].toInt() and 0xff) shl 8)
+            return id and 0x0FFE == 0x0308 && (id shr 12) in 6..7
+        }
+
+        /**
+         * Decodes a raw IMU report (V2, id 0x309) into [out] and [times]; false when [b] is not one.
+         *
+         * Payload (from report byte 8, little endian): `[0]` u32 the report's time, microseconds part ·
+         * `[4]` u32 its milliseconds part · `[8]` u16 temperature in 0.2 °C · `[10]` 9 float32: gyro
+         * xyz (rad/s), accelerometer xyz (g), magnetometer xyz · `[46]` u24 age of the sample ·
+         * `[52]` u24 age of the last vsync, both in microseconds before the report's time.
+         *
+         * [out]: the nine floats as sent, then the temperature in °C, kept within 0..100. [times]:
+         * the sample's time and the vsync's time on the glasses' clock, in nanoseconds.
+         */
+        fun decodeRaw(b: ByteArray, n: Int, out: FloatArray, times: LongArray): Boolean {
+            if (n < 8 + RAW_PAYLOAD || !isImu(b, n) || b[2].toInt() and 0x01 == 0) return false
+            val len = (b[4].toInt() and 0xff) or ((b[5].toInt() and 0xff) shl 8)
+            if (len < RAW_PAYLOAD) return false
+            fun u8(i: Int) = b[8 + i].toLong() and 0xff
+            fun u24(i: Int) = u8(i) or (u8(i + 1) shl 8) or (u8(i + 2) shl 16)
+            fun u32(i: Int) = u24(i) or (u8(i + 3) shl 24)
+            for (k in 0 until 9) out[k] = java.lang.Float.intBitsToFloat(u32(10 + 4 * k).toInt())
+            out[9] = ((u8(8) or (u8(9) shl 8)) * 0.2f).coerceIn(0f, 100f)
+            val fine = u32(0)
+            val coarse = u32(4) * 1_000_000L
+            times[0] = coarse + (fine - u24(46)) * 1_000L
+            times[1] = coarse + (fine - u24(52)) * 1_000L
+            return true
+        }
 
         fun supports(pid: Int) = VitureModel.of(pid) != null
 

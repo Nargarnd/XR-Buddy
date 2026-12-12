@@ -9,7 +9,7 @@ the matching [issue](https://github.com/Nargarnd/XR-Buddy/issues).
 | Capability | SDK API | Gate |
 |---|---|---|
 | Host IMU pose stream | `open_imu(POSE)`, float[7] `[roll,pitch,yaw,qw,qx,qy,qz]` NWU + timestamp | 2.3 notes: never fires on Beast; 2.4 needs a firmware update |
-| Host IMU raw stream | `open_imu(RAW)`, float[10] gyro/accel/mag/temp + timestamp + vsync, up to 1000 Hz | likely works; extra USB traffic |
+| Host IMU raw stream | `open_imu(RAW)`, float[10] gyro/accel/mag/temp + timestamp + vsync | Works at 60 to 500 Hz, with the SDK and without it (`HidLink`, [VITURE-PROTOCOL.md](VITURE-PROTOCOL.md)); results below |
 | 3D SBS | `native_set_display_mode(0x3A)` | re-plugs the display like Wide canvas |
 | 120 Hz / 1080p native modes | codes 0x31..0x42 | firmware accepts a subset |
 | Display-mode callback | state callback id 2 | handled now (`refreshAll` on receipt) |
@@ -43,7 +43,7 @@ adb shell am broadcast -n dev.nargarnd.xrbuddy.debug/dev.nargarnd.xrbuddy.sessio
 adb logcat --pid=$(adb shell pidof dev.nargarnd.xrbuddy.debug) -s XrBuddy XrBuddyGlasses libglasses
 ```
 
-Checks: `info`, `imu_pose`, `imu_raw`, `imu_bypass`, `duty:<n>`, `mode:<hex>`, `keep`, `standard`,
+Checks: `info`, `imu_pose`, `imu_raw[:<rate code 0..5>[:<seconds>]]` (logs the rate that arrived, the spread of the intervals, lost samples, each axis' mean and spread, and the gyroscope's integral), `imu_stream:<rate code|off>` (leaves the raw stream open beside other commands; `off` logs what arrived), `imu_tap[:<reports>]` (HID link: logs the next reports byte for byte), `imu_bypass`, `duty:<n>`, `mode:<hex>`, `keep`, `standard`,
 `usb`, `vendortip` (closes the phone maker's DisplayPort error tip, Honor's "Easy Projection" dialog, when it has the focus), `usbgrant` (grants the glasses' USB permission through the shell, then logs whether the app holds it), `sdklog:<0..3>`, `link:<ondemand|session|always>`, `connect`, `wear`, `hz120:<0|1>`,
 `canvas:<standard|wide|sbs>`, `dof:<0|1|2>`, `side:<0|1>`, `brightness:<n>`, `size:<n>`,
 `distance:<n>`, `film:<n>`, `preset:<name>`, `sbs:<play|file:<path>|pause|seek:<ms>|stop|tracks|audio:<key>|text:<key|off>|subfile:<path>|format:<auto|full|half>|gpuprep:<0|1>|depthredraw:<0|1>|depthoverlap:<0|1>|depthsame:<0|1>|depth>` (depth: the depth curve and the black bars of the AI 3D that runs, a film's or the 3D desktop's, how many inputs were equal to one of the last two, the model runs skipped for them, and the time spent comparing (far longer in a debuggable build, see BUILDING.md); gpuprep: the depth input prepared on the GPU or the CPU; depthredraw:1: a full redraw for every depth map, as before 0.4.0; depthoverlap:0: each map normalised before the model takes the next input, as before 0.4.0; depthsame:0: the model runs on an input equal to one of the last two too, as before (still counted); tracks: the film's audio and subtitle tracks as the film remote lists them, `<group>:<track>` keys, `*` on the ones playing; audio/text pick one by key, text:off hides subtitles; subfile: loads a subtitle file the app can read),
@@ -80,13 +80,59 @@ a glasses picture is chosen).
 | Wear status callback / `wear=` read-back | `get_wear_status` answers (0 on the desk). Callback id 5 fires both ways with the link held: `1` on wearing, `0` about 10–20 s after the glasses come off (a 5 s removal is too short to be reported), `1` again on wearing. The wear-off unlock in `SessionManager` is therefore trustworthy with the default "In session" link policy. |
 | Duty cycle readable / settable | Readable (38 % at brightness 5). `set_duty_cycle(42)` returns ok but the read-back stays 38 %: no effect. Treat as read-only. |
 | IMU pose samples in native mode | 0. `open_imu(POSE)` returns -3 (usb exec error) in native **and** in bypass mode: no fused pose on this firmware. |
-| IMU raw samples in native mode / in bypass | 301 samples in 5 s at 60 Hz in both modes. Payload [gyro xyz, accel xyz (g), mag xyz, temperature °C] + timestamp + vsync; `is_product_support_imu_frequency` says 60–1000 Hz for both modes. |
+| IMU raw samples in native mode / in bypass | 301 samples in 5 s at 60 Hz in both modes. Payload [gyro xyz (rad/s), accel xyz (g), mag xyz, temperature °C] + timestamp + vsync (nanoseconds on the glasses' clock). Rates, losses and what disturbs the stream: "Raw IMU stream" below. |
 | Camera UVC device present | **Yes**: `0c45:6368 "USB 2.0 Camera"` enumerates next to the control device (0x1201) and the USB audio devices (Beast speakers + 0x1102 microphone). |
 | Camera frame rate and exposure (XR Buddy's UVC capture, diag `camera:info`) | The camera offers MJPEG at 1920x1080 and ten smaller sizes, each at 30/25/20/15/10/5 fps, and no JPEG quality control. Its auto-exposure priority (UVC `CT_AE_PRIORITY_CONTROL`) is 1 by itself: in room light it exposes for 60 ms and gives 16.7 fps. With priority 0 it gives 30 fps and a picture 44 % darker; a gain of 26 (range 0-100) brings the brightness back (mean luma 22.9 at 17 fps, 12.9 at 30 fps, 22.2 at 30 fps with the gain). XR Buddy sets both when the camera starts (Settings › Smoother camera, diag `camera:smooth:<0|1>`); the camera keeps them after the stream stops. `camera:set:<ae-mode|ae-priority|exposure|gain|power-line|brightness|backlight>:<value>` sets one control. |
 | Camera frames damaged on USB | Iso packets fail with status -71 (EPROTO), and the rate follows the brightness of the picture the camera sends, in the same scene: mean luma 17: 4 failed packets a second; 43: 13; 97: 21, which damages 50-60 % of the frames at 30 fps (`JpegCheck` drops them). The packet size (alternate settings of 800, 1600, 2400 and 3072 B per microframe), the frame size (1920x1080, 1280x720, 640x360), the frame rate and the size of the picture on the glasses (small window or full view) change nothing. The capture logs the failed packets once a second (logcat tag `XrBuddyUvc`). The losses fall anywhere in a frame, most damaged frames lose one packet, and a failed packet leaves no data behind (its buffer slot comes back as zeros). The camera's JPEGs have no restart markers, so nothing after the gap can be read: XR Buddy shows the rows above the gap and takes the rows from there down from the frame before (`CameraPeek.patched`, `JpegCheck.rowsBefore`; diag `camera:patch:<0|1>`). In a bright scene that shows 29-30 frames a second where dropping the damaged frames showed 16-17. |
 | Audio crackle: In session vs On demand | No crackle noticed with the link held in session (2 min of music) nor on demand. Holding the link is safe; "In session" stays the default. |
 
 Switching to bypass mode (`native_set_mode(0)`) and back did not re-plug the display.
+
+### Raw IMU stream
+
+POCO F8 Ultra (Android 17) with the Beast (fw 20.0.01.026_20260716), native mode, the glasses
+lying still. Diag `imu_raw:<rate code>:<seconds>`. A sample counts as lost when the gap between two
+timestamps is more than a period and a half, and no sample stamped out of order fills it.
+
+| Rate asked | Link | DoF | Run | Rate that arrived | Lost samples |
+|---|---|---|---|---|---|
+| 60 Hz | HID | Anchor | 60 s | 60.4 Hz | 0 of 3621 |
+| 90 Hz | HID | Anchor | 10 s | 90.5 Hz | 0 of 905 |
+| 120 Hz | HID | Anchor | 60 s | 120.7 Hz | 0 of 7242 |
+| 240 Hz | HID | Anchor | 60 s | 241.4 Hz | 2 of 14481 |
+| 500 Hz | HID | Anchor | 60 s | 502.8 Hz | 8 of 30169 |
+| 500 Hz | HID | Anchor | 5 runs of 30 s | 500.9 to 502.8 Hz | 8, 69, 5, 5 and 74 of about 15080 |
+| 500 Hz | HID | Off | 60 s | 501.7 Hz | 100 of 30104 |
+| 500 Hz | HID, build without the SDK | Off | 30 s | 502.5 Hz | 15 of 15077 |
+| 120 Hz | HID, build without the SDK | Off | 30 s | 120.7 Hz | 0 of 3621 |
+| 500 Hz | SDK | Anchor | 30 s | 498.1 Hz | 185 of 14943 |
+| 500 Hz | SDK | Off | 30 s | 502.8 Hz | 3 of 15085 |
+| 1000 Hz | both | Anchor | | refused (`device rejected` on HID, `usb exec error` from the SDK) | |
+
+- **The two links give the same stream:** the same rates and the same values at rest.
+- **Up to 240 Hz nothing is lost** (2 samples in a minute at 240 Hz).
+- **At 500 Hz the loss changes from run to run,** from 0.03 % to 1.2 %, with nothing changed
+  between the runs. It happens on both links and in both DoF settings, so it is the glasses' own;
+  what sets it off was not found. The lost samples are single ones, spread over the run. A few
+  samples a minute (0 to 37 in these runs) are stamped earlier than the one before them.
+- **At rest** (500 Hz): gyroscope mean −0.004 / −0.006 / 0.010 rad/s (its bias), spread 0.0006 to
+  0.0009 rad/s on each axis; accelerometer norm 1.000 g, spread 0.001 to 0.002 g.
+- **Intervals at 500 Hz:** mean 1.99 ms, spread 0.03 to 0.26 ms, longest 6 to 8 ms.
+- **Unit of the gyroscope:** rad/s. A quarter turn by hand about the vertical axis integrated to
+  1.64 rad (94°) after the bias was taken off.
+- **Beside other traffic** (diag `imu_stream`, 500 Hz, HID, about 22 s each):
+
+  | Beside | Lost samples |
+  |---|---|
+  | the camera peek (30 fps, as without the stream) | 9 of 12046 |
+  | `info` every 2 s (about ten getters each) | 21 of 12219, every command answered |
+  | a switch to Wide and back to Standard | 414 of 11231: about 0.4 s of samples at each switch; the stream then goes on by itself |
+
+- **A stream stays open when its process dies.** After `am force-stop` with the stream open, the
+  next process still got the reports. `HidLink` stops such a stream (log `hid: IMU reports with no
+  stream open`), within about a second.
+- **Not checked:** the glasses' sound while the stream runs (it needs ears).
+- `tools/regression/smoke.sh` passes 11/11 on a build without VITURE's SDK that has this stream.
 
 ### Display re-plugs on Android 17 (2026-12-03)
 
@@ -112,6 +158,6 @@ diag command.
 ### Consequences for the roadmap
 
 - 120 Hz at 1200p: **implemented** (Settings › Glasses display › "120 Hz", default on). Applied by the standard mode at session start; the toggle re-plugs the display, the session restarts and brings the open apps back. UltraWide stays at 60.
-- Raw IMU is the only host-side motion source: head gestures are feasible (gyro only, no fusion); a head-pointer would need our own integration with drift reset on recenter.
+- Raw IMU is the only host-side motion source, and XR Buddy reads it without VITURE's SDK at up to 500 Hz, in every DoF setting. Head tracking on the phone needs its own fusion and a correction of the gyroscope's bias (about 0.6 °/s at rest on this unit).
 - 3D SBS and 1080p canvases are real options with the existing Wide-canvas re-plug path.
 - Duty cycle and pose are dead ends on this firmware. The camera is worth a Tier 3 prototype.
