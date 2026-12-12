@@ -71,8 +71,7 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
             log("Journal not empty; restoring previous session first")
             restore(shell)
         }
-        val densityOut = shell.exec("wm density -d $displayId")
-        val prevDensity = Regex("""Override density: (\d+)""").find(densityOut)?.groupValues?.get(1)?.toInt()
+        val prevDensity = densityOverride(shell, displayId, densityNow)
         val prevIgnore = ignoreOrientation(shell, displayId)
         // The global settings are read only when this session changes them: restore() puts them back
         // only then. Each read is a shell command (a process and a binder call to system_server).
@@ -205,6 +204,27 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
         }
     }
 
+    /**
+     * The density override on [displayId] before the session, or null for none. `wm density -d`
+     * gives it on most phones. One UI (Galaxy Tab S8) answers it for the tablet's own screen
+     * whatever the display (`Physical density: 340`, no override line, #34); that shows as a
+     * physical density that is not the display's own [densityNow] (what Android reports for it, the
+     * override included) while no override is listed. Then the display's line in
+     * `dumpsys window displays` is read instead: an override is its `base=` density where that
+     * differs from `init=`. A phone where `wm` answers for the display never runs the second command.
+     */
+    private fun densityOverride(shell: IShellService, displayId: Int, densityNow: Int?): Int? {
+        val out = shell.exec("wm density -d $displayId")
+        OVERRIDE.find(out)?.let { return it.groupValues[1].toInt() }
+        val physical = PHYSICAL.find(out)?.groupValues?.get(1)?.toInt()
+        if (densityNow == null || physical == null || physical == densityNow) return null
+        val line = shell.exec("dumpsys window displays | grep -A2 'Display: mDisplayId=$displayId '")
+        val (init, base) = windowDensities(line) ?: return null
+        log("Display $displayId: wm density gives $physical dpi, not this display's; its own is $init dpi" +
+            if (base != null && base != init) ", with an override of $base" else ", no override")
+        return base?.takeIf { it != init }
+    }
+
     private fun run(cmd: String, shell: IShellService) {
         val out = shell.exec(cmd)
         if (out.isNotBlank() && (out.contains("Error", true) || out.contains("Exception") || out.contains("not found", true))) {
@@ -217,6 +237,20 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
         private val UNIQUE_ID = Regex("""uniqueId "([^"]+)"""")
         private val PANEL = Regex("""^display (\d+)$""")
         private val OVERRIDE = Regex("""Override density: (\d+)""")
+        private val PHYSICAL = Regex("""Physical density: (\d+)""")
+        private val INIT_DPI = Regex("""\binit=\d+x\d+ (\d+)dpi""")
+        private val BASE_DPI = Regex("""\bbase=\d+x\d+ (\d+)dpi""")
+
+        /**
+         * The density a display started with and the one in use (`init=` and `base=` of its line in
+         * `dumpsys window displays`; base null when the line has none), from the first line of [dump]
+         * that has an `init=`; null when none has.
+         */
+        internal fun windowDensities(dump: String): Pair<Int, Int?>? {
+            val line = dump.lineSequence().firstOrNull { INIT_DPI.containsMatchIn(it) } ?: return null
+            val init = INIT_DPI.find(line)!!.groupValues[1].toInt()
+            return init to BASE_DPI.find(line)?.groupValues?.get(1)?.toInt()
+        }
         private val DISPLAY_ID = Regex("""displayId (\d+)""")
 
         /** The display ids in [out] (`displayId N` lines), each once, in order. */

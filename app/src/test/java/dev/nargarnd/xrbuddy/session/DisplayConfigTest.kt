@@ -92,4 +92,26 @@ class DisplayConfigTest {
         assertEquals(emptyMap<Int, Int?>(), DisplayConfig.strays(mapOf(0 to null, 1 to null), mapOf(0 to null), target = 4))
         assertEquals(emptyMap<Int, Int?>(), DisplayConfig.strays(mapOf(0 to null), mapOf(0 to null, 1 to 240), target = 4))
     }
+
+    // One UI's wm density -d answers for the tablet's own screen (#34): the override is read from dumpsys window.
+
+    @Test fun oneUiLineWithAnOverride() = assertEquals(
+        213 to 260,
+        DisplayConfig.windowDensities("  Display: mDisplayId=132 (organized)\n    init=1920x1200 213dpi mMinSizeOfResizeableTaskDp=220 base=1920x1200 260dpi cur=1920x1200 app=1920x1200 rng=1200x1200-1920x1920"),
+    )
+
+    @Test fun oneUiLineWithoutAnOverride() = assertEquals(
+        213 to null,
+        DisplayConfig.windowDensities("  Display: mDisplayId=132 (organized)\r\n    init=1920x1200 213dpi mMinSizeOfResizeableTaskDp=220 cur=1920x1200 app=1920x1200 rng=1200x1200-1920x1920\r\n"),
+    )
+
+    @Test fun aospLineWithTheBaseRightAfterInit() =
+        assertEquals(320 to 240, DisplayConfig.windowDensities("    init=1080x2400 320dpi base=1080x2400 240dpi cur=1080x2400"))
+
+    @Test fun noDensitiesInSomethingElse() {
+        assertNull(DisplayConfig.windowDensities(""))
+        assertNull(DisplayConfig.windowDensities("Can't find display 99"))
+        // A base= without an init= on its line is not a display line.
+        assertNull(DisplayConfig.windowDensities("    base=1920x1200 260dpi"))
+    }
 }
