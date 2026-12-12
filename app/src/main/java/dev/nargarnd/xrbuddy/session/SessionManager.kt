@@ -248,7 +248,10 @@ class SessionManager(
     private var switchingUntil = 0L
     private val switching get() = android.os.SystemClock.uptimeMillis() < switchingUntil
 
-    /** Apps open on the current work display, reopened on the new one after a desktop switch. */
+    /**
+     * Apps open where apps run on the glasses (the work display, or the glasses display itself),
+     * reopened there after a mode switch.
+     */
     private var carryOver: List<android.content.ComponentName> = emptyList()
 
     private suspend fun rememberAppsForSwitch() {
@@ -258,7 +261,7 @@ class SessionManager(
             runCatching { TaskLister.runningOnDisplay(service, id, PhoneProfile.notRunningApps(context)) }
                 .getOrDefault(emptyList()).map { it.component }
         }
-        if (carryOver.isNotEmpty()) log("Desktop switch: will reopen ${carryOver.joinToString { it.packageName }}")
+        if (carryOver.isNotEmpty()) log("Mode switch: will reopen ${carryOver.joinToString { it.packageName }}")
     }
 
     private fun switchDesktop(s: Settings, on: Boolean) {
@@ -292,9 +295,26 @@ class SessionManager(
                 // HUD lives on the Standard canvas only; the re-plug restarts the session without it.
                 log("HUD mode off (UltraWide canvas)")
                 updateSettings { it.copy(hud = false) }
-                canvasTo(canvas)
+                canvasKeepingApps(canvas)
             }
-            else -> canvasTo(canvas)
+            else -> canvasKeepingApps(canvas)
+        }
+    }
+
+    /**
+     * A switch between Standard and UltraWide: the apps open on the glasses are remembered first
+     * and reopened once the session runs again, as for the other mode switches. One UI (Galaxy Tab
+     * S8, apps on the glasses display itself) removes the glasses display for the switch and adds
+     * a new one, and moves the apps to the tablet's screen about 0.6 s after the command (#33);
+     * the work display of Android 17 is released by the session restart. So they are listed
+     * before the command goes out.
+     */
+    private fun canvasKeepingApps(canvas: Canvas) {
+        if (_state.value !is State.Active || glasses.currentCanvas == canvas) { canvasTo(canvas); return }
+        switchingUntil = android.os.SystemClock.uptimeMillis() + SWITCH_GRACE_MS
+        scope.launch {
+            rememberAppsForSwitch()
+            canvasTo(canvas)
         }
     }
 
@@ -1415,8 +1435,8 @@ class SessionManager(
                     scope.launch(Dispatchers.IO) { delay(800); launcher.launch(service, c, work) }
                 }
             }
-            // After a 3D desktop switch, bring the apps that were open back onto the new work display
-            // (oldest first, so the one in front stays in front). Only once the session runs in the
+            // After a mode switch, bring the apps that were open back onto the new display where apps
+            // run (oldest first, so the one in front stays in front). Only once the session runs in the
             // mode that was asked for: a session that starts mid-switch is about to be torn down.
             val inTargetMode = (look is Desktop3D.Look.Stereo || look is Desktop3D.Look.Hud) == (_settings.value.desktop3d || _settings.value.hud)
             val reopen = when {
@@ -1434,7 +1454,7 @@ class SessionManager(
                         return@launch
                     }
                     withContext(Dispatchers.IO) { reopen.asReversed().forEach { c -> runCatching { launcher.launch(service, c, work) } } }
-                    log("Desktop switch: reopened ${reopen.size} app(s) on display $work")
+                    log("Mode switch: reopened ${reopen.size} app(s) on display $work")
                 }
             }
             if (_settings.value.openTrackpadOnStart && android.os.SystemClock.uptimeMillis() > trackpadHeldUntil) openTrackpadAfterPermissionDialog()
