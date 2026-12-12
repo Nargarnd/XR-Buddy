@@ -118,6 +118,13 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
                 }
             }
             Divider()
+            // The Beast's camera lowers its frame rate to expose longer, even in a lit room (#53).
+            AvailableWhen(if (caps.camera) null else "These glasses have no camera XR Buddy can show") {
+                ToggleRow("Smoother camera", settings.cameraSmooth, caption = "30 frames a second in room light, not 17; the picture has a little more grain") { v ->
+                    app.session.updateSettings { it.copy(cameraSmooth = v) }
+                }
+            }
+            Divider()
             // Android 17 keeps its own value whatever is set; the switch then shows that value.
             val letterboxForced by app.session.letterboxForced.collectAsStateWithLifecycle()
             AvailableWhen(if (letterboxForced != null) "Android sets this itself on this phone" else null) {

@@ -108,6 +108,8 @@ class SessionManager(
         val picturePath: PicturePath = PicturePath.Auto,
         /** In a session, media plays on the glasses' DisplayPort audio when they offer it ([GlassesAudio]). */
         val displayAudio: Boolean = true,
+        /** Camera peek at 30 fps in room light: the camera keeps its frame rate, its gain keeps the brightness ([CameraPeek.setSmooth]). */
+        val cameraSmooth: Boolean = true,
         val display: DisplayConfig.Prefs = DisplayConfig.Prefs(),
         /** 3D desktop: apps on a virtual display shown in stereo (needs the 3D SBS canvas). */
         val desktop3d: Boolean = false,
@@ -168,6 +170,7 @@ class SessionManager(
     val state: StateFlow<State> = _state
 
     private val _settings = MutableStateFlow(loadSettings())
+    init { camera.setSmooth(_settings.value.cameraSmooth) }
     val settings: StateFlow<Settings> = _settings
 
     /**
@@ -580,6 +583,7 @@ class SessionManager(
         applyLinkPolicy()
         viture.setSdkLogLevel(_settings.value.sdkLogLevel)
         glasses.setPrefer120Hz(_settings.value.refresh120)
+        camera.setSmooth(_settings.value.cameraSmooth)
     }
 
     /** Translates [Settings.linkPolicy] plus the session state into the controller's idle release. */
@@ -1681,6 +1685,7 @@ class SessionManager(
         drawCursor = prefs.getBoolean("drawCursor", true),
         picturePath = PicturePath.of(prefs.getString("picturePath", null)),
         displayAudio = prefs.getBoolean("displayAudio", true),
+        cameraSmooth = prefs.getBoolean("cameraSmooth", true),
         desktop3d = prefs.getBoolean("desktop3d", false),
         desktopGame = prefs.getBoolean("desktopGame", false),
         desktopStrength = prefs.getString("desktopStrength", null)?.let { n -> SbsSession.Strength.entries.firstOrNull { it.name == n } }
@@ -1721,6 +1726,7 @@ class SessionManager(
             .putBoolean("drawCursor", s.drawCursor)
             .putString("picturePath", s.picturePath.key)
             .putBoolean("displayAudio", s.displayAudio)
+            .putBoolean("cameraSmooth", s.cameraSmooth)
             .putBoolean("desktop3d", s.desktop3d)
             .putBoolean("desktopGame", s.desktopGame)
             .putString("desktopStrength", s.desktopStrength.name)

@@ -46,6 +46,14 @@ struct Capture {
     long frames = 0, dropped = 0, lost = 0;
     /** URB errors since the last log line, and when that was (ms, CLOCK_MONOTONIC). */
     long urbErrors = 0;
+    /**
+     * Iso packets since the last log line: all, those with data, and those that failed, with the
+     * last error status and the bytes the failed ones still carried. Logged once a second while
+     * packets fail.
+     */
+    long packets = 0, packetsWithData = 0, packetErrors = 0, packetErrorBytes = 0;
+    int packetErrorStatus = 0;
+    long packetsLogged = 0;
     long urbErrorLogged = 0;
 };
 
@@ -141,9 +149,25 @@ void* loop(void* arg) {
                 for (int i = 0; i < u->number_of_packets; i++) {
                     auto& pk = u->iso_frame_desc[i];
                     // A packet that failed may have lost data of the frame being put together.
+                    c->packets++;
+                    if (pk.actual_length > 0) c->packetsWithData++;
+                    if (pk.status != 0) {
+                        c->packetErrors++;
+                        c->packetErrorStatus = pk.status;
+                        c->packetErrorBytes += pk.actual_length;
+                    }
                     if (pk.status != 0) c->frameLost = true;
                     else if (pk.actual_length > 0)
                         onPacket(env, c, handle, base + i * c->packetSize, (int) pk.actual_length);
+                }
+                long nowPk = nowMs();
+                if (nowPk - c->packetsLogged >= 1000) {
+                    if (c->packetErrors > 0) {
+                        LOGI("iso packets in the last second: %ld, %ld with data, %ld failed (last status %d, %ld bytes in them)",
+                             c->packets, c->packetsWithData, c->packetErrors, c->packetErrorStatus, c->packetErrorBytes);
+                    }
+                    c->packets = c->packetsWithData = c->packetErrors = c->packetErrorBytes = 0;
+                    c->packetsLogged = nowPk;
                 }
             } else if (u->status != -ENOENT && u->status != -ECONNRESET) {
                 c->frameLost = true;
