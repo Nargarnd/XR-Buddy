@@ -52,10 +52,10 @@ class DepthNormalizer(
     /**
      * [content]: the part of the map that is picture, as left, top, right, bottom (right and bottom
      * exclusive), in map pixels; null for all of it. Outside it is a black bar. [change]: how much
-     * the picture changed at each value since the last map ([TemporalDepth.change]); null: not
+     * the picture changed in each block since the last map ([TemporalDepth.change]); null: not
      * known, the map is not steadied.
      */
-    fun process(raw: FloatArray, width: Int, height: Int, out: ByteBuffer, reset: Boolean, content: IntArray? = null, change: ByteArray? = null) {
+    fun process(raw: FloatArray, width: Int, height: Int, out: ByteBuffer, reset: Boolean, content: IntArray? = null, change: FloatArray? = null) {
         val n = width * height
         val left = content?.get(0) ?: 0
         val top = content?.get(1) ?: 0
@@ -111,7 +111,7 @@ class DepthNormalizer(
                 b[j] = (if (v <= 0.5f) 0 else if (v >= 255.5f) 255 else v.toInt()).toByte()
             }
         }
-        temporal.apply(b, n, change, reset)
+        temporal.apply(b, width, height, change, reset)
         if (bars) {
             // Bars on the screen plane, row by row.
             for (row in 0 until height) {

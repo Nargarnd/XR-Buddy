@@ -78,10 +78,11 @@ AGREE = int(kotlin_const(BLACK_BARS, "AGREE", 1))
 MIN_BAR_SAMPLES = int(kotlin_const(BLACK_BARS, "MIN_BAR_SAMPLES", 0))
 # TemporalDepth (#56); a copy of the app without it keeps every map as the model gives it.
 STEADY_KEEP = kotlin_const(TEMPORAL_DEPTH, "KEEP", 0.0) if TEMPORAL_DEPTH.is_file() else 0.0
-STEADY_STILL = kotlin_const(TEMPORAL_DEPTH, "STILL", 4.0) if TEMPORAL_DEPTH.is_file() else 4.0
-STEADY_MOVING = kotlin_const(TEMPORAL_DEPTH, "MOVING", 16.0) if TEMPORAL_DEPTH.is_file() else 16.0
-STEADY_JUMP = kotlin_const(TEMPORAL_DEPTH, "JUMP", 12.0) if TEMPORAL_DEPTH.is_file() else 12.0
-STEADY_JUMP_FULL = kotlin_const(TEMPORAL_DEPTH, "JUMP_FULL", 40.0) if TEMPORAL_DEPTH.is_file() else 40.0
+STEADY_BLOCK = int(kotlin_const(TEMPORAL_DEPTH, "BLOCK", 8)) if TEMPORAL_DEPTH.is_file() else 8
+STEADY_STILL = kotlin_const(TEMPORAL_DEPTH, "STILL", 2.0) if TEMPORAL_DEPTH.is_file() else 2.0
+STEADY_MOVING = kotlin_const(TEMPORAL_DEPTH, "MOVING", 8.0) if TEMPORAL_DEPTH.is_file() else 8.0
+STEADY_JUMP = kotlin_const(TEMPORAL_DEPTH, "JUMP", 20.0) if TEMPORAL_DEPTH.is_file() else 20.0
+STEADY_JUMP_FULL = kotlin_const(TEMPORAL_DEPTH, "JUMP_FULL", 48.0) if TEMPORAL_DEPTH.is_file() else 48.0
 
 
 def full_luma(rgba: np.ndarray) -> np.ndarray:
@@ -90,12 +91,42 @@ def full_luma(rgba: np.ndarray) -> np.ndarray:
     return ((77 * c[..., 0] + 150 * c[..., 1] + 29 * c[..., 2]) >> 8).astype(np.uint8)
 
 
+def block_means(a: np.ndarray, b: int = STEADY_BLOCK) -> np.ndarray:
+    """The mean of each b x b block of [a] (smaller blocks at the right and bottom edges)."""
+    h, w = a.shape
+    by, bx = (h + b - 1) // b, (w + b - 1) // b
+    sums = np.add.reduceat(np.add.reduceat(a.astype(np.float64), np.arange(0, h, b), axis=0), np.arange(0, w, b), axis=1)
+    rows = np.minimum(b, h - np.arange(by) * b)[:, None]
+    cols = np.minimum(b, w - np.arange(bx) * b)[None, :]
+    return (sums / (rows * cols)).astype(np.float32)
+
+
 def picture_change(now: np.ndarray, before: np.ndarray) -> np.ndarray:
-    """TemporalDepth.change: |now - before|, the largest of each value's 3x3 neighbourhood."""
-    d = np.abs(now.astype(np.int16) - before.astype(np.int16)).astype(np.uint8)
+    """TemporalDepth.change: the mean |now - before| of each block."""
+    return block_means(np.abs(now.astype(np.int16) - before.astype(np.int16)))
+
+
+def block_upsample(v: np.ndarray, h: int, w: int, b: int = STEADY_BLOCK) -> np.ndarray:
+    """TemporalDepth's per-value share: bilinear between the block centres, clamped at the edges."""
+    by, bx = v.shape
+
+    def axis(size, blocks):
+        g = (np.arange(size) + 0.5) / b - 0.5
+        a = np.clip(g.astype(np.int32), 0, blocks - 1)
+        return a, np.minimum(a + 1, blocks - 1), np.clip(g - a, 0, 1).astype(np.float32)
+    r0, r1, fy = axis(h, by)
+    c0, c1, fx = axis(w, bx)
+    top = v[r0][:, c0] + (v[r0][:, c1] - v[r0][:, c0]) * fx
+    bottom = v[r1][:, c0] + (v[r1][:, c1] - v[r1][:, c0]) * fx
+    return top + (bottom - top) * fy[:, None]
+
+
+def speckle(depth: np.ndarray) -> float:
+    """Fine detail of a map: the mean |value - its 3x3 mean|."""
+    d = depth.astype(np.float32)
     p = np.pad(d, 1, mode="edge")
-    rows = np.maximum(np.maximum(p[:, :-2], p[:, 1:-1]), p[:, 2:])
-    return np.maximum(np.maximum(rows[:-2], rows[1:-1]), rows[2:])
+    mean = sum(p[dy:dy + d.shape[0], dx:dx + d.shape[1]] for dy in range(3) for dx in range(3)) / 9
+    return float(np.abs(d - mean).mean())
 
 
 def sampled_luma(rgba: np.ndarray) -> np.ndarray:
@@ -297,15 +328,16 @@ class Normalizer:
         return b
 
     def _steady(self, b: np.ndarray, change, fresh: bool) -> np.ndarray:
-        """TemporalDepth.apply."""
+        """TemporalDepth.apply: the share of the steady map decided per block, bilinear between blocks."""
         d = b.astype(np.float32)
         if fresh or change is None or self.keep <= 0 or self.steady is None or self.steady.shape != d.shape:
             self.steady = d
             return b
         old = self.steady
-        still = np.clip(1 - (change.astype(np.float32) - STEADY_STILL) / (STEADY_MOVING - STEADY_STILL), 0, 1)
-        small = np.clip(1 - (np.abs(d - old) - STEADY_JUMP) / (STEADY_JUMP_FULL - STEADY_JUMP), 0, 1)
-        v = d + self.keep * still * small * (old - d)
+        still = np.clip(1 - (change - STEADY_STILL) / (STEADY_MOVING - STEADY_STILL), 0, 1)
+        small = np.clip(1 - (block_means(np.abs(d - old)) - STEADY_JUMP) / (STEADY_JUMP_FULL - STEADY_JUMP), 0, 1)
+        share = block_upsample(self.keep * still * small, *d.shape)
+        v = d + share * (old - d)
         self.steady = v
         return np.clip((v + 0.5).astype(np.int32), 0, 255).astype(np.uint8)
 
@@ -741,7 +773,7 @@ def run_video(sim: StereoSim, path: Path, out_dir: Path, shifts: dict, args) -> 
     norm = Normalizer(ema=sim.ema, steady=None if args.steady else 0.0)
     # The same maps as the model gives them, to measure the steadying against.
     plain = Normalizer(ema=sim.ema, steady=0.0)
-    flicker, flicker_plain, lag, still_share = [], [], [], []
+    flicker, flicker_plain, lag, still_share, speckles = [], [], [], [], []
     last = last_plain = None
     t0 = time.perf_counter()
     i = 0
@@ -753,9 +785,10 @@ def run_video(sim: StereoSim, path: Path, out_dir: Path, shifts: dict, args) -> 
         raw = np.asarray(raws[i], np.float32) if raws is not None and i < len(raws) else None
         r = sim.render(img, shifts, eye=args.eye, guide=args.guide, tap_step=args.tap_step, raw=raw, normalizer=norm, plain=plain)
         d, dp, ch = r["depth_map"].astype(np.float32), r["depth_plain"].astype(np.float32), r["change"]
+        speckles.append(speckle(d) / max(speckle(dp), 1e-3))
         if ch is not None and last is not None:
-            st = ch < STEADY_STILL
-            mv = ch >= STEADY_MOVING
+            st = block_upsample(ch, *d.shape) < STEADY_STILL
+            mv = block_upsample(ch, *d.shape) >= STEADY_MOVING
             still_share.append(st.mean())
             if st.any():
                 flicker.append(np.abs(d - last)[st].mean())
@@ -790,6 +823,8 @@ def run_video(sim: StereoSim, path: Path, out_dir: Path, shifts: dict, args) -> 
                      f"(0..255, mean): {np.mean(flicker_plain):.2f} as the model gives it, {np.mean(flicker):.2f} as shown")
     if lag:
         lines.append(f"  where the picture moved: shown depth off the model's by {np.mean(lag):.2f} (0..255, mean)")
+    if speckles:
+        lines.append(f"  fine detail of the shown map against the model's: {np.mean(speckles):.2f} (1 = the same; more is speckle)")
     (out_dir / "report.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return lines
 

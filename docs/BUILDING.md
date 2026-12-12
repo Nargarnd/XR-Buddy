@@ -129,16 +129,19 @@ again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's 
 
 Each map is then kept steady over time where the picture is still (`TemporalDepth`, #56): the
 model's maps of a still picture differ by several levels from frame to frame, which shows as a
-shimmer of the relief. The depth thread compares each input's luma with the last input's, pixel by
-pixel (the largest change of each 3x3 neighbourhood). After the range and the curve, the normaliser
-blends the new map with the steady one as far as the picture there did not change (up to 80 % of
-the steady map), and takes the new map as it is where the picture changed by 16 luma levels or
-more, or where the depth jumps by 48 levels or more: nothing that moves lags behind. A scene cut
-starts it again. Measured with `tools/stereo-sim` on two clips of Tears of Steel: where the picture
-is still, the depth changed by 14.8 levels a map as the model gave it and by 10.4 and 9.9 as shown;
-where it moved, the shown map was the model's. It costs 2.1 ms a map at full speed on the POCO
-(`dalvikvm`; 1.3 ms on the depth thread, 0.8 ms on the normaliser's), and far more in a debuggable
-build (21 ms and 11 ms). Diag `sbs:depthsteady:0` shows each map as the model gives it.
+shimmer of the relief. The depth thread finds the mean luma change since the last input in each
+block of 8 x 8 values of the map. After the range and the curve, the normaliser blends the new map
+with the steady one, block by block, as far as the picture there did not change (up to 80 % of the
+steady map, none from a mean change of 8 luma levels) and the depth did not jump (none from a mean
+of 48 levels); the blocks' shares are interpolated between their centres. Deciding the share value
+by value instead followed the picture's grain, and the old and new depth side by side came out as
+speckle the view synthesis turned into artifacts. A scene cut starts it again. Measured with
+`tools/stereo-sim` on a gameplay clip and two clips of Tears of Steel: where the picture is still,
+the depth changed by 5.7, 14.0 and 14.9 levels a map as the model gave it and by 3.0, 9.7 and 9.9
+as shown; where it moved, the shown map was within 0.3 levels of the model's, and the map's fine
+detail stayed the model's. It costs 2.1 ms a map at full speed on the POCO (`dalvikvm`: 1.3 ms on
+the depth thread, 0.9 ms on the normaliser's), and far more in a debuggable build. Diag
+`sbs:depthsteady:0` shows each map as the model gives it.
 
 ## How a session works
 

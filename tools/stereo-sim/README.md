@@ -58,10 +58,12 @@ quickly. To compare with `main`, copy the cache into a second folder and render 
 and the guided depth).
 
 Each map is kept steady over time where the picture is still, as the app does (`TemporalDepth`,
-#56); `--no-steady` shows each map as the model gives it. The run writes `report.txt` with two
+#56); `--no-steady` shows each map as the model gives it. The run writes `report.txt` with three
 numbers, measured on the model's map (before the guide pass) against the same map not steadied:
 where the picture is still, how much the depth changes from map to map (the shimmer); where it
-moved, how far the shown depth is from the model's (the lag).
+moved, how far the shown depth is from the model's (the lag); and the shown map's fine detail
+against the model's (above 1, the steadying puts speckle into the map, which the view synthesis
+shows as artifacts).
 
 ## Output
 

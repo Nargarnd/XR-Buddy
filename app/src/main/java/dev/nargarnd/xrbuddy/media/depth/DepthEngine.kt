@@ -245,9 +245,8 @@ class DepthEngine private constructor(
     private var lumaNow = ByteArray(0)
     private var lumaBefore = ByteArray(0)
     private var lumaKnown = false
-    private var changeTmp = ByteArray(0)
-    /** Change maps on their way to the norm thread, kept for reuse: one per map in flight. */
-    private val freeChanges = ArrayBlockingQueue<ByteArray>(MAP_POOL)
+    /** Change maps (one value per block) on their way to the norm thread, kept for reuse: one per map in flight. */
+    private val freeChanges = ArrayBlockingQueue<FloatArray>(MAP_POOL)
     /** Time spent finding where the picture changed, since the engine started, µs. */
     @Volatile private var changeUs = 0L
     @Volatile private var changeCount = 0
@@ -507,17 +506,18 @@ class DepthEngine private constructor(
      * map since the last input ([TemporalDepth.change]), from a pool; null when the map is not to be
      * steadied ([DepthDebug.steady] off), or not yet known (the first input, after a [cut] or a [reset]).
      */
-    private fun pictureChange(cut: Boolean): ByteArray? {
+    private fun pictureChange(cut: Boolean): FloatArray? {
         if (!DepthDebug.steady) { lumaKnown = false; return null }
         val t = SystemClock.elapsedRealtimeNanos()
         val px = inputWidth * inputHeight
-        if (lumaNow.size != px) { lumaNow = ByteArray(px); lumaBefore = ByteArray(px); changeTmp = ByteArray(px); lumaKnown = false }
+        if (lumaNow.size != px) { lumaNow = ByteArray(px); lumaBefore = ByteArray(px); lumaKnown = false }
         val y = lumaNow
         // The tensor the GPU prepared, or the picture the CPU path read back.
         if (floatInput) TemporalDepth.lumaOfTensor(input, px, planar, mean, std, y) else TemporalDepth.lumaOfRgba(pixels, px, y)
         val out = if (lumaKnown && !cut) {
-            (freeChanges.poll()?.takeIf { it.size == px } ?: ByteArray(px)).also {
-                TemporalDepth.change(y, lumaBefore, inputWidth, inputHeight, it, changeTmp)
+            val blocks = TemporalDepth.blocksX(inputWidth) * TemporalDepth.blocksY(inputHeight)
+            (freeChanges.poll()?.takeIf { it.size == blocks } ?: FloatArray(blocks)).also {
+                TemporalDepth.change(y, lumaBefore, inputWidth, inputHeight, it)
             }
         } else null
         lumaNow = lumaBefore; lumaBefore = y; lumaKnown = true
@@ -550,7 +550,7 @@ class DepthEngine private constructor(
     }
 
     /** [PUBLISHED], or [HANDED_OFF] when it freed the worker itself ([submit]). */
-    private fun runModel(m: CompiledModel, frameTime: Long, cut: Boolean, tPrep: Long, kept: FloatArray?, change: ByteArray?): Int {
+    private fun runModel(m: CompiledModel, frameTime: Long, cut: Boolean, tPrep: Long, kept: FloatArray?, change: FloatArray?): Int {
         val t0 = SystemClock.uptimeMillis()
         inputs[0].writeFloat(input)
         val t1 = SystemClock.uptimeMillis()
@@ -591,7 +591,7 @@ class DepthEngine private constructor(
      * kept ([sameInputs]) for a later input. [holdMs] > 0 keeps the worker that much longer (a
      * skipped input, [lastRunMs]). [PUBLISHED], or [HANDED_OFF] when it freed the worker.
      */
-    private fun dispatch(kept: FloatArray, frameTime: Long, cut: Boolean, change: ByteArray?, holdMs: Long = 0): Int {
+    private fun dispatch(kept: FloatArray, frameTime: Long, cut: Boolean, change: FloatArray?, holdMs: Long = 0): Int {
         // Read once: publish() turns an inverted output round in place, so it gets its own copy, and a
         // switch between here and there must not reach the kept array.
         val inverted = invert
@@ -621,7 +621,7 @@ class DepthEngine private constructor(
      * [normThread]: normalises [raw] into a pooled buffer and publishes it; with [report], tells
      * [onResult]. [box]: the picture inside black bars ([content]), or null.
      */
-    private fun publish(raw: FloatArray, w: Int, h: Int, cut: Boolean, frameTime: Long, report: Boolean, box: IntArray?, inverted: Boolean, change: ByteArray?) {
+    private fun publish(raw: FloatArray, w: Int, h: Int, cut: Boolean, frameTime: Long, report: Boolean, box: IntArray?, inverted: Boolean, change: FloatArray?) {
         val t = SystemClock.elapsedRealtimeNanos()
         // Caught here: this thread has no runCatching around it, and a throw would end the app.
         val out = try {
