@@ -127,6 +127,19 @@ Ultra (GPU):
 Diag `sbs:depthsame:0` runs the model on equal inputs too and checks that it gives the kept output
 again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's GPU).
 
+Each map is then kept steady over time where the picture is still (`TemporalDepth`, #56): the
+model's maps of a still picture differ by several levels from frame to frame, which shows as a
+shimmer of the relief. The depth thread compares each input's luma with the last input's, pixel by
+pixel (the largest change of each 3x3 neighbourhood). After the range and the curve, the normaliser
+blends the new map with the steady one as far as the picture there did not change (up to 80 % of
+the steady map), and takes the new map as it is where the picture changed by 16 luma levels or
+more, or where the depth jumps by 48 levels or more: nothing that moves lags behind. A scene cut
+starts it again. Measured with `tools/stereo-sim` on two clips of Tears of Steel: where the picture
+is still, the depth changed by 14.8 levels a map as the model gave it and by 10.4 and 9.9 as shown;
+where it moved, the shown map was the model's. It costs 2.1 ms a map at full speed on the POCO
+(`dalvikvm`; 1.3 ms on the depth thread, 0.8 ms on the normaliser's), and far more in a debuggable
+build (21 ms and 11 ms). Diag `sbs:depthsteady:0` shows each map as the model gives it.
+
 ## How a session works
 
 1. Glasses plugged in → external display appears → `SessionManager` waits for the Shizuku service.

@@ -51,6 +51,12 @@ object DepthDebug {
      * either way, so the share of equal inputs can be measured with the model running.
      */
     @Volatile var skipSameInput = true
+
+    /**
+     * Keep each depth map steady over time where the picture is still ([TemporalDepth]); off (diag
+     * `sbs:depthsteady:0`): each map as the model gives it, as before.
+     */
+    @Volatile var steady = true
 }
 
 /**
@@ -234,6 +240,17 @@ class DepthEngine private constructor(
 
     /** The last inputs and their model outputs: an equal input reuses the output ([DepthDebug.skipSameInput]). */
     private val sameInputs = SameInputs(SAME_INPUTS_KEPT)
+
+    /** The luma of this input and of the one before, at the model's size ([pictureChange]). Depth thread only. */
+    private var lumaNow = ByteArray(0)
+    private var lumaBefore = ByteArray(0)
+    private var lumaKnown = false
+    private var changeTmp = ByteArray(0)
+    /** Change maps on their way to the norm thread, kept for reuse: one per map in flight. */
+    private val freeChanges = ArrayBlockingQueue<ByteArray>(MAP_POOL)
+    /** Time spent finding where the picture changed, since the engine started, µs. */
+    @Volatile private var changeUs = 0L
+    @Volatile private var changeCount = 0
     /** Inputs since the last stage report, and how many of them were equal to a kept one. */
     private var inputsSinceReport = 0
     private var sameSinceReport = 0
@@ -431,7 +448,7 @@ class DepthEngine private constructor(
     }
 
     fun reset() {
-        handler.post { prevThumb = null }
+        handler.post { prevThumb = null; lumaKnown = false }
         normHandler.post { normalizer.reset() }
     }
 
@@ -470,6 +487,7 @@ class DepthEngine private constructor(
             cut = prepareOnCpu(px)
         }
         val tFind = SystemClock.elapsedRealtimeNanos()
+        val change = pictureChange(cut)
         val kept = sameInputs.find(input)
         findUs += (SystemClock.elapsedRealtimeNanos() - tFind) / 1000
         inputsSinceReport++; inputsTotal++
@@ -479,9 +497,33 @@ class DepthEngine private constructor(
             // that output, so its smoothing and the map stay as they are with the model running.
             skippedTotal++
             if (cut) log("Depth: scene cut, normalization reset")
-            return dispatch(kept, frameTime, cut, holdMs = lastRunMs - (SystemClock.uptimeMillis() - tPrep))
+            return dispatch(kept, frameTime, cut, change, holdMs = lastRunMs - (SystemClock.uptimeMillis() - tPrep))
         }
-        return runModel(m, frameTime, cut, tPrep, kept)
+        return runModel(m, frameTime, cut, tPrep, kept, change)
+    }
+
+    /**
+     * Depth thread, after the input is prepared: how much the picture changed at each value of the
+     * map since the last input ([TemporalDepth.change]), from a pool; null when the map is not to be
+     * steadied ([DepthDebug.steady] off), or not yet known (the first input, after a [cut] or a [reset]).
+     */
+    private fun pictureChange(cut: Boolean): ByteArray? {
+        if (!DepthDebug.steady) { lumaKnown = false; return null }
+        val t = SystemClock.elapsedRealtimeNanos()
+        val px = inputWidth * inputHeight
+        if (lumaNow.size != px) { lumaNow = ByteArray(px); lumaBefore = ByteArray(px); changeTmp = ByteArray(px); lumaKnown = false }
+        val y = lumaNow
+        // The tensor the GPU prepared, or the picture the CPU path read back.
+        if (floatInput) TemporalDepth.lumaOfTensor(input, px, planar, mean, std, y) else TemporalDepth.lumaOfRgba(pixels, px, y)
+        val out = if (lumaKnown && !cut) {
+            (freeChanges.poll()?.takeIf { it.size == px } ?: ByteArray(px)).also {
+                TemporalDepth.change(y, lumaBefore, inputWidth, inputHeight, it, changeTmp)
+            }
+        } else null
+        lumaNow = lumaBefore; lumaBefore = y; lumaKnown = true
+        changeUs += (SystemClock.elapsedRealtimeNanos() - t) / 1000
+        changeCount++
+        return out
     }
 
     /** The CPU path: the RGBA picture to the input tensor, one multiply-add per value. */
@@ -508,7 +550,7 @@ class DepthEngine private constructor(
     }
 
     /** [PUBLISHED], or [HANDED_OFF] when it freed the worker itself ([submit]). */
-    private fun runModel(m: CompiledModel, frameTime: Long, cut: Boolean, tPrep: Long, kept: FloatArray? = null): Int {
+    private fun runModel(m: CompiledModel, frameTime: Long, cut: Boolean, tPrep: Long, kept: FloatArray?, change: ByteArray?): Int {
         val t0 = SystemClock.uptimeMillis()
         inputs[0].writeFloat(input)
         val t1 = SystemClock.uptimeMillis()
@@ -540,7 +582,7 @@ class DepthEngine private constructor(
             DepthPerf.record(profile, accelerator.toString(), inferMs / n)
             inferMs = 0; stageMs.fill(0); inputsSinceReport = 0; sameSinceReport = 0
         }
-        return dispatch(raw, frameTime, cut)
+        return dispatch(raw, frameTime, cut, change)
     }
 
     /**
@@ -549,14 +591,14 @@ class DepthEngine private constructor(
      * kept ([sameInputs]) for a later input. [holdMs] > 0 keeps the worker that much longer (a
      * skipped input, [lastRunMs]). [PUBLISHED], or [HANDED_OFF] when it freed the worker.
      */
-    private fun dispatch(kept: FloatArray, frameTime: Long, cut: Boolean, holdMs: Long = 0): Int {
+    private fun dispatch(kept: FloatArray, frameTime: Long, cut: Boolean, change: ByteArray?, holdMs: Long = 0): Int {
         // Read once: publish() turns an inverted output round in place, so it gets its own copy, and a
         // switch between here and there must not reach the kept array.
         val inverted = invert
         val raw = if (inverted) kept.copyOf() else kept
         val w = inputWidth; val h = inputHeight
         val box = content
-        if (DepthDebug.overlap && normHandler.post { publish(raw, w, h, cut, frameTime, report = true, box, inverted) }) {
+        if (DepthDebug.overlap && normHandler.post { publish(raw, w, h, cut, frameTime, report = true, box, inverted, change) }) {
             // The input and the model are free again: the next frame can go in while this one is
             // normalised on the other thread (the normaliser keeps its order there).
             if (holdMs > 0) handler.postDelayed(freeWorker, holdMs) else freeWorker.run()
@@ -564,7 +606,7 @@ class DepthEngine private constructor(
         }
         // Without overlap, as before, but still on the norm thread: the normaliser is never shared.
         val done = CountDownLatch(1)
-        if (normHandler.post { try { publish(raw, w, h, cut, frameTime, report = false, box, inverted) } finally { done.countDown() } }) done.await()
+        if (normHandler.post { try { publish(raw, w, h, cut, frameTime, report = false, box, inverted, change) } finally { done.countDown() } }) done.await()
         if (holdMs > 0) SystemClock.sleep(holdMs)
         return PUBLISHED
     }
@@ -579,18 +621,19 @@ class DepthEngine private constructor(
      * [normThread]: normalises [raw] into a pooled buffer and publishes it; with [report], tells
      * [onResult]. [box]: the picture inside black bars ([content]), or null.
      */
-    private fun publish(raw: FloatArray, w: Int, h: Int, cut: Boolean, frameTime: Long, report: Boolean, box: IntArray?, inverted: Boolean) {
+    private fun publish(raw: FloatArray, w: Int, h: Int, cut: Boolean, frameTime: Long, report: Boolean, box: IntArray?, inverted: Boolean, change: ByteArray?) {
         val t = SystemClock.elapsedRealtimeNanos()
         // Caught here: this thread has no runCatching around it, and a throw would end the app.
         val out = try {
             if (inverted) for (i in raw.indices) raw[i] = -raw[i]
             (freeMaps.poll() ?: ByteBuffer.allocateDirect(w * h).order(ByteOrder.nativeOrder()))
-                .also { normalizer.process(raw, w, h, it, reset = cut, content = box) }
+                .also { normalizer.process(raw, w, h, it, reset = cut, content = box, change = change) }
         } catch (e: RuntimeException) {
             log("Depth: normalisation failed: ${e.message}"); return
         } catch (e: OutOfMemoryError) {
             log("Depth: normalisation failed: ${e.message}"); return
         }
+        change?.let { freeChanges.offer(it) }
         normUs.addAndGet((SystemClock.elapsedRealtimeNanos() - t) / 1000)
         normCount.incrementAndGet()
         // A map the renderer never took goes straight back to the pool.
@@ -638,6 +681,7 @@ class DepthEngine private constructor(
         (content?.joinToString(",", "box ") ?: "none") +
         "; inputs $inputsTotal, same as one of the last $SAME_INPUTS_KEPT: $sameTotal, model runs skipped: $skippedTotal, " +
         "comparing ${if (inputsTotal > 0) findUs / inputsTotal else 0} µs per input" +
+        "; steady over time: ${if (DepthDebug.steady) "on, picture change ${if (changeCount > 0) changeUs / changeCount else 0} µs per input" else "off"}" +
         if (DepthDebug.skipSameInput) "" else " (skipping off; model output for those on $accelerator: $differedTotal of $comparedTotal differed from the kept one)"
 
     companion object {

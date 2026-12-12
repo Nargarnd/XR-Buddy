@@ -29,6 +29,7 @@ REPO = Path(__file__).resolve().parents[2]
 STEREO_VIEW = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/StereoView.kt"
 SBS_SESSION = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/SbsSession.kt"
 DEPTH_NORMALIZER = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/depth/DepthNormalizer.kt"
+TEMPORAL_DEPTH = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/depth/TemporalDepth.kt"
 DEPTH_ENGINE = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/depth/DepthEngine.kt"
 BLACK_BARS = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/depth/BlackBars.kt"
 MODELS = {
@@ -75,6 +76,26 @@ PAIR_SAMPLES = int(kotlin_const(BLACK_BARS, "PAIR_SAMPLES", 0))
 PAIR_SHARE = kotlin_const(BLACK_BARS, "PAIR_SHARE", 0.0)
 AGREE = int(kotlin_const(BLACK_BARS, "AGREE", 1))
 MIN_BAR_SAMPLES = int(kotlin_const(BLACK_BARS, "MIN_BAR_SAMPLES", 0))
+# TemporalDepth (#56); a copy of the app without it keeps every map as the model gives it.
+STEADY_KEEP = kotlin_const(TEMPORAL_DEPTH, "KEEP", 0.0) if TEMPORAL_DEPTH.is_file() else 0.0
+STEADY_STILL = kotlin_const(TEMPORAL_DEPTH, "STILL", 4.0) if TEMPORAL_DEPTH.is_file() else 4.0
+STEADY_MOVING = kotlin_const(TEMPORAL_DEPTH, "MOVING", 16.0) if TEMPORAL_DEPTH.is_file() else 16.0
+STEADY_JUMP = kotlin_const(TEMPORAL_DEPTH, "JUMP", 12.0) if TEMPORAL_DEPTH.is_file() else 12.0
+STEADY_JUMP_FULL = kotlin_const(TEMPORAL_DEPTH, "JUMP_FULL", 40.0) if TEMPORAL_DEPTH.is_file() else 40.0
+
+
+def full_luma(rgba: np.ndarray) -> np.ndarray:
+    """The luma of every pixel of the model's input, as DepthEngine.pictureChange takes it."""
+    c = rgba[..., :3].astype(np.int32)
+    return ((77 * c[..., 0] + 150 * c[..., 1] + 29 * c[..., 2]) >> 8).astype(np.uint8)
+
+
+def picture_change(now: np.ndarray, before: np.ndarray) -> np.ndarray:
+    """TemporalDepth.change: |now - before|, the largest of each value's 3x3 neighbourhood."""
+    d = np.abs(now.astype(np.int16) - before.astype(np.int16)).astype(np.uint8)
+    p = np.pad(d, 1, mode="edge")
+    rows = np.maximum(np.maximum(p[:, :-2], p[:, 1:-1]), p[:, 2:])
+    return np.maximum(np.maximum(rows[:-2], rows[1:-1]), rows[2:])
 
 
 def sampled_luma(rgba: np.ndarray) -> np.ndarray:
@@ -224,13 +245,23 @@ class Normalizer:
     video profile), reset on a scene cut found as DepthEngine.sceneCut does (half the L1 distance of
     32-bin luma histograms > 0.35); black bars left out and on the screen plane."""
 
-    def __init__(self, ema=0.12, curve=None):
+    def __init__(self, ema=0.12, curve=None, steady=None):
         self.ema = ema
         self.curve = CURVE if curve is None else curve
+        self.keep = STEADY_KEEP if steady is None else steady
         self.lo = self.hi = None
         self.eq = None
         self.prev_hist = None
+        self.prev_luma = None
+        self.steady = None
         self.bars = BlackBars()
+
+    def change(self, rgba: np.ndarray, cut: bool):
+        """DepthEngine.pictureChange: how much the picture changed at each value since the last
+        input; None for the first input and after a cut."""
+        luma = full_luma(rgba)
+        before, self.prev_luma = self.prev_luma, luma
+        return None if before is None or cut else picture_change(luma, before)
 
     def scene_cut(self, rgba: np.ndarray) -> bool:
         luma = sampled_luma(rgba)
@@ -238,7 +269,7 @@ class Normalizer:
         prev, self.prev_hist = self.prev_hist, hist
         return prev is None or 0.5 * np.abs(hist - prev).sum() > 0.35
 
-    def process(self, raw: np.ndarray, cut: bool, box=None) -> np.ndarray:
+    def process(self, raw: np.ndarray, cut: bool, box=None, change=None) -> np.ndarray:
         lo, hi = percentile_range(raw, box=box)
         fresh = cut or self.lo is None
         if fresh:
@@ -257,12 +288,26 @@ class Normalizer:
             self.eq = target if fresh or self.eq is None else self.eq + self.ema * (target - self.eq)
             lut = np.clip(((1 - self.curve) * np.arange(256) + self.curve * self.eq + 0.5).astype(np.int32), 0, 255).astype(np.uint8)
             b = lut[b]
+        b = self._steady(b, change, fresh)
         if box is not None:
             left, top, right, bottom = box
             inner = b[top:bottom, left:right].copy()
             b[:] = 128
             b[top:bottom, left:right] = inner
         return b
+
+    def _steady(self, b: np.ndarray, change, fresh: bool) -> np.ndarray:
+        """TemporalDepth.apply."""
+        d = b.astype(np.float32)
+        if fresh or change is None or self.keep <= 0 or self.steady is None or self.steady.shape != d.shape:
+            self.steady = d
+            return b
+        old = self.steady
+        still = np.clip(1 - (change.astype(np.float32) - STEADY_STILL) / (STEADY_MOVING - STEADY_STILL), 0, 1)
+        small = np.clip(1 - (np.abs(d - old) - STEADY_JUMP) / (STEADY_JUMP_FULL - STEADY_JUMP), 0, 1)
+        v = d + self.keep * still * small * (old - d)
+        self.steady = v
+        return np.clip((v + 0.5).astype(np.int32), 0, 255).astype(np.uint8)
 
 
 # ---- the GL passes ----
@@ -322,10 +367,11 @@ class StereoSim:
         return tex
 
     def render(self, image: Image.Image, shifts: dict, eye=(1920, 1080), guide=True, tap_step=1.5,
-               raw=None, normalizer=None) -> dict:
+               raw=None, normalizer=None, plain=None) -> dict:
         """Depth maps and both eyes' views of [image] (one eye's picture, Mono) at each of [shifts].
         [raw]: the model's output for this picture, if already known (a video's cache); [normalizer]:
-        a Normalizer with history, for the frames of a video."""
+        a Normalizer with history, for the frames of a video; [plain]: a second one that does not
+        steady the map, to measure the steadying against (out["depth_plain"], out["change"])."""
         img = image.convert("RGBA")
         w, h = img.size
         aspect = w / h
@@ -350,7 +396,11 @@ class StereoSim:
         cut = norm.scene_cut(rgba)
         norm.bars.update(rgba, cut)
         out["box"] = norm.bars.box
-        depth = norm.process(raw, cut, norm.bars.box)
+        change = norm.change(rgba, cut)
+        depth = norm.process(raw, cut, norm.bars.box, change)
+        out["depth_map"], out["change"] = depth, change
+        if plain is not None:
+            out["depth_plain"] = plain.process(raw, cut, norm.bars.box)
         out["depth_model"] = Image.fromarray(depth)
         depth_tex = self._texture((m.width, m.height), 1, depth.tobytes())
 
@@ -688,7 +738,11 @@ def run_video(sim: StereoSim, path: Path, out_dir: Path, shifts: dict, args) -> 
                                         str(out_dir / f"{name}_sbs.mp4")], stdin=subprocess.PIPE)
                 for name in shifts}
     new_raws = []
-    norm = Normalizer(ema=sim.ema)
+    norm = Normalizer(ema=sim.ema, steady=None if args.steady else 0.0)
+    # The same maps as the model gives them, to measure the steadying against.
+    plain = Normalizer(ema=sim.ema, steady=0.0)
+    flicker, flicker_plain, lag, still_share = [], [], [], []
+    last = last_plain = None
     t0 = time.perf_counter()
     i = 0
     while True:
@@ -697,7 +751,18 @@ def run_video(sim: StereoSim, path: Path, out_dir: Path, shifts: dict, args) -> 
             break
         img = Image.frombytes("RGB", (w, h), buf)
         raw = np.asarray(raws[i], np.float32) if raws is not None and i < len(raws) else None
-        r = sim.render(img, shifts, eye=args.eye, guide=args.guide, tap_step=args.tap_step, raw=raw, normalizer=norm)
+        r = sim.render(img, shifts, eye=args.eye, guide=args.guide, tap_step=args.tap_step, raw=raw, normalizer=norm, plain=plain)
+        d, dp, ch = r["depth_map"].astype(np.float32), r["depth_plain"].astype(np.float32), r["change"]
+        if ch is not None and last is not None:
+            st = ch < STEADY_STILL
+            mv = ch >= STEADY_MOVING
+            still_share.append(st.mean())
+            if st.any():
+                flicker.append(np.abs(d - last)[st].mean())
+                flicker_plain.append(np.abs(dp - last_plain)[st].mean())
+            if mv.any():
+                lag.append(np.abs(d - dp)[mv].mean())
+        last, last_plain = d, dp
         if raws is None:
             new_raws.append(r["raw"].astype(np.float16))
         for name, view in r["views"].items():
@@ -716,8 +781,17 @@ def run_video(sim: StereoSim, path: Path, out_dir: Path, shifts: dict, args) -> 
     if raws is None and new_raws:
         np.save(cache, np.stack(new_raws))
         meta_file.write_text(json.dumps(meta))
-    return [f"{path.name}: {i} frames at {args.fps} fps, model {m.width}x{m.height}, depth "
-            f"{'guided' if args.guide else 'bilinear (no guide)'} -> " + ", ".join(f"{n}_sbs.mp4" for n in shifts)]
+    lines = [f"{path.name}: {i} frames at {args.fps} fps, model {m.width}x{m.height}, depth "
+             f"{'guided' if args.guide else 'bilinear (no guide)'}, "
+             f"{'steadied over time (keep %.2f)' % STEADY_KEEP if args.steady and STEADY_KEEP > 0 else 'not steadied'} -> "
+             + ", ".join(f"{n}_sbs.mp4" for n in shifts)]
+    if flicker:
+        lines.append(f"  still picture: {100 * np.mean(still_share):.0f} % of the map on average; depth change from map to map there "
+                     f"(0..255, mean): {np.mean(flicker_plain):.2f} as the model gives it, {np.mean(flicker):.2f} as shown")
+    if lag:
+        lines.append(f"  where the picture moved: shown depth off the model's by {np.mean(lag):.2f} (0..255, mean)")
+    (out_dir / "report.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return lines
 
 
 def main():
@@ -744,6 +818,8 @@ def main():
     p.add_argument("--start", type=float, default=0.0, help="video: where to start, in seconds")
     p.add_argument("--duration", type=float, default=10.0, help="video: how many seconds")
     p.add_argument("--keep", default="", help="video: frame numbers to also save as PNG (comma list)")
+    p.add_argument("--steady", action=argparse.BooleanOptionalAction, default=True,
+                   help="video: keep the depth steady over time where the picture is still (TemporalDepth), as the app does")
     a = p.parse_args()
     a.eye = tuple(int(v) for v in a.eye.lower().split("x"))
     a.keep = {int(v) for v in a.keep.split(",") if v.strip()}

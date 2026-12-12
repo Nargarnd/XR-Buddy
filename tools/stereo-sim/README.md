@@ -55,7 +55,13 @@ a frame on the CPU). A second run with the same clip, times and model reads it f
 running the model (60 ms a frame), so a change to the shaders or the curve can be rendered again
 quickly. To compare with `main`, copy the cache into a second folder and render there with
 `--shaders` and `--curve 0 --no-bars`. `--keep 30,240` also saves those frames as PNG (the panel
-and the guided depth). There are no measurements in this mode.
+and the guided depth).
+
+Each map is kept steady over time where the picture is still, as the app does (`TemporalDepth`,
+#56); `--no-steady` shows each map as the model gives it. The run writes `report.txt` with two
+numbers, measured on the model's map (before the guide pass) against the same map not steadied:
+where the picture is still, how much the depth changes from map to map (the shimmer); where it
+moved, how far the shown depth is from the model's (the lag).
 
 ## Output
 

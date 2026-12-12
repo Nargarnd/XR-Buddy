@@ -23,7 +23,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *         display | state | start | autostart:<on|off> | home | tasks | launch:<package/class> | stop | gc | recovery[:reset] |
  *         sbs:<play | file:<path> | preview:<path> | pause | seek:<ms> | stop | format:<name> | zoom:<x> |
  *              strength:<weak|medium|strong> | depthview:<0|1> | depthinvert:<0|1> | gpuprep:<0|1> |
- *              depthredraw:<0|1> | depthoverlap:<0|1> | depthsame:<0|1>> |
+ *              depthredraw:<0|1> | depthoverlap:<0|1> | depthsame:<0|1> | depthsteady:<0|1>> |
  *         desktop3d:<on|off|weak|medium|strong> |
  *         hud:<on|off|color:<name|#RRGGBB>|fill:<x>|glow:<x>|stroke:<x>|debug:<0|1>> |
  *         vd:<create:<flags> | shell:<flags> | shot | close> |
@@ -125,6 +125,8 @@ class DiagReceiver : BroadcastReceiver() {
                     "depthoverlap" -> dev.nargarnd.xrbuddy.media.depth.DepthDebug.overlap = value != "0"
                     // An input equal to one of the last two reuses its model output (1) or runs the model (0); counted either way (`depth`).
                     "depthsame" -> dev.nargarnd.xrbuddy.media.depth.DepthDebug.skipSameInput = value != "0"
+                    // Each depth map kept steady over time where the picture is still (1), or as the model gives it (0).
+                    "depthsteady" -> dev.nargarnd.xrbuddy.media.depth.DepthDebug.steady = value != "0"
                     "tapstep" -> value?.toFloatOrNull()?.let { dev.nargarnd.xrbuddy.media.StereoDebug.tapStep = it.coerceIn(0.5f, 8f) }
                     "profile" -> dev.nargarnd.xrbuddy.media.depth.DepthEngine.profileOverride =
                         dev.nargarnd.xrbuddy.media.depth.DepthEngine.Profile.entries.firstOrNull { it.name.equals(value, true) }

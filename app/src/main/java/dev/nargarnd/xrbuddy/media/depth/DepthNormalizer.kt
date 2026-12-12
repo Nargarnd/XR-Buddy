@@ -20,13 +20,19 @@ import java.nio.ByteBuffer
  * Black bars in the picture (a letterboxed film, a pillarboxed clip) are left out of both, and sit on
  * the screen plane: the model gives them an arbitrary depth, which would otherwise take a share of
  * the range away from the picture.
+ *
+ * Last, the map is kept steady over time where the picture is still ([TemporalDepth]), when the
+ * caller says where the picture changed.
  */
 class DepthNormalizer(
     /** How fast the range follows each new frame (0..1); lower is steadier but slower to adapt. */
     private val ema: Float = EMA,
     /** How much of the equalised curve is used (0 = the plain linear range, 1 = fully equalised). */
     private val curve: Float = CURVE,
+    /** Share of the steady map kept where the picture is still ([TemporalDepth]); 0: no steadying. */
+    steady: Float = TemporalDepth.KEEP,
 ) {
+    private val temporal = TemporalDepth(steady)
     private val hist = IntArray(BINS)
     private var lo = Float.NaN
     private var hi = Float.NaN
@@ -41,13 +47,15 @@ class DepthNormalizer(
     /** How much of the equalised curve is used. */
     val curveAmount: Float get() = curve
 
-    fun reset() { lo = Float.NaN; hi = Float.NaN; eq[0] = Float.NaN }
+    fun reset() { lo = Float.NaN; hi = Float.NaN; eq[0] = Float.NaN; temporal.reset() }
 
     /**
      * [content]: the part of the map that is picture, as left, top, right, bottom (right and bottom
-     * exclusive), in map pixels; null for all of it. Outside it is a black bar.
+     * exclusive), in map pixels; null for all of it. Outside it is a black bar. [change]: how much
+     * the picture changed at each value since the last map ([TemporalDepth.change]); null: not
+     * known, the map is not steadied.
      */
-    fun process(raw: FloatArray, width: Int, height: Int, out: ByteBuffer, reset: Boolean, content: IntArray? = null) {
+    fun process(raw: FloatArray, width: Int, height: Int, out: ByteBuffer, reset: Boolean, content: IntArray? = null, change: ByteArray? = null) {
         val n = width * height
         val left = content?.get(0) ?: 0
         val top = content?.get(1) ?: 0
@@ -103,6 +111,7 @@ class DepthNormalizer(
                 b[j] = (if (v <= 0.5f) 0 else if (v >= 255.5f) 255 else v.toInt()).toByte()
             }
         }
+        temporal.apply(b, n, change, reset)
         if (bars) {
             // Bars on the screen plane, row by row.
             for (row in 0 until height) {
