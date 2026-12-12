@@ -1,6 +1,6 @@
-# Builds the app and runs the unit tests on every pull request to main and every push to main.
-# The job name ("Build and unit tests") is the required status check of the main ruleset
-# (.github/rulesets/main.json): rename it in both places.
+# Builds the app and runs the unit tests on every pull request to main or to the feature branch
+# xr-space, and on every push to them. The job name ("Build and unit tests") is the required status
+# check of their rulesets (.github/rulesets/main.json, xr-space.json): rename it in all three places.
 #
 # Builds without VITURE's SDK (it is never in the repo) and without Git LFS: the depth models are
 # not needed to compile or for the unit tests, and LFS downloads count against the repo's quota.
@@ -8,9 +8,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, xr-space]
   push:
-    branches: [main]
+    branches: [main, xr-space]
   workflow_dispatch:
 
 permissions:
