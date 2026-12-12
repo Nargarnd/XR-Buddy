@@ -54,17 +54,60 @@ without waiting for the reply. HidLink waits briefly for those and treats a miss
 | Recenter | 0x0130 `[0]`, no wait | | | sent |
 | Wear sensor | | 0x3321 | 0x7321 | get, report (taken off / put on) |
 | Firmware version | | 0x3003 (ASCII after the status) | | get |
+| Raw IMU stream | 0x0301 `[2, rate code]` to start, `[0, 0]` to stop | | 0x7309, one sample each | start, stop, samples (below) |
 
 The regression smoke test passes 11/11 on the HID link, and 11/11 on a build with neither
 `libglasses.so` nor the VITURE headers (camera peek through `UvcCapture`).
+
+## Raw IMU stream (Gen2)
+
+The glasses send their raw IMU over the same HID interface, one sample in each 64-byte report.
+
+- **Start:** `0x0301` with `[2, rate code]`. Rate codes 0 to 4 are 60, 90, 120, 240 and 500 Hz; the
+  Beast rejects code 5 (1000 Hz). The reply is `0x2301` with status 0. **Stop:** `0x0301` with
+  `[0, 0]`. (Mode 1 instead of 2 asks for the fused pose, reports `0x7308`; through VITURE's SDK
+  the Beast's firmware refuses it.)
+- **Reports:** id `0x7309`, payload 56 bytes. The checksum in the header is correct on them.
+- No command is needed first, and the stream runs in every DoF setting (Off, Anchor, Follow).
+
+Payload of a raw report (offsets from the payload's first byte, little endian):
+
+| Offset | Size | Type | Field |
+|---|---|---|---|
+| 0 | 4 | uint32 | time of the report, microseconds part |
+| 4 | 4 | uint32 | time of the report, milliseconds part (the glasses' uptime) |
+| 8 | 2 | uint16 | temperature, in steps of 0.2 °C |
+| 10 | 12 | 3 × float32 | gyroscope x, y, z in **rad/s** |
+| 22 | 12 | 3 × float32 | accelerometer x, y, z in **g** |
+| 34 | 12 | 3 × float32 | magnetometer x, y, z |
+| 46 | 3 | uint24 | age of the sample: microseconds before the report's time |
+| 49 | 3 | uint24 | another age in microseconds; not used |
+| 52 | 3 | uint24 | age of the last vsync, in microseconds |
+| 55 | 1 | | not used |
+
+- **Sample time** in nanoseconds: `milliseconds × 1 000 000 + (microseconds − age of the sample) ×
+  1000`. The vsync time is the same with the vsync's age. Both are on the glasses' own clock.
+- **Axes** (Beast, standing as worn): the accelerometer reads −1 g on y at rest, and a turn about
+  the vertical shows on the gyroscope's y. So y is the vertical axis. Its sign, and x and z, are
+  not mapped yet.
+- **Checked** on the Beast (fw 20.0.01.026_20260716): the decoded values equal what VITURE's SDK
+  gives for the same glasses at rest (gyroscope mean −0.0042 / −0.0062 / 0.0099 against −0.0041 /
+  −0.0063 / 0.0099; accelerometer norm 1.0005 on both), the timestamps continue the SDK's, and a
+  quarter turn by hand integrates to 1.64 rad (94°). Rates and losses are in
+  [SDK-VERIFICATION.md](SDK-VERIFICATION.md).
+
+`HidLink.decodeRaw` is this table; `HidLink.openRawStream` and `closeRawStream` are the two commands.
 
 ## Not implemented or not verified
 
 - The volume report (0x7201): its id comes from the SDK's parser, but no volume report arrived in
   two listening windows. The glasses' volume buttons may act on the USB audio device only. The
   brightness, tint, wear and display-mode reports did arrive.
-- IMU streaming (open 0x0301, data 0x0307 / 0x0308 / 0x0309). Only the diagnostics use it, so
-  HidLink reports it as unsupported.
+- The fused pose stream (start `0x0301 [1, rate code]`, reports `0x7308`): the Beast's firmware
+  refuses it through the SDK, so HidLink does not offer it.
+- The raw IMU stream of the other models: the Pro 2 should send the Gen2 reports above; Gen1 models
+  use other reports (`0x0307`, and `0x0309` in the V1 packet) on another interface. Neither is
+  implemented for Gen1.
 - The board serial hash (the SDK's `get_sn_hash`), shown only in logs.
 - (Camera peek is not part of this protocol: the camera is a standard UVC device, 0C45:6368,
   isochronous MJPEG 1920x1080 @30. `UvcCapture` negotiates it over Android's USB API and moves the

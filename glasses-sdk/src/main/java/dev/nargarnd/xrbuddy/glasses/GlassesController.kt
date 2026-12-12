@@ -625,6 +625,38 @@ class GlassesController(
         connection = null
     }
 
+    /**
+     * Diag: opens the raw stream and leaves it open, so that other commands can run beside it.
+     * [imuStreamStop] closes it and logs what arrived. Unlike [imuTest] it does not hold the worker.
+     */
+    fun imuStreamStart(freq: Int) = runWhenConnected {
+        if (imuOpenMode >= 0) closeImuLocked()
+        val stats = ImuStats(Viture.imuHz(freq))
+        link.rawListener = { d, ts, _ -> stats.add(d, ts) }
+        val open = link.openRawStream(freq)
+        imuOpenMode = Viture.IMU_MODE_RAW
+        streamStats = stats
+        streamSince = SystemClock.uptimeMillis()
+        log("IMU stream @${Viture.imuHz(freq)} Hz on ${link.kind}: open=${Viture.describe(open)}")
+    }
+
+    fun imuStreamStop() = runWhenConnected {
+        val stats = streamStats ?: run { log("IMU stream: none open"); return@runWhenConnected }
+        streamStats = null
+        val ms = SystemClock.uptimeMillis() - streamSince
+        val close = closeImuLocked()
+        log("IMU stream on ${link.kind}: close=${Viture.describe(close)} samples=${stats.count} in $ms ms")
+        stats.summary().forEach(log)
+    }
+
+    private var streamStats: ImuStats? = null
+    private var streamSince = 0L
+
+    /** The newest raw sample of [imuTestLocked], kept as it came so that no text is built per sample. */
+    @Volatile private var lastRaw: FloatArray? = null
+    @Volatile private var lastRawTs = 0L
+    @Volatile private var lastRawVsync = 0L
+
     private fun closeImuLocked(): Int {
         val mode = imuOpenMode
         if (mode < 0) return Viture.SUCCESS
@@ -955,6 +987,8 @@ class GlassesController(
         val count = AtomicInteger(0)
         var first = ""
         var last = ""
+        // The raw stream's figures: one listener thread adds, and they are read after the close.
+        val stats = ImuStats(Viture.imuHz(freq))
         fun fmt(d: FloatArray) = d.joinToString(" ") { "%.2f".format(it) }
         if (pose) link.poseListener = { d, ts ->
             val n = count.incrementAndGet()
@@ -963,16 +997,18 @@ class GlassesController(
             last = line
         } else link.rawListener = { d, ts, vs ->
             val n = count.incrementAndGet()
-            val line = "[${fmt(d)}] ts=$ts vsync=$vs"
-            if (n == 1) first = line
-            last = line
+            stats.add(d, ts)
+            if (n == 1) first = "[${fmt(d)}] ts=$ts vsync=$vs"
+            lastRaw = d; lastRawTs = ts; lastRawVsync = vs
         }
         val open = if (pose) link.openPoseStream(freq) else link.openRawStream(freq)
         imuOpenMode = mode
         if (open == Viture.SUCCESS) Thread.sleep(durationMs)
         val close = closeImuLocked()
-        log("$label: supported=$supported open=${Viture.describe(open)} close=${Viture.describe(close)} samples=${count.get()} in ${durationMs} ms")
+        if (!pose) lastRaw?.let { last = "[${fmt(it)}] ts=$lastRawTs vsync=$lastRawVsync" }
+        log("$label on ${link.kind}: supported=$supported open=${Viture.describe(open)} close=${Viture.describe(close)} samples=${count.get()} in ${durationMs} ms")
         if (count.get() > 0) { log("  first $first"); log("  last  $last") }
+        if (!pose) stats.summary().forEach(log)
     }
 
     /**

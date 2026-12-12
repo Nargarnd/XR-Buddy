@@ -18,7 +18,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *
  * The debug build's id has a `.debug` suffix and its classes don't, so the class name is written out.
  *
- * Checks: info | imu_pose | imu_raw | imu_bypass | duty:<0..100> | mode:<hex code> | keep |
+ * Checks: info | imu_pose | imu_raw[:<rate code 0..5>[:<seconds>]] | imu_bypass | imu_stream:<rate code|off> | imu_tap[:<reports>] | duty:<0..100> | mode:<hex code> | keep |
  *         standard | usb | sdklog:<0..3> | link:<ondemand|session|always> | connect | wear | hz120:<0|1> |
  *         display | state | start | autostart:<on|off> | home | tasks | launch:<package/class> | stop | gc | recovery[:reset] |
  *         sbs:<play | file:<path> | preview:<path> | pause | seek:<ms> | stop | format:<name> | zoom:<x> |
@@ -43,8 +43,18 @@ class DiagReceiver : BroadcastReceiver() {
         when (name) {
             "info" -> app.viture?.logInfo()
             "imu_pose" -> app.viture?.imuTest(Viture.IMU_MODE_POSE, arg?.toIntOrNull() ?: Viture.IMU_60HZ)
-            "imu_raw" -> app.viture?.imuTest(Viture.IMU_MODE_RAW, arg?.toIntOrNull() ?: Viture.IMU_60HZ)
+            // imu_raw[:<rate code 0..5>[:<seconds>]]
+            "imu_raw" -> app.viture?.imuTest(
+                Viture.IMU_MODE_RAW,
+                arg?.substringBefore(':')?.toIntOrNull() ?: Viture.IMU_60HZ,
+                (arg?.substringAfter(':', "")?.toLongOrNull() ?: 5L) * 1_000,
+            )
             "imu_bypass" -> app.viture?.imuTestInBypass()
+            // The raw stream left open beside other commands; imu_stream:off closes it and logs what arrived.
+            "imu_stream" -> if (arg == "off") app.viture?.imuStreamStop() else app.viture?.imuStreamStart(arg?.toIntOrNull() ?: Viture.IMU_500HZ)
+            // Logs the next reports of the HID link byte for byte (16 without a count): what the glasses really send.
+            "imu_tap" -> (app.viture?.link as? dev.nargarnd.xrbuddy.glasses.HidLink)?.let { it.tapLeft = arg?.toIntOrNull() ?: 16 }
+                ?: app.log.log("diag: imu_tap needs the HID link (glasses:link:hid)")
             "duty" -> arg?.toIntOrNull()?.let { app.viture?.setDutyCycle(it) } ?: app.log.log("diag: duty needs a value")
             "mode" -> arg?.toIntOrNull(16)?.let { app.viture?.tryDisplayMode(it) } ?: app.log.log("diag: mode needs a hex code, e.g. mode:36")
             "keep" -> app.viture?.keepProbedMode()
