@@ -233,10 +233,11 @@ class SessionManager(
     fun setDesktop3D(on: Boolean) {
         val s = _settings.value
         if (s.desktop3d == on) return
+        val asked = canvasTarget
+        val ticket = newPick()
         switchingUntil = android.os.SystemClock.uptimeMillis() + SWITCH_GRACE_MS
         scope.launch {
-            rememberAppsForSwitch()
-            switchDesktop(s, on)
+            if (rememberAppsForSwitch(ticket)) switchDesktop(s, on, asked)
         }
     }
 
@@ -261,24 +262,38 @@ class SessionManager(
      */
     private var carryOverCanvas: Canvas? = null
 
-    private suspend fun rememberAppsForSwitch() {
-        listApps()
-        // Cleared once the list is in, not before: a switch listed at the same time could set it meanwhile.
-        carryOverCanvas = null
+    /**
+     * Counts the mode picks. A switch lists the open apps before it acts, and picks can come faster
+     * than that (two taps, or Wide then HUD): only the newest pick acts, and the older ones drop out
+     * once their list is in. See [rememberAppsForSwitch].
+     */
+    private var pick = 0
+
+    /** A number for a mode pick, taken when it is made; a Standard/UltraWide pick still waiting no longer counts. */
+    private fun newPick(): Int {
+        canvasTarget = null
+        return ++pick
     }
 
-    private suspend fun listApps() {
-        val id = (_state.value as? State.Active)?.workDisplayId ?: return
-        val service = shell.service ?: return
-        carryOver = withContext(Dispatchers.IO) {
+    /**
+     * Lists the apps open on the glasses into [carryOver] for the switch picked as [ticket]. False
+     * when a newer pick came in meanwhile: that one carries the switch, and this one does nothing.
+     */
+    private suspend fun rememberAppsForSwitch(ticket: Int): Boolean {
+        val id = (_state.value as? State.Active)?.workDisplayId
+        val service = shell.service
+        val apps = if (id == null || service == null) emptyList() else withContext(Dispatchers.IO) {
             runCatching { TaskLister.runningOnDisplay(service, id, PhoneProfile.notRunningApps(context)) }
                 .getOrDefault(emptyList()).map { it.component }
         }
-        if (carryOver.isNotEmpty()) log("Mode switch: will reopen ${carryOver.joinToString { it.packageName }}")
+        if (ticket != pick) return false
+        carryOver = apps
+        carryOverCanvas = null
+        if (apps.isNotEmpty()) log("Mode switch: will reopen ${apps.joinToString { it.packageName }}")
+        return true
     }
 
-    private fun switchDesktop(s: Settings, on: Boolean) {
-        val asked = canvasTarget.also { canvasTarget = null } // a Standard/UltraWide pick still waiting goes no further
+    private fun switchDesktop(s: Settings, on: Boolean, asked: Canvas?) {
         val now = glasses.currentCanvas ?: s.canvas
         if (on) {
             if (s.hud) log("HUD mode off (the 3D desktop replaces it)")
@@ -324,29 +339,31 @@ class SessionManager(
      * the work display of Android 17 is released by the session restart. So they are listed
      * before the command goes out.
      *
-     * While they are listed the canvas asked for is [canvasTarget]: a later pick replaces it, and
-     * the newest one goes out ([displayMode] sees it too); a later HUD or 3D pick cancels it.
-     * Picked back to the canvas the glasses are in, nothing goes out and nothing is reopened. Should
-     * the command go out but lead to no restart (the glasses refused it), the list lapses after
-     * [SWITCH_GRACE_MS].
+     * While they are listed the canvas asked for is [canvasTarget] ([displayMode] shows it). A later
+     * pick of any mode replaces it. Picked back to the canvas the glasses are in, nothing goes out
+     * and nothing is reopened. Should the command go out but lead to no restart (the glasses refused
+     * it), the list lapses after [SWITCH_GRACE_MS].
      */
     private fun canvasKeepingApps(canvas: Canvas) {
-        val waiting = canvasTarget != null
-        if (!waiting && (_state.value !is State.Active || glasses.currentCanvas == canvas)) { canvasTo(canvas); return }
+        val ticket = newPick()
+        if (_state.value !is State.Active) {
+            // Between the sessions of a switch in flight: its apps wait for a session on this canvas.
+            if (switching) carryOverCanvas = canvas
+            canvasTo(canvas)
+            return
+        }
         canvasTarget = canvas
-        if (waiting) return // the job below has not sent anything yet and takes the newest pick
         switchingUntil = android.os.SystemClock.uptimeMillis() + SWITCH_GRACE_MS
         scope.launch {
-            rememberAppsForSwitch()
-            val target = canvasTarget ?: return@launch
+            if (!rememberAppsForSwitch(ticket)) return@launch
             canvasTarget = null
-            if (target == glasses.currentCanvas) { carryOver = emptyList(); switchingUntil = 0L; return@launch }
-            carryOverCanvas = target
-            canvasTo(target)
+            if (canvas == glasses.currentCanvas) { carryOver = emptyList(); switchingUntil = 0L; return@launch }
+            carryOverCanvas = canvas
+            canvasTo(canvas)
         }
     }
 
-    /** The canvas asked for while [canvasKeepingApps] is still listing the open apps; null otherwise. */
+    /** The Standard/UltraWide pick whose apps are still being listed; null otherwise. */
     @Volatile private var canvasTarget: Canvas? = null
 
     /** The canvas the glasses are in, or the one asked for that is still on its way. */
@@ -428,9 +445,10 @@ class SessionManager(
             return
         }
         if (s.desktopGame == game) return
+        val ticket = newPick()
         switchingUntil = android.os.SystemClock.uptimeMillis() + SWITCH_GRACE_MS
         scope.launch {
-            rememberAppsForSwitch()
+            if (!rememberAppsForSwitch(ticket)) return@launch
             updateSettings { it.copy(desktopGame = game) }
             log(if (game) "3D desktop: game profile" else "3D desktop: video profile")
             restartSession()
@@ -450,10 +468,10 @@ class SessionManager(
     fun setHud(on: Boolean) {
         val s = _settings.value
         if (s.hud == on) return
+        val ticket = newPick()
         switchingUntil = android.os.SystemClock.uptimeMillis() + SWITCH_GRACE_MS
         scope.launch {
-            rememberAppsForSwitch()
-            canvasTarget = null // a Standard/UltraWide pick still waiting goes no further: HUD replaces it
+            if (!rememberAppsForSwitch(ticket)) return@launch
             val now = glasses.currentCanvas ?: s.canvas
             if (on) {
                 if (s.desktop3d) log("3D desktop off (HUD mode replaces it)")
@@ -485,9 +503,11 @@ class SessionManager(
         val waiting = refreshTarget != null
         refreshTarget = on
         if (waiting) return // the job below has not sent anything yet and takes the newest choice
+        val ticket = newPick()
         switchingUntil = android.os.SystemClock.uptimeMillis() + SWITCH_GRACE_MS
         scope.launch {
-            rememberAppsForSwitch()
+            // A mode picked meanwhile replaces this choice.
+            if (!rememberAppsForSwitch(ticket)) { refreshTarget = null; return@launch }
             val target = refreshTarget ?: return@launch
             refreshTarget = null
             if (target == _settings.value.refresh120) { carryOver = emptyList(); switchingUntil = 0L; return@launch }
@@ -884,7 +904,7 @@ class SessionManager(
         if (glassesHostApps() != sessionHostApps) {
             log("Glasses picture: ${path.key}; restarting the session")
             switchingUntil = android.os.SystemClock.uptimeMillis() + SWITCH_GRACE_MS
-            rememberAppsForSwitch()
+            rememberAppsForSwitch(pick) // not a mode pick: one in flight keeps its place
             restartNow()
         } else {
             log("Glasses picture: ${path.key}; mirror ${desktop.setMirror(path.mirrors)}")
