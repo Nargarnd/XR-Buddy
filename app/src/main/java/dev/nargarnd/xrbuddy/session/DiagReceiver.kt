@@ -197,7 +197,18 @@ class DiagReceiver : BroadcastReceiver() {
                 // How frames become bitmaps: kept software bitmaps (bitmap, the default) or a new
                 // hardware bitmap per frame (image, as before).
                 "decoder:bitmap", "decoder:image" -> { app.session.camera.decoder = arg.removePrefix("decoder:"); app.log.log("camera decoder: ${app.session.camera.decoder}") }
-                else -> app.log.log("diag: camera needs on|small|full|next|off|dump|uvc|sdk|auto|decoder:<bitmap|image>")
+                // What the camera offers (formats, sizes, frame rates) and its exposure controls; the camera must be on.
+                "info" -> app.session.camera.info()
+                // Settings › Smoother camera: the camera keeps 30 fps and its gain keeps the brightness (1),
+                // or the camera sets its own frame rate (0).
+                "smooth:1", "smooth:0" -> app.session.updateSettings { it.copy(cameraSmooth = arg == "smooth:1") }
+                else -> {
+                    // camera:set:<control>:<value>, for example camera:set:ae-priority:0 (keep the frame rate).
+                    val set = arg?.takeIf { it.startsWith("set:") }?.removePrefix("set:")?.split(':')
+                    val value = set?.getOrNull(1)?.toIntOrNull()
+                    if (set != null && value != null) app.session.camera.setControl(set[0], value)
+                    else app.log.log("diag: camera needs on|small|full|next|off|dump|uvc|sdk|auto|decoder:<bitmap|image>|smooth:<0|1>|info|set:<control>:<value>")
+                }
             }
             // A trackpad tap: a click wherever the pointer currently is.
             "tap" -> app.session.pointer?.click() ?: app.log.log("diag: no pointer")

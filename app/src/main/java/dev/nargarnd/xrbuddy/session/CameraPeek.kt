@@ -29,6 +29,7 @@ import android.view.WindowManager
 import androidx.compose.ui.graphics.toArgb
 import dev.nargarnd.xrbuddy.glasses.GlassesBridge
 import dev.nargarnd.xrbuddy.glasses.UvcCapture
+import dev.nargarnd.xrbuddy.glasses.UvcInfo
 import dev.nargarnd.xrbuddy.glasses.Viture
 import dev.nargarnd.xrbuddy.shell.ShellClient
 import dev.nargarnd.xrbuddy.ui.theme.Xr
@@ -100,6 +101,16 @@ class CameraPeek(
     private val framesLost = java.util.concurrent.atomic.AtomicInteger(0)
     private val lostCheckedBad = java.util.concurrent.atomic.AtomicInteger(0)
     private val lostCheckedOk = java.util.concurrent.atomic.AtomicInteger(0)
+    /**
+     * Times between frames from the camera since the last stats line (ms). A steady gap longer than
+     * the agreed frame interval is the camera's exposure; single long gaps are frames that never
+     * arrived. Written by the capture thread, read for the stats line.
+     */
+    private val gaps = IntArray(256)
+    @Volatile private var gapCount = 0
+    private var lastFrameNs = 0L
+    /** The capture's dropped frames ([UvcCapture.dropped]) at the last stats line. */
+    private var droppedAtStats = 0
     private val checkMs = java.util.concurrent.atomic.AtomicLong(0)
     private val decodeMs = java.util.concurrent.atomic.AtomicLong(0)
     /** Debug (diag camera:dump): raw frames still to write to files/camdump. */
@@ -257,6 +268,7 @@ class CameraPeek(
         framesIn.set(0)
         framesBad.set(0)
         framesLost.set(0); lostCheckedBad.set(0); lostCheckedOk.set(0)
+        gapCount = 0; lastFrameNs = 0L; droppedAtStats = 0
         shownSequence.set(0)
         decodedSince = SystemClock.uptimeMillis()
         val rc = if (useSdk()) {
@@ -266,6 +278,7 @@ class CameraPeek(
             UvcCapture(log).also { uvc = it; it.onFrame = { jpeg, w, h, t, lost -> onFrame(jpeg, w, h, t, lost) } }.start(device, conn)
         }
         if (rc != 0) { log("Camera: start failed ($rc, ${if (useSdk()) "sdk" else "uvc"})"); stop(); return false }
+        applySmooth()
         main.postDelayed(watchdog, SILENCE_MS)
         return true
     }
@@ -306,6 +319,9 @@ class CameraPeek(
     private fun onFrame(jpeg: ByteArray, width: Int, height: Int, timestamp: Long, lost: Boolean = false) {
         framesIn.incrementAndGet()
         if (lost) framesLost.incrementAndGet()
+        val n = gapCount
+        if (lastFrameNs != 0L && n < gaps.size) { gaps[n] = ((timestamp - lastFrameNs) / 1_000_000).toInt(); gapCount = n + 1 }
+        lastFrameNs = timestamp
         if (dumpLeft > 0) {
             val n = dumpLeft--
             runCatching { java.io.File(context.filesDir, "camdump").apply { mkdirs() }.resolve("f%03d_%s.jpg".format(40 - n, if (JpegCheck.isIntact(jpeg)) "ok" else "bad")).writeBytes(jpeg) }
@@ -338,6 +354,7 @@ class CameraPeek(
         val bmp = (if (decoder == "image") decodeNew(jpeg, sample) else decodeReusing(jpeg, sample))
             ?: run { framesBad.incrementAndGet(); return }
         decodeMs.addAndGet(SystemClock.uptimeMillis() - t1)
+        followBrightness(bmp)
         // Never step back to an older frame than the one shown.
         if (shownSequence.getAndUpdate { maxOf(it, timestamp) } > timestamp) { release(bmp); return }
         // Read before the hand-over: the overlay lets a bitmap go once a newer one replaced it.
@@ -348,14 +365,118 @@ class CameraPeek(
         val now = SystemClock.uptimeMillis()
         if (now - decodedSince >= 5_000) {
             val secs = (now - decodedSince) / 1000f
-            log("Camera: %.0f fps from the camera, %d bad, %d lost data on USB (%d of them bad, %d whole), %.0f shown (%dx%d), check %d ms, decode %d ms".format(
+            val sorted = gaps.copyOf(gapCount).also { it.sort(); gapCount = 0 }
+            val dropped = uvc?.dropped ?: 0
+            log("Camera: %.0f fps from the camera, %d bad, %d lost data on USB (%d of them bad, %d whole), %.0f shown (%dx%d), check %d ms, decode %d ms; frame gaps %d/%d/%d ms (min/median/max), %d dropped in the capture; picture luma %.0f, gain %s".format(
                 framesIn.getAndSet(0) / secs, framesBad.getAndSet(0), framesLost.getAndSet(0),
                 lostCheckedBad.getAndSet(0), lostCheckedOk.getAndSet(0), n / secs, w, h,
                 checkMs.getAndSet(0) / maxOf(1, n), decodeMs.getAndSet(0) / maxOf(1, n),
+                sorted.firstOrNull() ?: 0, sorted.getOrNull(sorted.size / 2) ?: 0, sorted.lastOrNull() ?: 0, dropped - droppedAtStats,
+                pictureLuma, gain?.let { "${it.value(gainShare)} of ${it.min}-${it.max}" } ?: "left to the camera",
             ))
+            droppedAtStats = dropped
             framesShown.set(0)
             decodedSince = now
         }
+    }
+
+    /**
+     * Settings › Smoother camera: the camera keeps 30 fps and its gain makes up for the shorter
+     * exposure, instead of lowering the frame rate in room light ([UvcInfo.applySmooth]). Applied
+     * when the stream starts and when the setting changes; the gain then follows the picture's
+     * brightness ([followBrightness]).
+     */
+    @Volatile var smooth = true
+        private set
+
+    /** Main thread. */
+    fun setSmooth(on: Boolean) {
+        if (smooth == on) return
+        smooth = on
+        applySmooth()
+    }
+
+    /** Main thread: writes [smooth] to the camera that streams; the requests go out on a decoder thread. */
+    private fun applySmooth() {
+        // XR Buddy's own capture only: the SDK's camera (diag camera:sdk) was not tried with these requests.
+        if (uvc == null) return
+        val d = device ?: return
+        val c = connection ?: return
+        val on = smooth
+        decoders[1].post {
+            gain = null
+            val done = runCatching { UvcInfo.applySmooth(d, c, on) }.getOrElse { log("Camera: exposure controls not set ($it)"); return@post }
+            log(done.log)
+            gainShare = UvcInfo.SMOOTH_GAIN
+            gain = done.gain
+        }
+    }
+
+    /** The camera's gain control while [smooth] is on and the camera has one, and the share of its range in use. */
+    @Volatile private var gain: UvcInfo.Gain? = null
+    @Volatile private var gainShare = 0f
+    private val gainCheckedAt = java.util.concurrent.atomic.AtomicLong(0)
+    /** The picture's mean luma at the last look (0..255), for the stats line; -1 before the first. */
+    @Volatile private var pictureLuma = -1f
+
+    /**
+     * Decoder thread, at most once in [GAIN_CHECK_MS]: moves the camera's gain so that the picture
+     * has the brightness the camera gives by itself, while it keeps its frame rate
+     * ([UvcInfo.nextGainShare]). [bmp] is the frame just decoded.
+     */
+    private fun followBrightness(bmp: Bitmap) {
+        // A hardware bitmap (diag camera:decoder:image) has no pixels to read: the gain stays where it started.
+        if (bmp.config == Bitmap.Config.HARDWARE) return
+        val now = SystemClock.uptimeMillis()
+        val last = gainCheckedAt.get()
+        if (now - last < GAIN_CHECK_MS || !gainCheckedAt.compareAndSet(last, now)) return
+        val luma = meanLuma(bmp)
+        pictureLuma = luma
+        val g = gain ?: return
+        val c = connection ?: return
+        val share = gainShare
+        val next = UvcInfo.nextGainShare(luma, share)
+        if (g.value(next) == g.value(share)) return
+        if (!runCatching { UvcInfo.setGain(c, g, next) }.getOrDefault(false)) return
+        gainShare = next
+        if (dev.nargarnd.xrbuddy.BuildConfig.DEBUG) {
+            log("Camera: gain %d -> %d of %d-%d (picture luma %.0f, target %.0f)".format(g.value(share), g.value(next), g.min, g.max, luma, UvcInfo.TARGET_LUMA))
+        }
+    }
+
+    /** Mean luma (0..255) of nine rows of [bmp], every fourth pixel: enough to tell a dim picture from a bright one. */
+    private fun meanLuma(bmp: Bitmap): Float {
+        val w = bmp.width
+        val row = IntArray(w)
+        var sum = 0L
+        var n = 0
+        for (k in 1..9) {
+            bmp.getPixels(row, 0, w, 0, bmp.height * k / 10, w, 1)
+            for (x in 0 until w step 4) {
+                val p = row[x]
+                sum += (77 * ((p shr 16) and 0xff) + 150 * ((p shr 8) and 0xff) + 29 * (p and 0xff)) shr 8
+                n++
+            }
+        }
+        return if (n == 0) 0f else sum.toFloat() / n
+    }
+
+    /** Debug (diag camera:info): what the camera offers and its exposure controls, to the log. The camera must be on. */
+    fun info() {
+        val d = device; val c = connection
+        if (d == null || c == null) { log("Camera: turn it on first (camera:on)"); return }
+        decoders[1].post { runCatching { dev.nargarnd.xrbuddy.glasses.UvcInfo.report(d, c) }.getOrElse { listOf("uvc info failed: $it") }.forEach(log) }
+    }
+
+    /** Debug (diag camera:set:<control>:<value>): sets one of the camera's controls. The camera must be on. */
+    fun setControl(key: String, value: Int) {
+        val d = device; val c = connection
+        val control = dev.nargarnd.xrbuddy.glasses.UvcInfo.Control.entries.firstOrNull { it.key == key }
+        if (d == null || c == null || control == null) {
+            log("Camera: camera:set needs the camera on and one of ${dev.nargarnd.xrbuddy.glasses.UvcInfo.Control.entries.joinToString { it.key }}")
+            return
+        }
+        decoders[1].post { log(runCatching { dev.nargarnd.xrbuddy.glasses.UvcInfo.set(d, c, control, value) }.getOrElse { "uvc set failed: $it" }) }
     }
 
     /**
@@ -521,6 +642,8 @@ class CameraPeek(
         const val ACTION_PERMISSION = "dev.nargarnd.xrbuddy.CAMERA_USB_PERMISSION"
         const val SILENCE_MS = 3_000L
         const val MAX_RETRIES = 3
+        /** How often the picture's brightness is looked at to move the camera's gain ([followBrightness]). */
+        const val GAIN_CHECK_MS = 1_000L
         /** Software bitmaps kept ([decodeReusing]): two decoding, one shown, one let go a frame later. */
         const val BITMAPS = 4
         /** Border of the small window, in pixels: enough to tell it from the desktop behind it. */
