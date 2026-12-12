@@ -241,7 +241,7 @@ class SessionManager(
     }
 
     /**
-     * Until this uptime a desktop switch is in flight: the renderer closing is expected then (the
+     * Until this uptime a mode switch is in flight: the renderer closing is expected then (the
      * canvas re-plug takes it down a few seconds before the display itself goes), not a failure.
      * Cleared once a session starts in the new mode.
      */
@@ -254,7 +254,20 @@ class SessionManager(
      */
     private var carryOver: List<android.content.ComponentName> = emptyList()
 
+    /**
+     * The canvas a Standard/UltraWide switch went to, for [carryOver]: the apps are reopened only in a
+     * session on that canvas, not in one that starts before its re-plug and is about to go. Null
+     * for the other mode switches.
+     */
+    private var carryOverCanvas: Canvas? = null
+
     private suspend fun rememberAppsForSwitch() {
+        listApps()
+        // Cleared once the list is in, not before: a switch listed at the same time could set it meanwhile.
+        carryOverCanvas = null
+    }
+
+    private suspend fun listApps() {
         val id = (_state.value as? State.Active)?.workDisplayId ?: return
         val service = shell.service ?: return
         carryOver = withContext(Dispatchers.IO) {
@@ -265,10 +278,12 @@ class SessionManager(
     }
 
     private fun switchDesktop(s: Settings, on: Boolean) {
+        val asked = canvasTarget.also { canvasTarget = null } // a Standard/UltraWide pick still waiting goes no further
         val now = glasses.currentCanvas ?: s.canvas
         if (on) {
             if (s.hud) log("HUD mode off (the 3D desktop replaces it)")
-            updateSettings { it.copy(desktop3d = true, hud = false, desktopRevertCanvas = if (now != Canvas.Sbs3D) now else it.desktopRevertCanvas) }
+            val revert = asked ?: now
+            updateSettings { it.copy(desktop3d = true, hud = false, desktopRevertCanvas = if (revert != Canvas.Sbs3D) revert else it.desktopRevertCanvas) }
             log("3D desktop on" + if (now != Canvas.Sbs3D) "; switching the glasses to 3D SBS" else "")
             if (now != Canvas.Sbs3D) canvasTo(Canvas.Sbs3D) else restartSession()
         } else {
@@ -308,22 +323,41 @@ class SessionManager(
      * a new one, and moves the apps to the tablet's screen about 0.6 s after the command (#33);
      * the work display of Android 17 is released by the session restart. So they are listed
      * before the command goes out.
+     *
+     * While they are listed the canvas asked for is [canvasTarget]: a later pick replaces it, and
+     * the newest one goes out ([displayMode] sees it too); a later HUD or 3D pick cancels it.
+     * Picked back to the canvas the glasses are in, nothing goes out and nothing is reopened. Should
+     * the command go out but lead to no restart (the glasses refused it), the list lapses after
+     * [SWITCH_GRACE_MS].
      */
     private fun canvasKeepingApps(canvas: Canvas) {
-        if (_state.value !is State.Active || glasses.currentCanvas == canvas) { canvasTo(canvas); return }
+        val waiting = canvasTarget != null
+        if (!waiting && (_state.value !is State.Active || glasses.currentCanvas == canvas)) { canvasTo(canvas); return }
+        canvasTarget = canvas
+        if (waiting) return // the job below has not sent anything yet and takes the newest pick
         switchingUntil = android.os.SystemClock.uptimeMillis() + SWITCH_GRACE_MS
         scope.launch {
             rememberAppsForSwitch()
-            canvasTo(canvas)
+            val target = canvasTarget ?: return@launch
+            canvasTarget = null
+            if (target == glasses.currentCanvas) { carryOver = emptyList(); switchingUntil = 0L; return@launch }
+            carryOverCanvas = target
+            canvasTo(target)
         }
     }
+
+    /** The canvas asked for while [canvasKeepingApps] is still listing the open apps; null otherwise. */
+    @Volatile private var canvasTarget: Canvas? = null
+
+    /** The canvas the glasses are in, or the one asked for that is still on its way. */
+    private fun canvasNow(): Canvas? = canvasTarget ?: glasses.currentCanvas
 
     /** What the glasses show: the one choice behind the trackpad's Mode button. */
     enum class DisplayMode(val label: String, val short: String = label) {
         Standard("Standard"), Wide("Wide"), Desktop3D("3D"), Game3D("3D Game"), Hud("HUD")
     }
 
-    fun displayMode(s: Settings = _settings.value, canvas: Canvas? = glasses.currentCanvas): DisplayMode = when {
+    fun displayMode(s: Settings = _settings.value, canvas: Canvas? = canvasNow()): DisplayMode = when {
         s.hud -> DisplayMode.Hud
         s.desktop3d -> if (s.desktopGame) DisplayMode.Game3D else DisplayMode.Desktop3D
         canvas == Canvas.UltraWide -> DisplayMode.Wide
@@ -419,6 +453,7 @@ class SessionManager(
         switchingUntil = android.os.SystemClock.uptimeMillis() + SWITCH_GRACE_MS
         scope.launch {
             rememberAppsForSwitch()
+            canvasTarget = null // a Standard/UltraWide pick still waiting goes no further: HUD replaces it
             val now = glasses.currentCanvas ?: s.canvas
             if (on) {
                 if (s.desktop3d) log("3D desktop off (HUD mode replaces it)")
@@ -1437,13 +1472,16 @@ class SessionManager(
             }
             // After a mode switch, bring the apps that were open back onto the new display where apps
             // run (oldest first, so the one in front stays in front). Only once the session runs in the
-            // mode that was asked for: a session that starts mid-switch is about to be torn down.
-            val inTargetMode = (look is Desktop3D.Look.Stereo || look is Desktop3D.Look.Hud) == (_settings.value.desktop3d || _settings.value.hud)
+            // mode that was asked for: a session that starts mid-switch is about to be torn down. For a
+            // Standard/UltraWide switch that includes the canvas: 3840 wide for UltraWide, 1920 for Standard.
+            val onAskedCanvas = carryOverCanvas?.let { (info.width >= 3840) == (it != Canvas.Standard) } ?: true
+            val inTargetMode = onAskedCanvas &&
+                (look is Desktop3D.Look.Stereo || look is Desktop3D.Look.Hud) == (_settings.value.desktop3d || _settings.value.hud)
             val reopen = when {
                 // The switch they were remembered for never restarted the session: old news by now.
-                !switching -> emptyList<android.content.ComponentName>().also { carryOver = emptyList() }
+                !switching -> emptyList<android.content.ComponentName>().also { carryOver = emptyList(); carryOverCanvas = null }
                 !inTargetMode -> emptyList()
-                else -> carryOver.also { carryOver = emptyList(); switchingUntil = 0L }
+                else -> carryOver.also { carryOver = emptyList(); carryOverCanvas = null; switchingUntil = 0L }
             }
             if (reopen.isNotEmpty()) {
                 scope.launch {
@@ -1664,7 +1702,7 @@ class SessionManager(
         const val LINK_CLOSE_MS = 3_000L
         /** Glasses gone (no display, not on USB) this long: unplugged, the hold goes. */
         const val UNPLUG_MS = 5_000L
-        /** Longest a desktop switch (canvas re-plug plus session restart) is expected to take. */
+        /** Longest a mode switch (canvas re-plug plus session restart) is expected to take. */
         const val SWITCH_GRACE_MS = 45_000L
         /**
          * After the glasses report a new canvas, how long a display event gets to restart the session
