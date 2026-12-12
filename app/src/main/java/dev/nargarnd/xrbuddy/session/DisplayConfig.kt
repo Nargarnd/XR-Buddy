@@ -71,7 +71,10 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
             log("Journal not empty; restoring previous session first")
             restore(shell)
         }
-        val prevDensity = densityOverride(shell, displayId, densityNow)
+        val prevDensity = densityOverride(shell, displayId)
+        // An override that equals the session's own density may be one a session left behind
+        // (it ended without its restore): kept as the user's, but said, so it can be told apart.
+        if (prevDensity == prefs.density) log("Display $displayId: its density override ($prevDensity) is XR Buddy's own; kept as the user's")
         val prevIgnore = ignoreOrientation(shell, displayId)
         // The global settings are read only when this session changes them: restore() puts them back
         // only then. Each read is a shell command (a process and a binder call to system_server).
@@ -205,23 +208,26 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
     }
 
     /**
-     * The density override on [displayId] before the session, or null for none. `wm density -d`
-     * gives it on most phones. One UI (Galaxy Tab S8) answers it for the tablet's own screen
-     * whatever the display (`Physical density: 340`, no override line, #34); that shows as a
-     * physical density that is not the display's own [densityNow] (what Android reports for it, the
-     * override included) while no override is listed. Then the display's line in
-     * `dumpsys window displays` is read instead: an override is its `base=` density where that
-     * differs from `init=`. A phone where `wm` answers for the display never runs the second command.
+     * The density override on [displayId] before the session, or null for none.
+     *
+     * From Android 16 `wm density -d` gives it. Up to Android 15 the read form of that command
+     * answers for display 0, the phone's own screen, whatever display is asked for (AOSP's
+     * WindowManagerShellCommand takes `-d` for the density there; rewritten in Android 16): on a
+     * Galaxy Tab S8 it gives `Physical density: 340` for the glasses too, and for a display that
+     * does not exist (#34). Its answer would then be the phone screen's override (Display size,
+     * Screen zoom), which a restore would put on the glasses. So up to Android 15 the display's
+     * line in `dumpsys window displays` is read instead ([windowDensities]): an override is its
+     * `base=` density where that differs from `init=`.
      */
-    private fun densityOverride(shell: IShellService, displayId: Int, densityNow: Int?): Int? {
-        val out = shell.exec("wm density -d $displayId")
-        OVERRIDE.find(out)?.let { return it.groupValues[1].toInt() }
-        val physical = PHYSICAL.find(out)?.groupValues?.get(1)?.toInt()
-        if (densityNow == null || physical == null || physical == densityNow) return null
-        val line = shell.exec("dumpsys window displays | grep -A2 'Display: mDisplayId=$displayId '")
-        val (init, base) = windowDensities(line) ?: return null
-        log("Display $displayId: wm density gives $physical dpi, not this display's; its own is $init dpi" +
-            if (base != null && base != init) ", with an override of $base" else ", no override")
+    private fun densityOverride(shell: IShellService, displayId: Int): Int? {
+        if (wmReadsTheDisplay(android.os.Build.VERSION.SDK_INT)) {
+            return OVERRIDE.find(shell.exec("wm density -d $displayId"))?.groupValues?.get(1)?.toInt()
+        }
+        val line = shell.exec("dumpsys window displays | grep -A2 -E 'Display: mDisplayId=$displayId( |\$)'")
+        val (init, base) = windowDensities(line) ?: run {
+            log("Display $displayId: its line in dumpsys window not found; taken as no density override")
+            return null
+        }
         return base?.takeIf { it != init }
     }
 
@@ -237,7 +243,6 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
         private val UNIQUE_ID = Regex("""uniqueId "([^"]+)"""")
         private val PANEL = Regex("""^display (\d+)$""")
         private val OVERRIDE = Regex("""Override density: (\d+)""")
-        private val PHYSICAL = Regex("""Physical density: (\d+)""")
         private val INIT_DPI = Regex("""\binit=\d+x\d+ (\d+)dpi""")
         private val BASE_DPI = Regex("""\bbase=\d+x\d+ (\d+)dpi""")
 
@@ -246,6 +251,12 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
          * `dumpsys window displays`; base null when the line has none), from the first line of [dump]
          * that has an `init=`; null when none has.
          */
+        /**
+         * Whether `wm density -d N` reads display N on Android [sdk]: from Android 16 (36). Up to
+         * Android 15 it reads display 0 ([densityOverride]).
+         */
+        internal fun wmReadsTheDisplay(sdk: Int): Boolean = sdk >= 36
+
         internal fun windowDensities(dump: String): Pair<Int, Int?>? {
             val line = dump.lineSequence().firstOrNull { INIT_DPI.containsMatchIn(it) } ?: return null
             val init = INIT_DPI.find(line)!!.groupValues[1].toInt()

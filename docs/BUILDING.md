@@ -136,9 +136,9 @@ again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's 
    virtual work display is created at the chosen density instead, and gets the letterbox setting.
    What Android did with that setting is kept per Android build: a session skips the commands whose
    result is known, and where Android keeps its own value (Android 17) the setting is greyed out.
-   The previous density comes from `wm density -d`; One UI answers that for the tablet's own screen,
-   so where its physical density is not the display's own, the display's `init=` and `base=` in
-   `dumpsys window displays` are read instead (`Display N: wm density gives …` in the log).
+   The previous density comes from `wm density -d` from Android 16. Up to Android 15 that command
+   answers for the phone's own screen whatever display is asked for (an AOSP bug, fixed in Android
+   16), so there the display's `init=` and `base=` in `dumpsys window displays` are read instead.
 3. `GlassesController` puts the Beast into native mode, applies the chosen canvas and refresh rate,
    on-glasses 3DoF, and recenters.
 4. `GlassesHomeActivity` is launched on the glasses display and stays resident (without a task there
