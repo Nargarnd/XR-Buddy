@@ -199,6 +199,8 @@ class DiagReceiver : BroadcastReceiver() {
                 "decoder:bitmap", "decoder:image" -> { app.session.camera.decoder = arg.removePrefix("decoder:"); app.log.log("camera decoder: ${app.session.camera.decoder}") }
                 // What the camera offers (formats, sizes, frame rates) and its exposure controls; the camera must be on.
                 "info" -> app.session.camera.info()
+                // A frame that lost a packet on USB: show its rows above the loss, the rest from the frame before (1), or drop it (0).
+                "patch:1", "patch:0" -> { app.session.camera.patchLost = arg == "patch:1"; app.log.log("camera: damaged frames ${if (arg == "patch:1") "patched" else "dropped"}") }
                 // Settings › Smoother camera: the camera keeps 30 fps and its gain keeps the brightness (1),
                 // or the camera sets its own frame rate (0).
                 "smooth:1", "smooth:0" -> app.session.updateSettings { it.copy(cameraSmooth = arg == "smooth:1") }

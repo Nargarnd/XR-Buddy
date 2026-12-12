@@ -101,6 +101,8 @@ class CameraPeek(
     private val framesLost = java.util.concurrent.atomic.AtomicInteger(0)
     private val lostCheckedBad = java.util.concurrent.atomic.AtomicInteger(0)
     private val lostCheckedOk = java.util.concurrent.atomic.AtomicInteger(0)
+    /** Damaged frames shown all the same, their lower part from the frame before ([patched]). */
+    private val framesPatched = java.util.concurrent.atomic.AtomicInteger(0)
     /**
      * Times between frames from the camera since the last stats line (ms). A steady gap longer than
      * the agreed frame interval is the camera's exposure; single long gaps are frames that never
@@ -203,6 +205,11 @@ class CameraPeek(
         overlay?.hide()
         overlay = null
         device = null
+        // The kept bitmaps go too: up to four of 8 MB each.
+        synchronized(frames) {
+            lastShown = null
+            while (true) (bitmaps.poll() ?: break).recycle()
+        }
         log("Camera: off")
     }
 
@@ -267,7 +274,7 @@ class CameraPeek(
         framesShown.set(0)
         framesIn.set(0)
         framesBad.set(0)
-        framesLost.set(0); lostCheckedBad.set(0); lostCheckedOk.set(0)
+        framesLost.set(0); lostCheckedBad.set(0); lostCheckedOk.set(0); framesPatched.set(0)
         gapCount = 0; lastFrameNs = 0L; droppedAtStats = 0
         shownSequence.set(0)
         decodedSince = SystemClock.uptimeMillis()
@@ -275,7 +282,7 @@ class CameraPeek(
             GlassesBridge.cameraListener = ::onFrame
             GlassesBridge.cameraStart(device.vendorId, device.productId, conn.fileDescriptor)
         } else {
-            UvcCapture(log).also { uvc = it; it.onFrame = { jpeg, w, h, t, lost -> onFrame(jpeg, w, h, t, lost) } }.start(device, conn)
+            UvcCapture(log).also { uvc = it; it.onFrame = { jpeg, w, h, t, lost, lossAt -> onFrame(jpeg, w, h, t, lost, lossAt) } }.start(device, conn)
         }
         if (rc != 0) { log("Camera: start failed ($rc, ${if (useSdk()) "sdk" else "uvc"})"); stop(); return false }
         applySmooth()
@@ -314,9 +321,9 @@ class CameraPeek(
     /**
      * Capture thread: hand the JPEG to an idle decoder, or drop it. [lost]: the capture saw data
      * lost on USB while the frame was put together; it goes through the same checks, and how they
-     * judge it is counted.
+     * judge it is counted. [lossAt]: the byte of the frame where the first packet was lost, or -1.
      */
-    private fun onFrame(jpeg: ByteArray, width: Int, height: Int, timestamp: Long, lost: Boolean = false) {
+    private fun onFrame(jpeg: ByteArray, width: Int, height: Int, timestamp: Long, lost: Boolean = false, lossAt: Int = -1) {
         framesIn.incrementAndGet()
         if (lost) framesLost.incrementAndGet()
         val n = gapCount
@@ -331,14 +338,14 @@ class CameraPeek(
         if (i < 0) return
         decoders[i].post {
             try {
-                decode(jpeg, width, timestamp, lost)
+                decode(jpeg, width, timestamp, lost, lossAt)
             } finally {
                 busy[i].set(false)
             }
         }
     }
 
-    private fun decode(jpeg: ByteArray, jpegWidth: Int, timestamp: Long, lost: Boolean) {
+    private fun decode(jpeg: ByteArray, jpegWidth: Int, timestamp: Long, lost: Boolean, lossAt: Int) {
         // Lost USB packets leave frames a few hundred bytes short that every decoder still accepts,
         // drawing the rest of the picture shifted and tinted: those flash on screen. JpegCheck walks
         // the Huffman data to catch them (about 1 ms a frame outside a debuggable build).
@@ -346,17 +353,20 @@ class CameraPeek(
         val intact = JpegCheck.isIntact(jpeg)
         checkMs.addAndGet(SystemClock.uptimeMillis() - t0)
         if (lost) (if (intact) lostCheckedOk else lostCheckedBad).incrementAndGet()
-        if (!intact) { framesBad.incrementAndGet(); return }
         // Only as large as it is drawn: half size (960x540) for the small window, all of the
         // 1080p for the full view, where one eye is 1920 pixels wide.
         val sample = PeekLayout.sampleSize(jpegWidth, drawnWidth)
         val t1 = SystemClock.uptimeMillis()
-        val bmp = (if (decoder == "image") decodeNew(jpeg, sample) else decodeReusing(jpeg, sample))
-            ?: run { framesBad.incrementAndGet(); return }
+        val bmp = when {
+            !intact -> patched(jpeg, lossAt, sample)?.also { framesPatched.incrementAndGet() }
+            decoder == "image" -> decodeNew(jpeg, sample)
+            else -> decodeReusing(jpeg, jpeg.size, sample)
+        } ?: run { framesBad.incrementAndGet(); return }
         decodeMs.addAndGet(SystemClock.uptimeMillis() - t1)
         followBrightness(bmp)
         // Never step back to an older frame than the one shown.
         if (shownSequence.getAndUpdate { maxOf(it, timestamp) } > timestamp) { release(bmp); return }
+        synchronized(frames) { lastShown = bmp }
         // Read before the hand-over: the overlay lets a bitmap go once a newer one replaced it.
         val w = bmp.width
         val h = bmp.height
@@ -367,8 +377,8 @@ class CameraPeek(
             val secs = (now - decodedSince) / 1000f
             val sorted = gaps.copyOf(gapCount).also { it.sort(); gapCount = 0 }
             val dropped = uvc?.dropped ?: 0
-            log("Camera: %.0f fps from the camera, %d bad, %d lost data on USB (%d of them bad, %d whole), %.0f shown (%dx%d), check %d ms, decode %d ms; frame gaps %d/%d/%d ms (min/median/max), %d dropped in the capture; picture luma %.0f, gain %s".format(
-                framesIn.getAndSet(0) / secs, framesBad.getAndSet(0), framesLost.getAndSet(0),
+            log("Camera: %.0f fps from the camera, %d bad, %d patched, %d lost data on USB (%d of them bad, %d whole), %.0f shown (%dx%d), check %d ms, decode %d ms; frame gaps %d/%d/%d ms (min/median/max), %d dropped in the capture; picture luma %.0f, gain %s".format(
+                framesIn.getAndSet(0) / secs, framesBad.getAndSet(0), framesPatched.getAndSet(0), framesLost.getAndSet(0),
                 lostCheckedBad.getAndSet(0), lostCheckedOk.getAndSet(0), n / secs, w, h,
                 checkMs.getAndSet(0) / maxOf(1, n), decodeMs.getAndSet(0) / maxOf(1, n),
                 sorted.firstOrNull() ?: 0, sorted.getOrNull(sorted.size / 2) ?: 0, sorted.lastOrNull() ?: 0, dropped - droppedAtStats,
@@ -501,26 +511,71 @@ class CameraPeek(
         }
     }.getOrNull()
 
-    /** Into a kept software bitmap when there is one; null when the frame can't be decoded. */
-    private fun decodeReusing(jpeg: ByteArray, sample: Int): Bitmap? {
+    /** The first [length] bytes of [jpeg] into a kept software bitmap when there is one; null when they can't be decoded. */
+    private fun decodeReusing(jpeg: ByteArray, length: Int, sample: Int): Bitmap? {
         val reuse = bitmaps.poll()
         val opts = BitmapFactory.Options().apply { inSampleSize = sample; inMutable = true; inBitmap = reuse }
         val out = try {
-            BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, opts)
+            BitmapFactory.decodeByteArray(jpeg, 0, length, opts)
         } catch (_: IllegalArgumentException) {
             // A kept bitmap of another size (the view changed): let it go, decode into a new one.
             reuse?.recycle()
             opts.inBitmap = null
-            return BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, opts)
+            return BitmapFactory.decodeByteArray(jpeg, 0, length, opts)
         }
         // Not decodable after all: the kept bitmap stays kept.
         if (out == null) reuse?.let(::release)
         return out
     }
 
-    /** A bitmap no longer shown: kept for [decodeReusing] if it is a software one, else freed. */
-    private fun release(b: Bitmap) {
-        if (b.config == Bitmap.Config.HARDWARE || !bitmaps.offer(b)) b.recycle()
+    /**
+     * A bitmap no longer shown: kept for [decodeReusing] if it is a software one and the camera is
+     * on, else freed. Under [frames], as [patched] reads [lastShown] under it.
+     */
+    private fun release(b: Bitmap) = synchronized(frames) {
+        if (b === lastShown) lastShown = null
+        if (!_on.value || b.config == Bitmap.Config.HARDWARE || !bitmaps.offer(b)) b.recycle()
+    }
+
+    /** Guards [lastShown] against [release] while [patched] copies from it. */
+    private val frames = Any()
+    /** The newest frame handed to the overlay. Never one of the kept [bitmaps], so no decoder writes into it. */
+    private var lastShown: Bitmap? = null
+
+    /**
+     * Show the rows of a damaged frame above its lost packet (1, the default) or drop the frame as
+     * before (0). Debug: diag `camera:patch:<0|1>`.
+     */
+    @Volatile var patchLost = true
+
+    /**
+     * A frame that lost a packet at byte [lossAt] (#54: in a bright scene more than half of the
+     * frames do). The camera's JPEGs have no restart markers, so nothing after the gap can be read;
+     * but the rows above it are whole. Those are decoded, and the rows from there down are taken
+     * from the last frame shown: the frame still brings the newest picture for its upper part,
+     * where dropping it showed nothing new at all. Null when there is nothing to show from it: no
+     * loss position, no whole row, or no frame of this size shown yet.
+     */
+    private fun patched(jpeg: ByteArray, lossAt: Int, sample: Int): Bitmap? {
+        if (!patchLost || decoder == "image" || lossAt <= 0 || lossAt + 2 > jpeg.size) return null
+        // One row of MCUs fewer than are whole: the decoder smooths colour across rows, so the last
+        // whole one has some of what follows the gap in it.
+        val keep = (JpegCheck.rowsBefore(jpeg, lossAt) - MCU_ROW_PX) / sample
+        if (keep <= 0) return null
+        // End the picture at the gap: the decoder stops there, where it would draw what follows out of place.
+        jpeg[lossAt] = 0xFF.toByte()
+        jpeg[lossAt + 1] = 0xD9.toByte()
+        val bmp = decodeReusing(jpeg, lossAt + 2, sample) ?: return null
+        if (keep >= bmp.height) return bmp
+        synchronized(frames) {
+            val last = lastShown?.takeIf {
+                !it.isRecycled && it.config != Bitmap.Config.HARDWARE && it.width == bmp.width && it.height == bmp.height
+            }
+            if (last == null) { release(bmp); return null }
+            val below = Rect(0, keep, bmp.width, bmp.height)
+            Canvas(bmp).drawBitmap(last, below, below, null)
+        }
+        return bmp
     }
 
     /**
@@ -596,8 +651,8 @@ class CameraPeek(
 
         fun hide() {
             removeWindows()
-            bitmap?.recycle()
-            previous?.recycle()
+            bitmap?.let(release)
+            previous?.let(release)
             bitmap = null
             previous = null
         }
@@ -642,6 +697,8 @@ class CameraPeek(
         const val ACTION_PERMISSION = "dev.nargarnd.xrbuddy.CAMERA_USB_PERMISSION"
         const val SILENCE_MS = 3_000L
         const val MAX_RETRIES = 3
+        /** Height of one row of MCUs in the camera's JPEGs at most (4:2:0 or 4:2:2: 16 pixels), see [patched]. */
+        const val MCU_ROW_PX = 16
         /** How often the picture's brightness is looked at to move the camera's gain ([followBrightness]). */
         const val GAIN_CHECK_MS = 1_000L
         /** Software bitmaps kept ([decodeReusing]): two decoding, one shown, one let go a frame later. */
