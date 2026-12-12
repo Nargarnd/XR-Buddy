@@ -15,8 +15,8 @@
 - Clone with submodules: `git clone --recursive`, or `git submodule update --init --recursive` in an
   existing checkout (Artemis has nested submodules of its own).
 - VITURE's proprietary `libglasses.so` is **optional** and not committed. Without it the build drives
-  the Beast with XR Buddy's own protocol and greys out what only the SDK does (the IMU diagnostics,
-  VITURE models other than the Beast); camera peek uses XR Buddy's own UVC capture. With it, copy the library from the VITURE
+  the Beast with XR Buddy's own protocol and greys out what only the SDK does (VITURE models other
+  than the Beast); camera peek uses XR Buddy's own UVC capture. With it, copy the library from the VITURE
   Android SDK zip to `glasses-sdk/src/main/jniLibs/arm64-v8a/libglasses.so` and its `include/*.h` to
   `glasses-sdk/src/main/cpp/include/` (both git-ignored); the JNI bridge is then built and the SDK is
   used by default ([TROUBLESHOOTING.md](TROUBLESHOOTING.md) has the steps for users). After adding or removing the SDK files, delete `glasses-sdk/.cxx` (CMake caches

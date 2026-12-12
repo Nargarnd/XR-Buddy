@@ -54,7 +54,10 @@ interface VitureLink {
     /** Bypass-mode display mode, -1 when unavailable. */
     fun getDisplayModeSafe(): Int
 
-    /** IMU streams (diagnostics only). Raw and pose are exclusive. */
+    /**
+     * IMU streams (diagnostics only). Raw and pose are exclusive. The listeners run on the link's
+     * reader thread, and the array they get may be reused for the next sample.
+     */
     var poseListener: ((data: FloatArray, timestamp: Long) -> Unit)?
     var rawListener: ((data: FloatArray, timestamp: Long, vsync: Long) -> Unit)?
     fun openPoseStream(frequency: Int): Int

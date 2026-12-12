@@ -10,7 +10,7 @@ import androidx.annotation.Keep
 object GlassesBridge {
     /**
      * False when the app was built without VITURE's libglasses (it is not redistributable): the
-     * glasses are then driven by [HidLink] and the SDK-only features (the IMU diagnostics) are off.
+     * glasses are then driven by [HidLink] and the SDK-only features (the fused pose stream) are off.
      * No external function may be called when this is false.
      */
     val available: Boolean = runCatching { System.loadLibrary("glasses_bridge") }.isSuccess
