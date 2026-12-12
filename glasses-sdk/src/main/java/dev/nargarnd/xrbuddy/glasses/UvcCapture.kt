@@ -17,8 +17,11 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class UvcCapture(private val log: (String) -> Unit) {
 
-    /** One complete JPEG, its size and the host time it arrived (ns). */
-    var onFrame: ((jpeg: ByteArray, width: Int, height: Int, timestamp: Long) -> Unit)? = null
+    /**
+     * One complete JPEG, its size, the host time it arrived (ns), and whether data was lost on USB
+     * while it was put together ([lost]: some of those frames are whole all the same).
+     */
+    var onFrame: ((jpeg: ByteArray, width: Int, height: Int, timestamp: Long, lost: Boolean) -> Unit)? = null
 
     private var handle = 0L
     private var connection: UsbDeviceConnection? = null
@@ -116,7 +119,7 @@ class UvcCapture(private val log: (String) -> Unit) {
         connection = null; streaming = null; zeroBandwidth = null
     }
 
-    private fun deliver(jpeg: ByteArray) = onFrame?.invoke(jpeg, width, height, System.nanoTime())
+    private fun deliver(jpeg: ByteArray, lost: Boolean) = onFrame?.invoke(jpeg, width, height, System.nanoTime(), lost)
 
     companion object {
         private val loaded = runCatching { System.loadLibrary("uvc_capture") }.isSuccess
@@ -128,11 +131,11 @@ class UvcCapture(private val log: (String) -> Unit) {
         private const val PACKETS_PER_URB = 8
         private const val URBS = 16
 
-        /** Called by libuvc_capture's thread with one complete frame. */
+        /** Called by libuvc_capture's thread with one complete frame; [lost]: data was lost on USB meanwhile. */
         @JvmStatic
         @Keep
-        fun onNativeFrame(handle: Long, jpeg: ByteArray) {
-            captures[handle]?.deliver(jpeg)
+        fun onNativeFrame(handle: Long, jpeg: ByteArray, lost: Boolean) {
+            captures[handle]?.deliver(jpeg, lost)
         }
 
         @JvmStatic private external fun nativeStart(fd: Int, endpoint: Int, packetSize: Int, packetsPerUrb: Int, urbs: Int): Long

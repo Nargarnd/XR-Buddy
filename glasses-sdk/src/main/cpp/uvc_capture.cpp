@@ -11,6 +11,7 @@
 #include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <atomic>
 #include <vector>
 
@@ -34,9 +35,25 @@ struct Capture {
     pthread_t thread{};
     std::vector<unsigned char> frame;
     int lastFid = -1;
+    /** The camera marked the frame as broken (the UVC header's error bit): never delivered. */
     bool frameError = false;
-    long frames = 0, dropped = 0;
+    /**
+     * Data was lost on USB while the frame was put together: an iso packet with an error status,
+     * or a whole URB that failed. Delivered with the flag, for the stats line: half of such frames
+     * are whole (the packet that failed carried nothing), so JpegCheck still decides.
+     */
+    bool frameLost = false;
+    long frames = 0, dropped = 0, lost = 0;
+    /** URB errors since the last log line, and when that was (ms, CLOCK_MONOTONIC). */
+    long urbErrors = 0;
+    long urbErrorLogged = 0;
 };
+
+long nowMs() {
+    timespec t{};
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1000L + t.tv_nsec / 1000000L;
+}
 
 usbdevfs_urb* newUrb(Capture* c) {
     size_t size = sizeof(usbdevfs_urb) + sizeof(usbdevfs_iso_packet_desc) * c->packetsPerUrb;
@@ -72,14 +89,16 @@ void deliver(JNIEnv* env, Capture* c, jlong handle) {
     if (jpeg && !c->frameError) {
         jbyteArray arr = env->NewByteArray((jsize) c->frame.size());
         env->SetByteArrayRegion(arr, 0, (jsize) c->frame.size(), reinterpret_cast<const jbyte*>(c->frame.data()));
-        env->CallStaticVoidMethod(g_class, g_onFrame, handle, arr);
+        env->CallStaticVoidMethod(g_class, g_onFrame, handle, arr, (jboolean) c->frameLost);
         env->DeleteLocalRef(arr);
         c->frames++;
+        if (c->frameLost) c->lost++;
     } else if (!c->frame.empty()) {
         c->dropped++;
     }
     c->frame.clear();
     c->frameError = false;
+    c->frameLost = false;
 }
 
 void onPacket(JNIEnv* env, Capture* c, jlong handle, const unsigned char* d, int len) {
@@ -101,7 +120,11 @@ void* loop(void* arg) {
     auto* c = static_cast<Capture*>(arg);
     auto handle = reinterpret_cast<jlong>(c);
     JNIEnv* env = nullptr;
-    g_vm->AttachCurrentThread(&env, nullptr);
+    // Named, so its CPU shows on its own in `top -H` and /proc/<pid>/task. Attaching names the
+    // thread ("Thread-N" without a name), so the name goes in there.
+    char name[] = "uvc-capture";
+    JavaVMAttachArgs attach{JNI_VERSION_1_6, name, nullptr};
+    g_vm->AttachCurrentThread(&env, &attach);
     c->frame.reserve(1 << 20);
     for (auto* u : c->urbs) if (!submit(c, u)) c->running = false;
     while (c->running) {
@@ -117,11 +140,21 @@ void* loop(void* arg) {
                 auto* base = static_cast<unsigned char*>(u->buffer);
                 for (int i = 0; i < u->number_of_packets; i++) {
                     auto& pk = u->iso_frame_desc[i];
-                    if (pk.status == 0 && pk.actual_length > 0)
+                    // A packet that failed may have lost data of the frame being put together.
+                    if (pk.status != 0) c->frameLost = true;
+                    else if (pk.actual_length > 0)
                         onPacket(env, c, handle, base + i * c->packetSize, (int) pk.actual_length);
                 }
             } else if (u->status != -ENOENT && u->status != -ECONNRESET) {
-                LOGE("urb status %d", u->status);
+                c->frameLost = true;
+                // One line a second at most: a failing stream gives about a thousand of these a second.
+                c->urbErrors++;
+                long now = nowMs();
+                if (now - c->urbErrorLogged >= 1000) {
+                    LOGE("urb status %d (%ld URB errors since the last line)", u->status, c->urbErrors);
+                    c->urbErrors = 0;
+                    c->urbErrorLogged = now;
+                }
                 if (u->status == -ENODEV || u->status == -ESHUTDOWN) { c->running = false; break; }
             }
             if (c->running && !submit(c, u)) c->running = false;
@@ -135,7 +168,7 @@ void* loop(void* arg) {
         pollfd p{c->fd, POLLOUT, 0};
         poll(&p, 1, 20);
     }
-    LOGI("capture stopped: %ld frames, %ld dropped", c->frames, c->dropped);
+    LOGI("capture stopped: %ld frames (%ld with data lost on USB), %ld dropped", c->frames, c->lost, c->dropped);
     g_vm->DetachCurrentThread();
     return nullptr;
 }
@@ -149,7 +182,7 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
     jclass cls = env->FindClass("dev/nargarnd/xrbuddy/glasses/UvcCapture");
     if (!cls) return JNI_ERR;
     g_class = static_cast<jclass>(env->NewGlobalRef(cls));
-    g_onFrame = env->GetStaticMethodID(g_class, "onNativeFrame", "(J[B)V");
+    g_onFrame = env->GetStaticMethodID(g_class, "onNativeFrame", "(J[BZ)V");
     return g_onFrame ? JNI_VERSION_1_6 : JNI_ERR;
 }
 

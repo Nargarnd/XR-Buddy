@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ImageDecoder
@@ -95,6 +96,10 @@ class CameraPeek(
     private val framesShown = java.util.concurrent.atomic.AtomicInteger(0)
     private val framesIn = java.util.concurrent.atomic.AtomicInteger(0)
     private val framesBad = java.util.concurrent.atomic.AtomicInteger(0)
+    /** Frames that lost data on USB (flagged by the capture), and how JpegCheck judged those it saw. */
+    private val framesLost = java.util.concurrent.atomic.AtomicInteger(0)
+    private val lostCheckedBad = java.util.concurrent.atomic.AtomicInteger(0)
+    private val lostCheckedOk = java.util.concurrent.atomic.AtomicInteger(0)
     private val checkMs = java.util.concurrent.atomic.AtomicLong(0)
     private val decodeMs = java.util.concurrent.atomic.AtomicLong(0)
     /** Debug (diag camera:dump): raw frames still to write to files/camdump. */
@@ -231,7 +236,7 @@ class CameraPeek(
         if (display == null) { log("Camera: display $displayId is gone"); stop(); return }
         this.device = device
         retries = 0
-        overlay = runCatching { PeekOverlay(context, display) { advance(displayId, stereo) } }.getOrElse {
+        overlay = runCatching { PeekOverlay(context, display, ::release) { advance(displayId, stereo) } }.getOrElse {
             log("Camera: cannot open a window on display $displayId ($it)")
             stop()
             return
@@ -251,13 +256,14 @@ class CameraPeek(
         framesShown.set(0)
         framesIn.set(0)
         framesBad.set(0)
+        framesLost.set(0); lostCheckedBad.set(0); lostCheckedOk.set(0)
         shownSequence.set(0)
         decodedSince = SystemClock.uptimeMillis()
         val rc = if (useSdk()) {
             GlassesBridge.cameraListener = ::onFrame
             GlassesBridge.cameraStart(device.vendorId, device.productId, conn.fileDescriptor)
         } else {
-            UvcCapture(log).also { uvc = it; it.onFrame = ::onFrame }.start(device, conn)
+            UvcCapture(log).also { uvc = it; it.onFrame = { jpeg, w, h, t, lost -> onFrame(jpeg, w, h, t, lost) } }.start(device, conn)
         }
         if (rc != 0) { log("Camera: start failed ($rc, ${if (useSdk()) "sdk" else "uvc"})"); stop(); return false }
         main.postDelayed(watchdog, SILENCE_MS)
@@ -292,56 +298,59 @@ class CameraPeek(
         openStream(fresh)
     }
 
-    /** Capture thread: hand the JPEG to an idle decoder, or drop it. */
-    private fun onFrame(jpeg: ByteArray, width: Int, height: Int, timestamp: Long) {
+    /**
+     * Capture thread: hand the JPEG to an idle decoder, or drop it. [lost]: the capture saw data
+     * lost on USB while the frame was put together; it goes through the same checks, and how they
+     * judge it is counted.
+     */
+    private fun onFrame(jpeg: ByteArray, width: Int, height: Int, timestamp: Long, lost: Boolean = false) {
         framesIn.incrementAndGet()
+        if (lost) framesLost.incrementAndGet()
         if (dumpLeft > 0) {
             val n = dumpLeft--
             runCatching { java.io.File(context.filesDir, "camdump").apply { mkdirs() }.resolve("f%03d_%s.jpg".format(40 - n, if (JpegCheck.isIntact(jpeg)) "ok" else "bad")).writeBytes(jpeg) }
         }
-        if (!isWholeJpeg(jpeg)) { framesBad.incrementAndGet(); return }
+        if (!isWholeJpeg(jpeg)) { framesBad.incrementAndGet(); if (lost) lostCheckedBad.incrementAndGet(); return }
         val i = busy.indexOfFirst { it.compareAndSet(false, true) }
         if (i < 0) return
         decoders[i].post {
             try {
-                decode(jpeg, width, timestamp)
+                decode(jpeg, width, timestamp, lost)
             } finally {
                 busy[i].set(false)
             }
         }
     }
 
-    private fun decode(jpeg: ByteArray, jpegWidth: Int, timestamp: Long) {
+    private fun decode(jpeg: ByteArray, jpegWidth: Int, timestamp: Long, lost: Boolean) {
         // Lost USB packets leave frames a few hundred bytes short that every decoder still accepts,
         // drawing the rest of the picture shifted and tinted: those flash on screen. JpegCheck walks
-        // the Huffman data to catch them; ImageDecoder's partial-image report catches the rest.
+        // the Huffman data to catch them (about 1 ms a frame outside a debuggable build).
         val t0 = SystemClock.uptimeMillis()
         val intact = JpegCheck.isIntact(jpeg)
         checkMs.addAndGet(SystemClock.uptimeMillis() - t0)
+        if (lost) (if (intact) lostCheckedOk else lostCheckedBad).incrementAndGet()
         if (!intact) { framesBad.incrementAndGet(); return }
         // Only as large as it is drawn: half size (960x540) for the small window, all of the
         // 1080p for the full view, where one eye is 1920 pixels wide.
         val sample = PeekLayout.sampleSize(jpegWidth, drawnWidth)
         val t1 = SystemClock.uptimeMillis()
-        val bmp = runCatching {
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(jpeg))) { d, _, _ ->
-                d.setTargetSampleSize(sample)
-                d.setOnPartialImageListener { false }
-            }
-        }.getOrElse { framesBad.incrementAndGet(); return }
+        val bmp = (if (decoder == "image") decodeNew(jpeg, sample) else decodeReusing(jpeg, sample))
+            ?: run { framesBad.incrementAndGet(); return }
         decodeMs.addAndGet(SystemClock.uptimeMillis() - t1)
         // Never step back to an older frame than the one shown.
-        if (shownSequence.getAndUpdate { maxOf(it, timestamp) } > timestamp) { bmp.recycle(); return }
-        // Read before the hand-over: the overlay recycles a bitmap as soon as a newer one replaces it.
+        if (shownSequence.getAndUpdate { maxOf(it, timestamp) } > timestamp) { release(bmp); return }
+        // Read before the hand-over: the overlay lets a bitmap go once a newer one replaced it.
         val w = bmp.width
         val h = bmp.height
-        main.post { overlay?.setBitmap(bmp) ?: bmp.recycle() }
+        main.post { overlay?.setBitmap(bmp) ?: release(bmp) }
         val n = framesShown.incrementAndGet()
         val now = SystemClock.uptimeMillis()
         if (now - decodedSince >= 5_000) {
             val secs = (now - decodedSince) / 1000f
-            log("Camera: %.0f fps from the camera, %d bad, %.0f shown (%dx%d), check %d ms, decode %d ms".format(
-                framesIn.getAndSet(0) / secs, framesBad.getAndSet(0), n / secs, w, h,
+            log("Camera: %.0f fps from the camera, %d bad, %d lost data on USB (%d of them bad, %d whole), %.0f shown (%dx%d), check %d ms, decode %d ms".format(
+                framesIn.getAndSet(0) / secs, framesBad.getAndSet(0), framesLost.getAndSet(0),
+                lostCheckedBad.getAndSet(0), lostCheckedOk.getAndSet(0), n / secs, w, h,
                 checkMs.getAndSet(0) / maxOf(1, n), decodeMs.getAndSet(0) / maxOf(1, n),
             ))
             framesShown.set(0)
@@ -350,17 +359,67 @@ class CameraPeek(
     }
 
     /**
+     * How frames become bitmaps: "bitmap" (BitmapFactory into software bitmaps that are kept and
+     * decoded into again, [bitmaps]) or "image" (ImageDecoder, a new hardware bitmap per frame, as
+     * before). On the POCO F8 Ultra "bitmap" decodes in about half the time (6 against 11 ms in the
+     * small window, 11 against 20 ms in the full view) and the app takes 9-11 % less CPU; drawing
+     * then uploads each frame (RenderThread), where ImageDecoder had its own upload thread.
+     * BitmapFactory has no partial-image report: JpegCheck alone judges the frame (in a minute of
+     * frames, the report rejected none that JpegCheck had passed). Debug: diag
+     * `camera:decoder:<bitmap|image>`.
+     */
+    @Volatile var decoder = "bitmap"
+
+    /** Software bitmaps no longer shown, for [decodeReusing] to decode into. */
+    private val bitmaps = java.util.concurrent.ArrayBlockingQueue<Bitmap>(BITMAPS)
+
+    private fun decodeNew(jpeg: ByteArray, sample: Int): Bitmap? = runCatching {
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(jpeg))) { d, _, _ ->
+            d.setTargetSampleSize(sample)
+            d.setOnPartialImageListener { false }
+        }
+    }.getOrNull()
+
+    /** Into a kept software bitmap when there is one; null when the frame can't be decoded. */
+    private fun decodeReusing(jpeg: ByteArray, sample: Int): Bitmap? {
+        val reuse = bitmaps.poll()
+        val opts = BitmapFactory.Options().apply { inSampleSize = sample; inMutable = true; inBitmap = reuse }
+        val out = try {
+            BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, opts)
+        } catch (_: IllegalArgumentException) {
+            // A kept bitmap of another size (the view changed): let it go, decode into a new one.
+            reuse?.recycle()
+            opts.inBitmap = null
+            return BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, opts)
+        }
+        // Not decodable after all: the kept bitmap stays kept.
+        if (out == null) reuse?.let(::release)
+        return out
+    }
+
+    /** A bitmap no longer shown: kept for [decodeReusing] if it is a software one, else freed. */
+    private fun release(b: Bitmap) {
+        if (b.config == Bitmap.Config.HARDWARE || !bitmaps.offer(b)) b.recycle()
+    }
+
+    /**
      * The camera's overlay windows on the glasses display: for the small view one window per eye
      * ([PeekLayout.small]), for the full view one window over the whole display that draws every
      * eye. Touchable on purpose: Android caps non-touchable overlays at 80 % opacity (untrusted-touch
      * rules), and a tap is the next step of small window, full view, off.
      */
-    private class PeekOverlay(context: Context, display: android.view.Display, private val onTap: () -> Unit) {
+    private class PeekOverlay(context: Context, display: android.view.Display, private val release: (Bitmap) -> Unit, private val onTap: () -> Unit) {
         private val windowContext = context.createDisplayContext(display)
             .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
         private val wm = windowContext.getSystemService(WindowManager::class.java)
         private val views = ArrayList<PeekView>()
         private var bitmap: Bitmap? = null
+        /**
+         * The bitmap shown before [bitmap]: let go one frame later, as the frame drawn from it may
+         * still be on its way to the display when a newer bitmap comes, and a kept bitmap is
+         * decoded into again.
+         */
+        private var previous: Bitmap? = null
 
         /**
          * Replaces the windows with those of [size], for one view or two eyes ([stereo]). Returns the
@@ -398,13 +457,15 @@ class CameraPeek(
             views += view
         }
 
-        /** Main thread. The newest frame, for every window; the one it replaces is freed at once. */
+        /** Main thread. The newest frame, for every window; the one before the one it replaces is let go. */
         fun setBitmap(b: Bitmap) {
             val old = bitmap
+            if (old === b) return
             bitmap = b
             views.forEach { it.bitmap = b }
-            // 30 frames a second of up to 8 MB each: too much to leave to the garbage collector.
-            if (old !== b) old?.recycle()
+            // Up to 30 frames a second of up to 8 MB each: too much to leave to the garbage collector.
+            previous?.let(release)
+            previous = old
         }
 
         private fun removeWindows() {
@@ -415,7 +476,9 @@ class CameraPeek(
         fun hide() {
             removeWindows()
             bitmap?.recycle()
+            previous?.recycle()
             bitmap = null
+            previous = null
         }
     }
 
@@ -458,6 +521,8 @@ class CameraPeek(
         const val ACTION_PERMISSION = "dev.nargarnd.xrbuddy.CAMERA_USB_PERMISSION"
         const val SILENCE_MS = 3_000L
         const val MAX_RETRIES = 3
+        /** Software bitmaps kept ([decodeReusing]): two decoding, one shown, one let go a frame later. */
+        const val BITMAPS = 4
         /** Border of the small window, in pixels: enough to tell it from the desktop behind it. */
         const val BORDER_PX = 2f
     }

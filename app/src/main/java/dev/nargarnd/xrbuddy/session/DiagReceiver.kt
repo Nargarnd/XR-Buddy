@@ -194,7 +194,10 @@ class DiagReceiver : BroadcastReceiver() {
                 // Which capture the next camera start uses: XR Buddy's own UVC code (uvc, and auto) or
                 // the VITURE SDK's (sdk; only in builds that have it).
                 "uvc", "sdk", "auto" -> { app.session.camera.source = arg; app.log.log("camera source: $arg") }
-                else -> app.log.log("diag: camera needs on|small|full|next|off|dump|uvc|sdk|auto")
+                // How frames become bitmaps: kept software bitmaps (bitmap, the default) or a new
+                // hardware bitmap per frame (image, as before).
+                "decoder:bitmap", "decoder:image" -> { app.session.camera.decoder = arg.removePrefix("decoder:"); app.log.log("camera decoder: ${app.session.camera.decoder}") }
+                else -> app.log.log("diag: camera needs on|small|full|next|off|dump|uvc|sdk|auto|decoder:<bitmap|image>")
             }
             // A trackpad tap: a click wherever the pointer currently is.
             "tap" -> app.session.pointer?.click() ?: app.log.log("diag: no pointer")
