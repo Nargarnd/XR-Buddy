@@ -43,6 +43,11 @@ struct Capture {
      * are whole (the packet that failed carried nothing), so JpegCheck still decides.
      */
     bool frameLost = false;
+    /**
+     * Bytes of the frame collected when its first packet failed: all bytes before it are whole,
+     * and what follows is from after the gap. -1: no packet failed while the frame was open.
+     */
+    long lossAt = -1;
     long frames = 0, dropped = 0, lost = 0;
     /** URB errors since the last log line, and when that was (ms, CLOCK_MONOTONIC). */
     long urbErrors = 0;
@@ -97,7 +102,7 @@ void deliver(JNIEnv* env, Capture* c, jlong handle) {
     if (jpeg && !c->frameError) {
         jbyteArray arr = env->NewByteArray((jsize) c->frame.size());
         env->SetByteArrayRegion(arr, 0, (jsize) c->frame.size(), reinterpret_cast<const jbyte*>(c->frame.data()));
-        env->CallStaticVoidMethod(g_class, g_onFrame, handle, arr, (jboolean) c->frameLost, (jint) c->dropped);
+        env->CallStaticVoidMethod(g_class, g_onFrame, handle, arr, (jboolean) c->frameLost, (jint) c->dropped, (jint) c->lossAt);
         env->DeleteLocalRef(arr);
         c->frames++;
         if (c->frameLost) c->lost++;
@@ -107,6 +112,7 @@ void deliver(JNIEnv* env, Capture* c, jlong handle) {
     c->frame.clear();
     c->frameError = false;
     c->frameLost = false;
+    c->lossAt = -1;
 }
 
 void onPacket(JNIEnv* env, Capture* c, jlong handle, const unsigned char* d, int len) {
@@ -156,7 +162,10 @@ void* loop(void* arg) {
                         c->packetErrorStatus = pk.status;
                         c->packetErrorBytes += pk.actual_length;
                     }
-                    if (pk.status != 0) c->frameLost = true;
+                    if (pk.status != 0) {
+                        c->frameLost = true;
+                        if (c->lossAt < 0 && !c->frame.empty()) c->lossAt = (long) c->frame.size();
+                    }
                     else if (pk.actual_length > 0)
                         onPacket(env, c, handle, base + i * c->packetSize, (int) pk.actual_length);
                 }
@@ -206,7 +215,7 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*) {
     jclass cls = env->FindClass("dev/nargarnd/xrbuddy/glasses/UvcCapture");
     if (!cls) return JNI_ERR;
     g_class = static_cast<jclass>(env->NewGlobalRef(cls));
-    g_onFrame = env->GetStaticMethodID(g_class, "onNativeFrame", "(J[BZI)V");
+    g_onFrame = env->GetStaticMethodID(g_class, "onNativeFrame", "(J[BZII)V");
     return g_onFrame ? JNI_VERSION_1_6 : JNI_ERR;
 }
 

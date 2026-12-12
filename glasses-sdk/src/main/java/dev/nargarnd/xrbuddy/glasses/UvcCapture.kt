@@ -21,7 +21,7 @@ class UvcCapture(private val log: (String) -> Unit) {
      * One complete JPEG, its size, the host time it arrived (ns), and whether data was lost on USB
      * while it was put together ([lost]: some of those frames are whole all the same).
      */
-    var onFrame: ((jpeg: ByteArray, width: Int, height: Int, timestamp: Long, lost: Boolean) -> Unit)? = null
+    var onFrame: ((jpeg: ByteArray, width: Int, height: Int, timestamp: Long, lost: Boolean, lossAt: Int) -> Unit)? = null
 
     private var handle = 0L
     private var connection: UsbDeviceConnection? = null
@@ -126,9 +126,9 @@ class UvcCapture(private val log: (String) -> Unit) {
     @Volatile var dropped = 0
         private set
 
-    private fun deliver(jpeg: ByteArray, lost: Boolean, droppedSoFar: Int) {
+    private fun deliver(jpeg: ByteArray, lost: Boolean, droppedSoFar: Int, lossAt: Int) {
         dropped = droppedSoFar
-        onFrame?.invoke(jpeg, width, height, System.nanoTime(), lost)
+        onFrame?.invoke(jpeg, width, height, System.nanoTime(), lost, lossAt)
     }
 
     companion object {
@@ -144,8 +144,8 @@ class UvcCapture(private val log: (String) -> Unit) {
         /** Called by libuvc_capture's thread with one complete frame; [lost]: data was lost on USB meanwhile; [dropped]: frames it dropped so far. */
         @JvmStatic
         @Keep
-        fun onNativeFrame(handle: Long, jpeg: ByteArray, lost: Boolean, dropped: Int) {
-            captures[handle]?.deliver(jpeg, lost, dropped)
+        fun onNativeFrame(handle: Long, jpeg: ByteArray, lost: Boolean, dropped: Int, lossAt: Int) {
+            captures[handle]?.deliver(jpeg, lost, dropped, lossAt)
         }
 
         @JvmStatic private external fun nativeStart(fd: Int, endpoint: Int, packetSize: Int, packetsPerUrb: Int, urbs: Int): Long

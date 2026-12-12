@@ -12,7 +12,16 @@ package dev.nargarnd.xrbuddy.session
 object JpegCheck {
 
     /** True if [b] is a single-scan baseline JPEG whose scan decodes to exactly the expected blocks. */
-    fun isIntact(b: ByteArray): Boolean = runCatching { check(b) }.getOrDefault(false)
+    fun isIntact(b: ByteArray): Boolean =
+        runCatching { atScan(b, broken = false, undecided = true) { start, comps, w, h -> scan(b, start, comps, w, h) } }.getOrDefault(false)
+
+    /**
+     * For a frame that lost data at byte [valid] (every byte before it is whole, what follows is
+     * from after the gap): how many picture rows, from the top, have all their data before the gap.
+     * 0 when none has, or when [b] is not a single-scan baseline JPEG without restart markers.
+     */
+    fun rowsBefore(b: ByteArray, valid: Int): Int =
+        runCatching { atScan(b, broken = 0, undecided = 0) { start, comps, w, h -> rows(b, start, comps, w, h, valid) } }.getOrDefault(0)
 
     private const val LUT_BITS = 9
 
@@ -53,8 +62,12 @@ object JpegCheck {
         lateinit var ac: Huffman
     }
 
-    private fun check(b: ByteArray): Boolean {
-        if (b.size < 4 || u8(b, 0) != 0xFF || u8(b, 1) != 0xD8) return false
+    /**
+     * Reads the headers up to the scan and gives what [found] says about it. [broken]: not a JPEG
+     * this can read. [undecided]: a JPEG this does not judge (not baseline, or with restart markers).
+     */
+    private inline fun <T> atScan(b: ByteArray, broken: T, undecided: T, found: (start: Int, comps: List<Component>, width: Int, height: Int) -> T): T {
+        if (b.size < 4 || u8(b, 0) != 0xFF || u8(b, 1) != 0xD8) return broken
         val dcTables = arrayOfNulls<Huffman>(4)
         val acTables = arrayOfNulls<Huffman>(4)
         var components: List<Component> = emptyList()
@@ -63,7 +76,7 @@ object JpegCheck {
         var restartInterval = 0
         var p = 2
         while (p + 4 <= b.size) {
-            if (u8(b, p) != 0xFF) return false
+            if (u8(b, p) != 0xFF) return broken
             val marker = u8(b, p + 1)
             if (marker == 0xFF) { p++; continue }
             val len = (u8(b, p + 2) shl 8) or u8(b, p + 3)
@@ -78,7 +91,7 @@ object JpegCheck {
                         Component(u8(b, o), u8(b, o + 1) shr 4, u8(b, o + 1) and 15)
                     }
                 }
-                0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF -> return true // not baseline: don't judge
+                0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF -> return undecided // not baseline: don't judge
                 0xC4 -> {
                     var q = seg
                     while (q < p + 2 + len) {
@@ -93,21 +106,21 @@ object JpegCheck {
                 }
                 0xDD -> restartInterval = (u8(b, seg) shl 8) or u8(b, seg + 1)
                 0xDA -> {
-                    if (restartInterval != 0 || components.isEmpty()) return true // restarts resync on their own
+                    if (restartInterval != 0 || components.isEmpty()) return undecided // restarts resync on their own
                     val ns = u8(b, seg)
-                    if (ns != components.size) return true
+                    if (ns != components.size) return undecided
                     for (i in 0 until ns) {
                         val c = components.first { it.id == u8(b, seg + 1 + i * 2) }
                         val t = u8(b, seg + 2 + i * 2)
-                        c.dc = dcTables[t shr 4] ?: return false
-                        c.ac = acTables[t and 15] ?: return false
+                        c.dc = dcTables[t shr 4] ?: return broken
+                        c.ac = acTables[t and 15] ?: return broken
                     }
-                    return scan(b, p + 2 + len, components, width, height)
+                    return found(p + 2 + len, components, width, height)
                 }
             }
             p += 2 + len
         }
-        return false
+        return broken
     }
 
     private fun scan(b: ByteArray, start: Int, comps: List<Component>, width: Int, height: Int): Boolean {
@@ -123,6 +136,24 @@ object JpegCheck {
         // A whole frame ends right before EOI; the camera pads frames to a multiple of 8 bytes. A
         // frame missing data overruns instead; one with extra data would leave much more.
         return !r.overrun && r.bytesLeft() <= 64
+    }
+
+    /** [rowsBefore]: walks the scan one row of MCUs at a time, while the row ends before byte [valid]. */
+    private fun rows(b: ByteArray, start: Int, comps: List<Component>, width: Int, height: Int, valid: Int): Int {
+        val hMax = comps.maxOf { it.h }
+        val vMax = comps.maxOf { it.v }
+        val perRow = (width + 8 * hMax - 1) / (8 * hMax)
+        val mcuRows = (height + 8 * vMax - 1) / (8 * vMax)
+        val r = BitReader(b, start)
+        var whole = 0
+        rows@ for (row in 0 until mcuRows) {
+            for (m in 0 until perRow) for (c in comps) for (n in 0 until c.h * c.v) {
+                if (!block(r, c.dc, c.ac)) break@rows
+            }
+            if (r.overrun || r.consumed() > valid) break
+            whole++
+        }
+        return minOf(whole * 8 * vMax, height)
     }
 
     private fun block(r: BitReader, dc: Huffman, ac: Huffman): Boolean {
@@ -202,6 +233,9 @@ object JpegCheck {
 
         /** Bytes between the read position and the end of the buffer (EOI included). */
         fun bytesLeft() = b.size - (pos - (bits - padding) / 8)
+
+        /** Bytes of the buffer read so far (those still in the accumulator are not). */
+        fun consumed() = pos - (bits - padding) / 8
     }
 
     private fun u8(b: ByteArray, i: Int) = b[i].toInt() and 0xFF
