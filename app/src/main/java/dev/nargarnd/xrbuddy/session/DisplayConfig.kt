@@ -190,7 +190,9 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
      * that is off: there each density command costs two more shell calls (about 0.1 s each on the
      * Magic V3); elsewhere one `dumpsys display` per process. A phone whose panels can't be read is
      * left as before. Up to Android 15 the panels are read from `dumpsys window displays`, as
-     * `wm density -d` reads display 0 there ([densityOverride]).
+     * `wm density -d` reads display 0 there ([densityOverride]). That lists only the displays
+     * WindowManager has: a panel that is off may not be there, and is then left as it is (not
+     * checked on a foldable with Android 15).
      */
     private fun setDensity(cmd: String, displayId: Int, shell: IShellService) {
         val ids = panels ?: panelIds(shell.exec(
@@ -217,7 +219,8 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
      * does not exist (#34). Its answer would then be the phone screen's override (Display size,
      * Screen zoom), which a restore would put on the glasses. So up to Android 15 the display's
      * line in `dumpsys window displays` is read instead ([windowDensities]): an override is its
-     * `base=` density where that differs from `init=`.
+     * `base=` density where that differs from `init=`. An override equal to the display's own
+     * density reads as none there, so the restore resets it: the same density, set no more.
      */
     private fun densityOverride(shell: IShellService, displayId: Int): Int? {
         if (wmReadsTheDisplay(android.os.Build.VERSION.SDK_INT)) {

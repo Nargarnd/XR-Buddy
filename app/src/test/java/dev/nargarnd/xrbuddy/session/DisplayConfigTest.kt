@@ -135,6 +135,20 @@ class DisplayConfigTest {
         )
     )
 
+    // As a Galaxy Tab S8 (Android 15) gave it for display 0 and a simulated display 139 with an override of 200.
+    @Test fun android15DisplaysReadAsTheTabletGaveThem() = assertEquals(
+        mapOf(139 to 200, 0 to null),
+        DisplayConfig.windowOverrides(
+            "  Display: mDisplayId=139 (organized)\n" +
+                "    init=1280x720 160dpi mMinSizeOfResizeableTaskDp=220 base=1280x720 200dpi cur=1280x720 app=1280x720 rng=720x720-1280x1280\n" +
+                "    deferred=false mLayoutNeeded=false\n" +
+                "--\n" +
+                "  Display: mDisplayId=0 (organized)\n" +
+                "    init=1600x2560 340dpi mMinSizeOfResizeableTaskDp=220 cur=2560x1600 app=2560x1600 rng=1600x1600-2560x2560\n" +
+                "    deferred=false mLayoutNeeded=false\n"
+        )
+    )
+
     @Test fun android15PanelWithoutItsDensityLineIsLeftOut() {
         assertEquals(mapOf(1 to 240), DisplayConfig.windowOverrides(
             "  Display: mDisplayId=0 (organized)\n--\n  Display: mDisplayId=1 (organized)\n    init=2156x2344 480dpi base=2156x2344 240dpi\n"
