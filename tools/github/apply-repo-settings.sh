@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Applies the repository's rules and settings on GitHub (see docs/REPOSITORY-SETTINGS.md):
-# the rulesets in .github/rulesets/, squash-only merges, security features and the Actions
+# the rulesets in .github/rulesets/, the merge methods, security features and the Actions
 # approval for outside contributors. Safe to run again: rulesets are updated by name.
 #
 #   tools/github/apply-repo-settings.sh            # apply
@@ -12,7 +12,8 @@ set -euo pipefail
 export MSYS_NO_PATHCONV=1
 REPO=${REPO:-Nargarnd/XR-Buddy}
 DRY=${1:-}
-ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+# A path Windows programs can open too (python and gh under Git Bash): pwd -W there, pwd elsewhere.
+ROOT=$(cd "$(dirname "$0")/../.." && { pwd -W 2>/dev/null || pwd; })
 
 run() {
   if [ "$DRY" = "--dry-run" ]; then echo "would run: gh $*"; else gh "$@" > /dev/null; fi
@@ -24,11 +25,13 @@ if ! gh api "repos/$REPO/rulesets" > /dev/null 2>&1; then
   exit 1
 fi
 
-# Merging: squash only (one commit per PR, linear history), the commit message made of the
-# branch's commit messages, branches deleted after merge, "Update branch" offered on PRs.
-echo "Merge settings: squash only, delete branches after merge"
+# Merging: squash (one commit per PR; the main ruleset allows nothing else, with linear history)
+# and merge commits, which only the feature-branch ruleset allows, for the PRs that bring main
+# into it. No rebase merges. The squash commit's message is made of the branch's commit messages,
+# branches are deleted after merge, "Update branch" is offered on PRs.
+echo "Merge settings: squash and merge commits (main: squash only, by its ruleset), delete branches after merge"
 run api -X PATCH "repos/$REPO" \
-  -F allow_squash_merge=true -F allow_merge_commit=false -F allow_rebase_merge=false \
+  -F allow_squash_merge=true -F allow_merge_commit=true -F allow_rebase_merge=false \
   -f squash_merge_commit_title=PR_TITLE -f squash_merge_commit_message=COMMIT_MESSAGES \
   -F delete_branch_on_merge=true -F allow_update_branch=true
 
