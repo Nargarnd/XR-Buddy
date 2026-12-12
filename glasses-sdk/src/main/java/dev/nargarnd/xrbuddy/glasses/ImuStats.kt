@@ -10,7 +10,8 @@ import kotlin.math.sqrt
  * glasses' timestamp in nanoseconds. Not thread-safe: one thread adds, and [summary] is read after
  * the stream has stopped.
  */
-class ImuStats(private val nominalHz: Int) {
+class ImuStats(nominalHz: Int) {
+    private val nominalHz = nominalHz.coerceAtLeast(1)
     var count = 0
         private set
     private var firstNs = 0L
@@ -22,6 +23,7 @@ class ImuStats(private val nominalHz: Int) {
     private var gaps = 0
     private var lost = 0L
     private var backwards = 0
+    private var outOfOrder = 0
     private val sum = DoubleArray(AXES)
     private val sum2 = DoubleArray(AXES)
     private val turned = DoubleArray(3)
@@ -29,17 +31,24 @@ class ImuStats(private val nominalHz: Int) {
     fun add(d: FloatArray, tsNs: Long) {
         if (count > 0) {
             val dt = tsNs - lastNs
-            if (dt <= 0) backwards++ else {
+            // A timestamp earlier than the newest one seen: the sample is there, stamped out of
+            // order. The newest stays the reference, and the next interval, which then spans this
+            // sample's period too, does not count it as lost.
+            if (dt <= 0) { backwards++; outOfOrder++ } else {
                 sumDt += dt; sumDt2 += dt.toDouble() * dt
                 if (dt < minDt) minDt = dt
                 if (dt > maxDt) maxDt = dt
                 // More than a period and a half since the last sample: at least one is missing.
                 val period = 1e9 / nominalHz
-                if (dt > 1.5 * period) { gaps++; lost += Math.round(dt / period) - 1 }
+                if (dt > 1.5 * period) {
+                    val missing = Math.round(dt / period) - 1 - outOfOrder
+                    if (missing > 0) { gaps++; lost += missing }
+                }
+                outOfOrder = 0
                 for (i in 0 until 3) if (i < d.size) turned[i] += d[i] * (dt / 1e9)
             }
         } else firstNs = tsNs
-        lastNs = tsNs
+        if (count == 0 || tsNs > lastNs) lastNs = tsNs
         for (i in 0 until AXES) if (i < d.size) { sum[i] += d[i]; sum2[i] += d[i].toDouble() * d[i] }
         count++
     }

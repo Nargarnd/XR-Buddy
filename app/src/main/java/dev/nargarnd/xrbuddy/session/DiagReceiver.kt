@@ -53,8 +53,7 @@ class DiagReceiver : BroadcastReceiver() {
             // The raw stream left open beside other commands; imu_stream:off closes it and logs what arrived.
             "imu_stream" -> if (arg == "off") app.viture?.imuStreamStop() else app.viture?.imuStreamStart(arg?.toIntOrNull() ?: Viture.IMU_500HZ)
             // Logs the next reports of the HID link byte for byte (16 without a count): what the glasses really send.
-            "imu_tap" -> (app.viture?.link as? dev.nargarnd.xrbuddy.glasses.HidLink)?.let { it.tapLeft = arg?.toIntOrNull() ?: 16 }
-                ?: app.log.log("diag: imu_tap needs the HID link (glasses:link:hid)")
+            "imu_tap" -> app.viture?.hidTap(arg?.toIntOrNull() ?: 16)
             "duty" -> arg?.toIntOrNull()?.let { app.viture?.setDutyCycle(it) } ?: app.log.log("diag: duty needs a value")
             "mode" -> arg?.toIntOrNull(16)?.let { app.viture?.tryDisplayMode(it) } ?: app.log.log("diag: mode needs a hex code, e.g. mode:36")
             "keep" -> app.viture?.keepProbedMode()

@@ -91,43 +91,47 @@ Switching to bypass mode (`native_set_mode(0)`) and back did not re-plug the dis
 ### Raw IMU stream
 
 POCO F8 Ultra (Android 17) with the Beast (fw 20.0.01.026_20260716), native mode, the glasses
-lying still. Diag `imu_raw:<rate code>:<seconds>`; a sample counts as lost when the gap between two
-timestamps is more than a period and a half.
+lying still. Diag `imu_raw:<rate code>:<seconds>`. A sample counts as lost when the gap between two
+timestamps is more than a period and a half, and no sample stamped out of order fills it.
 
 | Rate asked | Link | DoF | Run | Rate that arrived | Lost samples |
 |---|---|---|---|---|---|
 | 60 Hz | HID | Anchor | 60 s | 60.4 Hz | 0 of 3621 |
 | 90 Hz | HID | Anchor | 10 s | 90.5 Hz | 0 of 905 |
 | 120 Hz | HID | Anchor | 60 s | 120.7 Hz | 0 of 7242 |
-| 240 Hz | HID | Anchor | 60 s | 241.4 Hz | 1 of 14482 |
-| 500 Hz | HID | Anchor | 60 s | 501.6 Hz | 103 of 30099 (0.34 %) |
-| 500 Hz | HID | Off | 60 s | 502.5 Hz | 34 of 30150 (0.11 %) |
-| 120 Hz | HID | Off | 30 s | 120.7 Hz | 0 of 3621 |
-| 500 Hz | HID, build without the SDK | Off | 30 s | 502.9 Hz | 1 of 15087 |
+| 240 Hz | HID | Anchor | 60 s | 241.4 Hz | 2 of 14481 |
+| 500 Hz | HID | Anchor | 60 s | 502.8 Hz | 8 of 30169 |
+| 500 Hz | HID | Anchor | 5 runs of 30 s | 500.9 to 502.8 Hz | 8, 69, 5, 5 and 74 of about 15080 |
+| 500 Hz | HID | Off | 60 s | 501.7 Hz | 100 of 30104 |
+| 500 Hz | HID, build without the SDK | Off | 30 s | 502.5 Hz | 15 of 15077 |
 | 120 Hz | HID, build without the SDK | Off | 30 s | 120.7 Hz | 0 of 3621 |
-| 500 Hz | SDK | Anchor | 10 s | 501.3 Hz | 18 of 5013 (0.36 %) |
-| 500 Hz | SDK | Off | 10 s | 502.7 Hz | 3 of 5027 (0.06 %) |
+| 500 Hz | SDK | Anchor | 30 s | 498.1 Hz | 185 of 14943 |
+| 500 Hz | SDK | Off | 30 s | 502.8 Hz | 3 of 15085 |
 | 1000 Hz | both | Anchor | | refused (`device rejected` on HID, `usb exec error` from the SDK) | |
 
-- **The two links give the same stream:** the same rates, the same losses, the same values at rest.
-  The losses are the glasses' own, not the reader's.
+- **The two links give the same stream:** the same rates and the same values at rest.
+- **Up to 240 Hz nothing is lost** (2 samples in a minute at 240 Hz).
+- **At 500 Hz the loss changes from run to run,** from 0.03 % to 1.2 %, with nothing changed
+  between the runs. It happens on both links and in both DoF settings, so it is the glasses' own;
+  what sets it off was not found. The lost samples are single ones, spread over the run. A few
+  samples a minute (0 to 37 in these runs) are stamped earlier than the one before them.
 - **At rest** (500 Hz): gyroscope mean −0.004 / −0.006 / 0.010 rad/s (its bias), spread 0.0006 to
   0.0009 rad/s on each axis; accelerometer norm 1.000 g, spread 0.001 to 0.002 g.
-- **Intervals at 500 Hz:** mean 1.99 ms, spread 0.02 to 0.14 ms, longest 6 ms. A few timestamps a
-  minute (5 to 22) are earlier than the one before.
+- **Intervals at 500 Hz:** mean 1.99 ms, spread 0.03 to 0.26 ms, longest 6 to 8 ms.
 - **Unit of the gyroscope:** rad/s. A quarter turn by hand about the vertical axis integrated to
   1.64 rad (94°) after the bias was taken off.
-- **Beside other traffic** (diag `imu_stream`, 500 Hz, HID, 20 s each):
+- **Beside other traffic** (diag `imu_stream`, 500 Hz, HID, about 22 s each):
 
   | Beside | Lost samples |
   |---|---|
-  | nothing | 44 of 11112 |
-  | the camera peek (30 fps, as without the stream) | 16 of 12028 |
-  | `info` every 2 s (about ten getters each) | 14 of 12017, every command answered |
-  | a switch to Wide and back to Standard | 492 of 11122: about half a second of samples at each switch; the stream then goes on by itself |
+  | the camera peek (30 fps, as without the stream) | 9 of 12046 |
+  | `info` every 2 s (about ten getters each) | 21 of 12219, every command answered |
+  | a switch to Wide and back to Standard | 414 of 11231: about 0.4 s of samples at each switch; the stream then goes on by itself |
 
-- **Not checked:** the glasses' sound while the stream runs (it needs ears), and the other rates on
-  the SDK link for more than 5 s.
+- **A stream stays open when its process dies.** After `am force-stop` with the stream open, the
+  next process still got the reports. `HidLink` stops such a stream (log `hid: IMU reports with no
+  stream open`), within about a second.
+- **Not checked:** the glasses' sound while the stream runs (it needs ears).
 - `tools/regression/smoke.sh` passes 11/11 on a build without VITURE's SDK that has this stream.
 
 ### Display re-plugs on Android 17 (2026-12-03)

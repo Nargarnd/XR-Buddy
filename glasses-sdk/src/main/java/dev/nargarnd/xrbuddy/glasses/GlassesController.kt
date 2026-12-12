@@ -634,15 +634,21 @@ class GlassesController(
         val stats = ImuStats(Viture.imuHz(freq))
         link.rawListener = { d, ts, _ -> stats.add(d, ts) }
         val open = link.openRawStream(freq)
-        imuOpenMode = Viture.IMU_MODE_RAW
-        streamStats = stats
-        streamSince = SystemClock.uptimeMillis()
+        if (open == Viture.SUCCESS) {
+            imuOpenMode = Viture.IMU_MODE_RAW
+            streamStats = stats
+            streamSince = SystemClock.uptimeMillis()
+        } else link.rawListener = null
         log("IMU stream @${Viture.imuHz(freq)} Hz on ${link.kind}: open=${Viture.describe(open)}")
+    }
+
+    /** Diag: logs the HID link's next [reports] reports byte for byte ([HidLink.tapLeft]). */
+    fun hidTap(reports: Int) = runWhenConnected {
+        (link as? HidLink)?.let { it.tapLeft = reports } ?: log("HID tap: needs the HID link (diag glasses:link:hid)")
     }
 
     fun imuStreamStop() = runWhenConnected {
         val stats = streamStats ?: run { log("IMU stream: none open"); return@runWhenConnected }
-        streamStats = null
         val ms = SystemClock.uptimeMillis() - streamSince
         val close = closeImuLocked()
         log("IMU stream on ${link.kind}: close=${Viture.describe(close)} samples=${stats.count} in $ms ms")
@@ -659,6 +665,7 @@ class GlassesController(
 
     private fun closeImuLocked(): Int {
         val mode = imuOpenMode
+        streamStats = null // whoever closes the stream ends the diag's run with it
         if (mode < 0) return Viture.SUCCESS
         imuOpenMode = -1
         link.poseListener = null
@@ -975,7 +982,8 @@ class GlassesController(
      * Opens an IMU stream for [durationMs], counts samples, closes it, and logs the result.
      * Blocks the worker for the duration; other glasses commands queue behind it.
      */
-    fun imuTest(mode: Int, freq: Int = Viture.IMU_60HZ, durationMs: Long = 5_000) = runWhenConnected { imuTestLocked(mode, freq, durationMs) }
+    fun imuTest(mode: Int, freq: Int = Viture.IMU_60HZ, durationMs: Long = 5_000) =
+        runWhenConnected { imuTestLocked(mode, freq, durationMs.coerceIn(0, 600_000)) }
 
     /** Worker thread only. */
     private fun imuTestLocked(mode: Int, freq: Int, durationMs: Long) {

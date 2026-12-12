@@ -28,8 +28,8 @@ import java.util.concurrent.TimeUnit
 class HidLink(private val log: (String) -> Unit) : VitureLink {
     override val kind = "hid"
     @Volatile override var stateListener: ((Int, Int) -> Unit)? = null
-    override var poseListener: ((FloatArray, Long) -> Unit)? = null
-    override var rawListener: ((FloatArray, Long, Long) -> Unit)? = null
+    @Volatile override var poseListener: ((FloatArray, Long) -> Unit)? = null
+    @Volatile override var rawListener: ((FloatArray, Long, Long) -> Unit)? = null
 
     /** One decoded report: message id and payload. */
     class Packet(val msgId: Int, val payload: ByteArray)
@@ -100,10 +100,32 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
     private val imuData = FloatArray(RAW_VALUES)
     private val imuTimes = LongArray(2)
 
+    /** True from [openRawStream] to [closeRawStream]: IMU reports are expected. */
+    @Volatile private var streaming = false
+    /** Uptime of the last stop command, by [closeRawStream] or by [stopStrayStream]. */
+    @Volatile private var stopSentAt = 0L
+
     private fun imuReport(b: ByteArray, n: Int) {
+        if (!streaming) { stopStrayStream(); return }
         val listener = rawListener ?: return
         // Pose reports (0x308) are not decoded: the Beast's firmware refuses the pose stream.
         if (decodeRaw(b, n, imuData, imuTimes)) listener(imuData, imuTimes[0], imuTimes[1])
+    }
+
+    /**
+     * IMU reports that nobody asked for: a stream that an earlier process left open (it was killed
+     * or replaced with the stream open). They would wake this thread up to 500 times a second for
+     * nothing, so the stream is stopped. Reader thread: the command goes out without waiting for
+     * its reply, at most once a second, and not in the moment after a stop that is taking effect.
+     */
+    private fun stopStrayStream() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - stopSentAt < 1_000) return
+        stopSentAt = now
+        val c = connection ?: return
+        val packet = buildV2(IMU_STREAM, byteArrayOf(0, 0))
+        val sent = c.bulkTransfer(epOut, packet, packet.size, 200) >= 0
+        log("hid: IMU reports with no stream open (left open by an earlier process?); stop ${if (sent) "sent" else "failed"}")
     }
 
     /** Dispatches an unsolicited report; false when [p] is a reply. */
@@ -276,9 +298,15 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
     override fun openRawStream(frequency: Int): Int {
         if (v1) return Viture.ERROR_NOT_SUPPORTED
         if (frequency !in Viture.IMU_60HZ..Viture.IMU_1000HZ) return Viture.ERROR_INVALID_PARAM
-        return set(IMU_STREAM, byteArrayOf(IMU_RAW, frequency.toByte()))
+        streaming = true // before the command: the first samples can come before its reply is read
+        return set(IMU_STREAM, byteArrayOf(IMU_RAW, frequency.toByte())).also { if (it != Viture.SUCCESS) streaming = false }
     }
-    override fun closeRawStream() = if (v1) Viture.SUCCESS else set(IMU_STREAM, byteArrayOf(0, 0))
+    override fun closeRawStream(): Int {
+        if (v1) return Viture.SUCCESS
+        streaming = false
+        stopSentAt = android.os.SystemClock.uptimeMillis()
+        return set(IMU_STREAM, byteArrayOf(0, 0))
+    }
 
     companion object {
         const val REPORT = 64
@@ -305,8 +333,8 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
          * xyz (rad/s), accelerometer xyz (g), magnetometer xyz · `[46]` u24 age of the sample ·
          * `[52]` u24 age of the last vsync, both in microseconds before the report's time.
          *
-         * [out]: the nine floats as sent, then the temperature in °C. [times]: the sample's time and
-         * the vsync's time on the glasses' clock, in nanoseconds.
+         * [out]: the nine floats as sent, then the temperature in °C, kept within 0..100. [times]:
+         * the sample's time and the vsync's time on the glasses' clock, in nanoseconds.
          */
         fun decodeRaw(b: ByteArray, n: Int, out: FloatArray, times: LongArray): Boolean {
             if (n < 8 + RAW_PAYLOAD || !isImu(b, n) || b[2].toInt() and 0x01 == 0) return false

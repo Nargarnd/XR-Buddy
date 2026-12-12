@@ -68,6 +68,8 @@ The glasses send their raw IMU over the same HID interface, one sample in each 6
   `[0, 0]`. (Mode 1 instead of 2 asks for the fused pose, reports `0x7308`; through VITURE's SDK
   the Beast's firmware refuses it.)
 - **Reports:** id `0x7309`, payload 56 bytes. The checksum in the header is correct on them.
+  (VITURE's library also takes `0x6309`; HidLink does the same.)
+- A stream stays open when the process that opened it dies. HidLink stops a stream it did not open.
 - No command is needed first, and the stream runs in every DoF setting (Off, Anchor, Follow).
 
 Payload of a raw report (offsets from the payload's first byte, little endian):
@@ -76,7 +78,7 @@ Payload of a raw report (offsets from the payload's first byte, little endian):
 |---|---|---|---|
 | 0 | 4 | uint32 | time of the report, microseconds part |
 | 4 | 4 | uint32 | time of the report, milliseconds part (the glasses' uptime) |
-| 8 | 2 | uint16 | temperature, in steps of 0.2 °C |
+| 8 | 2 | uint16 | temperature, in steps of 0.2 °C (HidLink keeps the result within 0..100 °C) |
 | 10 | 12 | 3 × float32 | gyroscope x, y, z in **rad/s** |
 | 22 | 12 | 3 × float32 | accelerometer x, y, z in **g** |
 | 34 | 12 | 3 × float32 | magnetometer x, y, z |

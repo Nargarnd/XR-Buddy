@@ -76,6 +76,19 @@ class ImuStreamTest {
         assertEquals(0.0, stats.stdev(4), 1e-6)
     }
 
+    // The glasses send a few timestamps a minute that are earlier than the one before.
+    @Test fun aTimestampThatGoesBackIsNotALostSample() {
+        val stats = ImuStats(500)
+        val d = FloatArray(10)
+        var t = 1_000_000_000L
+        for (i in 0 until 100) {
+            stats.add(d, if (i == 50) t - 2_600_000L else t) // one sample stamped before its predecessor
+            t += 2_000_000L
+        }
+        assertEquals(0L, stats.lostSamples)
+        assertTrue(stats.summary().first().contains("backwards 1"))
+    }
+
     @Test fun statsOfNothing() {
         val stats = ImuStats(60)
         assertEquals(0.0, stats.hz, 0.0)
