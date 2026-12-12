@@ -189,18 +189,18 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
      * reset by hand. Only a phone with two or more panels is checked, as the copy goes to the panel
      * that is off: there each density command costs two more shell calls (about 0.1 s each on the
      * Magic V3); elsewhere one `dumpsys display` per process. A phone whose panels can't be read is
-     * left as before.
+     * left as before. Up to Android 15 the panels are read from `dumpsys window displays`, as
+     * `wm density -d` reads display 0 there ([densityOverride]).
      */
     private fun setDensity(cmd: String, displayId: Int, shell: IShellService) {
         val ids = panels ?: panelIds(shell.exec(
             "dumpsys display | grep -E 'mBaseDisplayInfo=.*type INTERNAL' | grep -oE 'displayId [0-9]+'"
         )).also { if (it.isNotEmpty()) panels = it }  // none read (shell not ready?): ask again next time
         if (ids.size < 2) { run(cmd, shell); return }
-        val read = ids.joinToString("; ") { "echo display $it; wm density -d $it" }
-        val before = panelDensities(shell.exec(read))
+        val before = panelOverrides(ids, shell)
         run(cmd, shell)
         if (before.isEmpty()) return
-        val after = panelDensities(shell.exec(read))
+        val after = panelOverrides(ids, shell)
         for ((id, density) in strays(before, after, displayId)) {
             log("Display $id: density changed with display $displayId's (vendor bug), put back to ${density ?: "default"}")
             run("wm density ${density ?: "reset"} -d $id", shell)
@@ -223,13 +223,22 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
         if (wmReadsTheDisplay(android.os.Build.VERSION.SDK_INT)) {
             return OVERRIDE.find(shell.exec("wm density -d $displayId"))?.groupValues?.get(1)?.toInt()
         }
-        val line = shell.exec("dumpsys window displays | grep -A2 -E 'Display: mDisplayId=$displayId( |\$)'")
-        val (init, base) = windowDensities(line) ?: run {
-            log("Display $displayId: its line in dumpsys window not found; taken as no density override")
-            return null
-        }
-        return base?.takeIf { it != init }
+        val overrides = windowOverrides(shell.exec(windowDisplays(listOf(displayId))))
+        if (displayId !in overrides) log("Display $displayId: its line in dumpsys window not found; taken as no density override")
+        return overrides[displayId]
     }
+
+    /** The density override of each of the panels [ids] (null: none); a panel that can't be read is left out. */
+    private fun panelOverrides(ids: List<Int>, shell: IShellService): Map<Int, Int?> =
+        if (wmReadsTheDisplay(android.os.Build.VERSION.SDK_INT)) {
+            panelDensities(shell.exec(ids.joinToString("; ") { "echo display $it; wm density -d $it" }))
+        } else {
+            windowOverrides(shell.exec(windowDisplays(ids))).filterKeys { it in ids }
+        }
+
+    /** The lines of the displays [ids] in `dumpsys window displays`: each header and the two lines after it. */
+    private fun windowDisplays(ids: List<Int>) =
+        "dumpsys window displays | grep -A2 -E 'Display: mDisplayId=(${ids.joinToString("|")})( |\$)'"
 
     private fun run(cmd: String, shell: IShellService) {
         val out = shell.exec(cmd)
@@ -246,17 +255,38 @@ class DisplayConfig(context: Context, private val log: (String) -> Unit) {
         private val INIT_DPI = Regex("""\binit=\d+x\d+ (\d+)dpi""")
         private val BASE_DPI = Regex("""\bbase=\d+x\d+ (\d+)dpi""")
 
-        /**
-         * The density a display started with and the one in use (`init=` and `base=` of its line in
-         * `dumpsys window displays`; base null when the line has none), from the first line of [dump]
-         * that has an `init=`; null when none has.
-         */
+        private val WINDOW_DISPLAY = Regex("""Display: mDisplayId=(\d+)""")
+
         /**
          * Whether `wm density -d N` reads display N on Android [sdk]: from Android 16 (36). Up to
          * Android 15 it reads display 0 ([densityOverride]).
          */
         internal fun wmReadsTheDisplay(sdk: Int): Boolean = sdk >= 36
 
+        /**
+         * The density override of each display in [dump] (`dumpsys window displays`, or the part of
+         * it with their `Display: mDisplayId=N` lines): N to its `base=` density where that differs
+         * from `init=`, or to null when it does not. A display with no `init=` after its line is left out.
+         */
+        internal fun windowOverrides(dump: String): Map<Int, Int?> {
+            val result = mutableMapOf<Int, Int?>()
+            var id: Int? = null
+            for (line in dump.lines()) {
+                val header = WINDOW_DISPLAY.find(line)
+                if (header != null) { id = header.groupValues[1].toInt(); continue }
+                val i = id ?: continue
+                val (init, base) = windowDensities(line) ?: continue
+                result[i] = base?.takeIf { it != init }
+                id = null
+            }
+            return result
+        }
+
+        /**
+         * The density a display started with and the one in use (`init=` and `base=` of its line in
+         * `dumpsys window displays`; base null when the line has none), from the first line of [dump]
+         * that has an `init=`; null when none has.
+         */
         internal fun windowDensities(dump: String): Pair<Int, Int?>? {
             val line = dump.lineSequence().firstOrNull { INIT_DPI.containsMatchIn(it) } ?: return null
             val init = INIT_DPI.find(line)!!.groupValues[1].toInt()

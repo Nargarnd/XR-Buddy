@@ -120,4 +120,25 @@ class DisplayConfigTest {
         // A base= without an init= on its line is not a display line.
         assertNull(DisplayConfig.windowDensities("    base=1920x1200 260dpi"))
     }
+
+    // Two panels of a foldable, as `grep -A2` gives them (a `--` between the groups); the inner one
+    // took an override.
+    @Test fun android15PanelsAreReadEachFromItsOwnLine() = assertEquals(
+        mapOf(0 to null, 1 to 240),
+        DisplayConfig.windowOverrides(
+            "  Display: mDisplayId=0 (organized)\r\n" +
+                "    init=1080x2400 480dpi mMinSizeOfResizeableTaskDp=220 cur=1080x2400 app=1080x2400 rng=1080x1080-2400x2400\r\n" +
+                "    deferred=false mLayoutNeeded=false\r\n" +
+                "--\r\n" +
+                "  Display: mDisplayId=1 (organized)\r\n" +
+                "    init=2156x2344 480dpi mMinSizeOfResizeableTaskDp=220 base=2156x2344 240dpi cur=2156x2344 app=2156x2344 rng=2156x2156-2344x2344\r\n"
+        )
+    )
+
+    @Test fun android15PanelWithoutItsDensityLineIsLeftOut() {
+        assertEquals(mapOf(1 to 240), DisplayConfig.windowOverrides(
+            "  Display: mDisplayId=0 (organized)\n--\n  Display: mDisplayId=1 (organized)\n    init=2156x2344 480dpi base=2156x2344 240dpi\n"
+        ))
+        assertEquals(emptyMap<Int, Int?>(), DisplayConfig.windowOverrides(""))
+    }
 }
