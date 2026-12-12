@@ -56,7 +56,7 @@ body:
     attributes:
       label: XR Buddy version
       description: The release you installed (the first line of Diagnostics › Copy device report), or the commit you built and whether that build includes VITURE's SDK.
-      placeholder: 0.4.1 release APK
+      placeholder: 0.4.2 release APK
     validations:
       required: true
   - type: dropdown
