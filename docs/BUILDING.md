@@ -183,7 +183,11 @@ again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's 
    about 1.1 s and the display comes back under the same id: `GlassesDisplayMonitor` reports it as
    the same display with a higher `plug` count, and the session restarts on that. Should a canvas
    switch bring no display event at all, the session restarts 4 s after the glasses report the new
-   canvas, when its look no longer fits.
+   canvas, when its look no longer fits. One UI (Galaxy Tab S8) replaces the glasses display with a
+   new one under a new id, and moves the apps on it to the tablet's screen. So every mode switch
+   (Standard, Wide, 3D, HUD, 120 Hz) lists the apps open on the glasses before its command goes out
+   (`Mode switch: will reopen …`) and reopens them on the new display once the session runs
+   (`Mode switch: reopened N app(s)`).
 9. The shell service runs in its own process (`<package>:shell`). When that process dies,
    `ShellClient` binds the service again (state `Binding`, then `Ready` with the new service), and a
    running session restarts on it: the work display belonged to the old process, so its apps are back
