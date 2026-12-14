@@ -174,7 +174,9 @@ Oh, thanks! That's really kind of you. Check the [last section](#support) to see
 XR Buddy is released under the [GPL-3.0](LICENSE). Its Moonlight module is built from
 [Artemis](https://github.com/ClassicOldSong/moonlight-android), also GPL-3.0. VITURE glasses are driven by XR Buddy's own implementation of their USB protocol;
 VITURE's SDK (`libglasses.so`) is optional, belongs to VITURE and is not redistributed; camera peek
-uses XR Buddy's own UVC capture.
+uses XR Buddy's own UVC capture. The head tracker's attitude filter is the algorithm of
+[Fusion](https://github.com/xioTechnologies/Fusion) by x-io Technologies (MIT), written again in
+Kotlin; its licence is in `FusionAhrs.kt`.
 
 ## Support
 
