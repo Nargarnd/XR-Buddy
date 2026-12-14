@@ -22,7 +22,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 REPO = Path(__file__).resolve().parents[2]
 SHADERS = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/space/render/SpaceShaders.kt"
 VIEW_W, VIEW_H = 1920, 1200
-FOV_DIAGONAL = 58.0
+FOV_DIAGONAL = 50.0
 SHARPEN = 0.25          # SpaceScene.DEFAULT_SHARPEN
 MIPMAP_BELOW = 0.8      # SpaceScene.MIPMAP_BELOW
 CORNER_PX = 16.0        # SpaceView.CORNER_PX

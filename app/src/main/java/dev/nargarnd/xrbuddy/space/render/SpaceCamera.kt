@@ -35,7 +35,7 @@ class SpaceCamera {
 
     /**
      * View pixels per radian at the view's centre: one view pixel is the angle one pixel of the
-     * glasses covers there (the plan, 4.1). About 2040 on the Beast.
+     * glasses covers there (the plan, 4.1). About 2430 on the Beast (50° across the diagonal).
      */
     val pxPerRad: Float get() = width / 2f / tanHalfH
 

@@ -252,7 +252,7 @@ class SpaceView(
         /** The dock: straight ahead, below the horizon, tilted back (2A). */
         private fun drawDock(chrome: SpaceSurfaces.Entry) {
             val p = SpaceChromeAtlas.DOCK
-            camera.windowMatrix(0f, SpaceChromeAtlas.DOCK_PITCH_DEG, p.width.toFloat(), p.height.toFloat(), m, tiltDeg = SpaceChromeAtlas.DOCK_TILT_DEG)
+            camera.windowMatrix(0f, scene.dockPitchDeg, p.width.toFloat(), p.height.toFloat(), m, tiltDeg = SpaceChromeAtlas.DOCK_TILT_DEG)
             drawPart(chrome, p, m, 1f)
         }
 

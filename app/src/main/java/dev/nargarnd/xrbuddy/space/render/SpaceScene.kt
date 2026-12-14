@@ -49,6 +49,9 @@ class SpaceScene {
     /** The controls (status line, handle bars, dock) are drawn; diag `space:chrome` turns them off to compare. */
     @Volatile var chrome = true
 
+    /** How far below the horizon the dock is; diag `space:dock:<deg>` sets it to tune. */
+    @Volatile var dockPitchDeg = SpaceChromeAtlas.DOCK_PITCH_DEG
+
     companion object {
         /** (ref) A first value, to judge on the glasses and with tools/space-sim. */
         const val DEFAULT_SHARPEN = 0.25f

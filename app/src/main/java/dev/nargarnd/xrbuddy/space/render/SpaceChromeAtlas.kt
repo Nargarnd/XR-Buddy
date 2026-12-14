@@ -44,10 +44,11 @@ object SpaceChromeAtlas {
 
     /**
      * (ref) The dock: straight ahead this far below the horizon, tilted back. A window at scale 1
-     * reaches about 12.5° below and its handle bar 14.5°, so the dock sits under them, out of view
-     * while the head looks straight ahead: a look down of about 8° brings it in.
+     * reaches about 10.5° below and its handle bar 12.2° (Beast, 50° diagonal), so the dock sits under them, out of view
+     * while the head looks straight ahead: a short look down brings it in. 17 was judged on the
+     * glasses (20 was a little far); diag `space:dock:<deg>` tries others.
      */
-    const val DOCK_PITCH_DEG = -20f
+    const val DOCK_PITCH_DEG = -17f
     const val DOCK_TILT_DEG = 24f
 
     /** The handle bar of a window [width] x [height] pixels. */

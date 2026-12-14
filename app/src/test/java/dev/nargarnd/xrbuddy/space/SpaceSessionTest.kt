@@ -20,7 +20,7 @@ class SpaceSessionTest {
     private val dir = FloatArray(3)
 
     private fun camera(yawDeg: Float = 0f, pitchDeg: Float = 0f) = SpaceCamera().apply {
-        setLens(58f, 1920, 1200)
+        setLens(50f, 1920, 1200)
         val yaw = FloatArray(4); val pitch = FloatArray(4); val q = FloatArray(4)
         Quat.fromAxisAngle(0f, 1f, 0f, Math.toRadians(yawDeg.toDouble()).toFloat(), yaw)
         Quat.fromAxisAngle(1f, 0f, 0f, Math.toRadians(pitchDeg.toDouble()).toFloat(), pitch)
@@ -33,10 +33,10 @@ class SpaceSessionTest {
         return if (c.project(dir[0], dir[1], dir[2], p)) p.copyOf() else null
     }
 
-    @Test fun `the Beast's 58 degree diagonal gives about 50 by 33 degrees`() {
+    @Test fun `the Beast's 50 degree diagonal gives about 43 by 28 degrees`() {
         val c = camera()
-        assertEquals(50.4, Math.toDegrees(2 * kotlin.math.atan(c.tanHalfH.toDouble())), 0.2)
-        assertEquals(32.7, Math.toDegrees(2 * kotlin.math.atan(c.tanHalfV.toDouble())), 0.2)
+        assertEquals(43.2, Math.toDegrees(2 * kotlin.math.atan(c.tanHalfH.toDouble())), 0.2)
+        assertEquals(27.8, Math.toDegrees(2 * kotlin.math.atan(c.tanHalfV.toDouble())), 0.2)
     }
 
     @Test fun `straight ahead is the centre of the picture`() {
@@ -100,7 +100,7 @@ class SpaceSessionTest {
 
     @Test fun `at scale 1 a window straight ahead is its own size in pixels`() {
         val c = camera()
-        assertEquals(2040f, c.pxPerRad, 5f)
+        assertEquals(2428f, c.pxPerRad, 5f)
         val tr = cornerPx(c, 0f, 0f, 1600f, 900f, 1f, 1f)
         assertEquals(800f, tr[0], 0.01f); assertEquals(450f, tr[1], 0.01f)
         val bl = cornerPx(c, 0f, 0f, 1600f, 900f, -1f, -1f)

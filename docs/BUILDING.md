@@ -218,6 +218,11 @@ again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's 
       scale 1 is shifted onto whole pixels. The shader (`SpaceShaders`) adds rounded corners, the
       focus border and 80 % for windows without focus, and leaves the app's colours as they are.
       `tools/space-sim` runs it on a PC.
+    - The controls of mockup 2A (`SpaceChrome`): Compose draws the status line, the handle bars and
+      the dock, with `XrTheme`, on a small virtual display of the app's own; its texture holds the
+      four parts (`SpaceChromeAtlas`), drawn with the texture's alpha. A handle bar lies in its
+      window's plane, under it; the dock is world-anchored 17° below the horizon straight ahead and
+      shows Glasses Home's favourites; the status line is fixed on the picture.
 
     While it is open the other display modes are greyed out ("Exit XR Space first"); the
     120 Hz switch stays. A session restart (a re-plug, the shell service started again) closes only
@@ -225,7 +230,7 @@ again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's 
     space and gives the glasses their own head tracking back. It can't open without head tracking
     (no motion sensor the app can read, the Wide canvas, no USB control link), or while HUD, the 3D
     desktop or a film runs. Diag `space:open`, `space:exit`, `space:state`, and for the renderer
-    `space:window`, `space:text`, `space:fov`, `space:perf`, `space:mtp` ([SDK-VERIFICATION.md](SDK-VERIFICATION.md)).
+    `space:window`, `space:text`, `space:fov`, `space:perf`, `space:mtp`, `space:chrome`, `space:dock` ([SDK-VERIFICATION.md](SDK-VERIFICATION.md)).
 
 ## Debugging over adb (debug builds)
 

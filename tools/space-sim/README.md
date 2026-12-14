@@ -14,7 +14,7 @@ Kotlin file, so there is no second copy to keep in step; `--shaders` takes anoth
 `SpaceShaders.kt` to compare with.
 
 For each window scale (1.5, 1, 0.8, 0.5) it draws a synthetic page of text, a window straight ahead
-at the Beast's field of view (58° across the diagonal), two ways:
+at the Beast's field of view (50° across the diagonal, as measured), two ways:
 
 - **plain**: bilinear sampling only;
 - **app**: what the app does, the sharpen at scale 1 and above, the mipmapped copy below 0.8.

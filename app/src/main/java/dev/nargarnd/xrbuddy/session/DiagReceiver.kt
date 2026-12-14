@@ -256,6 +256,10 @@ class DiagReceiver : BroadcastReceiver() {
                         app.log.log("space:lead: ${app.session.space.scene.predictMs?.let { "$it ms" } ?: "the view's own (three frames)"}")
                     }
                     "snap" -> { app.session.space.scene.pixelSnap = value != "off"; app.log.log("space:snap: ${if (app.session.space.scene.pixelSnap) "on" else "off"}") }
+                    "dock" -> {
+                        app.session.space.scene.dockPitchDeg = value?.toFloatOrNull()?.let { -kotlin.math.abs(it).coerceIn(0f, 45f) } ?: dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas.DOCK_PITCH_DEG
+                        app.log.log("space:dock: ${-app.session.space.scene.dockPitchDeg} degrees below the horizon")
+                    }
                     "chrome" -> { app.session.space.scene.chrome = value != "off"; app.log.log("space:chrome: ${if (app.session.space.scene.chrome) "on" else "off"}") }
                     "sharpen" -> {
                         app.session.space.scene.sharpen = value?.toFloatOrNull()?.coerceIn(0f, 2f) ?: dev.nargarnd.xrbuddy.space.render.SpaceScene.DEFAULT_SHARPEN
@@ -275,7 +279,7 @@ class DiagReceiver : BroadcastReceiver() {
                         app.session.space.scene.cursor = if (x != null && y != null) dev.nargarnd.xrbuddy.space.render.SpaceScene.Cursor(x, y, kind) else null
                     }
                     else -> app.log.log("diag: space needs vd|pose[:<seconds>]|drift|calib[:forget]|latency|filter:<fusion|gyro>|open|exit|state|" +
-                        "window:<component>|window:close|text[:<scale>]|scale:<s>|fov:<deg>|fov:off|perf[:<seconds>]|mtp|lead:<ms>|snap:<on|off>|chrome:<on|off>|sharpen:<k>|offset:<pitch>:<roll>|cursor:<x>:<y>[:<kind>]|cursor:off")
+                        "window:<component>|window:close|text[:<scale>]|scale:<s>|fov:<deg>|fov:off|perf[:<seconds>]|mtp|lead:<ms>|snap:<on|off>|chrome:<on|off>|dock:<deg below>|sharpen:<k>|offset:<pitch>:<roll>|cursor:<x>:<y>[:<kind>]|cursor:off")
                 }
             }
             "canvas" -> when (arg) {
