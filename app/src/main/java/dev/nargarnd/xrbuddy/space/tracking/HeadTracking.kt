@@ -23,6 +23,12 @@ class HeadTracking(
     @Volatile var tracker: HeadTracker? = null
         private set
 
+    /**
+     * Called (on the glasses' worker thread) when the tracker stopped by itself: the stream could
+     * not start or ended, and every user is dropped. Not called after [stop].
+     */
+    @Volatile var onStopped: ((reason: String) -> Unit)? = null
+
     /** Diag `space:filter:gyro`: the next start integrates the gyroscope alone, to show what fusion is for. */
     @Volatile var gyroOnly = false
 
@@ -60,9 +66,10 @@ class HeadTracking(
         }
         val opened = glasses.openImu(GlassesController.HOST_IMU_MAX_HZ, t) { reason ->
             log("Head tracking: stopped ($reason)")
-            synchronized(this) {
-                if (tracker === t) { tracker = null; users = 0; keepLearned(t) }
+            val mine = synchronized(this) {
+                (tracker === t).also { if (it) { tracker = null; users = 0; keepLearned(t) } }
             }
+            if (mine) runCatching { onStopped?.invoke(reason) }
         }
         if (!opened) { log("Head tracking: not started (${glasses.hostImuUnavailable})"); return false }
         tracker = t
