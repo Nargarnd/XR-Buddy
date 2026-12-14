@@ -90,11 +90,11 @@ viture.com/developer.
 1. **Spatial modes are a solved problem.** "Pin in place (3DoF)" and "Ambient/follow" map 1:1 to
    `native_set_dof`. No rendering code required, and it applies to *any* app shown on the
    glasses, so it does not fight the "full compatibility" goal.
-2. **Multi-screen workspace is the only feature that would need our own renderer.** Three virtual
-   monitors means rendering three Android displays into textures and compositing them with head
-   pose in bypass mode. That collides with Android's restrictions on launching third-party apps
-   into app-owned virtual displays (see [DESIGN.md](DESIGN.md)). Parked.
-3. **Immersive 3D (AI 2D→3D)** is a media pipeline unrelated to the SDK; out of scope. Local SBS
+2. **Multi-screen workspace needs a renderer of its own.** XR Space renders one
+   Android display per app into a texture and composes them with the head pose from the host IMU.
+   The shell owns those displays, so third-party apps can be launched into them (see
+   [DESIGN.md](DESIGN.md)).
+3. **Immersive 3D (AI 2D→3D)** is a media pipeline unrelated to the SDK: AI 3D runs on the phone. Local SBS
    video is covered by the app's own player and the 3D SBS canvas (`native_set_display_mode(0x3A)`).
 4. Everything else in the wish list (trackpad, screen off, launching any app, landscape
    resolution) is an **Android platform** problem, not a glasses problem.

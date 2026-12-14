@@ -7,8 +7,8 @@ in [SDK-VERIFICATION.md](SDK-VERIFICATION.md).
 
 ## Mechanisms
 
-Everything the app does reduces to five mechanisms. Four need the shell uid (Shizuku); only one
-touches the VITURE SDK.
+Everything the app does reduces to six mechanisms. Five need the shell uid (Shizuku); two use the
+glasses' USB link, through XR Buddy's own protocol or, in builds that have it, VITURE's SDK.
 
 | Need | Mechanism | Privilege |
 |---|---|---|
@@ -16,7 +16,8 @@ touches the VITURE SDK.
 | Correct layout on the glasses | `wm density -d N`, `wm set-ignore-orientation-request -d N` | shell |
 | Phone as trackpad | Gestures become mouse `MotionEvent`s injected with `displayId = N` through `InputManagerGlobal.injectInputEvent` | shell (`INJECT_EVENTS`) |
 | Phone dark, glasses on | `SurfaceControl.setDisplayPowerMode(internalPanel, OFF)`; the keyguard is never engaged | shell |
-| Head tracking, size, tint, canvas | Beast native-mode features over USB through libglasses | USB permission only |
+| Head tracking, size, tint, canvas | Beast native-mode features over USB (own protocol, or libglasses) | USB permission only |
+| Floating app windows in a head-tracked space | One shell-owned VirtualDisplay per app, composed by our GL renderer, posed by host IMU | shell + USB |
 
 Consequence: the glasses must be an **extended** display, never a mirror. With a mirror the trackpad
 would appear on the glasses and injected events would land on our own window.
@@ -75,7 +76,8 @@ Home, raises the foreground service, builds the pointer and cursor overlay.
 - `KEYCODE_APP_SWITCH` always opens Recents on the phone; the running-apps overlay is our own.
 - The IME does not appear on the glasses by default; text is typed on the phone and injected.
 - Freeform windows on the glasses are rendered scaled down like HyperOS mini windows, and the
-  desktop-mode setting breaks the trackpad. Multi-window is **parked**; UltraWide is offered instead.
+  desktop-mode setting breaks the trackpad, so the app does not use them. Multiple windows come
+  from XR Space instead: each app gets a virtual display of its own, and the app composes them.
 - Android removes an app's accessibility service from the enabled list on force-stop (HyperOS
   force-stops apps swiped from recents) and flags it crashed when the process dies. The volume-key
   filter is repaired through the shell when a session starts and before every lock.
@@ -90,8 +92,8 @@ Home, raises the foreground service, builds the pointer and cursor overlay.
 | Glasses mode | Native mode, on-glasses 3DoF; 1920×1200 @120 Hz by default, UltraWide / 3D SBS as canvases |
 | Unlock trigger | Hold Volume Down (accessibility key filter), three-finger hold as fallback |
 | Cursor | Own overlay; UHID mouse remains possible |
-| Multi-window | Parked (HyperOS scaling); a compositor with host IMU is not planned |
-| Not planned | AI 2D→3D, browser shortcuts, Remote Stream, notification mirroring |
+| Multi-window | XR Space: a compositor with host IMU (one VD per app), not HyperOS freeform windows |
+| Not planned | Browser shortcuts, Remote Stream, notification mirroring |
 
 ## Debugging
 
@@ -102,3 +104,7 @@ Home, raises the foreground service, builds the pointer and cursor overlay.
   volume, 0x3330 get film.
 - Design mockups of the chosen "Calm cockpit" direction are in `docs/design/` (`Main.dc.html`,
   `Cockpit*.dc.html`); palette and shared controls in `app/.../ui/theme/XrTheme.kt`.
+- XR Space mockups are next to them: `XrSpaceEntry.dc.html` (the entry in Glasses Home),
+  `XrSpaceGlasses.dc.html` (the space on the glasses: window ring, handle bar, dock, status line),
+  `XrSpaceTrackpad.dc.html`, `XrSpaceCalibration.dc.html` and `XrSpaceSettings.dc.html` (phone
+  screens).
