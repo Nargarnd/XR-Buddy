@@ -221,17 +221,31 @@ again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's 
       `tools/space-sim` runs it on a PC.
     - The controls of mockup 2A (`SpaceChrome`): Compose draws the status line, the handle bars and
       the dock, with `XrTheme`, on a small virtual display of the app's own; its texture holds the
-      four parts (`SpaceChromeAtlas`), drawn with the texture's alpha. A handle bar lies in its
+      parts (`SpaceChromeAtlas`), drawn with the texture's alpha. A handle bar lies in its
       window's plane, under it; the dock is world-anchored 17° below the horizon straight ahead and
       shows Glasses Home's favourites; the status line is fixed on the picture.
+    - Windows (`space/windows/`): `SpaceWindows` opens an app in a window: a display at 200 dpi,
+      no soft keyboard there, kept awake; the app's picture-in-picture off (`PipGuard`: the value it
+      had goes to a journal first and comes back when the window closes, or at the next start after a
+      process died); a task of the app on another display force-stopped, then
+      `am start --activity-clear-task` on the window's display, checked after 500 ms and tried once
+      more (`SpaceLaunch`). A new window goes to the next free place of a ring at the horizon
+      (`SpacePlacement`: 3.5° apart, to the right of the window looked at). At most 6. A window
+      closes with its app moved to the phone, or with the app stopped. An app window that draws
+      nothing for 2 s is checked: an app that left is started there once more, then its handle bar
+      says "App left the window". The app windows of each pair of glasses are kept (`SpaceStore`)
+      for "Resume"; if the shell service's process dies, the windows are made again in their places.
+      The dock's "+" opens the app picker in a window (`SpaceHomeActivity`: Glasses Home's screen,
+      a task of its own), and a pick opens the app in its place.
 
     While it is open the other display modes are greyed out ("Exit XR Space first"); the
     120 Hz switch stays. A session restart (a re-plug, the shell service started again) closes only
     the host and brings it back, with the tracker still running; a stop or an unplug closes the
     space and gives the glasses their own head tracking back. It can't open without head tracking
     (no motion sensor the app can read, the Wide canvas, no USB control link), or while HUD, the 3D
-    desktop or a film runs. Diag `space:open`, `space:exit`, `space:state`, and for the renderer
-    `space:window`, `space:text`, `space:fov`, `space:perf`, `space:mtp`, `space:chrome`, `space:dock` ([SDK-VERIFICATION.md](SDK-VERIFICATION.md)).
+    desktop or a film runs. Diag `space:open`, `space:exit`, `space:state`; for the windows
+    `space:open:<app>`, `space:open:home`, `space:close`, `space:layout`, `space:resume`; for the
+    renderer `space:text`, `space:fov`, `space:perf`, `space:mtp`, `space:chrome`, `space:dock` ([SDK-VERIFICATION.md](SDK-VERIFICATION.md)).
 
 ## Debugging over adb (debug builds)
 
