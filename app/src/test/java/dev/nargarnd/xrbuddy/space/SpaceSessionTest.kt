@@ -154,7 +154,7 @@ class SpaceSessionTest {
         assertEquals(800, bar.width)
     }
 
-    @Test fun `the dock leans back and stays in view straight ahead`() {
+    @Test fun `the dock leans back, under the handle bars, in view at a look down`() {
         val c = camera()
         val d = SpaceChromeAtlas.DOCK
         val w = d.width.toFloat(); val h = d.height.toFloat(); val pitch = SpaceChromeAtlas.DOCK_PITCH_DEG
@@ -164,8 +164,15 @@ class SpaceSessionTest {
         val bottom = partPx(c, pitch, w, h, 0f, -1f, tilt = SpaceChromeAtlas.DOCK_TILT_DEG)
         // Its top goes away from the wearer: it looks shorter than flat.
         assertTrue(top[1] - centre[1] < flatTop[1] - centre[1])
-        // All of it is on the picture (1200 pixels tall) while the head looks straight ahead.
-        assertTrue("dock bottom at ${bottom[1]}", bottom[1] > -600f)
+        // Its top is under the handle bar of a window straight ahead at scale 1.
+        val bar = SpaceChromeAtlas.BAR
+        val barBottom = -(900f / 2f + SpaceChromeAtlas.BAR_GAP_PX + bar.height)
+        assertTrue("dock top at ${top[1]}, bar bottom at $barBottom", top[1] < barBottom)
+        // Looking 10 degrees down, all of it is on the picture (1200 pixels tall).
+        val down = camera(pitchDeg = -10f)
+        val t = partPx(down, pitch, w, h, 1f, 1f, tilt = SpaceChromeAtlas.DOCK_TILT_DEG)
+        val b = partPx(down, pitch, w, h, -1f, -1f, tilt = SpaceChromeAtlas.DOCK_TILT_DEG)
+        assertTrue("dock at ${b[1]}..${t[1]}", b[1] > -600f && t[1] < 600f && b[0] > -960f && t[0] < 960f)
     }
 
     @Test fun `the status line is fixed on the picture`() {

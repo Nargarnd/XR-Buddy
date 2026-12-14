@@ -184,9 +184,13 @@ class SpaceChrome(
         )
     }
 
+    /** On a pill of the background colour: it stays readable over a light window. */
     @Composable
     private fun StatusLine() {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.clip(CircleShape).background(Xr.Bg).padding(horizontal = px(14), vertical = px(4)),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             StatusDot(if (tracking) Xr.Good else Xr.TextFaint, px(9))
             Spacer(Modifier.width(px(10)))
             val windows = when (windowCount) { 0 -> "no windows"; 1 -> "1 window"; else -> "$windowCount windows" }

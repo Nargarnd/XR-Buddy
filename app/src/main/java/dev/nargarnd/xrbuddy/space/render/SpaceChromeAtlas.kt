@@ -35,15 +35,19 @@ object SpaceChromeAtlas {
 
     val PARTS = listOf(STATUS, BAR, BAR_PORTRAIT, DOCK)
 
-    /** The status line's place on the picture, in pixels from its top-left corner (2A). */
-    const val STATUS_LEFT_PX = 40f
+    /** The status line's place on the picture, in pixels from its top-left corner: its text 40 px in (2A), after the pill's 14. */
+    const val STATUS_LEFT_PX = 26f
     const val STATUS_TOP_PX = 36f
 
     /** The gap between a window and its handle bar, in the window's pixels (the plan, 4.2). */
     const val BAR_GAP_PX = 12f
 
-    /** (ref) The dock: straight ahead this far below the horizon (at 15° half of it is out of view), tilted back. */
-    const val DOCK_PITCH_DEG = -10f
+    /**
+     * (ref) The dock: straight ahead this far below the horizon, tilted back. A window at scale 1
+     * reaches about 12.5° below and its handle bar 14.5°, so the dock sits under them, out of view
+     * while the head looks straight ahead: a look down of about 8° brings it in.
+     */
+    const val DOCK_PITCH_DEG = -20f
     const val DOCK_TILT_DEG = 24f
 
     /** The handle bar of a window [width] x [height] pixels. */
