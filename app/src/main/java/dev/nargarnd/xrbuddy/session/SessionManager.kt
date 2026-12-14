@@ -242,6 +242,7 @@ class SessionManager(
     val space: XrSpace = XrSpace(context, headTracking, glasses, { shell.service }, { sh, c, id -> launcher.launch(sh, c, id) }, log).apply {
         onGone = { onSpaceHostGone() }
         onTrackingLost = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked("head tracking stopped: $why") } } }
+        onRendererFailed = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked(why) } } }
     }
 
     /**

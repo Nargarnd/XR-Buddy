@@ -192,7 +192,7 @@ class DiagReceiver : BroadcastReceiver() {
             }
             // XR Space. vd: every shell call a space window needs, on a display made for the check.
             // pose, drift, calib, latency, filter: the head tracker (HeadTrackingDiag).
-            // open, exit, state: XR Space over the session (an empty scene for now).
+            // open, exit, state: XR Space over the session (the grid until a window opens).
             "space" -> {
                 val (op, value) = arg.orEmpty().split(':', limit = 2).let { it[0] to it.getOrNull(1) }
                 val diag = dev.nargarnd.xrbuddy.space.tracking.HeadTrackingDiag

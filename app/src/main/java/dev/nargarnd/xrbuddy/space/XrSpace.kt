@@ -42,7 +42,7 @@ class XrSpace(
     /** What the view draws; it outlives every host. */
     val scene = SpaceScene()
     /** The windows' textures: they outlive every host, so their displays keep their surfaces. */
-    val surfaces = SpaceSurfaces()
+    val surfaces = SpaceSurfaces(log)
     /** What the last frames cost (diag `space:perf`). */
     val perf = SpacePerf()
     val windows = SpaceWindows(surfaces, scene, shell, launch, log)
@@ -61,6 +61,9 @@ class XrSpace(
 
     /** Called when the host went away by itself (not after [hideHost] or [close]). */
     var onGone: (() -> Unit)? = null
+
+    /** Called (main thread) when the renderer could not start on this phone: the space can't go on. */
+    var onRendererFailed: ((reason: String) -> Unit)? = null
 
     /** Called (main thread) when head tracking stopped by itself while the space had it: the space can't go on. */
     var onTrackingLost: ((reason: String) -> Unit)? = null
@@ -151,7 +154,9 @@ class XrSpace(
 
     /** The view each host holds; one at a time. */
     internal fun newView(context: Context, display: Display): SpaceView =
-        SpaceView(context, scene, surfaces, perf, { tracking.tracker }, fov(), display.refreshRate, log).also { view = it }
+        SpaceView(context, scene, surfaces, perf, { tracking.tracker }, fov(), display.refreshRate, log) { why ->
+            android.os.Handler(android.os.Looper.getMainLooper()).post { if (host != null) onRendererFailed?.invoke(why) }
+        }.also { view = it }
 
     private fun fov(): Float = glasses.capabilities.value.fovDiagonalDeg ?: run {
         log("XR Space: the field of view of these glasses is not known; drawing with ${FALLBACK_FOV_DEG.toInt()} degrees")

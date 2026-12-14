@@ -201,6 +201,30 @@ class SpaceSessionTest {
         assertEquals(520f / 1024f, uv[2], 1e-6f)
     }
 
+    @Test fun `the roll offset turns the picture about the line of sight whichever way the head looks`() {
+        // Glasses that sit tilted: with the head turned 90 degrees left, the point straight ahead of
+        // it stays at the centre, and the horizon tilts as it does looking straight ahead.
+        for (headYaw in listOf(0f, 90f, 180f)) {
+            val c = camera(yawDeg = headYaw)
+            val q = FloatArray(4)
+            Quat.fromAxisAngle(0f, 1f, 0f, Math.toRadians(headYaw.toDouble()).toFloat(), q)
+            c.setPose(q, rollOffsetDeg = 5f)
+            val centre = projected(c, headYaw, 0f)!!
+            assertEquals("centre at yaw $headYaw", 0f, centre[1] * c.height / 2f, 0.01f)
+            val right = projected(c, headYaw - 10f, 0f)!!
+            val tilt = Math.toDegrees(kotlin.math.atan2((right[1] * c.height / 2f).toDouble(), (right[0] * c.width / 2f).toDouble()))
+            assertEquals("tilt at yaw $headYaw", -5.0, tilt, 0.5)
+        }
+    }
+
+    @Test fun `the shaders that sample a window's texture are highp`() {
+        // At mediump (FP16) a coordinate in a 1600-pixel texture rounds to whole texels.
+        val s = dev.nargarnd.xrbuddy.space.render.SpaceShaders
+        for (fs in listOf(s.windowFragment(true), s.windowFragment(false), s.COPY_FRAGMENT)) {
+            assertTrue(fs.contains("precision highp float;") && !fs.contains("precision mediump"))
+        }
+    }
+
     @Test fun `the angle between two head poses is exact for a tremble`() {
         fun yaw(deg: Double) = FloatArray(4).also { Quat.fromAxisAngle(0f, 1f, 0f, Math.toRadians(deg).toFloat(), it) }
         val base = FloatArray(4); val q = FloatArray(4)

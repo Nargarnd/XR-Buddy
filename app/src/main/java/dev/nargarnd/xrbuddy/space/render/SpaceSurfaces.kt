@@ -4,7 +4,7 @@ import android.graphics.SurfaceTexture
 import android.opengl.GLES11Ext
 import android.opengl.GLES30
 import android.os.Handler
-import android.os.Looper
+import android.os.HandlerThread
 import android.view.Surface
 import java.util.concurrent.ConcurrentHashMap
 
@@ -14,10 +14,14 @@ import java.util.concurrent.ConcurrentHashMap
  * attaches them to its GL context while it exists and detaches them before the context goes, so
  * the [Surface] stays valid across a host that closes and comes back.
  *
+ * Two views can overlap for a moment (an activity host that is being replaced finishes after the
+ * new one starts): each entry records which view's context holds it ([Entry.owner]), and a view
+ * uses and frees only its own. The other one gets them once the first lets go.
+ *
  * [create] and [release] run on the main thread; the `gl*` functions on the GL thread, with the
- * view's context current.
+ * view's context current, given the view's owner token.
  */
-class SpaceSurfaces {
+class SpaceSurfaces(private val log: (String) -> Unit = {}) {
     class Entry internal constructor(val id: Int, val width: Int, val height: Int) {
         val texture = SurfaceTexture(false).apply { setDefaultBufferSize(width, height) }
         val surface = Surface(texture)
@@ -29,7 +33,8 @@ class SpaceSurfaces {
         @Volatile var framed = false
             internal set
 
-        /** GL thread: the OES texture it is attached to (0 = detached), and its transform. */
+        /** The view whose context holds the texture (null = detached), the OES texture there, and its transform. */
+        @Volatile internal var owner: Any? = null
         internal var glTexture = 0
         internal val transform = FloatArray(16).also { android.opengl.Matrix.setIdentityM(it, 0) }
 
@@ -39,48 +44,61 @@ class SpaceSurfaces {
         internal var mipStale = true
 
         internal var released = false
+        internal var attachLogged = false
     }
 
     private val entries = ConcurrentHashMap<Int, Entry>()
-    /** Released while attached: the GL thread frees them at its next frame. */
+    /** Released while attached: their owner frees them at its next frame. */
     private val toFree = ConcurrentHashMap.newKeySet<Entry>()
-    private val main = Handler(Looper.getMainLooper())
+
+    /** New frames are counted here, not on the main thread, which may be busy. */
+    private val frames: Handler by lazy { Handler(HandlerThread("space-frames").apply { start() }.looper) }
 
     /** A new window texture of [width] x [height]. */
     fun create(id: Int, width: Int, height: Int): Entry {
         val e = Entry(id, width, height)
-        e.texture.setOnFrameAvailableListener({ e.framed = true; e.pending.incrementAndGet() }, main)
+        e.texture.setOnFrameAvailableListener({ e.framed = true; e.pending.incrementAndGet() }, frames)
         entries[id] = e
         return e
     }
 
     operator fun get(id: Int): Entry? = entries[id]
 
-    /** The window [id] is gone: released now if detached, else by the GL thread at its next frame. */
+    /** GL thread: the entry [id] when the context of [owner] holds its texture; null otherwise. */
+    internal fun mine(id: Int, owner: Any): Entry? = entries[id]?.takeIf { it.owner === owner && it.glTexture != 0 }
+
+    /** The window [id] is gone: released now if detached, else by its owner at its next frame. */
     fun release(id: Int) {
         val e = entries.remove(id) ?: return
         synchronized(e) {
             e.released = true
-            if (e.glTexture == 0) { e.surface.release(); e.texture.release() } else toFree.add(e)
+            if (e.owner == null) { e.surface.release(); e.texture.release() } else toFree.add(e)
         }
     }
 
-    /** GL thread: attaches the windows not attached yet, latches new frames, frees released ones. Returns the frames latched. */
-    internal fun glUpdate(): Int {
-        toFree.toList().forEach { toFree.remove(it); glFree(it) }
+    /**
+     * GL thread: attaches to [owner]'s context the textures no context holds, latches new frames of
+     * its own, frees its released ones. Returns the windows latched.
+     */
+    internal fun glUpdate(owner: Any): Int {
+        freeReleased(owner)
         var latched = 0
         for (e in entries.values) synchronized(e) {
             if (e.released) return@synchronized
-            if (e.glTexture == 0) {
+            if (e.owner == null) {
                 val tex = newOesTexture()
-                if (runCatching { e.texture.attachToGLContext(tex) }.isFailure) {
+                val error = runCatching { e.texture.attachToGLContext(tex) }.exceptionOrNull()
+                if (error != null) {
                     GLES30.glDeleteTextures(1, intArrayOf(tex), 0)
+                    if (!e.attachLogged) { e.attachLogged = true; log("XR Space: texture ${e.id} could not be attached ($error)") }
                     return@synchronized
                 }
+                e.owner = owner
                 e.glTexture = tex
                 // The newest frame is latched again into this context.
                 e.pending.compareAndSet(0, 1)
             }
+            if (e.owner !== owner) return@synchronized
             // Every frame queued since the last draw, so that the newest is the one shown.
             val n = e.pending.getAndSet(0).coerceAtMost(MAX_LATCH)
             if (n > 0) {
@@ -92,24 +110,28 @@ class SpaceSurfaces {
         return latched
     }
 
-    /** GL thread: detaches every texture, before the view's context goes. */
-    internal fun glDetachAll() {
-        toFree.toList().forEach { toFree.remove(it); glFree(it) }
-        entries.values.forEach { glFree(it) }
+    /** GL thread: detaches every texture [owner]'s context holds, before that context goes. */
+    internal fun glDetachAll(owner: Any) {
+        freeReleased(owner)
+        entries.values.forEach { glFree(it, owner) }
     }
 
-    /** GL thread: lets go of [e]'s GL objects; releases it if it was released meanwhile. */
-    private fun glFree(e: Entry) = synchronized(e) {
-        if (e.glTexture != 0) {
-            runCatching { e.texture.detachFromGLContext() }
-            GLES30.glDeleteTextures(1, intArrayOf(e.glTexture), 0)
-            e.glTexture = 0
-        }
+    private fun freeReleased(owner: Any) {
+        toFree.filter { it.owner === owner }.forEach { toFree.remove(it); glFree(it, owner) }
+    }
+
+    /** GL thread: lets go of [e]'s GL objects if [owner] holds them; releases it if it was released meanwhile. */
+    private fun glFree(e: Entry, owner: Any) = synchronized(e) {
+        if (e.owner !== owner) return@synchronized
+        runCatching { e.texture.detachFromGLContext() }
+        GLES30.glDeleteTextures(1, intArrayOf(e.glTexture), 0)
+        e.glTexture = 0
         if (e.mipTexture != 0) {
             GLES30.glDeleteTextures(1, intArrayOf(e.mipTexture), 0)
             GLES30.glDeleteFramebuffers(1, intArrayOf(e.mipFramebuffer), 0)
             e.mipTexture = 0; e.mipFramebuffer = 0
         }
+        e.owner = null
         if (e.released) { e.surface.release(); e.texture.release() }
     }
 

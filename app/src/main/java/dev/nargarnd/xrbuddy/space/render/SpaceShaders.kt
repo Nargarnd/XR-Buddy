@@ -48,7 +48,9 @@ void main() {
      */
     const val WINDOW_FRAGMENT = """#version 300 es
 SAMPLER_DECL
-precision mediump float;
+// highp: at mediump (FP16 on these GPUs) a coordinate in a 1600-pixel texture rounds to whole
+// texels, and the sharpen's half-texel taps vanish in the right half of a window.
+precision highp float;
 uniform SAMPLER_TYPE uTex;
 uniform vec2 uSize;        // the window, in its own pixels
 uniform vec2 uTexel;       // one of its pixels, in texture units
@@ -99,7 +101,7 @@ void main() {
 
     const val COPY_FRAGMENT = """#version 300 es
 #extension GL_OES_EGL_image_external_essl3 : require
-precision mediump float;
+precision highp float;
 uniform samplerExternalOES uTex;
 in vec2 vTex;
 out vec4 color;

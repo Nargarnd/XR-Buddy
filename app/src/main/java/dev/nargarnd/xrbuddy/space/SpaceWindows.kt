@@ -129,11 +129,17 @@ class SpaceWindows(
 
     private fun publish() {
         scene.windows = wins.values.map { it.state }
+        summary = summarize()
         onChange?.invoke(wins.size)
     }
 
-    /** For diag `space:state`. */
-    fun describe(): String = if (wins.isEmpty()) "no windows" else wins.values.joinToString { w ->
+    /** For diag `space:state`; any thread. */
+    fun describe(): String = summary
+
+    /** Written on the main thread whenever the windows change; any thread reads it. */
+    @Volatile private var summary = "no windows"
+
+    private fun summarize(): String = if (wins.isEmpty()) "no windows" else wins.values.joinToString { w ->
         val what = when (val c = w.content) { is Content.App -> c.component.packageName; Content.TextPage -> "text page" }
         "${w.state.id}: $what ${w.state.width}x${w.state.height} at %.0f° x%.2f%s".format(w.state.yawDeg, w.state.scale, if (w.state.focused) " (focused)" else "")
     }

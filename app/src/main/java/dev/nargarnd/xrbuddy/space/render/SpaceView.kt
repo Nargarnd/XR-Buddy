@@ -36,8 +36,12 @@ class SpaceView(
     private val tracker: () -> HeadTracker?,
     private val fovDiagonalDeg: Float,
     refreshHz: Float,
-    /** For a renderer that could not start (a shader the phone's compiler refuses): logged, and the view stays black. */
     private val log: (String) -> Unit,
+    /**
+     * Called (GL thread) when the renderer could not start, with why: a shader the phone's compiler
+     * refuses. The view stays black meanwhile; the space should close with that reason.
+     */
+    private val onFailed: (String) -> Unit = {},
 ) : GLSurfaceView(context) {
 
     /** Frames drawn since the view was made (any thread may read it). */
@@ -52,26 +56,44 @@ class SpaceView(
     private val defaultLeadNs = (PREDICT_FRAMES * 1e9f / refreshHz.coerceAtLeast(30f)).toLong()
     private val leadNs: Long get() = scene.predictMs?.let { (it * 1e6f).toLong() } ?: defaultLeadNs
 
+    private val renderer = Renderer()
+
     init {
+        // Before the config chooser: it then asks only for configs that can render ES 3.
+        setEGLContextClientVersion(3)
         // The windows' textures must leave the context before it goes: its factory detaches them.
         setEGLContextFactory(ContextFactory())
         // Opaque: black is see-through on the glasses, and nothing behind needs to show.
         setEGLConfigChooser(8, 8, 8, 0, 0, 0)
-        setRenderer(Renderer())
+        setRenderer(renderer)
         renderMode = RENDERMODE_CONTINUOUSLY
     }
 
     private inner class ContextFactory : EGLContextFactory {
-        override fun createContext(egl: EGL10, display: EGLDisplay, config: EGLConfig): EGLContext =
-            egl.eglCreateContext(display, config, EGL10.EGL_NO_CONTEXT, intArrayOf(EGL_CONTEXT_CLIENT_VERSION, 3, EGL10.EGL_NONE))
+        private var config: EGLConfig? = null
+
+        override fun createContext(egl: EGL10, display: EGLDisplay, config: EGLConfig): EGLContext {
+            this.config = config
+            return egl.eglCreateContext(display, config, EGL10.EGL_NO_CONTEXT, intArrayOf(EGL_CONTEXT_CLIENT_VERSION, 3, EGL10.EGL_NONE))
+        }
 
         override fun destroyContext(egl: EGL10, display: EGLDisplay, context: EGLContext) {
-            // The context is no longer current here: make it current without a surface to detach.
-            val current = egl.eglMakeCurrent(display, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_SURFACE, context)
-            if (current) {
-                runCatching { surfaces.glDetachAll() }
-                egl.eglMakeCurrent(display, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_CONTEXT)
+            // The context is no longer current here: make it current to detach, without a surface
+            // where the driver allows it, else on a 1x1 pbuffer.
+            var pbuffer: javax.microedition.khronos.egl.EGLSurface? = null
+            var current = egl.eglMakeCurrent(display, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_SURFACE, context)
+            if (!current) config?.let { c ->
+                pbuffer = egl.eglCreatePbufferSurface(display, c, intArrayOf(EGL10.EGL_WIDTH, 1, EGL10.EGL_HEIGHT, 1, EGL10.EGL_NONE))
+                    ?.takeIf { it != EGL10.EGL_NO_SURFACE }
+                current = pbuffer?.let { egl.eglMakeCurrent(display, it, it, context) } ?: false
             }
+            if (current) {
+                runCatching { surfaces.glDetachAll(renderer) }.onFailure { log("XR Space: the textures could not be detached ($it)") }
+                egl.eglMakeCurrent(display, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_CONTEXT)
+            } else {
+                log("XR Space: the GL context could not be made current to detach the textures (EGL error ${egl.eglGetError()})")
+            }
+            pbuffer?.let { egl.eglDestroySurface(display, it) }
             egl.eglDestroyContext(display, context)
         }
     }
@@ -107,6 +129,16 @@ class SpaceView(
         private var holding = false
 
         private val identity = FloatArray(16).also { android.opengl.Matrix.setIdentityM(it, 0) }
+
+        /** The windows in drawing order (the focused one last), sorted again only when they change. */
+        private var windowsSeen: List<SpaceScene.Window>? = null
+        private var windowsSorted: List<SpaceScene.Window> = emptyList()
+
+        private fun sortedWindows(): List<SpaceScene.Window> {
+            val now = scene.windows
+            if (now !== windowsSeen) { windowsSeen = now; windowsSorted = now.sortedWith(compareBy({ it.focused }, { it.order })) }
+            return windowsSorted
+        }
         private val timer = GpuTimer()
 
         /** The programs could not be built: nothing is drawn but black (a throw here would end the app). */
@@ -119,6 +151,7 @@ class SpaceView(
             } catch (e: RuntimeException) {
                 broken = true
                 log("XR Space: the renderer could not start: ${e.message}")
+                onFailed("the renderer could not start on this phone's GPU (${e.message?.lineSequence()?.firstOrNull()})")
             }
         }
 
@@ -162,17 +195,23 @@ class SpaceView(
             deadZone()
             camera.setShift(0f, 0f)
             camera.setPose(q, scene.pitchOffsetDeg, scene.rollOffsetDeg)
-            val windows = scene.windows.sortedWith(compareBy({ it.focused }, { it.order }))
+            val windows = sortedWindows()
             snap(windows.lastOrNull()?.takeIf { it.focused }, now)
 
-            val latched = surfaces.glUpdate()
+            val latched = surfaces.glUpdate(this)
+            // The copies of windows drawn small, before this frame's drawing starts: a switch of
+            // render target in the middle of it would store and reload the whole picture.
+            for (w in windows) {
+                val e = surfaces.mine(w.id, this) ?: continue
+                if (w.scale < SpaceScene.MIPMAP_BELOW) updateMipmaps(e) else if (e.mipTexture != 0) freeMipmaps(e)
+            }
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
             if (windows.isEmpty() || scene.fovOverrideDeg != null) drawGrid()
             GLES30.glEnable(GLES30.GL_BLEND)
             GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
             // The controls (2A), once their display drew a frame: the dock under everything, a
             // handle bar with each window, the status line over them.
-            val chrome = surfaces[SpaceChromeAtlas.ID]?.takeIf { it.glTexture != 0 && it.framed && scene.chrome }
+            val chrome = surfaces.mine(SpaceChromeAtlas.ID, this)?.takeIf { it.framed && scene.chrome }
             chrome?.let { drawDock(it) }
             windows.forEach { drawWindow(it, chrome) }
             chrome?.let { drawStatus(it) }
@@ -242,10 +281,8 @@ class SpaceView(
         }
 
         private fun drawWindow(w: SpaceScene.Window, chrome: SpaceSurfaces.Entry?) {
-            val e = surfaces[w.id] ?: return
-            if (e.glTexture == 0) return
-            val small = w.scale < SpaceScene.MIPMAP_BELOW
-            if (small) updateMipmaps(e) else if (e.mipTexture != 0) freeMipmaps(e)
+            val e = surfaces.mine(w.id, this) ?: return
+            val small = w.scale < SpaceScene.MIPMAP_BELOW && e.mipTexture != 0
             val prog = if (small) flat else oes
             val opacity = if (w.focused || scene.windows.size == 1) 1f else UNFOCUSED_OPACITY
             camera.windowMatrix(w.yawDeg, w.pitchDeg, w.width * w.scale, w.height * w.scale, m)
@@ -429,9 +466,10 @@ class SpaceView(
             inFlight++
         }
 
+        private val v = IntArray(1)
+        private val disjoint = IntArray(1)
+
         private fun collect() {
-            val v = IntArray(1)
-            val disjoint = IntArray(1)
             while (inFlight > 0) {
                 val oldest = ids[(next - inFlight + RING) % RING]
                 GLES30.glGetQueryObjectuiv(oldest, GLES30.GL_QUERY_RESULT_AVAILABLE, v, 0)

@@ -65,16 +65,17 @@ class SpaceCamera {
 
     /**
      * The head's orientation [q] (`[w, x, y, z]`, head to world), with the wearer's offsets: the
-     * picture as if the head were [pitchOffsetDeg] higher and [rollOffsetDeg] turned (the plan's
-     * `q_offset · q_pred`). The view turns the world the other way: its matrix is the transpose of
-     * the head's rotation.
+     * picture as if the head were [pitchOffsetDeg] higher (in the world: a reclined body, whatever
+     * the heading) and [rollOffsetDeg] turned (in the head: glasses that sit tilted stay tilted the
+     * same way whichever way the head turns), `Rx(pitch) · q · Rz(roll)`. The view turns the world
+     * the other way: its matrix is the transpose of the head's rotation.
      */
     fun setPose(q: FloatArray, pitchOffsetDeg: Float = 0f, rollOffsetDeg: Float = 0f) {
         if (pitchOffsetDeg != 0f || rollOffsetDeg != 0f) {
             Quat.fromAxisAngle(1f, 0f, 0f, Math.toRadians(pitchOffsetDeg.toDouble()).toFloat(), offset)
-            Quat.fromAxisAngle(0f, 0f, 1f, Math.toRadians(rollOffsetDeg.toDouble()).toFloat(), tmp)
-            Quat.mul(offset, tmp, offset)
-            Quat.mul(offset, q, head)
+            Quat.mul(offset, q, tmp)
+            Quat.fromAxisAngle(0f, 0f, 1f, Math.toRadians(rollOffsetDeg.toDouble()).toFloat(), offset)
+            Quat.mul(tmp, offset, head)
         } else {
             head[0] = q[0]; head[1] = q[1]; head[2] = q[2]; head[3] = q[3]
         }
