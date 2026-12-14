@@ -2,6 +2,7 @@ package dev.nargarnd.xrbuddy.space.render
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.opengl.GLES11Ext
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.os.SystemClock
@@ -10,13 +11,19 @@ import dev.nargarnd.xrbuddy.space.tracking.Quat
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.egl.EGLContext
+import javax.microedition.khronos.egl.EGLDisplay
 import javax.microedition.khronos.opengles.GL10
+import kotlin.math.abs
+import kotlin.math.acos
+import kotlin.math.roundToInt
 
 /**
- * What the glasses show while XR Space is open: the scene, drawn at the display's rate, turned by
- * the head pose predicted for the moment the frame is shown. For now the scene is the empty grid
- * ([SpaceGrid]); the windows come with the renderer phase.
+ * What the glasses show while XR Space is open, drawn at the display's rate and turned by the head
+ * pose predicted for the moment the frame is shown: the windows of [scene] (their textures from
+ * [surfaces]), the cursor, and the grid when there is no window (or diag `space:fov` asks for it).
  *
  * [tracker] is read on every frame (null while head tracking is not running: the view holds still).
  * [refreshHz] is the display's rate, for the prediction.
@@ -24,9 +31,14 @@ import javax.microedition.khronos.opengles.GL10
 @SuppressLint("ViewConstructor")
 class SpaceView(
     context: Context,
+    private val scene: SpaceScene,
+    private val surfaces: SpaceSurfaces,
+    private val perf: SpacePerf,
     private val tracker: () -> HeadTracker?,
     private val fovDiagonalDeg: Float,
     refreshHz: Float,
+    /** For a renderer that could not start (a shader the phone's compiler refuses): logged, and the view stays black. */
+    private val log: (String) -> Unit,
 ) : GLSurfaceView(context) {
 
     /** Frames drawn since the view was made (any thread may read it). */
@@ -34,102 +46,376 @@ class SpaceView(
         private set
 
     /**
-     * How far ahead of the draw the pose is predicted: a frame drawn now is shown at the next
-     * vsync or the one after. A first value; the renderer phase measures motion to photon.
+     * How far ahead of the draw the pose is predicted, unless diag `space:lead` sets it: what a
+     * frame takes from its drawing to the display (diag `space:mtp`: about three frames on the
+     * POCO F8 Ultra at 120 Hz).
      */
-    private val leadNs = (PREDICT_FRAMES * 1e9f / refreshHz.coerceAtLeast(30f)).toLong()
+    private val defaultLeadNs = (PREDICT_FRAMES * 1e9f / refreshHz.coerceAtLeast(30f)).toLong()
+    private val leadNs: Long get() = scene.predictMs?.let { (it * 1e6f).toLong() } ?: defaultLeadNs
 
     init {
-        setEGLContextClientVersion(3)
+        // The windows' textures must leave the context before it goes: its factory detaches them.
+        setEGLContextFactory(ContextFactory())
         // Opaque: black is see-through on the glasses, and nothing behind needs to show.
         setEGLConfigChooser(8, 8, 8, 0, 0, 0)
         setRenderer(Renderer())
         renderMode = RENDERMODE_CONTINUOUSLY
     }
 
+    private inner class ContextFactory : EGLContextFactory {
+        override fun createContext(egl: EGL10, display: EGLDisplay, config: EGLConfig): EGLContext =
+            egl.eglCreateContext(display, config, EGL10.EGL_NO_CONTEXT, intArrayOf(EGL_CONTEXT_CLIENT_VERSION, 3, EGL10.EGL_NONE))
+
+        override fun destroyContext(egl: EGL10, display: EGLDisplay, context: EGLContext) {
+            // The context is no longer current here: make it current without a surface to detach.
+            val current = egl.eglMakeCurrent(display, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_SURFACE, context)
+            if (current) {
+                runCatching { surfaces.glDetachAll() }
+                egl.eglMakeCurrent(display, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_SURFACE, EGL10.EGL_NO_CONTEXT)
+            }
+            egl.eglDestroyContext(display, context)
+        }
+    }
+
     private inner class Renderer : GLSurfaceView.Renderer {
         private val camera = SpaceCamera()
         private val q = FloatArray(4).also { Quat.identity(it) }
+        private val lastQ = FloatArray(4).also { Quat.identity(it) }
         private val step = FloatArray(4)
-        private var program = 0
-        private var mvpLoc = 0
-        private var colorLoc = 0
-        private var vbo = 0
+        private val m = FloatArray(16)
+        private val p2 = FloatArray(2)
+        private val dir = FloatArray(3)
+
+        private var line = 0; private var lineMvp = 0; private var lineColor = 0
+        private lateinit var oes: WindowProgram
+        private lateinit var flat: WindowProgram
+        private var copy = 0; private var copyTexMatrix = 0
+        private var cursor = 0; private var cursorCenter = 0; private var cursorView = 0; private var cursorRadius = 0
+        private var cursorFill = 0; private var cursorRim = 0
+        private var gridVbo = 0; private var quadVbo = 0
         private lateinit var lines: SpaceGrid.Lines
+        private var fovNow = 0f
+        private var viewW = 1; private var viewH = 1
+
+        /** Since when the head has turned slower than [STILL_DEG_S]; 0 while it turns faster. */
+        private var stillSinceNs = 0L
+        private var lastFrameNs = 0L
+
+        private val identity = FloatArray(16).also { android.opengl.Matrix.setIdentityM(it, 0) }
+        private val timer = GpuTimer()
+
+        /** The programs could not be built: nothing is drawn but black (a throw here would end the app). */
+        private var broken = false
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-            program = link(VERTEX, FRAGMENT)
-            mvpLoc = GLES30.glGetUniformLocation(program, "uMvp")
-            colorLoc = GLES30.glGetUniformLocation(program, "uColor")
+            broken = false
+            try {
+                build()
+            } catch (e: RuntimeException) {
+                broken = true
+                log("XR Space: the renderer could not start: ${e.message}")
+            }
+        }
+
+        private fun build() {
+            line = link(SpaceShaders.LINE_VERTEX, SpaceShaders.LINE_FRAGMENT, "aPos")
+            lineMvp = GLES30.glGetUniformLocation(line, "uMvp")
+            lineColor = GLES30.glGetUniformLocation(line, "uColor")
+            oes = WindowProgram(link(SpaceShaders.WINDOW_VERTEX, SpaceShaders.windowFragment(external = true), "aPos"))
+            flat = WindowProgram(link(SpaceShaders.WINDOW_VERTEX, SpaceShaders.windowFragment(external = false), "aPos"))
+            copy = link(SpaceShaders.COPY_VERTEX, SpaceShaders.COPY_FRAGMENT, "aPos")
+            copyTexMatrix = GLES30.glGetUniformLocation(copy, "uTexMatrix")
+            cursor = link(SpaceShaders.CURSOR_VERTEX, SpaceShaders.CURSOR_FRAGMENT, "aPos")
+            cursorCenter = GLES30.glGetUniformLocation(cursor, "uCenter")
+            cursorView = GLES30.glGetUniformLocation(cursor, "uView")
+            cursorRadius = GLES30.glGetUniformLocation(cursor, "uRadius")
+            cursorFill = GLES30.glGetUniformLocation(cursor, "uFill")
+            cursorRim = GLES30.glGetUniformLocation(cursor, "uRim")
             lines = SpaceGrid.build()
-            val buf = ByteBuffer.allocateDirect(lines.vertices.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
-            buf.put(lines.vertices).position(0)
-            val ids = IntArray(1)
-            GLES30.glGenBuffers(1, ids, 0)
-            vbo = ids[0]
-            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
-            GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, lines.vertices.size * 4, buf, GLES30.GL_STATIC_DRAW)
+            gridVbo = buffer(lines.vertices)
+            quadVbo = buffer(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
             GLES30.glClearColor(0f, 0f, 0f, 1f)
             GLES30.glDisable(GLES30.GL_DEPTH_TEST)
+            timer.init(perf)
         }
 
         override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+            viewW = width; viewH = height
             GLES30.glViewport(0, 0, width, height)
-            camera.setLens(fovDiagonalDeg, width, height)
+            fovNow = 0f
         }
 
         override fun onDrawFrame(gl: GL10?) {
+            if (broken) { GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT); return }
+            val t0 = System.nanoTime()
+            timer.begin()
+            val fov = scene.fovOverrideDeg ?: fovDiagonalDeg
+            if (fov != fovNow) { camera.setLens(fov, viewW, viewH); fovNow = fov }
+            val now = SystemClock.elapsedRealtimeNanos()
             val t = tracker()
-            if (t == null || !t.predictedPose(SystemClock.elapsedRealtimeNanos() + leadNs, q, step)) Quat.identity(q)
-            camera.setPose(q)
+            if (t == null || !t.predictedPose(now + leadNs, q, step)) Quat.identity(q)
+            camera.setShift(0f, 0f)
+            camera.setPose(q, scene.pitchOffsetDeg, scene.rollOffsetDeg)
+            val windows = scene.windows.sortedWith(compareBy({ it.focused }, { it.order }))
+            snap(windows.lastOrNull()?.takeIf { it.focused }, now)
+
+            val latched = surfaces.glUpdate()
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
-            GLES30.glUseProgram(program)
-            GLES30.glUniformMatrix4fv(mvpLoc, 1, false, camera.mvp, 0)
-            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo)
+            if (windows.isEmpty() || scene.fovOverrideDeg != null) drawGrid()
+            if (windows.isNotEmpty()) {
+                GLES30.glEnable(GLES30.GL_BLEND)
+                GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+                windows.forEach { drawWindow(it) }
+            }
+            scene.cursor?.let { drawCursor(it) }
+            GLES30.glDisable(GLES30.GL_BLEND)
+            timer.end()
+            frames++
+            val interval = if (lastFrameNs == 0L) 0L else now - lastFrameNs
+            lastFrameNs = now
+            perf.frame(System.nanoTime() - t0, interval, latched, windows.size)
+            perf.leadNs = leadNs
+            // For motion to photon (diag space:mtp): the sample this frame's pose came from.
+            val age = t?.poseAgeNs(now) ?: -1L
+            if (age >= 0) perf.pose(now - age, SystemClock.elapsedRealtimeNanos())
+        }
+
+        /**
+         * While the head is still, puts the focused window at scale 1 on whole pixels: a shift of
+         * less than a pixel of the whole picture, so that one pixel of the app is one of the
+         * glasses. Turning, the picture moves freely.
+         */
+        private fun snap(w: SpaceScene.Window?, now: Long) {
+            val dot = abs(q[0] * lastQ[0] + q[1] * lastQ[1] + q[2] * lastQ[2] + q[3] * lastQ[3]).coerceAtMost(1f)
+            val dt = (now - lastFrameNs).coerceAtLeast(1L) / 1e9f
+            val degS = Math.toDegrees(2.0 * acos(dot.toDouble())).toFloat() / dt
+            System.arraycopy(q, 0, lastQ, 0, 4)
+            stillSinceNs = if (degS < STILL_DEG_S) (if (stillSinceNs == 0L) now else stillSinceNs) else 0L
+            if (w == null || w.scale != 1f || !scene.pixelSnap || stillSinceNs == 0L || now - stillSinceNs < STILL_NS) return
+            SpaceGrid.direction(w.yawDeg, w.pitchDeg, dir)
+            if (!camera.project(dir[0], dir[1], dir[2], p2)) return
+            // The window's top-left corner, in pixels from the top-left of the picture.
+            val left = (p2[0] + 1f) / 2f * viewW - w.width / 2f
+            val top = (1f - p2[1]) / 2f * viewH - w.height / 2f
+            camera.setShift(left.roundToInt() - left, top.roundToInt() - top)
+        }
+
+        private fun drawGrid() {
+            GLES30.glUseProgram(line)
+            GLES30.glUniformMatrix4fv(lineMvp, 1, false, camera.mvp, 0)
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, gridVbo)
             GLES30.glEnableVertexAttribArray(0)
             GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, 12, 0)
             color(GRID); GLES30.glDrawArrays(GLES30.GL_LINES, 0, lines.gridCount)
             color(ACCENT); GLES30.glDrawArrays(GLES30.GL_LINES, lines.accentFirst, lines.accentCount)
-            frames++
         }
 
-        private fun color(c: androidx.compose.ui.graphics.Color) = GLES30.glUniform4f(colorLoc, c.red, c.green, c.blue, 1f)
+        private fun drawWindow(w: SpaceScene.Window) {
+            val e = surfaces[w.id] ?: return
+            if (e.glTexture == 0) return
+            val small = w.scale < SpaceScene.MIPMAP_BELOW
+            if (small) updateMipmaps(e) else if (e.mipTexture != 0) freeMipmaps(e)
+            val prog = if (small) flat else oes
+            camera.windowMatrix(w.yawDeg, w.pitchDeg, w.width * w.scale, w.height * w.scale, m)
+            GLES30.glUseProgram(prog.id)
+            GLES30.glUniformMatrix4fv(prog.mvp, 1, false, m, 0)
+            GLES30.glUniformMatrix4fv(prog.texMatrix, 1, false, if (small) identity else e.transform, 0)
+            GLES30.glUniform2f(prog.size, w.width.toFloat(), w.height.toFloat())
+            GLES30.glUniform2f(prog.texel, 1f / w.width, 1f / w.height)
+            // In the window's own pixels: the border is 2 pixels of the glasses whatever the scale.
+            GLES30.glUniform1f(prog.radius, CORNER_PX)
+            GLES30.glUniform1f(prog.border, if (w.focused) FOCUS_BORDER_PX / w.scale else 0f)
+            GLES30.glUniform3f(prog.borderColor, ACCENT.red, ACCENT.green, ACCENT.blue)
+            GLES30.glUniform1f(prog.opacity, if (w.focused || scene.windows.size == 1) 1f else UNFOCUSED_OPACITY)
+            GLES30.glUniform1f(prog.sharpen, if (!small && w.scale >= 1f) scene.sharpen else 0f)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            if (small) GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, e.mipTexture)
+            else GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, e.glTexture)
+            GLES30.glUniform1i(prog.tex, 0)
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, quadVbo)
+            GLES30.glEnableVertexAttribArray(0)
+            GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 8, 0)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        }
 
-        private fun link(vs: String, fs: String): Int {
-            fun compile(type: Int, src: String) = GLES30.glCreateShader(type).also { s ->
-                GLES30.glShaderSource(s, src)
-                GLES30.glCompileShader(s)
-                val ok = IntArray(1)
-                GLES30.glGetShaderiv(s, GLES30.GL_COMPILE_STATUS, ok, 0)
-                check(ok[0] != 0) { "XR Space shader: ${GLES30.glGetShaderInfoLog(s)}" }
+        /** A window drawn small: its frame copied into a 2D texture with mipmaps, when it changed. */
+        private fun updateMipmaps(e: SpaceSurfaces.Entry) {
+            if (e.mipTexture == 0) {
+                val ids = IntArray(1)
+                GLES30.glGenTextures(1, ids, 0)
+                e.mipTexture = ids[0]
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, e.mipTexture)
+                val levels = 1 + (Math.log(maxOf(e.width, e.height).toDouble()) / Math.log(2.0)).toInt()
+                GLES30.glTexStorage2D(GLES30.GL_TEXTURE_2D, levels, GLES30.GL_RGBA8, e.width, e.height)
+                GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
+                GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+                GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+                GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+                GLES30.glGenFramebuffers(1, ids, 0)
+                e.mipFramebuffer = ids[0]
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, e.mipFramebuffer)
+                GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, e.mipTexture, 0)
+                e.mipStale = true
             }
-            return GLES30.glCreateProgram().also { p ->
-                GLES30.glAttachShader(p, compile(GLES30.GL_VERTEX_SHADER, vs))
-                GLES30.glAttachShader(p, compile(GLES30.GL_FRAGMENT_SHADER, fs))
-                GLES30.glBindAttribLocation(p, 0, "aPos")
-                GLES30.glLinkProgram(p)
-                val ok = IntArray(1)
-                GLES30.glGetProgramiv(p, GLES30.GL_LINK_STATUS, ok, 0)
-                check(ok[0] != 0) { "XR Space program: ${GLES30.glGetProgramInfoLog(p)}" }
+            if (!e.mipStale) return
+            e.mipStale = false
+            GLES30.glDisable(GLES30.GL_BLEND)
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, e.mipFramebuffer)
+            GLES30.glViewport(0, 0, e.width, e.height)
+            GLES30.glUseProgram(copy)
+            GLES30.glUniformMatrix4fv(copyTexMatrix, 1, false, e.transform, 0)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, e.glTexture)
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, quadVbo)
+            GLES30.glEnableVertexAttribArray(0)
+            GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 8, 0)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, e.mipTexture)
+            GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+            GLES30.glViewport(0, 0, viewW, viewH)
+            GLES30.glEnable(GLES30.GL_BLEND)
+        }
+
+        private fun freeMipmaps(e: SpaceSurfaces.Entry) {
+            GLES30.glDeleteTextures(1, intArrayOf(e.mipTexture), 0)
+            GLES30.glDeleteFramebuffers(1, intArrayOf(e.mipFramebuffer), 0)
+            e.mipTexture = 0; e.mipFramebuffer = 0
+        }
+
+        private fun drawCursor(c: SpaceScene.Cursor) {
+            GLES30.glEnable(GLES30.GL_BLEND)
+            GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+            GLES30.glUseProgram(cursor)
+            GLES30.glUniform2f(cursorCenter, c.x, c.y)
+            GLES30.glUniform2f(cursorView, viewW.toFloat(), viewH.toFloat())
+            GLES30.glUniform1f(cursorRadius, CURSOR_RADIUS_PX * c.kind.size)
+            GLES30.glUniform3f(cursorFill, Xr.Text.red, Xr.Text.green, Xr.Text.blue)
+            GLES30.glUniform3f(cursorRim, Xr.Surface.red, Xr.Surface.green, Xr.Surface.blue)
+            GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, quadVbo)
+            GLES30.glEnableVertexAttribArray(0)
+            GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 8, 0)
+            GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        }
+
+        private fun color(c: androidx.compose.ui.graphics.Color) = GLES30.glUniform4f(lineColor, c.red, c.green, c.blue, 1f)
+    }
+
+    /** A window program's uniforms. */
+    private class WindowProgram(val id: Int) {
+        val mvp = GLES30.glGetUniformLocation(id, "uMvp")
+        val texMatrix = GLES30.glGetUniformLocation(id, "uTexMatrix")
+        val tex = GLES30.glGetUniformLocation(id, "uTex")
+        val size = GLES30.glGetUniformLocation(id, "uSize")
+        val texel = GLES30.glGetUniformLocation(id, "uTexel")
+        val radius = GLES30.glGetUniformLocation(id, "uRadius")
+        val border = GLES30.glGetUniformLocation(id, "uBorder")
+        val borderColor = GLES30.glGetUniformLocation(id, "uBorderColor")
+        val opacity = GLES30.glGetUniformLocation(id, "uOpacity")
+        val sharpen = GLES30.glGetUniformLocation(id, "uSharpen")
+    }
+
+    /**
+     * GPU time per frame through `GL_EXT_disjoint_timer_query`, read a few frames later so that the
+     * GPU is never waited for. Where the phone lacks it, nothing is timed.
+     */
+    private class GpuTimer {
+        private var ids = IntArray(0)
+        private var next = 0
+        private var inFlight = 0
+        private lateinit var perf: SpacePerf
+
+        fun init(perf: SpacePerf) {
+            this.perf = perf
+            val ok = GLES30.glGetString(GLES30.GL_EXTENSIONS)?.contains("GL_EXT_disjoint_timer_query") == true
+            perf.gpuTimed = ok
+            if (!ok) return
+            ids = IntArray(RING)
+            GLES30.glGenQueries(RING, ids, 0)
+            next = 0; inFlight = 0
+        }
+
+        fun begin() {
+            if (ids.isEmpty()) return
+            collect()
+            if (inFlight == RING) return
+            GLES30.glBeginQuery(TIME_ELAPSED, ids[next])
+        }
+
+        fun end() {
+            if (ids.isEmpty() || inFlight == RING) return
+            GLES30.glEndQuery(TIME_ELAPSED)
+            next = (next + 1) % RING
+            inFlight++
+        }
+
+        private fun collect() {
+            val v = IntArray(1)
+            val disjoint = IntArray(1)
+            while (inFlight > 0) {
+                val oldest = ids[(next - inFlight + RING) % RING]
+                GLES30.glGetQueryObjectuiv(oldest, GLES30.GL_QUERY_RESULT_AVAILABLE, v, 0)
+                if (v[0] == 0) return
+                GLES30.glGetQueryObjectuiv(oldest, GLES30.GL_QUERY_RESULT, v, 0)
+                inFlight--
+                // A disjoint event (frequency change, preemption) makes the result meaningless.
+                GLES30.glGetIntegerv(GPU_DISJOINT, disjoint, 0)
+                if (disjoint[0] == 0) perf.gpu(v[0].toLong() and 0xffffffffL)
             }
+        }
+
+        companion object {
+            const val RING = 6
+            const val TIME_ELAPSED = 0x88BF
+            const val GPU_DISJOINT = 0x8FBB
+        }
+    }
+
+    private fun buffer(data: FloatArray): Int {
+        val buf = ByteBuffer.allocateDirect(data.size * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
+        buf.put(data).position(0)
+        val ids = IntArray(1)
+        GLES30.glGenBuffers(1, ids, 0)
+        GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, ids[0])
+        GLES30.glBufferData(GLES30.GL_ARRAY_BUFFER, data.size * 4, buf, GLES30.GL_STATIC_DRAW)
+        return ids[0]
+    }
+
+    private fun link(vs: String, fs: String, attribute: String): Int {
+        fun compile(type: Int, src: String) = GLES30.glCreateShader(type).also { s ->
+            GLES30.glShaderSource(s, src)
+            GLES30.glCompileShader(s)
+            val ok = IntArray(1)
+            GLES30.glGetShaderiv(s, GLES30.GL_COMPILE_STATUS, ok, 0)
+            check(ok[0] != 0) { "XR Space shader: ${GLES30.glGetShaderInfoLog(s)}" }
+        }
+        return GLES30.glCreateProgram().also { p ->
+            GLES30.glAttachShader(p, compile(GLES30.GL_VERTEX_SHADER, vs))
+            GLES30.glAttachShader(p, compile(GLES30.GL_FRAGMENT_SHADER, fs))
+            GLES30.glBindAttribLocation(p, 0, attribute)
+            GLES30.glLinkProgram(p)
+            val ok = IntArray(1)
+            GLES30.glGetProgramiv(p, GLES30.GL_LINK_STATUS, ok, 0)
+            check(ok[0] != 0) { "XR Space program: ${GLES30.glGetProgramInfoLog(p)}" }
         }
     }
 
     private companion object {
-        const val PREDICT_FRAMES = 1.5f
+        const val EGL_CONTEXT_CLIENT_VERSION = 0x3098
+        /** (ref) Measured with diag space:mtp: 25.8 ms from the sample to the display at 120 Hz. */
+        const val PREDICT_FRAMES = 3f
+        /** (ref) Corner radius of a window, in its own pixels. */
+        const val CORNER_PX = 16f
+        /** The focused window's border, in pixels of the glasses. */
+        const val FOCUS_BORDER_PX = 2f
+        /** Windows without focus (2A). */
+        const val UNFOCUSED_OPACITY = 0.8f
+        /** (ref) The cursor's radius at size 1, in view pixels. */
+        const val CURSOR_RADIUS_PX = 10f
+        /** The head counts as still below this rate, after [STILL_NS] (the plan, 4.2). */
+        const val STILL_DEG_S = 0.5f
+        const val STILL_NS = 300_000_000L
         val GRID = Xr.TextFaint
         val ACCENT = Xr.Accent
-
-        const val VERTEX = """#version 300 es
-uniform mat4 uMvp;
-in vec3 aPos;
-void main() { gl_Position = uMvp * vec4(aPos, 1.0); }
-"""
-        const val FRAGMENT = """#version 300 es
-precision mediump float;
-uniform vec4 uColor;
-out vec4 color;
-void main() { color = uColor; }
-"""
     }
 }

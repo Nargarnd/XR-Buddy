@@ -52,6 +52,8 @@ Language: English for code, UI strings, docs, commits, issues and PRs.
   before it reaches the glasses.
 - `tools/stereo-sim/` runs AI 3D on a PC: the bundled depth model and the stereo shaders on still
   frames, with the left/right offsets measured from the output.
+- `tools/space-sim/` runs XR Space's window shader on a PC against a synthetic text page, and
+  measures how much text shimmers as the head moves.
 
 ## Commands
 

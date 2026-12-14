@@ -1,18 +1,25 @@
 package dev.nargarnd.xrbuddy.space.render
 
+import dev.nargarnd.xrbuddy.space.tracking.Quat
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 import kotlin.math.tan
 
 /**
  * The camera of XR Space: at the origin, it only turns. The world is right-handed, y up, and the
- * wearer looks toward -z, the same frame as the head tracker's ([dev.nargarnd.xrbuddy.space.tracking.Quat]).
- * Matrices are column-major, as OpenGL takes them. Plain Kotlin, so unit tests can check the signs.
+ * wearer looks toward -z, the same frame as the head tracker's ([Quat]). Matrices are
+ * column-major, as OpenGL takes them. Plain Kotlin, so unit tests can check the signs.
  */
 class SpaceCamera {
-    /** Projection x view, for the vertex shader. */
+    /** Projection x view, for things on the unit sphere given in world coordinates. */
     val mvp = FloatArray(16)
     private val projection = FloatArray(16)
     private val view = FloatArray(16).also { it[0] = 1f; it[5] = 1f; it[10] = 1f; it[15] = 1f }
+    private val model = FloatArray(16)
+    private val head = FloatArray(4)
+    private val offset = FloatArray(4)
+    private val tmp = FloatArray(4)
 
     /** tan of half the horizontal and the vertical field of view. */
     var tanHalfH = 1f
@@ -20,16 +27,33 @@ class SpaceCamera {
     var tanHalfV = 1f
         private set
 
+    /** The view's size in pixels. */
+    var width = 1
+        private set
+    var height = 1
+        private set
+
+    /**
+     * View pixels per radian at the view's centre: one view pixel is the angle one pixel of the
+     * glasses covers there (the plan, 4.1). About 2040 on the Beast.
+     */
+    val pxPerRad: Float get() = width / 2f / tanHalfH
+
+    /** A shift of the whole picture, in pixels (x right, y down): puts a window on whole pixels. */
+    private var shiftX = 0f
+    private var shiftY = 0f
+
     /**
      * The lens: [fovDiagonalDeg] across the diagonal of a picture [width] x [height] pixels. The
      * horizontal and vertical fields of view follow from the picture's real aspect, never from a
      * setting: a world-locked thing stays still only when they match the optics.
      */
     fun setLens(fovDiagonalDeg: Float, width: Int, height: Int) {
+        this.width = width.coerceAtLeast(1); this.height = height.coerceAtLeast(1)
         val t = tan(Math.toRadians(fovDiagonalDeg / 2.0)).toFloat()
-        val d = hypot(width.toFloat(), height.toFloat())
-        tanHalfH = t * width / d
-        tanHalfV = t * height / d
+        val d = hypot(this.width.toFloat(), this.height.toFloat())
+        tanHalfH = t * this.width / d
+        tanHalfV = t * this.height / d
         projection.fill(0f)
         projection[0] = 1f / tanHalfH
         projection[5] = 1f / tanHalfV
@@ -40,43 +64,91 @@ class SpaceCamera {
     }
 
     /**
-     * The head's orientation [q] (`[w, x, y, z]`, head to world): the view turns the world the
-     * other way, so the view matrix is the inverse of [q]'s rotation, its transpose.
+     * The head's orientation [q] (`[w, x, y, z]`, head to world), with the wearer's offsets: the
+     * picture as if the head were [pitchOffsetDeg] higher and [rollOffsetDeg] turned (the plan's
+     * `q_offset · q_pred`). The view turns the world the other way: its matrix is the transpose of
+     * the head's rotation.
      */
-    fun setPose(q: FloatArray) {
-        val w = q[0]; val x = q[1]; val y = q[2]; val z = q[3]
-        // The rotation of q, row r and column c as rRC; the view is its transpose, which in
-        // column-major order is the rows of q's rotation one after the other.
+    fun setPose(q: FloatArray, pitchOffsetDeg: Float = 0f, rollOffsetDeg: Float = 0f) {
+        if (pitchOffsetDeg != 0f || rollOffsetDeg != 0f) {
+            Quat.fromAxisAngle(1f, 0f, 0f, Math.toRadians(pitchOffsetDeg.toDouble()).toFloat(), offset)
+            Quat.fromAxisAngle(0f, 0f, 1f, Math.toRadians(rollOffsetDeg.toDouble()).toFloat(), tmp)
+            Quat.mul(offset, tmp, offset)
+            Quat.mul(offset, q, head)
+        } else {
+            head[0] = q[0]; head[1] = q[1]; head[2] = q[2]; head[3] = q[3]
+        }
+        val w = head[0]; val x = head[1]; val y = head[2]; val z = head[3]
+        // The rotation of the head, row r and column c; the view is its transpose, which in
+        // column-major order is the rows of that rotation one after the other.
         view[0] = 1 - 2 * (y * y + z * z); view[1] = 2 * (x * y - w * z); view[2] = 2 * (x * z + w * y)
         view[4] = 2 * (x * y + w * z); view[5] = 1 - 2 * (x * x + z * z); view[6] = 2 * (y * z - w * x)
         view[8] = 2 * (x * z - w * y); view[9] = 2 * (y * z + w * x); view[10] = 1 - 2 * (x * x + y * y)
         update()
     }
 
+    /** Shifts the whole picture by ([dx], [dy]) pixels (x right, y down); 0, 0 for none. */
+    fun setShift(dx: Float, dy: Float) {
+        shiftX = dx; shiftY = dy
+        update()
+    }
+
     private fun update() {
-        for (c in 0 until 4) for (r in 0 until 4) {
-            var s = 0f
-            for (k in 0 until 4) s += projection[k * 4 + r] * view[c * 4 + k]
-            mvp[c * 4 + r] = s
+        mul(projection, view, mvp)
+        // A shift in pixels is a translation in normalised device coordinates: x' = x + s·w.
+        if (shiftX != 0f || shiftY != 0f) {
+            val sx = 2f * shiftX / width; val sy = -2f * shiftY / height
+            for (c in 0 until 4) { mvp[c * 4] += sx * mvp[c * 4 + 3]; mvp[c * 4 + 1] += sy * mvp[c * 4 + 3] }
         }
+    }
+
+    /**
+     * Into [out]: the matrix that draws a window, the square (-1..1, -1..1) in its own plane, as
+     * a flat rectangle facing the wearer at [yawDeg] (+ left) and [pitchDeg] (+ up), touching the
+     * unit sphere at its centre, [widthPx] x [heightPx] view pixels big.
+     */
+    fun windowMatrix(yawDeg: Float, pitchDeg: Float, widthPx: Float, heightPx: Float, out: FloatArray) {
+        val yaw = Math.toRadians(yawDeg.toDouble()); val pitch = Math.toRadians(pitchDeg.toDouble())
+        val cy = cos(yaw).toFloat(); val sy = sin(yaw).toFloat()
+        val cp = cos(pitch).toFloat(); val sp = sin(pitch).toFloat()
+        val hw = widthPx / 2f / pxPerRad; val hh = heightPx / 2f / pxPerRad
+        // model = Ry(yaw) · Rx(pitch) · translate(0, 0, -1) · scale(hw, hh, 1), column by column.
+        model.fill(0f)
+        model[0] = cy * hw; model[1] = 0f; model[2] = -sy * hw
+        model[4] = sy * sp * hh; model[5] = cp * hh; model[6] = cy * sp * hh
+        model[8] = sy * cp; model[9] = -sp; model[10] = cy * cp
+        model[12] = -sy * cp; model[13] = sp; model[14] = -cy * cp; model[15] = 1f
+        mul(mvp, model, out)
     }
 
     /**
      * Where the world direction ([x], [y], [z]) lands on the picture: [out] gets x and y from -1
      * (left, bottom) to 1 (right, top). False when it is behind the wearer.
      */
-    fun project(x: Float, y: Float, z: Float, out: FloatArray): Boolean {
-        val cx = mvp[0] * x + mvp[4] * y + mvp[8] * z + mvp[12]
-        val cy = mvp[1] * x + mvp[5] * y + mvp[9] * z + mvp[13]
-        val cw = mvp[3] * x + mvp[7] * y + mvp[11] * z + mvp[15]
-        if (cw <= 0f) return false
-        out[0] = cx / cw; out[1] = cy / cw
-        return true
-    }
+    fun project(x: Float, y: Float, z: Float, out: FloatArray): Boolean = projectWith(mvp, x, y, z, 1f, out)
 
     companion object {
         /** Everything in XR Space v1 is on the unit sphere around the camera (no distance, see the plan's decision 3). */
         const val NEAR = 0.1f
         const val FAR = 10f
+
+        /** [out] = [a] · [b], 4x4 column-major; [out] must be neither. */
+        fun mul(a: FloatArray, b: FloatArray, out: FloatArray) {
+            for (c in 0 until 4) for (r in 0 until 4) {
+                var s = 0f
+                for (k in 0 until 4) s += a[k * 4 + r] * b[c * 4 + k]
+                out[c * 4 + r] = s
+            }
+        }
+
+        /** The point ([x], [y], [z], [w]) through [m], in normalised device coordinates; false behind the camera. */
+        fun projectWith(m: FloatArray, x: Float, y: Float, z: Float, w: Float, out: FloatArray): Boolean {
+            val cx = m[0] * x + m[4] * y + m[8] * z + m[12] * w
+            val cy = m[1] * x + m[5] * y + m[9] * z + m[13] * w
+            val cw = m[3] * x + m[7] * y + m[11] * z + m[15] * w
+            if (cw <= 0f) return false
+            out[0] = cx / cw; out[1] = cy / cw
+            return true
+        }
     }
 }

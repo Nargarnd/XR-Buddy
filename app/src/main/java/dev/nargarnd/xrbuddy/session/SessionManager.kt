@@ -239,7 +239,7 @@ class SessionManager(
     // ---- XR Space ---------------------------------------------------------------------------
 
     /** XR Space's host and head tracking; open only while a session is Active ([openSpace]). */
-    val space: XrSpace = XrSpace(context, headTracking, glasses, log).apply {
+    val space: XrSpace = XrSpace(context, headTracking, glasses, { shell.service }, { sh, c, id -> launcher.launch(sh, c, id) }, log).apply {
         onGone = { onSpaceHostGone() }
         onTrackingLost = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked("head tracking stopped: $why") } } }
     }
@@ -290,6 +290,7 @@ class SessionManager(
         if (kind == XrSpace.Host.Overlay && !desktop.mirrorHeld) log("XR Space: work display mirror ${desktop.holdMirror(true)}")
         _state.value = s.copy(space = SpaceState(kind))
         log("XR Space: ${if (resume) "back" else "open"} (${kind.label} on display ${s.displayId})")
+        if (resume) space.windows.resume(_settings.value.display.density)
     }
 
     /**
@@ -305,11 +306,26 @@ class SessionManager(
         val was = spaceWanted || space.isOpen
         spaceWanted = false
         space.close()
+        space.windows.closeAll()
         val active = _state.value as? State.Active
         active?.takeIf { it.space != null }?.let { _state.value = it.copy(space = null) }
         // In a session that stops, the work display goes anyway: only the hold is let go.
         if (desktop.mirrorHeld) desktop.holdMirror(false, apply = active != null).let { if (active != null) log("XR Space: work display mirror $it") }
         if (was && report) log("XR Space: closed ($why)")
+    }
+
+    /** Diag `space:window` / `space:text`: a window in the open space; [content] null closes them all. */
+    fun spaceWindow(content: dev.nargarnd.xrbuddy.space.SpaceWindows.Content?, scale: Float = 1f) {
+        scope.launch {
+            sessionMutex.withLock {
+                val s = _state.value as? State.Active
+                if (s?.space == null) { log("XR Space: open it first (space:open)"); return@withLock }
+                if (content == null) { space.windows.closeAll(); return@withLock }
+                val hz = displayManager.getDisplay(s.displayId)?.refreshRate ?: 60f
+                space.windows.open(content, SPACE_WINDOW_W, SPACE_WINDOW_H, _settings.value.display.density, hz, scale)
+                    ?.let { log("XR Space: window $it open (${space.windows.count} in all)") }
+            }
+        }
     }
 
     /**
@@ -1792,7 +1808,11 @@ class SessionManager(
         teardownPointer()
         if (spaceWanted || space.isOpen) {
             if (SpaceRules.closesOnStop(userRequested, glasses.usbPresent.value)) closeSpaceLocked("the session stopped")
-            else { space.hideHost(); log("XR Space: host closed for the restart; the space comes back with the session") }
+            else {
+                space.hideHost()
+                space.windows.suspend()
+                log("XR Space: host closed for the restart; the space comes back with the session")
+            }
         }
         // Close the home before it migrates to the phone display.
         dev.nargarnd.xrbuddy.home.GlassesHomeActivity.current?.let { runCatching { it.finishAndRemoveTask() } }
@@ -1861,6 +1881,9 @@ class SessionManager(
         const val RESTART_WAIT_MS = 20_000L
         /** How long XR Space waits for its host to be on the glasses. */
         const val HOST_WAIT_MS = 3_000L
+        /** A window's display (the plan, 4.2): 5/6 of the Beast's view wide at scale 1. */
+        const val SPACE_WINDOW_W = 1600
+        const val SPACE_WINDOW_H = 900
 
         /** HUD colours offered in the UI, ARGB; mint first (the default, as in the agreed mock-up). */
         const val HUD_MINT = 0xFF5CF2B0.toInt()
