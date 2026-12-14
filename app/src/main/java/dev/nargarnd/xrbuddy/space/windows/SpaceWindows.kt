@@ -85,18 +85,35 @@ class SpaceWindows(
     var onEmptied: (() -> Unit)? = null
     /** Called (main thread) with a short message for the status line. */
     var onNotice: ((String) -> Unit)? = null
+    /** Runs a block with the session's lock held: the watch's checks must not cross an open, a close or a resume. */
+    var locked: suspend (suspend () -> Unit) -> Unit = { it() }
+
+    /** Between [suspend] and the end of [resume]: the displays may be gone, the watch does nothing. */
+    private var suspended = false
 
     val count: Int get() = wins.size
 
     /**
      * Opens a window showing [content], at [at] or else at the next place of the ring. An app that
-     * has a window already gets the focus instead of a second one. Returns the window's id; null when
-     * it could not be made (the log says why).
+     * has a window already gets the focus instead of a second one (and is started there again if it
+     * left it). Returns the window's id; null when it could not be made (the log says why).
      */
     suspend fun open(content: Content, at: Place? = null, scale: Float = 1f): Int? {
         if (content is Content.App) idOfPackage(content.component.packageName)?.let { id ->
             focus(id)
-            log("XR Space: ${content.component.packageName} has window $id already; focused")
+            val w = wins[id]
+            if (w == null || !w.state.left) {
+                log("XR Space: ${content.component.packageName} has window $id already; focused")
+                return id
+            }
+            val service = shell() ?: return id
+            val why = withContext(Dispatchers.IO) { startApp(service, content.component, w.displayId) }
+            if (wins[id] === w && why == null) {
+                w.restarted = false
+                w.checkedFrameNs = -1L
+                setLeft(w, false)
+            }
+            log("XR Space: ${content.component.packageName} started again in window $id" + (why?.let { " failed: $it" } ?: ""))
             return id
         }
         if (wins.size >= MAX_WINDOWS) {
@@ -206,9 +223,9 @@ class SpaceWindows(
         val w = wins.remove(id) ?: return false
         if (w.state.focused) wins.values.maxByOrNull { it.state.order }?.let { it.state = it.state.copy(focused = true) }
         publish()
-        save()
         if (w.content == Content.Home) SpaceHomeActivity.finishOn(w.displayId)
         val pkg = (w.content as? Content.App)?.component?.packageName
+        if (pkg != null) save(dropped = pkg)
         if (w.displayId >= 0) withContext(Dispatchers.IO) {
             val service = shell()
             if (how == Close.App && pkg != null) runCatching { service?.exec("am force-stop ${dev.nargarnd.xrbuddy.session.AppLauncher.shellQuote(pkg)}") }
@@ -219,6 +236,11 @@ class SpaceWindows(
         log("XR Space: window $id closed (${what(w.content)}, ${if (pkg != null) how.label else "closed"})")
         if (wins.isEmpty() && emptied) onEmptied?.invoke()
         return true
+    }
+
+    /** The user closes every window [how]: each leaves the store, and the last recenters. */
+    suspend fun closeEach(how: Close) {
+        wins.keys.toList().forEach { close(it, how) }
     }
 
     /**
@@ -252,10 +274,22 @@ class SpaceWindows(
             val component = ComponentName.unflattenFromString(r.component) ?: continue
             if (!installed(component.packageName)) { gone++; continue }
             if (idOfPackage(component.packageName) != null) continue
-            if (open(Content.App(component), Place(r.yawDeg, r.pitchDeg, r.scale)) != null) opened++
+            if (open(Content.App(component), freePlace(Place(r.yawDeg, r.pitchDeg, r.scale))) != null) opened++
         }
         log("XR Space: resumed $opened of ${records.size} window(s)" + if (gone > 0) " ($gone app(s) no longer installed)" else "")
         return opened
+    }
+
+    /**
+     * [p], or if a window opened since is there, the next free place beside it: a window opened
+     * before "Resume" does not end up under a resumed one.
+     */
+    private fun freePlace(p: Place): Place {
+        val width = SpacePlacement.widthDeg(WIDTH * SpaceScene.clampScale(p.scale), pxPerRad())
+        val yaws = wins.values.map { it.state.yawDeg }
+        val minGap = SpacePlacement.MIN_GAP_SPACINGS * (width + SpacePlacement.GAP_DEG)
+        if (yaws.all { SpacePlacement.distance(it, p.yawDeg) >= minGap }) return p
+        return p.copy(yawDeg = SpacePlacement.yawFor(p.yawDeg, width, yaws), pitchDeg = 0f)
     }
 
     private fun installed(pkg: String): Boolean =
@@ -297,9 +331,12 @@ class SpaceWindows(
      * drawing ([IShellService.setVirtualDisplaySurface] with no surface). [resume] gives the
      * surfaces back.
      */
-    suspend fun suspend() = withContext(Dispatchers.IO) {
-        val service = shell() ?: return@withContext
-        wins.values.forEach { w -> if (w.displayId >= 0) runCatching { service.setVirtualDisplaySurface(w.displayId, null) } }
+    suspend fun suspend() {
+        suspended = true
+        withContext(Dispatchers.IO) {
+            val service = shell() ?: return@withContext
+            wins.values.forEach { w -> if (w.displayId >= 0) runCatching { service.setVirtualDisplaySurface(w.displayId, null) } }
+        }
     }
 
     /**
@@ -308,11 +345,15 @@ class SpaceWindows(
      * place (the plan, 3b.2).
      */
     suspend fun resume() {
+        try { resumeDisplays() } finally { suspended = false }
+    }
+
+    private suspend fun resumeDisplays() {
         val lost = withContext(Dispatchers.IO) {
             val service = shell()
             wins.values.filter { w ->
                 w.displayId >= 0 && runCatching { service?.setVirtualDisplaySurface(w.displayId, w.entry.surface) == true }.getOrDefault(false).not()
-            }
+            }.onEach { w -> releaseDisplay(service, w.displayId, null) }
         }
         wins.values.filter { it.content == Content.TextPage }.forEach { SpaceTextPage.draw(it.entry.surface, it.entry.width, it.entry.height, textDensityDpi() / 160f) }
         if (lost.isEmpty()) return
@@ -337,9 +378,10 @@ class SpaceWindows(
         watch = scope.launch {
             while (isActive) {
                 delay(WATCH_MS)
-                val apps = wins.values.filter { it.content is Content.App }
-                if (apps.isEmpty()) break
-                for (w in apps) check(w)
+                if (wins.values.none { it.content is Content.App }) break
+                locked {
+                    if (!suspended) for (w in wins.values.filter { it.content is Content.App }) check(w)
+                }
             }
         }
     }
@@ -370,13 +412,17 @@ class SpaceWindows(
         publish()
     }
 
-    /** The app windows, for the store; the picker and the text page are not kept. */
-    private fun save() {
-        val records = wins.values.mapNotNull { w ->
+    /**
+     * The app windows, for the store; the picker and the text page are not kept. Windows the store
+     * had that are not open now stay in it (a space opened and used before "Resume" does not lose the
+     * last one), unless the user closed that app's window ([dropped]). At most [MAX_WINDOWS].
+     */
+    private fun save(dropped: String? = null) {
+        val open = wins.values.mapNotNull { w ->
             val c = w.content as? Content.App ?: return@mapNotNull null
             SpaceStore.Record(c.component.flattenToString(), w.state.yawDeg, w.state.pitchDeg, w.state.scale, w.state.order)
         }
-        store.save(glassesKey(), records)
+        store.save(glassesKey(), SpaceStore.merge(open, store.load(glassesKey()), dropped, MAX_WINDOWS))
     }
 
     private fun publish() {

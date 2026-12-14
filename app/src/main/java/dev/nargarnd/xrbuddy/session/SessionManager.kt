@@ -243,6 +243,7 @@ class SessionManager(
     val space: XrSpace = XrSpace(context, headTracking, glasses, { shell.service }, log).apply {
         onGone = { onSpaceHostGone() }
         windows.textDensityDpi = { _settings.value.display.density }
+        windows.locked = { block -> sessionMutex.withLock { block() } }
         onTrackingLost = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked("head tracking stopped: $why") } } }
         onRendererFailed = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked(why) } } }
     }
@@ -322,9 +323,9 @@ class SessionManager(
         w.open(content, scale = scale)?.let { log("XR Space: window $it open (${w.count} in all)") }
     }
 
-    /** Closes window [id] [how]; [id] null closes them all, their apps moved to the phone. */
+    /** Closes window [id] [how]; [id] null closes them all that way. */
     fun spaceClose(id: Int?, how: SpaceWindows.Close) = spaceWindows("close") { w ->
-        if (id == null) w.closeAll() else if (!w.close(id, how)) log("XR Space: no window $id")
+        if (id == null) w.closeEach(how) else if (!w.close(id, how)) log("XR Space: no window $id")
     }
 
     /** Opens again the windows the space of these glasses had ("Resume"). */

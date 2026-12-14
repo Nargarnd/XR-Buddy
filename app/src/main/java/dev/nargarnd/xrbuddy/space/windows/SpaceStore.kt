@@ -25,6 +25,16 @@ class SpaceStore(context: Context) {
         private const val KEY_PREFIX = "space:"
         private const val VERSION = "v1"
 
+        /**
+         * What the store holds after a change: the app windows [open] now, then those of [stored]
+         * whose app has no window now and is not [dropped] (its window was closed), [max] at most.
+         */
+        fun merge(open: List<Record>, stored: List<Record>, dropped: String?, max: Int): List<Record> {
+            fun pkg(r: Record) = r.component.substringBefore('/')
+            val openPkgs = open.mapTo(mutableSetOf()) { pkg(it) }
+            return (open + stored.filter { pkg(it) !in openPkgs && pkg(it) != dropped }).take(max)
+        }
+
         /** A version line, then `component<TAB>yaw<TAB>pitch<TAB>scale<TAB>order` for each window. */
         fun encode(records: List<Record>): String = buildString {
             append(VERSION)

@@ -7,6 +7,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
 
@@ -33,7 +34,7 @@ class SpaceHomeActivity : ComponentActivity() {
             XrTheme {
                 HomeScreen(
                     displayId = displayId,
-                    showRunningPanel = mutableStateOf(false),
+                    showRunningPanel = remember { mutableStateOf(false) },
                     onLaunch = { component, label ->
                         app.log.log("XR Space: picked $label")
                         app.session.spacePicked(displayId, component)

@@ -85,6 +85,22 @@ class SpaceWindowsTest {
         assertEquals(listOf(SpaceStore.Record("a/b", 0f, 0f, 1f, 1)), SpaceStore.decode(s))
     }
 
+    @Test fun `the last space stays in the store until its windows are closed or opened again`() {
+        val a = SpaceStore.Record("a/.A", 0f, 0f, 1f, 1)
+        val b = SpaceStore.Record("b/.B", -40f, 0f, 1f, 2)
+        val c = SpaceStore.Record("c/.C", 40f, 0f, 1f, 1)
+        // A new space with only the picker open: the stored windows stay.
+        assertEquals(listOf(a, b), SpaceStore.merge(emptyList(), listOf(a, b), null, 6))
+        // A new app opened before Resume: added in front, the others kept.
+        assertEquals(listOf(c, a, b), SpaceStore.merge(listOf(c), listOf(a, b), null, 6))
+        // An app that has a window now is stored at its new place, once.
+        val a2 = a.copy(yawDeg = 80f)
+        assertEquals(listOf(a2, b), SpaceStore.merge(listOf(a2), listOf(a, b), null, 6))
+        // The user closed b's window: it leaves the store.
+        assertEquals(listOf(a), SpaceStore.merge(listOf(a), listOf(a, b), "b", 6))
+        assertEquals(listOf(c), SpaceStore.merge(listOf(c), listOf(a, b), null, 1))
+    }
+
     @Test fun `picture-in-picture mode is read from the app's own line`() {
         assertEquals("default", PipGuard.parseMode("No operations.\nDefault mode: allow\n"))
         assertEquals("ignore", PipGuard.parseMode("PICTURE_IN_PICTURE: ignore\n"))
