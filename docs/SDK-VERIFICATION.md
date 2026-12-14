@@ -186,6 +186,9 @@ timestamps is more than a period and a half, and no sample stamped out of order 
     with six: about +0.5 W for six windows.
   - The controls of mockup 2A (status line, handle bars, dock) add 0.06 ms of GPU time per frame
     (`space:chrome:off` to compare).
+  - Galaxy Tab S8 (Android 15, build without the SDK, activity host): the same picture with the
+    controls, 60 frames/s (see the 3b result), renderer GPU 1.16 ms per frame with the text page;
+    the dead zone holds the picture 85 % of the time with the glasses lying still.
   - On a PC (`tools/space-sim`), the mipmapped copy halves the shimmer of text at scale 0.5.
 - **XR Space on the head** (Beast worn, POCO F8 Ultra):
   - Field of view (`space:fov`, a grid line held on a door edge while the head turns): at 52° the
