@@ -26,7 +26,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *              depthredraw:<0|1> | depthoverlap:<0|1> | depthsame:<0|1>> |
  *         desktop3d:<on|off|weak|medium|strong> |
  *         hud:<on|off|color:<name|#RRGGBB>|fill:<x>|glow:<x>|stroke:<x>|debug:<0|1>> |
- *         vd:<create:<flags> | shell:<flags> | shot | close> |
+ *         vd:<create:<flags> | shell:<flags> | shot | close> | space:<vd> |
  *         camera:<on | small | full | next | off | dump | uvc | sdk | auto> |
  *         depthmodels[:reset] | sibling | audio |
  *         npu[:<on | off | download | install:<path> | failtest:<0|1> | recompile | remove>] | power[:<seconds>]
@@ -188,6 +188,14 @@ class DiagReceiver : BroadcastReceiver() {
                     "close" -> VirtualDisplayProbe.close(app.log::log, app.shell.service)
                     else -> app.log.log("diag: vd needs create:<flags>|shell:<flags>|shot|close")
                 }
+            }
+            // XR Space. vd: every shell call a space window needs, on a display made for the check.
+            "space" -> when (arg) {
+                "vd" -> kotlin.concurrent.thread(name = "diag-space-vd", isDaemon = true) {
+                    runCatching { dev.nargarnd.xrbuddy.space.SpaceDisplayDiag.run(context, app.shell.service, app.log::log) }
+                        .onFailure { app.log.log("space:vd: failed ($it)") }
+                }
+                else -> app.log.log("diag: space needs vd")
             }
             "canvas" -> when (arg) {
                 "standard" -> app.glasses.setCanvas(Canvas.Standard)

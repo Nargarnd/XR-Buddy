@@ -445,7 +445,115 @@ class ShellService : IShellService.Stub {
     }
 
     override fun releaseVirtualDisplay(displayId: Int) {
-        synchronized(virtualDisplays) { virtualDisplays.remove(displayId) }?.release()
+        // The display leaves the map first, so that no wake lock can be taken for it from here on
+        // ([keepDisplayAwake] takes one only for a display in the map); then its lock, then itself.
+        val vd = synchronized(virtualDisplays) { virtualDisplays.remove(displayId) }
+        keepDisplayAwake(displayId, false)
+        vd?.release()
+    }
+
+    /** A display this service created, or null (logged): the calls below act on no other. */
+    private fun owned(displayId: Int, what: String): VirtualDisplay? =
+        synchronized(virtualDisplays) { virtualDisplays[displayId] } ?: null.also { Log.w(TAG, "$what: display $displayId is not this service's") }
+
+    /** A system service's binder interface, as in [mirrorDisplay]: its manager class may not work in this process. */
+    private fun systemInterface(service: String, stub: String): Any {
+        val binder = Class.forName("android.os.ServiceManager").getMethod("getService", String::class.java).invoke(null, service)
+        return Class.forName("$stub\$Stub").getMethod("asInterface", android.os.IBinder::class.java).invoke(null, binder)!!
+    }
+
+    override fun resizeVirtualDisplay(displayId: Int, width: Int, height: Int, densityDpi: Int): Boolean = try {
+        val vd = owned(displayId, "resizeVirtualDisplay")
+        vd?.resize(width, height, densityDpi)
+        if (vd != null) Log.i(TAG, "virtual display $displayId resized to ${width}x$height@$densityDpi")
+        vd != null
+    } catch (t: Throwable) {
+        Log.e(TAG, "resizeVirtualDisplay($displayId) failed", t)
+        false
+    }
+
+    // Only for a display of this service's, as the calls around it: the window manager keeps the
+    // policy in the display's settings, and a wrong id would hide the keyboard of the phone's own screen.
+    override fun setDisplayImePolicy(displayId: Int, policy: Int): Boolean = try {
+        val vd = owned(displayId, "setDisplayImePolicy")
+        if (vd != null) {
+            val wm = systemInterface("window", "android.view.IWindowManager")
+            wm.javaClass.getMethod("setDisplayImePolicy", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType).invoke(wm, displayId, policy)
+        }
+        vd != null
+    } catch (t: Throwable) {
+        Log.e(TAG, "setDisplayImePolicy($displayId, $policy) failed", (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t)
+        false
+    }
+
+    override fun setVirtualDisplaySurface(displayId: Int, surface: Surface?): Boolean = try {
+        val vd = owned(displayId, "setVirtualDisplaySurface")
+        vd?.surface = surface
+        vd != null
+    } catch (t: Throwable) {
+        Log.e(TAG, "setVirtualDisplaySurface($displayId) failed", t)
+        false
+    }
+
+    // The second parameter was a boolean when the call came (Android 15) and is a Display state since.
+    // The system answers false when the display is already in that state, so its answer is not ours:
+    // true here means the request was made, for a display of this service's (a wrong id would
+    // power the phone's own panel off).
+    override fun requestDisplayPower(displayId: Int, on: Boolean): Boolean = try {
+        val vd = owned(displayId, "requestDisplayPower")
+        if (vd != null) {
+            val dm = systemInterface("display", "android.hardware.display.IDisplayManager")
+            val call = dm.javaClass.methods.firstOrNull { it.name == "requestDisplayPower" && it.parameterTypes.size == 2 }
+                ?: error("no IDisplayManager.requestDisplayPower on this Android")
+            val state: Any = if (call.parameterTypes[1] == Boolean::class.javaPrimitiveType) on
+                else if (on) android.view.Display.STATE_ON else android.view.Display.STATE_OFF
+            Log.i(TAG, "display $displayId power ${if (on) "on" else "off"}: the system answered ${call.invoke(dm, displayId, state)}")
+        }
+        vd != null
+    } catch (t: Throwable) {
+        Log.e(TAG, "requestDisplayPower($displayId, $on) failed", (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t)
+        false
+    }
+
+    /** The wake lock tokens of [keepDisplayAwake], by display. They die with this process. */
+    private val displayWakeLocks = mutableMapOf<Int, android.os.IBinder>()
+
+    // Asked of the power service itself, in the name of the shell package (as the display manager
+    // above): a PowerManager made here would name this APK's package, which is not uid 2000's.
+    // acquireWakeLock's parameters are filled by type and order, which have held since Android 13:
+    // (lock, flags, tag, packageName, workSource, historyTag, displayId, callback).
+    override fun keepDisplayAwake(displayId: Int, on: Boolean): Boolean = try {
+        val pm = systemInterface("power", "android.os.IPowerManager")
+        synchronized(displayWakeLocks) {
+            val held = displayWakeLocks[displayId]
+            // Only for a display of this service's: nothing else would ever release the lock.
+            if (on && owned(displayId, "keepDisplayAwake") == null) return false
+            if (on && held == null) {
+                val token = android.os.Binder()
+                // The one with eight parameters, should a phone maker have added another of the name.
+                val acquire = pm.javaClass.methods.filter { it.name == "acquireWakeLock" }.let { all -> all.firstOrNull { it.parameterTypes.size == 8 } ?: all.first() }
+                var ints = 0
+                var strings = 0
+                val args = acquire.parameterTypes.map { type ->
+                    when (type) {
+                        android.os.IBinder::class.java -> token
+                        Int::class.javaPrimitiveType -> if (ints++ == 0) SCREEN_BRIGHT_WAKE_LOCK else displayId
+                        String::class.java -> when (strings++) { 0 -> "xrbuddy:vd:$displayId"; 1 -> "com.android.shell"; else -> null }
+                        else -> null
+                    }
+                }
+                check(ints == 2) { "acquireWakeLock takes no display id on this Android" }
+                acquire.invoke(pm, *args.toTypedArray())
+                displayWakeLocks[displayId] = token
+            } else if (!on && held != null) {
+                pm.javaClass.getMethod("releaseWakeLock", android.os.IBinder::class.java, Int::class.javaPrimitiveType).invoke(pm, held, 0)
+                displayWakeLocks.remove(displayId) // after the call: a release that failed can be tried again
+            }
+        }
+        true
+    } catch (t: Throwable) {
+        Log.e(TAG, "keepDisplayAwake($displayId, $on) failed", (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t)
+        false
     }
 
     // ------------------------------------------------------------------ audio routing
@@ -499,6 +607,8 @@ class ShellService : IShellService.Stub {
     companion object {
         private const val TAG = "XrBuddyShell"
         private const val MIRROR_WAIT_MS = 1000L
+        /** PowerManager.SCREEN_BRIGHT_WAKE_LOCK. */
+        private const val SCREEN_BRIGHT_WAKE_LOCK = 0x0000000a
         private const val MIRROR_RETRY_MS = 50L
         private val SYSTEM_FLAG_LOCK = Any()
         private const val EXEC_TIMEOUT_S = 30L
