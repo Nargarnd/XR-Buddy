@@ -138,12 +138,15 @@ interface XrGlasses {
      * as it runs**, or the picture would be corrected for head motion twice. The DoF it replaces
      * comes back with [closeImu], also after a process that died with the stream open. The stream
      * survives a session restart and comes back by itself after the control link was reopened.
+     * On a canvas where the glasses keep their own tracking (the Beast's UltraWide) theirs is on
+     * again until the canvas changes, while the samples go on.
      *
      * A second call replaces the first one's sink and rate.
      *
      * False when [hostImuUnavailable] says why not; then nothing changes. True means the stream was
-     * asked for: when it then can't start, or is given up later, [onStopped] gets the reason (on a
-     * thread of the glasses' link) and the glasses' head tracking is back as it was.
+     * asked for: when it then can't start (also because the control link did not open), or is given
+     * up later, [onStopped] gets the reason, on a thread of the glasses' link or of the system, and
+     * the glasses' head tracking is back as it was. After [onStopped] the request is gone: ask again.
      */
     fun openImu(hz: Int, sink: ImuSink, onStopped: ((reason: String) -> Unit)? = null): Boolean = false
 

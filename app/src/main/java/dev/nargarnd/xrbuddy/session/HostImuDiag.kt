@@ -43,6 +43,7 @@ class HostImuDiag(private val glasses: XrGlasses, private val log: (String) -> U
         val ms = SystemClock.uptimeMillis() - since
         val dof = glasses.state.value.dof
         glasses.closeImu()
+        Thread.sleep(150) // the close runs on the glasses' worker: the last samples are in by then
         // The smoke test matches "Host IMU: <n> samples".
         log("Host IMU: ${run.count} samples in $ms ms; the glasses' head tracking during the run: ${dofName(dof)}; the accelerometer is in m/s² here")
         run.summary().forEach(log)

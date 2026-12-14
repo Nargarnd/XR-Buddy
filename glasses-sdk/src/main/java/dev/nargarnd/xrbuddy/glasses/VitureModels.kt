@@ -31,6 +31,16 @@ data class ImuAxes(val x: Int, val y: Int, val z: Int) {
     fun y(sx: Float, sy: Float, sz: Float) = pick(y, sx, sy, sz)
     fun z(sx: Float, sy: Float, sz: Float) = pick(z, sx, sy, sz)
 
+    /**
+     * Hands [sink] one raw sample of the link ([d]: gyro xyz in rad/s, accel xyz in g, mag xyz,
+     * temperature) in the app's frame, the accelerometer in m/s².
+     */
+    fun deliver(d: FloatArray, tNs: Long, vsyncNs: Long, arrivedNs: Long, sink: ImuSink) = sink.onSample(
+        tNs, x(d[0], d[1], d[2]), y(d[0], d[1], d[2]), z(d[0], d[1], d[2]),
+        x(d[3], d[4], d[5]) * STANDARD_GRAVITY, y(d[3], d[4], d[5]) * STANDARD_GRAVITY, z(d[3], d[4], d[5]) * STANDARD_GRAVITY,
+        d[9], vsyncNs, arrivedNs,
+    )
+
     private fun pick(axis: Int, sx: Float, sy: Float, sz: Float): Float {
         val v = when (kotlin.math.abs(axis)) { 1 -> sx; 2 -> sy; else -> sz }
         return if (axis < 0) -v else v
@@ -41,6 +51,11 @@ data class ImuAxes(val x: Int, val y: Int, val z: Int) {
         fun row(a: Int) = IntArray(3).also { it[kotlin.math.abs(a) - 1] = if (a < 0) -1 else 1 }
         val (a, b, c) = listOf(row(x), row(y), row(z))
         return a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])
+    }
+
+    companion object {
+        /** m/s² in one g: the accelerometer's values arrive in g. */
+        const val STANDARD_GRAVITY = 9.80665f
     }
 }
 

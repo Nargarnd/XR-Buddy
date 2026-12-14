@@ -293,7 +293,8 @@ class GlassesController(
 
     /** Head tracking by the app ([openImu]): what was asked for, from [openImu] to [closeImu]. */
     private class HostImu(val hz: Int, val sink: ImuSink, val onStopped: ((String) -> Unit)?)
-    @Volatile private var hostImu: HostImu? = null
+    private val hostImuRef = java.util.concurrent.atomic.AtomicReference<HostImu?>()
+    private val hostImu: HostImu? get() = hostImuRef.get()
     /** Worker thread only: the request whose stream is open now; null when none is, or a diag's is. */
     private var hostImuOpen: HostImu? = null
     /** The DoF that [openImu] turned off, kept on disk until it is put back ([restoreDofLocked]). */
@@ -331,6 +332,18 @@ class GlassesController(
     private fun dropPending() {
         synchronized(pendingActions) { pendingActions.clear() }
         asked = null
+        hostImuLinkFailed()
+    }
+
+    /**
+     * The link did not open: a head tracking request that waited for it ([openImu]) goes with the
+     * other queued actions, and its owner is told. Otherwise it would stay armed and turn the DoF off
+     * at some later connect, for a caller that had long given up. Any thread.
+     */
+    private fun hostImuLinkFailed() {
+        val want = hostImuRef.getAndSet(null) ?: return
+        log("Host IMU: not started (the glasses' control link did not open)")
+        runCatching { want.onStopped?.invoke("The control link to the glasses did not open") }
     }
 
     private fun drainPending() {
@@ -351,6 +364,7 @@ class GlassesController(
                     permissionDenied = !granted
                     pendingPermissionFor = null
                     if (granted) open(device) else {
+                        hostImuLinkFailed()
                         log("USB permission denied for ${device.productName}")
                         _state.update { it.copy(phase = Phase.Disconnected, lastError = "USB permission denied") }
                     }
@@ -552,7 +566,7 @@ class GlassesController(
                 link.open(device, conn)
                 _capabilities.value = VitureModel.of(pid)?.let { m ->
                     // The SDK bridge has no bypass display-mode setter: models without native mode can't switch canvas through it.
-                    m.capabilities(camera = m.native, imuStream = imuRateCode(pid, HOST_IMU_MAX_HZ) >= 0).let { if (link is SdkLink && !m.native) it.copy(canvases = emptySet()) else it }
+                    m.capabilities(camera = m.native, imuStream = Viture.imuRateCode(HOST_IMU_MAX_HZ) { link.supportsImuFrequency(pid, Viture.IMU_MODE_RAW, it) } >= 0).let { if (link is SdkLink && !m.native) it.copy(canvases = emptySet()) else it }
                 } ?: GlassesCapabilities.VITURE_BEAST.copy(hostImu = false) // a model not in the table: its sensor's axes are unknown
 
                 val supportsNative = link.supportsNativeDof(pid)
@@ -575,6 +589,7 @@ class GlassesController(
                 drainPending()
             } catch (t: Throwable) {
                 log("Glasses connect failed: ${t.message}")
+                hostImuLinkFailed()
                 teardownLocked()
                 _state.update { it.copy(phase = Phase.Error, lastError = t.message ?: t.toString()) }
             }
@@ -820,6 +835,7 @@ class GlassesController(
         // the glasses keep theirs until the canvas is another one again.
         val wanted = if (hostImuOpen != null && Canvas.of(preferredDisplayMode) != Canvas.UltraWide) Viture.DOF_OFF else dof
         if (link.nativeGetDof() != wanted) report("native_set_dof", link.nativeSetDof(wanted))
+        if (hostImu == null) forgetDofRecord() // the session start's DoF replaces whatever was to be put back
         report("native_recenter", link.nativeRecenter())
         refreshAll()
     }
@@ -830,7 +846,11 @@ class GlassesController(
      */
     override fun setDof(dof: Int) {
         if (hostImu != null && dof != Viture.DOF_OFF) { log("Head tracking stays off on the glasses while the app tracks the head"); return }
-        runWhenConnected { setDofLocked(dof); refreshAll() }
+        runWhenConnected {
+            setDofLocked(dof)
+            if (hostImu == null) forgetDofRecord() // the user's choice replaces whatever was to be put back
+            refreshAll()
+        }
     }
 
     /** Worker thread only. Returns false when the request was refused. */
@@ -876,6 +896,7 @@ class GlassesController(
         // A preset's head tracking is not applied while the app tracks the head itself.
         if (b.dof >= 0 && b.dof != s.dof && (hostImu == null || b.dof == Viture.DOF_OFF)) {
             if (setDofLocked(b.dof)) {
+                if (hostImu == null) forgetDofRecord() // the preset's DoF replaces whatever was to be put back
                 Thread.sleep(DOF_SETTLE_MS)
                 s = readAllLocked(s)
             }
@@ -932,14 +953,13 @@ class GlassesController(
 
     override fun openImu(hz: Int, sink: ImuSink, onStopped: ((reason: String) -> Unit)?): Boolean {
         hostImuUnavailable?.let { log("Host IMU not available: $it"); return false }
-        hostImu = HostImu(hz.coerceIn(Viture.imuHz(Viture.IMU_60HZ), HOST_IMU_MAX_HZ), sink, onStopped)
+        hostImuRef.set(HostImu(hz.coerceIn(Viture.imuHz(Viture.IMU_60HZ), HOST_IMU_MAX_HZ), sink, onStopped))
         runWhenConnected { openHostImuLocked() }
         return true
     }
 
     override fun closeImu() {
-        if (hostImu == null) return
-        hostImu = null
+        if (hostImuRef.getAndSet(null) == null) return
         // With no link open there is nothing to send: the DoF comes back at the next connect.
         if (_state.value.phase == Phase.Connected) worker.post { closeHostImuLocked(); scheduleIdleRelease() }
         else log("Host IMU: off (the glasses' head tracking comes back when they connect)")
@@ -954,22 +974,33 @@ class GlassesController(
         if (hostImuOpen === want) return
         val pid = _state.value.device?.productId ?: -1
         val axes = VitureModel.of(pid)?.imuAxes
-        val code = imuRateCode(pid, want.hz)
+        val code = Viture.imuRateCode(want.hz) { link.supportsImuFrequency(pid, Viture.IMU_MODE_RAW, it) }
         if (axes == null || code < 0) return giveUpHostImuLocked(want, XrGlasses.NO_HOST_IMU)
         if (imuOpenMode >= 0) closeImuLocked() // a diag's stream, or an earlier request's
-        // Kept from the first open: a reopen after a reconnect finds the DoF already off.
-        val before = link.nativeGetDof()
-        if (dofJournal() < 0 && before >= 0) hostImuPrefs.edit().putInt(KEY_DOF_BEFORE, before).putInt(KEY_DOF_PID, pid).apply()
-        if (before != Viture.DOF_OFF && !setDofLocked(Viture.DOF_OFF)) {
-            return giveUpHostImuLocked(want, "The glasses keep their own head tracking in this canvas")
+        // The DoF to put back afterwards. Without it there is nothing to restore, so no start. Kept
+        // from the first open: a reopen after a reconnect finds the DoF already off.
+        var before = link.nativeGetDof()
+        if (before < 0) { Thread.sleep(PACE_MS); before = link.nativeGetDof() }
+        if (before < 0) return giveUpHostImuLocked(want, "The glasses did not say what their head tracking is set to")
+        if (dofJournal() < 0) hostImuPrefs.edit().putInt(KEY_DOF_BEFORE, before).putInt(KEY_DOF_PID, pid).apply()
+        if (before != Viture.DOF_OFF) {
+            if (!setDofLocked(Viture.DOF_OFF)) return giveUpHostImuLocked(want, "The glasses keep their own head tracking in this canvas")
+            // Confirmed, or the picture would be corrected for head motion twice.
+            if (!dofReached(Viture.DOF_OFF)) return giveUpHostImuLocked(want, "The glasses did not turn their own head tracking off")
         }
         val sink = want.sink
+        var sinkFailed = false
         link.rawListener = RawImuListener { d, ts, vs ->
-            sink.onSample(
-                ts, axes.x(d[0], d[1], d[2]), axes.y(d[0], d[1], d[2]), axes.z(d[0], d[1], d[2]),
-                axes.x(d[3], d[4], d[5]) * G, axes.y(d[3], d[4], d[5]) * G, axes.z(d[3], d[4], d[5]) * G,
-                d[9], vs, SystemClock.elapsedRealtimeNanos(),
-            )
+            // The sink is the caller's code on the link's thread: its exception must not end that thread.
+            try {
+                axes.deliver(d, ts, vs, SystemClock.elapsedRealtimeNanos(), sink)
+            } catch (e: RuntimeException) {
+                if (!sinkFailed) {
+                    sinkFailed = true
+                    log("Host IMU: the sink threw ($e); stopping")
+                    worker.post { if (hostImuOpen === want) { closeImuLocked(); giveUpHostImuLocked(want, "The receiver of the samples failed") } }
+                }
+            }
         }
         val open = link.openRawStream(code)
         if (open != Viture.SUCCESS) {
@@ -985,9 +1016,10 @@ class GlassesController(
     /** Worker thread only. The request [want] can't be met: head tracking back as it was, and its owner told why. */
     private fun giveUpHostImuLocked(want: HostImu, reason: String) {
         log("Host IMU: not started ($reason)")
-        if (hostImu === want) hostImu = null
+        hostImuRef.compareAndSet(want, null) // a newer request stays
         restoreDofLocked()
-        want.onStopped?.invoke(reason)
+        // The caller's code on this thread: its exception is not a failure of the link.
+        runCatching { want.onStopped?.invoke(reason) }.onFailure { log("Host IMU: onStopped threw ($it)") }
     }
 
     /** Worker thread only. */
@@ -1021,21 +1053,34 @@ class GlassesController(
         if (!_state.value.supportsNativeDof) return // can't be set on these glasses; kept
         if (link.nativeGetDof() != before) {
             val allowed = setDofLocked(before)
-            if (allowed) Thread.sleep(PACE_MS) // the glasses answer the old value for a moment
-            if (allowed && link.nativeGetDof() != before) {
+            if (allowed && !dofReached(before)) {
                 log("Head tracking on the glasses: ${dofLabel(before)} not confirmed; it is tried again at the next connect")
                 return
             }
             log("Head tracking on the glasses back to ${dofLabel(before)}${if (allowed) "" else " (refused in this canvas)"}")
         }
-        hostImuPrefs.edit().remove(KEY_DOF_BEFORE).remove(KEY_DOF_PID).apply()
+        forgetDofRecord()
+    }
+
+    /** No DoF is to be put back any more: it was put back, or set on purpose since. */
+    private fun forgetDofRecord() {
+        if (hostImuPrefs.contains(KEY_DOF_BEFORE)) hostImuPrefs.edit().remove(KEY_DOF_BEFORE).remove(KEY_DOF_PID).apply()
+    }
+
+    /**
+     * Worker thread only. True once the glasses report [dof]. They answer the old value for a moment
+     * after a switch, so it is read until [DOF_SETTLE_MS] has passed.
+     */
+    private fun dofReached(dof: Int): Boolean {
+        val deadline = SystemClock.uptimeMillis() + DOF_SETTLE_MS
+        while (link.nativeGetDof() != dof) {
+            if (SystemClock.uptimeMillis() >= deadline) return false
+            Thread.sleep(PACE_MS)
+        }
+        return true
     }
 
     private fun dofLabel(dof: Int) = when (dof) { Viture.DOF_3 -> "Anchor"; Viture.DOF_SMOOTH_FOLLOW -> "Follow"; Viture.DOF_OFF -> "Off"; else -> "unknown" }
-
-    /** The raw stream's highest rate code not above [hz] that this link gives for [pid]; -1 for none. */
-    private fun imuRateCode(pid: Int, hz: Int): Int =
-        (Viture.IMU_1000HZ downTo Viture.IMU_60HZ).firstOrNull { Viture.imuHz(it) <= hz && link.supportsImuFrequency(pid, Viture.IMU_MODE_RAW, it) } ?: -1
 
     // ---- diagnostics -----------------------------------------------------------
 
@@ -1254,8 +1299,6 @@ class GlassesController(
         private const val PACE_MS = 150L
         private const val KEY_DOF_BEFORE = "dofBefore"
         private const val KEY_DOF_PID = "dofBeforePid"
-        /** Standard gravity: the accelerometer's values arrive in g. */
-        private const val G = 9.80665f
         /** The highest rate asked of the glasses for head tracking; the Beast refuses more. */
         const val HOST_IMU_MAX_HZ = 500
         /** A head-tracking switch takes a moment on the glasses before other values are safe to send. */

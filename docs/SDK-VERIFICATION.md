@@ -131,15 +131,20 @@ timestamps is more than a period and a half, and no sample stamped out of order 
 - **A stream stays open when its process dies.** After `am force-stop` with the stream open, the
   next process still got the reports. `HidLink` stops such a stream (log `hid: IMU reports with no
   stream open`), within about a second.
-- **Head tracking by the app** (`XrGlasses.openImu`, diag `hostimu`; on the HID link of a build
-  without the SDK, and on the SDK link):
-  - 5013 samples in 10 s at 500 Hz. The glasses' DoF is Off during the run and back to what it was
-    (Anchor) afterwards.
-  - The stream and DoF Off hold across a session restart (to HUD and back to Standard).
+- **Head tracking by the app** (`XrGlasses.openImu`, diag `hostimu`), on builds without the SDK
+  (HID link), with the POCO F8 Ultra (Android 17) and the Galaxy Tab S8 (Android 15):
+  - 5013 samples in 10 s at 500 Hz on the POCO, 5012 on the tablet. The glasses' DoF is Off during
+    the run and back to what it was (Anchor) afterwards. On the SDK link (POCO): 2447 in 5 s.
+  - The stream and DoF Off hold across a session restart (to HUD and back to Standard; POCO).
+  - `hostimu:off` followed at once by `hostimu:on`: every run gets its samples (both devices).
+  - A session stop ends the stream and puts Anchor back (tablet).
   - UltraWide is Anchor-only: the stream does not start there (`hostImuUnavailable` says so). A
-    switch to UltraWide with the stream open puts Anchor back for as long as that canvas lasts.
+    switch to UltraWide with the stream open puts Anchor back for as long as that canvas lasts
+    (POCO).
   - After `am force-stop` with the stream open, the next process stops the stream and puts the DoF
-    back to Anchor, from the value kept on disk.
+    back to Anchor, from the value kept on disk (both devices).
+  - Not seen, so not checked: a stream that can't start after `openImu` answered true (its
+    `onStopped`), and a DoF that the glasses do not confirm.
 - **Not checked:** the glasses' sound while the stream runs (it needs ears).
 - `tools/regression/smoke.sh` passes 12/12 on a build without VITURE's SDK, with its host IMU step.
 

@@ -40,6 +40,32 @@ class HostImuTest {
         assertTrue(a.y(0f, -0.5f, 0f) > 0f)                              // rad/s about up, turning left
     }
 
+    @Test fun aSampleReachesTheSinkInTheAppsFrameAndInMetresPerSecondSquared() {
+        // As the Beast sends it at rest: gyro, accel in g (1 g on the sensor's -y), mag, temperature.
+        val raw = floatArrayOf(0.01f, 0.02f, 0.03f, 0f, -1f, 0.5f, 7f, 8f, 9f, 36.5f)
+        var got: List<Number>? = null
+        beast.imuAxes!!.deliver(raw, 111L, 222L, 333L) { tNs, gx, gy, gz, ax, ay, az, tempC, vsyncNs, arrivedNs ->
+            got = listOf(tNs, gx, gy, gz, ax, ay, az, tempC, vsyncNs, arrivedNs)
+        }
+        val g = got!!
+        assertEquals(111L, g[0]); assertEquals(222L, g[8]); assertEquals(333L, g[9])
+        assertEquals(0.01f, g[1].toFloat(), 0f); assertEquals(-0.02f, g[2].toFloat(), 0f); assertEquals(-0.03f, g[3].toFloat(), 0f)
+        assertEquals(0f, g[4].toFloat(), 0f)
+        assertEquals(9.80665f, g[5].toFloat(), 1e-4f)          // up
+        assertEquals(-4.903325f, g[6].toFloat(), 1e-4f)
+        assertEquals(36.5f, g[7].toFloat(), 0f)                // the temperature, not the magnetometer
+    }
+
+    @Test fun theRateIsTheHighestTheGlassesGiveNotAboveTheOneAskedFor() {
+        val beastRates = { code: Int -> code <= Viture.IMU_500HZ } // the Beast refuses 1000 Hz
+        assertEquals(Viture.IMU_500HZ, Viture.imuRateCode(500, beastRates))
+        assertEquals(Viture.IMU_500HZ, Viture.imuRateCode(1000, beastRates))
+        assertEquals(Viture.IMU_240HZ, Viture.imuRateCode(499, beastRates))
+        assertEquals(Viture.IMU_60HZ, Viture.imuRateCode(60, beastRates))
+        assertEquals(-1, Viture.imuRateCode(59, beastRates))
+        assertEquals(-1, Viture.imuRateCode(500) { false })
+    }
+
     @Test fun hostImuNeedsTheStreamAndTheAxes() {
         assertTrue(beast.capabilities(camera = true, imuStream = true).hostImu)
         assertFalse(beast.capabilities(camera = true, imuStream = false).hostImu)
