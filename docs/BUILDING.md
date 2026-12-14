@@ -237,6 +237,17 @@ again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's 
       for "Resume"; if the shell service's process dies, the windows are made again in their places.
       The dock's "+" opens the app picker in a window (`SpaceHomeActivity`: Glasses Home's screen,
       a task of its own), and a pick opens the app in its place.
+    - The pointer (`space/input/SpacePointer`): while the space is open the trackpad drives it
+      instead of the display's `PointerController` (both are a `PointerSink`), and the display's
+      own cursor is hidden. The cursor is a point on the picture; each event turns it into a ray
+      from the pose the view drew last (`SpaceCamera.ray`) and finds what it meets
+      (`SpaceCamera.hitPlane`): the close menu, then each window from the top (its handles, its
+      handle bar, its corners, its content), then the dock. Content gets mouse events on its
+      window's display (hover, click, scroll, a drag after a long press); keys and typed text go to
+      the focused window's display. A long press on the handle bar grabs the window (two fingers
+      resize it meanwhile); on a corner, it resizes the window; Rotate turns its display between
+      1600x900 and 900x1600; Close opens a menu: "Move to phone" or "Close app". The dock's apps
+      open in windows, "+" opens the picker, Recenter recenters (also the notification's Recenter).
 
     While it is open the other display modes are greyed out ("Exit XR Space first"); the
     120 Hz switch stays. A session restart (a re-plug, the shell service started again) closes only
@@ -245,6 +256,8 @@ again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's 
     (no motion sensor the app can read, the Wide canvas, no USB control link), or while HUD, the 3D
     desktop or a film runs. Diag `space:open`, `space:exit`, `space:state`; for the windows
     `space:open:<app>`, `space:open:home`, `space:close`, `space:layout`, `space:resume`; for the
+    pointer `space:where`, `space:move`, `space:click`, `space:drag`, `space:scroll`, `space:resize`,
+    `space:key`, `space:type`, `space:grab`, `space:scale`, `space:rotate`; for the
     renderer `space:text`, `space:fov`, `space:perf`, `space:mtp`, `space:chrome`, `space:dock` ([SDK-VERIFICATION.md](SDK-VERIFICATION.md)).
 
 ## Debugging over adb (debug builds)
