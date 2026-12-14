@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.media.ImageReader
+import android.os.SystemClock
 import android.view.Display
 import dev.nargarnd.xrbuddy.shell.IShellService
 
@@ -30,25 +31,42 @@ object SpaceDisplayDiag {
         // Held locks are listed with their tag in quotes; the log of past ones below them is not.
         fun wakeLocks(id: Int) = shell.exec("dumpsys power | grep -c -F \"'xrbuddy:vd:$id'\"").trim().toIntOrNull() ?: -1
 
+        // The system takes a moment to act, and this process a moment more to see it: wait for
+        // what is expected, up to 3 s, in place of a fixed pause that a slower device would outlast.
+        fun reaches(what: () -> Boolean): Boolean {
+            val deadline = SystemClock.uptimeMillis() + 3_000
+            while (!what()) { if (SystemClock.uptimeMillis() > deadline) return false; Thread.sleep(50) }
+            return true
+        }
+
         val created = SpaceDisplay.create(shell, "XR Space diag", W, H, DPI, reader.surface, 120f, log)
-        step("create", created != null, created?.let { "display ${it.displayId}, own focus ${if (it.ownFocus) "accepted" else "refused"}" } ?: "")
+        step("create", created != null, created?.let { "display ${it.displayId}, created ${if (it.ownFocus) "with" else "without"} the own-focus flag" } ?: "")
         if (created == null) { reader.close(); log("space:vd: $passed of $steps passed"); return }
         val id = created.displayId
         try {
-            Thread.sleep(300) // DisplayManager in this process learns of the display a moment later
+            reaches { dm.getDisplay(id) != null }
+            val flags = dm.getDisplay(id)?.flags ?: 0
+            val focus = flags and SpaceDisplay.DISPLAY_FLAG_OWN_FOCUS != 0
+            step("own focus", focus == created.ownFocus, "the display's flags 0x${flags.toString(16)}: its own focus ${if (focus) "in effect" else "not in effect"}")
             step("no soft keyboard", shell.setDisplayImePolicy(id, SpaceDisplay.IME_HIDE))
-            step("power off", shell.requestDisplayPower(id, false).also { Thread.sleep(400) } && state(id) == "off", state(id))
-            step("power on", shell.requestDisplayPower(id, true).also { Thread.sleep(400) } && state(id) == "on", state(id))
+            step("power off", shell.requestDisplayPower(id, false) && reaches { state(id) == "off" }, state(id))
+            step("power on", shell.requestDisplayPower(id, true) && reaches { state(id) == "on" }, state(id))
             step("wake lock", shell.keepDisplayAwake(id, true) && wakeLocks(id) == 1, "${wakeLocks(id)} held")
-            step("surface off", shell.setVirtualDisplaySurface(id, null).also { Thread.sleep(400) } && state(id) == "off", state(id))
-            step("surface back", shell.setVirtualDisplaySurface(id, reader.surface).also { Thread.sleep(400) } && state(id) == "on", state(id))
-            step("resize", shell.resizeVirtualDisplay(id, H, W, DPI).also { Thread.sleep(400) } && size(id) == "${H}x$W", size(id))
-            step("not another display", !shell.resizeVirtualDisplay(Display.DEFAULT_DISPLAY, H, W, DPI) && !shell.setVirtualDisplaySurface(Display.DEFAULT_DISPLAY, null))
+            step("surface off", shell.setVirtualDisplaySurface(id, null) && reaches { state(id) == "off" }, state(id))
+            step("surface back", shell.setVirtualDisplaySurface(id, reader.surface) && reaches { state(id) == "on" }, state(id))
+            step("resize", shell.resizeVirtualDisplay(id, H, W, DPI) && reaches { size(id) == "${H}x$W" }, size(id))
+            step(
+                "not another display",
+                !shell.resizeVirtualDisplay(Display.DEFAULT_DISPLAY, H, W, DPI) && !shell.setVirtualDisplaySurface(Display.DEFAULT_DISPLAY, null) &&
+                    !shell.keepDisplayAwake(Display.DEFAULT_DISPLAY, true),
+            )
         } finally {
-            shell.releaseVirtualDisplay(id)
-            Thread.sleep(400)
-            step("release", state(id) == "gone" && wakeLocks(id) == 0, "display ${state(id)}, ${wakeLocks(id)} wake lock(s) left")
-            reader.close()
+            try {
+                shell.releaseVirtualDisplay(id)
+                step("release", reaches { state(id) == "gone" } && wakeLocks(id) == 0, "display ${state(id)}, ${wakeLocks(id)} wake lock(s) left")
+            } finally {
+                reader.close()
+            }
         }
         log("space:vd: $passed of $steps passed")
     }

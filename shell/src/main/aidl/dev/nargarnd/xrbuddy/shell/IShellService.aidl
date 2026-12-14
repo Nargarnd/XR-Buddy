@@ -73,7 +73,7 @@ interface IShellService {
 
     /**
      * Where the soft keyboard of displayId's apps shows (IWindowManager.setDisplayImePolicy):
-     * 0 on that display, 1 on the phone's, 2 nowhere.
+     * 0 on that display, 1 on the phone's, 2 nowhere. Any display.
      */
     boolean setDisplayImePolicy(int displayId, int policy) = 36;
 
@@ -85,14 +85,15 @@ interface IShellService {
 
     /**
      * Turns displayId on or off (IDisplayManager.requestDisplayPower): some phones create a virtual
-     * display off. True when the request was made, also for a display already in that state.
+     * display off. Any display. True when the request was made, also for a display already in that
+     * state.
      */
     boolean requestDisplayPower(int displayId, boolean on) = 38;
 
     /**
      * Holds, or with on false releases, a SCREEN_BRIGHT wake lock for displayId (tag
-     * "xrbuddy:vd:<id>"), so that a display in its own group does not go to sleep by itself.
-     * releaseVirtualDisplay releases it too.
+     * "xrbuddy:vd:<id>"), so that a display in its own group does not go to sleep by itself. Only
+     * for a display this service created; releaseVirtualDisplay releases it too.
      */
     boolean keepDisplayAwake(int displayId, boolean on) = 39;
 

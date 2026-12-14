@@ -445,8 +445,11 @@ class ShellService : IShellService.Stub {
     }
 
     override fun releaseVirtualDisplay(displayId: Int) {
-        keepDisplayAwake(displayId, false) // first, or the lock would outlive its display
-        synchronized(virtualDisplays) { virtualDisplays.remove(displayId) }?.release()
+        // The display leaves the map first, so that no wake lock can be taken for it from here on
+        // ([keepDisplayAwake] takes one only for a display in the map); then its lock, then itself.
+        val vd = synchronized(virtualDisplays) { virtualDisplays.remove(displayId) }
+        keepDisplayAwake(displayId, false)
+        vd?.release()
     }
 
     /** A display this service created, or null (logged): the calls below act on no other. */
@@ -514,6 +517,8 @@ class ShellService : IShellService.Stub {
         val pm = systemInterface("power", "android.os.IPowerManager")
         synchronized(displayWakeLocks) {
             val held = displayWakeLocks[displayId]
+            // Only for a display of this service's: nothing else would ever release the lock.
+            if (on && owned(displayId, "keepDisplayAwake") == null) return false
             if (on && held == null) {
                 val token = android.os.Binder()
                 val acquire = pm.javaClass.methods.first { it.name == "acquireWakeLock" }
@@ -531,8 +536,8 @@ class ShellService : IShellService.Stub {
                 acquire.invoke(pm, *args.toTypedArray())
                 displayWakeLocks[displayId] = token
             } else if (!on && held != null) {
-                displayWakeLocks.remove(displayId)
                 pm.javaClass.getMethod("releaseWakeLock", android.os.IBinder::class.java, Int::class.javaPrimitiveType).invoke(pm, held, 0)
+                displayWakeLocks.remove(displayId) // after the call: a release that failed can be tried again
             }
         }
         true

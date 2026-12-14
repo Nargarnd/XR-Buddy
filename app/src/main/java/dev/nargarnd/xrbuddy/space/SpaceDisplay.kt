@@ -28,19 +28,23 @@ object SpaceDisplay {
     /** `setDisplayImePolicy`: no soft keyboard on the display; text comes from the phone. */
     const val IME_HIDE = 2
 
-    /** A created display: its id, and whether it has its own focus. */
+    /** `Display.FLAG_OWN_FOCUS` (hidden): set on a display whose own-focus flag took effect. */
+    const val DISPLAY_FLAG_OWN_FOCUS = 1 shl 11
+
+    /** A created display: its id, and whether the own-focus flag was among the flags it was created with. */
     data class Created(val displayId: Int, val ownFocus: Boolean)
 
     /**
-     * Creates a window's display, with its own focus where the phone allows that flag and without
-     * it where the display is refused. Null when both are refused.
+     * Creates a window's display, asking for its own focus; when that is refused, once more without
+     * the flag. Null when both are refused. That the flag took effect shows in the display's own
+     * flags ([DISPLAY_FLAG_OWN_FOCUS]): a phone may create the display and leave the flag out.
      */
     fun create(shell: IShellService, name: String, width: Int, height: Int, densityDpi: Int, surface: Surface, hz: Float, log: (String) -> Unit): Created? {
         val own = shell.createVirtualDisplayAt(name, width, height, densityDpi, FLAGS, surface, hz)
         if (own >= 0) return Created(own, ownFocus = true)
         val shared = shell.createVirtualDisplayAt(name, width, height, densityDpi, FLAGS_SHARED_FOCUS, surface, hz)
         if (shared < 0) { log("Space display '$name': refused, with and without its own focus"); return null }
-        log("Space display '$name': created without its own focus (the phone refused that flag)")
+        log("Space display '$name': refused with its own focus, created without it")
         return Created(shared, ownFocus = false)
     }
 }
