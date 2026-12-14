@@ -91,6 +91,10 @@ object Viture {
     const val IMU_1000HZ = 5
     fun imuHz(freq: Int): Int = listOf(60, 90, 120, 240, 500, 1000).getOrElse(freq) { -1 }
 
+    /** The highest IMU rate code not above [hz] that [supported] accepts; -1 for none. */
+    fun imuRateCode(hz: Int, supported: (code: Int) -> Boolean): Int =
+        (IMU_1000HZ downTo IMU_60HZ).firstOrNull { imuHz(it) <= hz && supported(it) } ?: -1
+
     // libglasses log levels
     const val LOG_NONE = 0
     const val LOG_ERROR = 1

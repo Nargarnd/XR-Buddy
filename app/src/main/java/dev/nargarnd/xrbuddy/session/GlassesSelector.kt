@@ -88,6 +88,11 @@ class GlassesSelector(
     override val wideCanvas: Canvas
         get() = displays.display.value?.let { d -> if (store.wideIsSbs(d.key, d.model?.wideIsSbs ?: true)) Canvas.Sbs3D else Canvas.UltraWide }
             ?: Canvas.Sbs3D
+    override val hostImuUnavailable: String? get() = current.hostImuUnavailable
+    override fun openImu(hz: Int, sink: dev.nargarnd.xrbuddy.glasses.ImuSink, onStopped: ((reason: String) -> Unit)?): Boolean =
+        current.openImu(hz, sink, onStopped)
+    // Always the VITURE controller too: the glasses in use can change while the stream is open.
+    override fun closeImu() { current.closeImu(); if (current !== viture) viture.closeImu() }
     // Only VITURE glasses take a refresh rate from the app; the session keeps the preference.
     override fun setPrefer120Hz(on: Boolean) { if (current === viture) viture.setPrefer120Hz(on) }
     override fun setCanvas(canvas: Canvas) = current.setCanvas(canvas)
