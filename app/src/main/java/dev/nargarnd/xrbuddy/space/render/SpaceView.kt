@@ -16,8 +16,6 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.egl.EGLContext
 import javax.microedition.khronos.egl.EGLDisplay
 import javax.microedition.khronos.opengles.GL10
-import kotlin.math.abs
-import kotlin.math.acos
 import kotlin.math.roundToInt
 
 /**
@@ -102,6 +100,11 @@ class SpaceView(
         /** Since when the head has turned slower than [STILL_DEG_S]; 0 while it turns faster. */
         private var stillSinceNs = 0L
         private var lastFrameNs = 0L
+        private var snapped = false
+
+        /** The dead zone: the pose drawn, pulled along by the head; whether it stayed put this frame. */
+        private val held = FloatArray(4).also { Quat.identity(it) }
+        private var holding = false
 
         private val identity = FloatArray(16).also { android.opengl.Matrix.setIdentityM(it, 0) }
         private val timer = GpuTimer()
@@ -156,6 +159,7 @@ class SpaceView(
             val now = SystemClock.elapsedRealtimeNanos()
             val t = tracker()
             if (t == null || !t.predictedPose(now + leadNs, q, step)) Quat.identity(q)
+            deadZone()
             camera.setShift(0f, 0f)
             camera.setPose(q, scene.pitchOffsetDeg, scene.rollOffsetDeg)
             val windows = scene.windows.sortedWith(compareBy({ it.focused }, { it.order }))
@@ -178,7 +182,7 @@ class SpaceView(
             frames++
             val interval = if (lastFrameNs == 0L) 0L else now - lastFrameNs
             lastFrameNs = now
-            perf.frame(System.nanoTime() - t0, interval, latched, windows.size)
+            perf.frame(System.nanoTime() - t0, interval, latched, windows.size, holding, snapped)
             perf.leadNs = leadNs
             // For motion to photon (diag space:mtp): the sample this frame's pose came from.
             val age = t?.poseAgeNs(now) ?: -1L
@@ -191,11 +195,11 @@ class SpaceView(
          * glasses. Turning, the picture moves freely.
          */
         private fun snap(w: SpaceScene.Window?, now: Long) {
-            val dot = abs(q[0] * lastQ[0] + q[1] * lastQ[1] + q[2] * lastQ[2] + q[3] * lastQ[3]).coerceAtMost(1f)
             val dt = (now - lastFrameNs).coerceAtLeast(1L) / 1e9f
-            val degS = Math.toDegrees(2.0 * acos(dot.toDouble())).toFloat() / dt
+            val degS = SpaceCamera.angleDeg(q, lastQ) / dt
             System.arraycopy(q, 0, lastQ, 0, 4)
             stillSinceNs = if (degS < STILL_DEG_S) (if (stillSinceNs == 0L) now else stillSinceNs) else 0L
+            snapped = false
             if (w == null || w.scale != 1f || !scene.pixelSnap || stillSinceNs == 0L || now - stillSinceNs < STILL_NS) return
             SpaceGrid.direction(w.yawDeg, w.pitchDeg, dir)
             if (!camera.project(dir[0], dir[1], dir[2], p2)) return
@@ -203,6 +207,28 @@ class SpaceView(
             val left = (p2[0] + 1f) / 2f * viewW - w.width / 2f
             val top = (1f - p2[1]) / 2f * viewH - w.height / 2f
             camera.setShift(left.roundToInt() - left, top.roundToInt() - top)
+            snapped = true
+        }
+
+        /**
+         * A head held still still trembles, and each tremble moves the picture: fine lines flicker.
+         * The view draws a pose that the head pulls along on a short lead: while the head is less
+         * than [SpaceScene.holdPx] pixels of the picture away from it, it does not move at all;
+         * beyond, it follows just enough to stay that close, so it never jumps. Replaces [q].
+         */
+        private fun deadZone() {
+            val limitPx = scene.holdPx
+            if (limitPx <= 0f) { System.arraycopy(q, 0, held, 0, 4); holding = false; return }
+            val awayPx = Math.toRadians(SpaceCamera.angleDeg(q, held).toDouble()).toFloat() * camera.pxPerRad
+            holding = awayPx <= limitPx
+            if (!holding) {
+                // Toward the head until it is limitPx away (a normalised blend: exact enough at these angles).
+                val t = 1f - limitPx / awayPx
+                val sign = if (held[0] * q[0] + held[1] * q[1] + held[2] * q[2] + held[3] * q[3] < 0f) -1f else 1f
+                for (i in 0 until 4) held[i] = held[i] * (1f - t) + sign * q[i] * t
+                Quat.normalize(held)
+            }
+            System.arraycopy(held, 0, q, 0, 4)
         }
 
         private fun drawGrid() {

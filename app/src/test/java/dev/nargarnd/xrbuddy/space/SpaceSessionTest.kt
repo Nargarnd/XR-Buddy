@@ -201,6 +201,18 @@ class SpaceSessionTest {
         assertEquals(520f / 1024f, uv[2], 1e-6f)
     }
 
+    @Test fun `the angle between two head poses is exact for a tremble`() {
+        fun yaw(deg: Double) = FloatArray(4).also { Quat.fromAxisAngle(0f, 1f, 0f, Math.toRadians(deg).toFloat(), it) }
+        val base = FloatArray(4); val q = FloatArray(4)
+        Quat.fromAxisAngle(1f, 0f, 0f, Math.toRadians(12.0).toFloat(), base)
+        // 0.01 degrees, about a third of a pixel on the Beast: acos of the dot product reads 0 or 0.03.
+        Quat.mul(base, yaw(0.01), q)
+        assertEquals(0.01f, SpaceCamera.angleDeg(base, q), 2e-4f)
+        assertEquals(0f, SpaceCamera.angleDeg(q, q), 1e-6f)
+        Quat.mul(base, yaw(30.0), q)
+        assertEquals(30f, SpaceCamera.angleDeg(base, q), 1e-3f)
+    }
+
     @Test fun `window scales are clamped and snap to 1`() {
         assertEquals(0.5f, SpaceScene.clampScale(0.1f), 0f)
         assertEquals(2.2f, SpaceScene.clampScale(9f), 0f)

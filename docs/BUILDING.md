@@ -214,8 +214,9 @@ again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's 
     - A window is a flat rectangle facing the wearer at its direction, sized so that at scale 1 one
       pixel of the app is one pixel of the glasses at its centre (`SpaceCamera`, the field of view
       from the model table). Below scale 0.8 it is drawn through a mipmapped copy, or minified text
-      shimmers; at 1 and above with a light sharpen. While the head is still, the focused window at
-      scale 1 is shifted onto whole pixels. The shader (`SpaceShaders`) adds rounded corners, the
+      shimmers; at 1 and above with a light sharpen. A dead zone holds the picture while the head only
+      trembles (within 6 px) and pulls it along beyond; while the head is still, the focused window
+      at scale 1 is shifted onto whole pixels. The shader (`SpaceShaders`) adds rounded corners, the
       focus border and 80 % for windows without focus, and leaves the app's colours as they are.
       `tools/space-sim` runs it on a PC.
     - The controls of mockup 2A (`SpaceChrome`): Compose draws the status line, the handle bars and

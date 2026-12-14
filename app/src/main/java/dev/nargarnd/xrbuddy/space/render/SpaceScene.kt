@@ -46,6 +46,12 @@ class SpaceScene {
     /** While the head is still, the focused window at scale 1 is put on whole pixels. */
     @Volatile var pixelSnap = true
 
+    /**
+     * The dead zone: while the head only trembles, the picture holds still until the head is this
+     * many pixels of the picture away; 0 turns it off (diag `space:hold:<px>`).
+     */
+    @Volatile var holdPx = DEFAULT_HOLD_PX
+
     /** The controls (status line, handle bars, dock) are drawn; diag `space:chrome` turns them off to compare. */
     @Volatile var chrome = true
 
@@ -55,6 +61,11 @@ class SpaceScene {
     companion object {
         /** (ref) A first value, to judge on the glasses and with tools/space-sim. */
         const val DEFAULT_SHARPEN = 0.25f
+        /**
+         * (ref) Judged on a worn Beast: about 0.14°. A held head stays inside it 78 % of the time;
+         * at 3 px the picture crept more often and fine lines flickered more.
+         */
+        const val DEFAULT_HOLD_PX = 6f
         /** Below this scale a window is drawn through a mipmapped copy: minified text would shimmer. */
         const val MIPMAP_BELOW = 0.8f
         /** The scale range of a window, and how near 1 it snaps to 1. */

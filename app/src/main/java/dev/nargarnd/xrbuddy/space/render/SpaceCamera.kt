@@ -163,6 +163,21 @@ class SpaceCamera {
         const val NEAR = 0.1f
         const val FAR = 10f
 
+        /**
+         * The angle between the orientations [a] and [b] (`[w, x, y, z]`), in degrees. Exact for tiny
+         * angles too (acos of a dot product can't tell 0.05° from nothing in floats).
+         */
+        fun angleDeg(a: FloatArray, b: FloatArray): Float {
+            val aw = a[0].toDouble(); val ax = -a[1].toDouble(); val ay = -a[2].toDouble(); val az = -a[3].toDouble()
+            val bw = b[0].toDouble(); val bx = b[1].toDouble(); val by = b[2].toDouble(); val bz = b[3].toDouble()
+            // conj(a) · b: the turn from a to b.
+            val rw = aw * bw - ax * bx - ay * by - az * bz
+            val rx = aw * bx + ax * bw + ay * bz - az * by
+            val ry = aw * by - ax * bz + ay * bw + az * bx
+            val rz = aw * bz + ax * by - ay * bx + az * bw
+            return Math.toDegrees(2.0 * kotlin.math.atan2(kotlin.math.sqrt(rx * rx + ry * ry + rz * rz), kotlin.math.abs(rw))).toFloat()
+        }
+
         /** [out] = [a] · [b], 4x4 column-major; [out] must be neither. */
         fun mul(a: FloatArray, b: FloatArray, out: FloatArray) {
             for (c in 0 until 4) for (r in 0 until 4) {
