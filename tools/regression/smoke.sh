@@ -7,7 +7,8 @@
 # Needs: glasses plugged in, Shizuku running, a debug build installed, the test clip
 # files/test/mono.mp4 in the app's private storage. It switches display modes and turns the
 # camera on and off; it leaves the session in the Standard mode. It changes no glasses settings
-# (brightness, dimming, head tracking...), it only reads them.
+# (brightness, dimming...), it only reads them; on glasses whose IMU the app can read, it turns
+# their head tracking off for 3 s and puts it back.
 #
 # The debug build has its own id and installs next to the release; with the release running too,
 # the debug build takes the glasses from it when the test starts a session. XRBUDDY_PKG names
@@ -52,6 +53,7 @@ for _ in 1 2 3 4 5 6 7 8 9; do step state; sleep 1; logs | grep -q "session stat
 # The mode the session is in, read now: every step clears the log, so after `info` it is gone.
 mode=$(logs | grep -oE "display mode = [A-Za-z0-9]+" | tail -1 | cut -d' ' -f4)
 step info;                      expect "glasses info"          15 "Glasses info: .* fw="
+hostimu=$(logs | grep -oE "hostImu=(true|false)" | tail -1)
 
 # Every display mode once, ending in Standard; a mode the session is already in logs nothing.
 [ "$mode" = Hud ] && { step show:standard; expect "Standard (from HUD)" 40 "Session active on display [0-9]+( \(work display on display [0-9]+\))?$"; }
@@ -71,6 +73,9 @@ step camera:on;                 sleep 3
 logs | grep -q "asking for USB permission" && echo "      (accept the camera's USB permission dialog on the phone)"
                                 expect "camera peek"           60 "Camera: streaming on display"
 send camera:off; sleep 2
+
+# The app's own head tracking stream, only where the glasses and the link give it.
+[ "$hostimu" = "hostImu=true" ] && { step hostimu:3; expect "host IMU"            15 "Host IMU: [1-9][0-9]* samples"; }
 
 step state;                     expect "session still active"  10 "session state = Active"
 

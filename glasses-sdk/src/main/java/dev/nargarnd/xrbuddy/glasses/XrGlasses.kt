@@ -33,6 +33,8 @@ data class GlassesCapabilities(
     val wearSensor: Boolean = false,
     /** A camera the app can peek through. */
     val camera: Boolean = false,
+    /** Raw IMU samples the app can read, to track the head itself ([XrGlasses.openImu]). */
+    val hostImu: Boolean = false,
 ) {
     companion object {
         /** Display-only glasses: nothing to control. */
@@ -42,9 +44,31 @@ data class GlassesCapabilities(
         val VITURE_BEAST = GlassesCapabilities(
             canvases = Canvas.entries.toSet(), refresh120 = true, dof = true, recenter = true,
             brightness = true, volume = true, volumeMax = Viture.BEAST_VOLUME_MAX, dimming = true, displaySize = true, displayDistance = true,
-            sideMode = true, wearSensor = true, camera = true,
+            sideMode = true, wearSensor = true, camera = true, hostImu = true,
         )
     }
+}
+
+/**
+ * Receives the glasses' raw IMU samples ([XrGlasses.openImu]), on a thread of the glasses' link.
+ * The values are primitives so that nothing is allocated per sample (up to 500 a second).
+ */
+fun interface ImuSink {
+    /**
+     * One sample, in the app's frame as the glasses are worn: x to the right, y up, z back (toward
+     * the wearer), right-handed.
+     *
+     * @param tNs when it was taken, in nanoseconds on the glasses' own clock
+     * @param gx angular rate about x, y, z in rad/s (right-hand rule)
+     * @param ax specific force along x, y, z in m/s²: at rest, +9.81 on the axis that points up
+     * @param tempC the sensor's temperature in °C
+     * @param vsyncNs the glasses' last vsync, on the same clock as [tNs]
+     * @param arrivedNs when the phone got it (`SystemClock.elapsedRealtimeNanos`)
+     */
+    fun onSample(
+        tNs: Long, gx: Float, gy: Float, gz: Float, ax: Float, ay: Float, az: Float,
+        tempC: Float, vsyncNs: Long, arrivedNs: Long,
+    )
 }
 
 /**
@@ -102,6 +126,26 @@ interface XrGlasses {
     /** What a 3840-wide output means on these glasses when they can't be asked: side-by-side 3D, or ultrawide. */
     val wideCanvas: Canvas get() = Canvas.Sbs3D
 
+    /**
+     * Why the app can't track the head itself with these glasses now, as what the user can do about
+     * it; null when [openImu] can run.
+     */
+    val hostImuUnavailable: String? get() = NO_HOST_IMU
+
+    /**
+     * Starts head tracking by the app: raw IMU samples go to [sink] at about [hz] (the nearest rate
+     * the glasses give, not above it), and **the glasses' own head tracking (DoF) is off for as long
+     * as it runs**, or the picture would be corrected for head motion twice. The DoF it replaces
+     * comes back with [closeImu], also after a process that died with the stream open. The stream
+     * survives a session restart and comes back by itself after the control link was reopened.
+     *
+     * False when [hostImuUnavailable] says why not; then nothing changes.
+     */
+    fun openImu(hz: Int, sink: ImuSink): Boolean = false
+
+    /** Stops [openImu]'s stream and puts the glasses' own head tracking back. */
+    fun closeImu() {}
+
     fun setPrefer120Hz(on: Boolean)
     fun setCanvas(canvas: Canvas)
     fun applyStandardMode(dof: Int = Viture.DOF_3)
@@ -114,4 +158,8 @@ interface XrGlasses {
     fun setDisplayDistance(d: Int)
     fun setSideMode(on: Boolean)
     fun applyBatch(b: GlassesBatch)
+
+    companion object {
+        const val NO_HOST_IMU = "These glasses have no motion sensor XR Buddy can read"
+    }
 }
