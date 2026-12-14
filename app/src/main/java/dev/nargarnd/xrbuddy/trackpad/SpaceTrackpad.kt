@@ -50,6 +50,8 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
+import dev.nargarnd.xrbuddy.ui.theme.AppChip
+import dev.nargarnd.xrbuddy.ui.theme.QuietButton
 import dev.nargarnd.xrbuddy.ui.theme.RoundIconButton
 import dev.nargarnd.xrbuddy.ui.theme.SecondaryButton
 import dev.nargarnd.xrbuddy.ui.theme.StatusDot
@@ -79,10 +81,7 @@ internal fun SpaceTrackpad(app: XrBuddyApp, pointer: PointerSink?, onType: () ->
                 StatusDot(if (tracking) Xr.Good else Xr.TextFaint)
                 Text(if (space.paused) "Paused" else if (tracking) "Tracking" else "Not tracking", color = Xr.TextDim, fontFamily = Xr.Mono, fontSize = 13.sp)
             }
-            if (suggest) Text(
-                "Windows drifting? Calibrate", color = Xr.Accent, fontSize = 14.sp, fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 6.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onCalibrate).padding(vertical = 4.dp),
-            )
+            if (suggest) QuietButton("Windows drifting? Calibrate", Modifier.padding(top = 2.dp), color = Xr.Accent, onClick = onCalibrate)
         }
         WindowStrip(app, chips)
         Box(
@@ -140,28 +139,17 @@ private fun WindowStrip(app: XrBuddyApp, chips: List<SpaceWindows.Chip>) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RowScope.WindowChip(app: XrBuddyApp, chip: SpaceWindows.Chip, modifier: Modifier) {
+private fun WindowChip(app: XrBuddyApp, chip: SpaceWindows.Chip, modifier: Modifier) {
     val context = LocalContext.current
     val icon: ImageBitmap? = remember(chip.packageName) {
         chip.packageName?.let { p -> runCatching { context.packageManager.getApplicationIcon(p).toBitmap(64, 64).asImageBitmap() }.getOrNull() }
     }
-    val shape = RoundedCornerShape(14.dp)
-    Row(
-        modifier.height(54.dp).clip(shape).background(Xr.SurfaceHi).border(1.5.dp, if (chip.focused) Xr.Accent else Xr.Line, shape)
-            .combinedClickable(
-                onClickLabel = "Focus ${chip.label}",
-                onDoubleClick = { app.session.space.windows.bringHere(chip.id) },
-                onClick = { app.session.space.windows.focus(chip.id) },
-            )
-            .padding(horizontal = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) Image(icon, null, Modifier.size(20.dp).clip(RoundedCornerShape(6.dp)))
-        else Icon(Icons.Filled.Apps, null, Modifier.size(20.dp), tint = Xr.TextMuted)
-        Text(chip.label, color = Xr.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+    AppChip(
+        chip.label, icon, chip.focused, modifier,
+        onDoubleClick = { app.session.space.windows.bringHere(chip.id) },
+        onClick = { app.session.space.windows.focus(chip.id) },
+    )
 }
 
 /** Up to this many chips share the width; more scroll. */

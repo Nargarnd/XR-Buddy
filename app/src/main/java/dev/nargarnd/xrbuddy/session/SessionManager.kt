@@ -267,14 +267,17 @@ class SessionManager(
         film = dev.nargarnd.xrbuddy.media.SbsPlayerActivity.current != null,
     )
 
-    /** Opens XR Space over what the session shows; the log says why when it can't. */
-    fun openSpace() { scope.launch { sessionMutex.withLock { openSpaceLocked(resume = false) } } }
+    /**
+     * Opens XR Space over what the session shows; the log says why when it can't. [restore]: with
+     * Restore last space on, the windows it had come back (not for the smoke test's space).
+     */
+    fun openSpace(restore: Boolean = true) { scope.launch { sessionMutex.withLock { openSpaceLocked(resume = false, restore = restore) } } }
 
     /** Closes XR Space: the session's own picture is back at once. */
     fun exitSpace() { scope.launch { sessionMutex.withLock { closeSpaceLocked("closed") } } }
 
     /** With [sessionMutex] held. [resume]: a session start brings back the space a restart closed. */
-    private suspend fun openSpaceLocked(resume: Boolean) {
+    private suspend fun openSpaceLocked(resume: Boolean, restore: Boolean = true) {
         val s = _state.value as? State.Active
         if (s?.space != null) { log("XR Space: already open"); return }
         spaceUnavailable()?.let { why ->
@@ -301,7 +304,7 @@ class SessionManager(
         log("XR Space: ${if (resume) "back" else "open"} (${kind.label} on display ${s.displayId})")
         if (resume) space.windows.resume()
         // Settings › XR Space › Restore last space: the windows these glasses had last time.
-        else if (space.settings.value.restoreLastSpace && space.windows.count == 0) space.windows.resumeStored()
+        else if (restore && space.settings.value.restoreLastSpace && space.windows.count == 0) space.windows.resumeStored()
     }
 
     /**

@@ -83,7 +83,9 @@ class XrSpace(
         if (now != before) log("XR Space: settings: $now")
         settingsStore.save(now)
         applySettings(now)
-        if (now.densityDpi != before.densityDpi) act("density") { it.applyDensity() }
+        // Only while the space shows: a space suspended for a restart applies it as it comes back,
+        // and a closed one opens its windows at the new density.
+        if (now.densityDpi != before.densityDpi && hostShown) act("density") { it.applyDensity() }
     }
 
     private fun applySettings(s: SpaceSettings) {
@@ -214,10 +216,18 @@ class XrSpace(
     /** View pixels per radian on the glasses in use: how wide a window is in degrees. */
     private var pxPerRad = SpaceWindows.DEFAULT_PX_PER_RAD
 
-    /** Where the head looks, in degrees of yaw (+ left); straight ahead without head tracking. */
+    /**
+     * Where the head looks, in degrees of yaw (+ left); straight ahead without head tracking. While
+     * tracking is paused, where the frozen picture looks: a window put there is in view.
+     */
     private fun gazeYawDeg(): Float {
-        val t = tracking.tracker ?: return 0f
         val q = FloatArray(4); val a = FloatArray(3)
+        if (scene.paused && scene.drawn.valid) {
+            scene.drawn.get(q, FloatArray(2))
+            Quat.yawPitchRollDeg(q, a)
+            return a[0]
+        }
+        val t = tracking.tracker ?: return 0f
         if (!t.pose(q, FloatArray(4))) return 0f
         Quat.yawPitchRollDeg(q, a)
         return a[0]

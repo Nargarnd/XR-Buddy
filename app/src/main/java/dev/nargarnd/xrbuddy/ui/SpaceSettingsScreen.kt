@@ -50,6 +50,8 @@ import dev.nargarnd.xrbuddy.ui.theme.ChevronRow
 import dev.nargarnd.xrbuddy.ui.theme.Divider
 import dev.nargarnd.xrbuddy.ui.theme.PrimaryButton
 import dev.nargarnd.xrbuddy.ui.theme.ProgressRing
+import dev.nargarnd.xrbuddy.ui.theme.StepCard
+import androidx.lifecycle.compose.LifecycleStartEffect
 import dev.nargarnd.xrbuddy.ui.theme.SecondaryButton
 import dev.nargarnd.xrbuddy.ui.theme.SectionLabel
 import dev.nargarnd.xrbuddy.ui.theme.StatusDot
@@ -112,8 +114,8 @@ internal fun SpaceAdvancedScreen(onBack: () -> Unit) {
         XrCard {
             val p = SpaceSettings.MAX_PITCH_OFFSET_DEG
             // The ring goes up where the picture is drawn as if the head were lower: the opposite sign.
-            ValueSlider("Ring height", -s.pitchOffsetDeg, -p..p, (2 * p).toInt() / 5 - 1, { "%+.0f°".format(it) }) { v ->
-                app.session.space.updateSettings { it.copy(pitchOffsetDeg = -v) }
+            ValueSlider("Ring height", 0f - s.pitchOffsetDeg, -p..p, (2 * p).toInt() / 5 - 1, { "%+.0f°".format(it + 0f) }) { v ->
+                app.session.space.updateSettings { it.copy(pitchOffsetDeg = 0f - v) }
             }
             Text("Higher for reading reclined, lower to look down at the windows.", color = Xr.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
             Divider()
@@ -142,46 +144,54 @@ internal fun SpaceAdvancedScreen(onBack: () -> Unit) {
 internal fun SpaceCalibrationScreen(onDone: () -> Unit) {
     val app = XrBuddyApp.from(LocalContext.current)
     val tracking = app.headTracking
-    // The tracker runs while this screen shows: step 1 reads its sensor rate.
-    var running by remember { mutableStateOf(false) }
+    // The tracker runs while this screen is in front (not in the background: it turns the glasses'
+    // own head tracking off): step 1 reads its sensor rate.
+    var lease by remember { mutableStateOf<dev.nargarnd.xrbuddy.space.tracking.HeadTracking.Lease?>(null) }
     var why by remember { mutableStateOf<String?>(null) }
-    DisposableEffect(Unit) {
-        running = tracking.acquire()
-        if (!running) why = tracking.unavailable ?: "Head tracking did not start"
-        onDispose { if (running) tracking.release() }
+    var capture by remember { mutableStateOf<BiasCapture?>(null) }
+    LifecycleStartEffect(Unit) {
+        lease = tracking.lease()
+        why = if (lease == null) tracking.unavailable ?: "Head tracking did not start" else null
+        onStopOrDispose {
+            capture?.let { tracking.endCalibration(it) }
+            capture = null
+            lease?.release()
+            lease = null
+        }
     }
     var hz by remember { mutableIntStateOf(0) }
-    LaunchedEffect(running) {
-        while (running) {
+    LaunchedEffect(lease) {
+        val l = lease ?: return@LaunchedEffect
+        while (l.alive) {
             val a = tracking.samplesNow()
             delay(1_000)
             hz = (tracking.samplesNow() - a).toInt()
         }
+        hz = 0
+        why = tracking.unavailable ?: "The motion sensor stopped; come back to this screen to try again"
     }
-    var capture by remember { mutableStateOf<BiasCapture?>(null) }
     var progress by remember { mutableFloatStateOf(0f) }
     var moving by remember { mutableStateOf(false) }
     var measured by remember { mutableStateOf(false) }
     LaunchedEffect(capture) {
         val c = capture ?: return@LaunchedEffect
-        while (!c.done) {
+        // Ends when the capture does, or when the tracker it runs on went (an unplug).
+        while (!c.done && lease?.alive == true) {
             progress = c.progress; moving = c.moving
             delay(100)
         }
-        progress = 1f
         tracking.endCalibration(c)
         capture = null
-        measured = true
+        if (c.done) { progress = 1f; measured = true }
     }
-    DisposableEffect(Unit) { onDispose { capture?.let { tracking.endCalibration(it) } } }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 26.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         SectionLabel("XR Space · Calibrate")
         Text("Three steps, once per pair of glasses", color = Xr.Text, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp, letterSpacing = (-0.02).em)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            val connected = running && hz > 0
-            Step(1, "Glasses connected", if (connected) "Motion sensor answers at $hz Hz" else why ?: "Waiting for the motion sensor", done = connected, current = false)
-            Step(2, "Measure resting drift", "Put the glasses flat on a table and don't touch them for 5 s.", done = measured, current = connected && !measured) {
+            val connected = lease?.alive == true && hz > 0
+            StepCard(1, "Glasses connected", if (connected) "Motion sensor answers at $hz Hz" else why ?: "Waiting for the motion sensor", done = connected, current = false)
+            StepCard(2, "Measure resting drift", "Put the glasses flat on a table and don't touch them for 5 s.", done = measured, current = connected && !measured) {
                 when {
                     capture != null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 12.dp)) {
                         ProgressRing(progress, "${(progress * 100).toInt()}%")
@@ -191,12 +201,17 @@ internal fun SpaceCalibrationScreen(onDone: () -> Unit) {
                             Text(if (moving) "Moving · starts again" else "Still · $left s left", color = Xr.TextMuted, fontSize = 14.sp)
                         }
                     }
-                    connected && !measured -> PrimaryButton("Start measuring", modifier = Modifier.padding(top = 12.dp)) {
-                        capture = tracking.startCalibration()
+                    !measured -> Box(Modifier.padding(top = 12.dp)) {
+                        AvailableWhen(if (connected) null else why ?: "Waiting for the motion sensor") {
+                            PrimaryButton("Start measuring") {
+                                capture = tracking.startCalibration()
+                                if (capture == null) why = tracking.unavailable ?: "The motion sensor stopped; come back to this screen to try again"
+                            }
+                        }
                     }
                 }
             }
-            Step(3, "Put them on and look ahead", "Sets \"forward\" for the space", done = false, current = measured) {
+            StepCard(3, "Put them on and look ahead", "Sets \"forward\" for the space", done = false, current = measured) {
                 if (measured) PrimaryButton("Done", modifier = Modifier.padding(top = 12.dp)) {
                     if (app.session.space.isOpen) app.session.space.recenter()
                     onDone()
@@ -216,28 +231,3 @@ private fun ago(atMs: Long): String =
 /** How long the drift is measured (BiasCapture's own length). */
 private const val CAPTURE_S = 5
 
-/** One step of the calibration: a numbered (or ticked) circle, its title and text, and what it needs now. */
-@Composable
-private fun Step(n: Int, title: String, text: String, done: Boolean, current: Boolean, extra: @Composable () -> Unit = {}) {
-    val shape = RoundedCornerShape(18.dp)
-    Row(
-        Modifier.fillMaxWidth().alpha(if (done || current) 1f else 0.7f).clip(shape)
-            .background(if (current) Xr.SurfaceHi else Xr.Surface)
-            .then(if (current) Modifier.border(1.5.dp, Xr.Accent, shape) else Modifier)
-            .padding(16.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Box(
-            Modifier.size(32.dp).clip(CircleShape).background(when { done -> Xr.Good; current -> Xr.Accent; else -> Xr.SurfaceHi }),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (done) Icon(Icons.Filled.Check, null, Modifier.size(18.dp), tint = Xr.OnAccent)
-            else Text("$n", color = if (current) Xr.OnAccent else Xr.TextDim, fontWeight = FontWeight.ExtraBold)
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, color = Xr.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-            Text(text, color = Xr.TextDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 3.dp))
-            extra()
-        }
-    }
-}

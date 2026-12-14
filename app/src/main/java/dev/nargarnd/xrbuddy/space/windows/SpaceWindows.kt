@@ -54,7 +54,7 @@ class SpaceWindows(
     /** Where a window is: its yaw and pitch on the ring, its scale, and whether it is turned upright (Rotate). */
     data class Place(val yawDeg: Float, val pitchDeg: Float = 0f, val scale: Float = 1f, val portrait: Boolean = false)
 
-    private class Win(val content: Content, val entry: SpaceSurfaces.Entry, val displayId: Int, var state: SpaceScene.Window) {
+    private class Win(val content: Content, val entry: SpaceSurfaces.Entry, val displayId: Int, var state: SpaceScene.Window, var dpi: Int) {
         /** The frame the last "is the app still there?" check saw ([SpaceSurfaces.Entry.lastFrameNs]). */
         var checkedFrameNs = -1L
         /** The app left once and was started in the window again. */
@@ -157,7 +157,7 @@ class SpaceWindows(
         wins.values.forEach { it.state = it.state.copy(focused = false) }
         wins[id] = Win(content, entry, displayId, SpaceScene.Window(
             id, width, height, SpacePlacement.wrap(place.yawDeg), place.pitchDeg, SpaceScene.clampScale(place.scale), order, focused = true,
-        ))
+        ), densityDpi())
         publish()
         save()
         if (content is Content.App) startWatch()
@@ -340,8 +340,10 @@ class SpaceWindows(
         val portrait = w.state.width > w.state.height
         val (width, height) = if (portrait) HEIGHT to WIDTH else WIDTH to HEIGHT
         val service = shell() ?: return false
-        val ok = withContext(Dispatchers.IO) { runCatching { service.resizeVirtualDisplay(w.displayId, width, height, densityDpi()) }.getOrDefault(false) }
+        val dpi = densityDpi()
+        val ok = withContext(Dispatchers.IO) { runCatching { service.resizeVirtualDisplay(w.displayId, width, height, dpi) }.getOrDefault(false) }
         if (!ok || wins[id] !== w) { log("XR Space: window $id not turned (the system refused)"); return false }
+        w.dpi = dpi
         w.entry.resize(width, height)
         w.state = w.state.copy(width = width, height = height, scale = if (portrait) PORTRAIT_SCALE else 1f)
         publish()
@@ -350,15 +352,20 @@ class SpaceWindows(
         return true
     }
 
-    /** Every window's display at the density [densityDpi] gives now (Text size changed); their apps lay out again. */
+    /**
+     * Each window's display at the density [densityDpi] gives now, where it is another (Text size
+     * changed, also while the space was suspended); their apps lay out again.
+     */
     suspend fun applyDensity() {
         val service = shell() ?: return
         val dpi = densityDpi()
-        val all = wins.values.filter { it.displayId >= 0 }
-        withContext(Dispatchers.IO) {
-            all.forEach { w -> runCatching { service.resizeVirtualDisplay(w.displayId, w.state.width, w.state.height, dpi) } }
+        val due = wins.values.filter { it.displayId >= 0 && it.dpi != dpi }
+        if (due.isEmpty()) return
+        val done = withContext(Dispatchers.IO) {
+            due.filter { w -> runCatching { service.resizeVirtualDisplay(w.displayId, w.state.width, w.state.height, dpi) }.getOrDefault(false) }
         }
-        if (all.isNotEmpty()) log("XR Space: ${all.size} window(s) at $dpi dpi")
+        done.forEach { it.dpi = dpi }
+        log("XR Space: ${done.size} window(s) at $dpi dpi" + if (done.size < due.size) "; ${due.size - done.size} refused by the system" else "")
     }
 
     /** Window [id] to where the head looks, on the ring (the trackpad's strip: a double tap). */
@@ -422,7 +429,7 @@ class SpaceWindows(
             }.onEach { w -> releaseDisplay(service, w.displayId, null) }
         }
         wins.values.filter { it.content == Content.TextPage }.forEach { SpaceTextPage.draw(it.entry.surface, it.entry.width, it.entry.height, textDensityDpi() / 160f) }
-        if (lost.isEmpty()) return
+        if (lost.isEmpty()) { applyDensity(); return }
         log("XR Space: ${lost.size} window(s) lost with their display; opening them again")
         lost.forEach { wins.remove(it.state.id); surfaces.release(it.entry.id) }
         publish()
@@ -432,6 +439,7 @@ class SpaceWindows(
             if (open(w.content, Place(w.state.yawDeg, w.state.pitchDeg, w.state.scale, w.state.height > w.state.width)) != null) back++
         }
         log("XR Space: $back of ${lost.size} window(s) back")
+        applyDensity()
     }
 
     /**

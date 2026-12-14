@@ -2,6 +2,8 @@ package dev.nargarnd.xrbuddy.ui.theme
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -448,6 +450,63 @@ fun ProgressRing(fraction: Float, text: String, size: Dp = 76.dp, modifier: Modi
             )
         }
         Text(text, color = Xr.Text, fontSize = (size.value * 0.22f).sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+/**
+ * One step of a short checklist (mockup 4B): a numbered circle (ticked when [done]), its title and
+ * text, and what the step needs now ([extra]). The [current] step is raised and ringed in the accent;
+ * steps not reached yet are faded.
+ */
+@Composable
+fun StepCard(n: Int, title: String, text: String, done: Boolean, current: Boolean, extra: @Composable () -> Unit = {}) {
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        Modifier.fillMaxWidth().alpha(if (done || current) 1f else 0.7f).clip(shape)
+            .background(if (current) Xr.SurfaceHi else Xr.Surface)
+            .then(if (current) Modifier.border(1.5.dp, Xr.Accent, shape) else Modifier)
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            Modifier.size(32.dp).clip(CircleShape).background(when { done -> Xr.Good; current -> Xr.Accent; else -> Xr.SurfaceHi }),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (done) Icon(Icons.Filled.Check, null, Modifier.size(18.dp), tint = Xr.OnAccent)
+            else Text("$n", color = if (current) Xr.OnAccent else Xr.TextDim, fontWeight = FontWeight.ExtraBold)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Xr.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(text, color = Xr.TextDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 3.dp))
+            extra()
+        }
+    }
+}
+
+/**
+ * An app's chip (mockup 3A's window strip): its icon (or a grid glyph without one) and name, 54 dp
+ * tall; [selected] rings it in the accent. A tap is [onClick], a double tap [onDoubleClick].
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun AppChip(
+    label: String,
+    icon: androidx.compose.ui.graphics.ImageBitmap?,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onDoubleClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier.height(54.dp).clip(shape).background(Xr.SurfaceHi).border(1.5.dp, if (selected) Xr.Accent else Xr.Line, shape)
+            .combinedClickable(onClickLabel = label, onDoubleClick = onDoubleClick, onClick = onClick)
+            .padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) androidx.compose.foundation.Image(icon, null, Modifier.size(20.dp).clip(RoundedCornerShape(6.dp)))
+        else Icon(Icons.Filled.Apps, null, Modifier.size(20.dp), tint = Xr.TextMuted)
+        Text(label, color = Xr.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
