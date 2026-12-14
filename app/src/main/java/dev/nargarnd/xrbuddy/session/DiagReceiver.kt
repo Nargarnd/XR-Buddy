@@ -26,7 +26,8 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *              depthredraw:<0|1> | depthoverlap:<0|1> | depthsame:<0|1>> |
  *         desktop3d:<on|off|weak|medium|strong> |
  *         hud:<on|off|color:<name|#RRGGBB>|fill:<x>|glow:<x>|stroke:<x>|debug:<0|1>> |
- *         vd:<create:<flags> | shell:<flags> | shot | close> | space:<vd> |
+ *         vd:<create:<flags> | shell:<flags> | shot | close> |
+ *         space:<vd | pose[:<seconds>] | drift | calib[:forget] | latency | filter:<fusion|gyro>> |
  *         camera:<on | small | full | next | off | dump | uvc | sdk | auto> |
  *         depthmodels[:reset] | sibling | audio |
  *         npu[:<on | off | download | install:<path> | failtest:<0|1> | recompile | remove>] | power[:<seconds>]
@@ -190,12 +191,25 @@ class DiagReceiver : BroadcastReceiver() {
                 }
             }
             // XR Space. vd: every shell call a space window needs, on a display made for the check.
-            "space" -> when (arg) {
-                "vd" -> kotlin.concurrent.thread(name = "diag-space-vd", isDaemon = true) {
-                    runCatching { dev.nargarnd.xrbuddy.space.SpaceDisplayDiag.run(context, app.shell.service, app.log::log) }
-                        .onFailure { app.log.log("space:vd: failed ($it)") }
+            // pose, drift, calib, latency, filter: the head tracker (HeadTrackingDiag).
+            "space" -> {
+                val (op, value) = arg.orEmpty().split(':', limit = 2).let { it[0] to it.getOrNull(1) }
+                val diag = dev.nargarnd.xrbuddy.space.tracking.HeadTrackingDiag
+                when (op) {
+                    "vd" -> kotlin.concurrent.thread(name = "diag-space-vd", isDaemon = true) {
+                        runCatching { dev.nargarnd.xrbuddy.space.SpaceDisplayDiag.run(context, app.shell.service, app.log::log) }
+                            .onFailure { app.log.log("space:vd: failed ($it)") }
+                    }
+                    "pose" -> diag.pose(app.headTracking, value?.toIntOrNull() ?: 10, app.log::log)
+                    "drift" -> diag.drift(app.headTracking, app.log::log)
+                    "calib" -> if (value == "forget") app.headTracking.forget() else diag.calib(app.headTracking, app.log::log)
+                    "latency" -> diag.latency(app.headTracking, app.log::log)
+                    "filter" -> {
+                        app.headTracking.gyroOnly = value == "gyro"
+                        app.log.log("space:filter: ${if (app.headTracking.gyroOnly) "the gyroscope alone" else "fusion"} from the next start of the tracker")
+                    }
+                    else -> app.log.log("diag: space needs vd|pose[:<seconds>]|drift|calib[:forget]|latency|filter:<fusion|gyro>")
                 }
-                else -> app.log.log("diag: space needs vd")
             }
             "canvas" -> when (arg) {
                 "standard" -> app.glasses.setCanvas(Canvas.Standard)

@@ -43,7 +43,7 @@ adb shell am broadcast -n dev.nargarnd.xrbuddy.debug/dev.nargarnd.xrbuddy.sessio
 adb logcat --pid=$(adb shell pidof dev.nargarnd.xrbuddy.debug) -s XrBuddy XrBuddyGlasses libglasses
 ```
 
-Checks: `info`, `imu_pose`, `imu_raw[:<rate code 0..5>[:<seconds>]]` (logs the rate that arrived, the spread of the intervals, lost samples, each axis' mean and spread, and the gyroscope's integral), `imu_stream:<rate code|off>` (leaves the raw stream open beside other commands; `off` logs what arrived), `imu_tap[:<reports>]` (HID link: logs the next reports byte for byte), `hostimu[:<seconds>|on|off]` (the app's own head tracking stream, `XrGlasses.openImu`: samples in the app's frame and in m/s², with the glasses' head tracking off while it runs; logs `Host IMU: <n> samples` and the same figures as `imu_raw`), `imu_bypass`, `duty:<n>`, `mode:<hex>`, `keep`, `standard`,
+Checks: `info`, `imu_pose`, `imu_raw[:<rate code 0..5>[:<seconds>]]` (logs the rate that arrived, the spread of the intervals, lost samples, each axis' mean and spread, and the gyroscope's integral), `imu_stream:<rate code|off>` (leaves the raw stream open beside other commands; `off` logs what arrived), `imu_tap[:<reports>]` (HID link: logs the next reports byte for byte), `space:pose[:<seconds>]` (the head tracker's yaw, pitch and roll twice a second: turn left, look up and tilt toward the left shoulder are positive), `space:drift` (30 s of rest, then how far the heading moves in 60 s; the glasses must lie still), `space:calib` (the manual bias capture: 5 s lying still; `space:calib:forget` drops the stored bias), `space:latency` (how old the newest pose is when read, and the samples' arrival jitter), `space:filter:<fusion|gyro>` (the gyroscope alone, to compare), `hostimu[:<seconds>|on|off]` (the app's own head tracking stream, `XrGlasses.openImu`: samples in the app's frame and in m/s², with the glasses' head tracking off while it runs; logs `Host IMU: <n> samples` and the same figures as `imu_raw`), `imu_bypass`, `duty:<n>`, `mode:<hex>`, `keep`, `standard`,
 `usb`, `vendortip` (closes the phone maker's DisplayPort error tip, Honor's "Easy Projection" dialog, when it has the focus), `usbgrant` (grants the glasses' USB permission through the shell, then logs whether the app holds it), `sdklog:<0..3>`, `link:<ondemand|session|always>`, `connect`, `wear`, `hz120:<0|1>`,
 `canvas:<standard|wide|sbs>`, `dof:<0|1|2>`, `side:<0|1>`, `brightness:<n>`, `size:<n>`,
 `distance:<n>`, `film:<n>`, `preset:<name>`, `sbs:<play|file:<path>|pause|seek:<ms>|stop|tracks|audio:<key>|text:<key|off>|subfile:<path>|format:<auto|full|half>|gpuprep:<0|1>|depthredraw:<0|1>|depthoverlap:<0|1>|depthsame:<0|1>|depth>` (depth: the depth curve and the black bars of the AI 3D that runs, a film's or the 3D desktop's, how many inputs were equal to one of the last two, the model runs skipped for them, and the time spent comparing (far longer in a debuggable build, see BUILDING.md); gpuprep: the depth input prepared on the GPU or the CPU; depthredraw:1: a full redraw for every depth map, as before 0.4.0; depthoverlap:0: each map normalised before the model takes the next input, as before 0.4.0; depthsame:0: the model runs on an input equal to one of the last two too, as before (still counted); tracks: the film's audio and subtitle tracks as the film remote lists them, `<group>:<track>` keys, `*` on the ones playing; audio/text pick one by key, text:off hides subtitles; subfile: loads a subtitle file the app can read),
@@ -146,6 +146,17 @@ timestamps is more than a period and a half, and no sample stamped out of order 
     back to Anchor, from the value kept on disk (both devices).
   - Not seen, so not checked: a stream that can't start after `openImu` answered true (its
     `onStopped`), and a DoF that the glasses do not confirm.
+- **Head tracker** (XR Space, `space:*` diag checks), Galaxy Tab S8 (Android 15) with the Beast, build
+  without the SDK:
+  - **Angles by hand**, three quarter turns from the worn pose (`space:pose`): turn left yaw +98°,
+    lenses down pitch −88°, right side down roll −90°. The tilt comes back to the same value
+    (2.2° / −0.4°, the glasses lie slightly tipped) after each return.
+  - **Drift** (`space:drift`, lying still): 0.12° in 60 s with no stored bias (learned in the
+    background within the first 30 s), 0.01° in 60 s starting from the stored one. The gyroscope's
+    bias on this unit: −0.0037 / 0.0061 / −0.0097 rad/s (about 0.6 °/s on z), at 41 °C.
+  - **Manual capture** (`space:calib`): the same bias, from 2511 samples in 5 s.
+  - **Timing** (`space:latency`): 2515 samples in 5 s; the newest pose is 1.6 ms old on average
+    when read, 3.7 ms at most; a sample arrives 0.45 ms later than the fastest on average.
 - **Not checked:** the glasses' sound while the stream runs (it needs ears).
 - `tools/regression/smoke.sh` passes 12/12 on a build without VITURE's SDK, with its host IMU step.
 

@@ -29,6 +29,10 @@ class XrBuddyApp : Application() {
     /** Closes the phone maker's DisplayPort error tip on plug-in. */
     lateinit var vendorTip: dev.nargarnd.xrbuddy.session.VendorTip
     lateinit var session: SessionManager
+    /** The head tracker on the glasses in use (XR Space; today its diag checks). */
+    val headTracking by lazy {
+        dev.nargarnd.xrbuddy.space.tracking.HeadTracking(glasses, dev.nargarnd.xrbuddy.space.tracking.SpaceCalibrationStore(this), log::log)
+    }
     /** Diag `hostimu` (debug builds). */
     val hostImuDiag by lazy { dev.nargarnd.xrbuddy.session.HostImuDiag(glasses, log::log) }
     lateinit var presets: dev.nargarnd.xrbuddy.ui.PresetStore
