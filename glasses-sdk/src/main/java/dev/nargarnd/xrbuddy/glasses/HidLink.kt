@@ -29,7 +29,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
     override val kind = "hid"
     @Volatile override var stateListener: ((Int, Int) -> Unit)? = null
     @Volatile override var poseListener: ((FloatArray, Long) -> Unit)? = null
-    @Volatile override var rawListener: ((FloatArray, Long, Long) -> Unit)? = null
+    @Volatile override var rawListener: RawImuListener? = null
 
     /** One decoded report: message id and payload. */
     class Packet(val msgId: Int, val payload: ByteArray)
@@ -109,7 +109,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
         if (!streaming) { stopStrayStream(); return }
         val listener = rawListener ?: return
         // Pose reports (0x308) are not decoded: the Beast's firmware refuses the pose stream.
-        if (decodeRaw(b, n, imuData, imuTimes)) listener(imuData, imuTimes[0], imuTimes[1])
+        if (decodeRaw(b, n, imuData, imuTimes)) listener.onRaw(imuData, imuTimes[0], imuTimes[1])
     }
 
     /**

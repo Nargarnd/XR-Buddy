@@ -55,6 +55,6 @@ class HostImuTest {
     @Test fun glassesWithNoControlSayWhyThereIsNoHeadTracking() {
         val g = DisplayOnlyGlasses()
         assertEquals(XrGlasses.NO_HOST_IMU, g.hostImuUnavailable)
-        assertFalse(g.openImu(500) { _, _, _, _, _, _, _, _, _, _ -> })
+        assertFalse(g.openImu(500, { _, _, _, _, _, _, _, _, _, _ -> }))
     }
 }

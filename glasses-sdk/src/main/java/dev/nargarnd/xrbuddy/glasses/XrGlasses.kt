@@ -139,9 +139,13 @@ interface XrGlasses {
      * comes back with [closeImu], also after a process that died with the stream open. The stream
      * survives a session restart and comes back by itself after the control link was reopened.
      *
-     * False when [hostImuUnavailable] says why not; then nothing changes.
+     * A second call replaces the first one's sink and rate.
+     *
+     * False when [hostImuUnavailable] says why not; then nothing changes. True means the stream was
+     * asked for: when it then can't start, or is given up later, [onStopped] gets the reason (on a
+     * thread of the glasses' link) and the glasses' head tracking is back as it was.
      */
-    fun openImu(hz: Int, sink: ImuSink): Boolean = false
+    fun openImu(hz: Int, sink: ImuSink, onStopped: ((reason: String) -> Unit)? = null): Boolean = false
 
     /** Stops [openImu]'s stream and puts the glasses' own head tracking back. */
     fun closeImu() {}

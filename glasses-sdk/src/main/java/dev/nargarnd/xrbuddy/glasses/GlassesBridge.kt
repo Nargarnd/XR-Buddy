@@ -19,7 +19,7 @@ object GlassesBridge {
     /** Pose samples: [roll, pitch, yaw, qw, qx, qy, qz] in the NWU frame, device timestamp. */
     @Volatile var poseListener: ((data: FloatArray, timestamp: Long) -> Unit)? = null
     /** Raw samples: [gyro xyz, accel xyz, mag xyz, temperature], device timestamp, vsync timestamp. */
-    @Volatile var rawListener: ((data: FloatArray, timestamp: Long, vsync: Long) -> Unit)? = null
+    @Volatile var rawListener: RawImuListener? = null
     /** libglasses log lines (level 1 error, 2 info, 3 debug). */
     @Volatile var logListener: ((level: Int, tag: String, message: String) -> Unit)? = null
     /** Pass-through camera frames: one MJPEG image, its size, device timestamp (ns). */
@@ -43,7 +43,7 @@ object GlassesBridge {
     @JvmStatic
     @Keep
     fun onImuRaw(data: FloatArray, timestamp: Long, vsync: Long) {
-        rawListener?.invoke(data, timestamp, vsync)
+        rawListener?.onRaw(data, timestamp, vsync)
     }
 
     /** Called from JNI (any SDK thread). */

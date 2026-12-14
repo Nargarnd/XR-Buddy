@@ -21,12 +21,16 @@ class HostImuDiag(private val glasses: XrGlasses, private val log: (String) -> U
     @Synchronized fun start(): Boolean {
         if (stats != null) { log("Host IMU diag: already running"); return true }
         val run = ImuStats(GlassesController.HOST_IMU_MAX_HZ)
-        val opened = glasses.openImu(GlassesController.HOST_IMU_MAX_HZ) { tNs, gx, gy, gz, ax, ay, az, tempC, _, _ ->
-            sample[0] = gx; sample[1] = gy; sample[2] = gz
-            sample[3] = ax; sample[4] = ay; sample[5] = az
-            sample[9] = tempC
-            run.add(sample, tNs)
-        }
+        val opened = glasses.openImu(
+            GlassesController.HOST_IMU_MAX_HZ,
+            { tNs, gx, gy, gz, ax, ay, az, tempC, _, _ ->
+                sample[0] = gx; sample[1] = gy; sample[2] = gz
+                sample[3] = ax; sample[4] = ay; sample[5] = az
+                sample[9] = tempC
+                run.add(sample, tNs)
+            },
+            onStopped = { reason -> log("Host IMU: stopped by the glasses layer ($reason)"); synchronized(this) { if (stats === run) stats = null } },
+        )
         if (!opened) { log("Host IMU: not started (${glasses.hostImuUnavailable})"); return false }
         stats = run
         since = SystemClock.uptimeMillis()
