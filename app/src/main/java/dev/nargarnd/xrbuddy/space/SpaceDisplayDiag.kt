@@ -33,37 +33,46 @@ object SpaceDisplayDiag {
 
         // The system takes a moment to act, and this process a moment more to see it: wait for
         // what is expected, up to 3 s, in place of a fixed pause that a slower device would outlast.
-        fun reaches(what: () -> Boolean): Boolean {
-            val deadline = SystemClock.uptimeMillis() + 3_000
+        fun reaches(withinMs: Long = 3_000, what: () -> Boolean): Boolean {
+            val deadline = SystemClock.uptimeMillis() + withinMs
             while (!what()) { if (SystemClock.uptimeMillis() > deadline) return false; Thread.sleep(50) }
             return true
         }
 
-        val created = SpaceDisplay.create(shell, "XR Space diag", W, H, DPI, reader.surface, 120f, log)
-        step("create", created != null, created?.let { "display ${it.displayId}, created ${if (it.ownFocus) "with" else "without"} the own-focus flag" } ?: "")
-        if (created == null) { reader.close(); log("space:vd: $passed of $steps passed"); return }
-        val id = created.displayId
+        var id = -1
         try {
-            reaches { dm.getDisplay(id) != null }
-            val flags = dm.getDisplay(id)?.flags ?: 0
-            val focus = flags and SpaceDisplay.DISPLAY_FLAG_OWN_FOCUS != 0
-            step("own focus", focus == created.ownFocus, "the display's flags 0x${flags.toString(16)}: its own focus ${if (focus) "in effect" else "not in effect"}")
-            step("no soft keyboard", shell.setDisplayImePolicy(id, SpaceDisplay.IME_HIDE))
-            step("power off", shell.requestDisplayPower(id, false) && reaches { state(id) == "off" }, state(id))
-            step("power on", shell.requestDisplayPower(id, true) && reaches { state(id) == "on" }, state(id))
-            step("wake lock", shell.keepDisplayAwake(id, true) && wakeLocks(id) == 1, "${wakeLocks(id)} held")
-            step("surface off", shell.setVirtualDisplaySurface(id, null) && reaches { state(id) == "off" }, state(id))
-            step("surface back", shell.setVirtualDisplaySurface(id, reader.surface) && reaches { state(id) == "on" }, state(id))
-            step("resize", shell.resizeVirtualDisplay(id, H, W, DPI) && reaches { size(id) == "${H}x$W" }, size(id))
-            step(
-                "not another display",
-                !shell.resizeVirtualDisplay(Display.DEFAULT_DISPLAY, H, W, DPI) && !shell.setVirtualDisplaySurface(Display.DEFAULT_DISPLAY, null) &&
-                    !shell.keepDisplayAwake(Display.DEFAULT_DISPLAY, true),
-            )
+            id = SpaceDisplay.create(shell, "XR Space diag", W, H, DPI, reader.surface, 120f)
+            // Seen by this process too, or nothing below can be read back.
+            step("create", id >= 0 && reaches { dm.getDisplay(id) != null }, if (id >= 0) "display $id" else "refused")
+            val display = dm.getDisplay(id)
+            if (display != null) {
+                // Not a pass or a failure: a phone may leave the flag out, and a window works without it.
+                log("space:vd own focus: ${if (SpaceDisplay.hasOwnFocus(display)) "in effect" else "NOT in effect"} (the display's flags 0x${display.flags.toString(16)})")
+                // The system gives no way to read the policy back: this only says the request was made.
+                step("no soft keyboard (request made)", shell.setDisplayImePolicy(id, SpaceDisplay.IME_HIDE))
+                // Android 15 does not act on a power request for a virtual display (the system answers
+                // false and the display stays on); Android 17 does. Not a failure: a window is turned
+                // off by its surface, below. What a window needs is that the display is on after the request.
+                val offByRequest = shell.requestDisplayPower(id, false) && reaches(1_000) { state(id) == "off" }
+                log("space:vd power off by request: ${if (offByRequest) "the display goes off" else "no effect on this Android (the display stays on)"}")
+                step("power on", shell.requestDisplayPower(id, true) && reaches { state(id) == "on" }, state(id))
+                step("wake lock", shell.keepDisplayAwake(id, true) && wakeLocks(id) == 1, "${wakeLocks(id)} held")
+                step("surface off", shell.setVirtualDisplaySurface(id, null) && reaches { state(id) == "off" }, state(id))
+                step("surface back", shell.setVirtualDisplaySurface(id, reader.surface) && reaches { state(id) == "on" }, state(id))
+                step("resize", shell.resizeVirtualDisplay(id, H, W, DPI) && reaches { size(id) == "${H}x$W" }, size(id))
+                val other = Display.DEFAULT_DISPLAY
+                val refused = !shell.resizeVirtualDisplay(other, H, W, DPI) && !shell.setVirtualDisplaySurface(other, null) &&
+                    !shell.setDisplayImePolicy(other, SpaceDisplay.IME_HIDE) && !shell.requestDisplayPower(other, true) &&
+                    !shell.keepDisplayAwake(other, true)
+                if (!refused) shell.keepDisplayAwake(other, false) // nothing of the check may stay on the phone's own display
+                step("not another display", refused)
+            }
         } finally {
             try {
-                shell.releaseVirtualDisplay(id)
-                step("release", reaches { state(id) == "gone" } && wakeLocks(id) == 0, "display ${state(id)}, ${wakeLocks(id)} wake lock(s) left")
+                if (id >= 0) {
+                    shell.releaseVirtualDisplay(id)
+                    step("release", reaches { state(id) == "gone" } && wakeLocks(id) == 0, "display ${state(id)}, ${wakeLocks(id)} wake lock(s) left")
+                }
             } finally {
                 reader.close()
             }

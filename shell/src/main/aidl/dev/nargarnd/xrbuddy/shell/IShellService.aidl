@@ -73,7 +73,8 @@ interface IShellService {
 
     /**
      * Where the soft keyboard of displayId's apps shows (IWindowManager.setDisplayImePolicy):
-     * 0 on that display, 1 on the phone's, 2 nowhere. Any display.
+     * 0 on that display, 1 on the phone's, 2 nowhere. Only for a display this service created.
+     * True when the request was made: the system gives no answer to read back.
      */
     boolean setDisplayImePolicy(int displayId, int policy) = 36;
 
@@ -85,15 +86,18 @@ interface IShellService {
 
     /**
      * Turns displayId on or off (IDisplayManager.requestDisplayPower): some phones create a virtual
-     * display off. Any display. True when the request was made, also for a display already in that
-     * state.
+     * display off. Only for a display this service created. True when the request was made, also
+     * for a display already in that state; the display's state says what came of it. Android 15
+     * does not act on it for a virtual display (it stays on); setVirtualDisplaySurface(null) is
+     * what turns one off everywhere.
      */
     boolean requestDisplayPower(int displayId, boolean on) = 38;
 
     /**
      * Holds, or with on false releases, a SCREEN_BRIGHT wake lock for displayId (tag
      * "xrbuddy:vd:<id>"), so that a display in its own group does not go to sleep by itself. Only
-     * for a display this service created; releaseVirtualDisplay releases it too.
+     * for a display this service created; releaseVirtualDisplay releases it too. True when the
+     * request was made: `dumpsys power` lists the lock when the system took it.
      */
     boolean keepDisplayAwake(int displayId, boolean on) = 39;
 

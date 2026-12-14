@@ -472,10 +472,15 @@ class ShellService : IShellService.Stub {
         false
     }
 
+    // Only for a display of this service's, as the calls around it: the window manager keeps the
+    // policy in the display's settings, and a wrong id would hide the keyboard of the phone's own screen.
     override fun setDisplayImePolicy(displayId: Int, policy: Int): Boolean = try {
-        val wm = systemInterface("window", "android.view.IWindowManager")
-        wm.javaClass.getMethod("setDisplayImePolicy", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType).invoke(wm, displayId, policy)
-        true
+        val vd = owned(displayId, "setDisplayImePolicy")
+        if (vd != null) {
+            val wm = systemInterface("window", "android.view.IWindowManager")
+            wm.javaClass.getMethod("setDisplayImePolicy", Int::class.javaPrimitiveType, Int::class.javaPrimitiveType).invoke(wm, displayId, policy)
+        }
+        vd != null
     } catch (t: Throwable) {
         Log.e(TAG, "setDisplayImePolicy($displayId, $policy) failed", (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t)
         false
@@ -492,15 +497,19 @@ class ShellService : IShellService.Stub {
 
     // The second parameter was a boolean when the call came (Android 15) and is a Display state since.
     // The system answers false when the display is already in that state, so its answer is not ours:
-    // true here means the request was made.
+    // true here means the request was made, for a display of this service's (a wrong id would
+    // power the phone's own panel off).
     override fun requestDisplayPower(displayId: Int, on: Boolean): Boolean = try {
-        val dm = systemInterface("display", "android.hardware.display.IDisplayManager")
-        val call = dm.javaClass.methods.firstOrNull { it.name == "requestDisplayPower" && it.parameterTypes.size == 2 }
-            ?: error("no IDisplayManager.requestDisplayPower on this Android")
-        val state: Any = if (call.parameterTypes[1] == Boolean::class.javaPrimitiveType) on
-            else if (on) android.view.Display.STATE_ON else android.view.Display.STATE_OFF
-        call.invoke(dm, displayId, state)
-        true
+        val vd = owned(displayId, "requestDisplayPower")
+        if (vd != null) {
+            val dm = systemInterface("display", "android.hardware.display.IDisplayManager")
+            val call = dm.javaClass.methods.firstOrNull { it.name == "requestDisplayPower" && it.parameterTypes.size == 2 }
+                ?: error("no IDisplayManager.requestDisplayPower on this Android")
+            val state: Any = if (call.parameterTypes[1] == Boolean::class.javaPrimitiveType) on
+                else if (on) android.view.Display.STATE_ON else android.view.Display.STATE_OFF
+            Log.i(TAG, "display $displayId power ${if (on) "on" else "off"}: the system answered ${call.invoke(dm, displayId, state)}")
+        }
+        vd != null
     } catch (t: Throwable) {
         Log.e(TAG, "requestDisplayPower($displayId, $on) failed", (t as? java.lang.reflect.InvocationTargetException)?.targetException ?: t)
         false
@@ -521,7 +530,8 @@ class ShellService : IShellService.Stub {
             if (on && owned(displayId, "keepDisplayAwake") == null) return false
             if (on && held == null) {
                 val token = android.os.Binder()
-                val acquire = pm.javaClass.methods.first { it.name == "acquireWakeLock" }
+                // The one with eight parameters, should a phone maker have added another of the name.
+                val acquire = pm.javaClass.methods.filter { it.name == "acquireWakeLock" }.let { all -> all.firstOrNull { it.parameterTypes.size == 8 } ?: all.first() }
                 var ints = 0
                 var strings = 0
                 val args = acquire.parameterTypes.map { type ->

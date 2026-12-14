@@ -239,6 +239,6 @@ class Desktop3D(
         // VIRTUAL_DISPLAY_FLAG_*: PUBLIC | PRESENTATION | OWN_CONTENT_ONLY | SUPPORTS_TOUCH | TRUSTED |
         // OWN_DISPLAY_GROUP | ALWAYS_UNLOCKED. TRUSTED is what lets other apps' tasks live there.
         // No DESTROY_CONTENT_ON_REMOVAL: on release, apps move to the phone instead of being killed.
-        private const val FLAGS = 1 or 2 or 8 or 64 or 1024 or 2048 or 4096
+        internal const val FLAGS = 1 or 2 or 8 or 64 or 1024 or 2048 or 4096
     }
 }
