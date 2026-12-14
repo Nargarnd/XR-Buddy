@@ -235,6 +235,8 @@ class DiagReceiver : BroadcastReceiver() {
                         val how = if (parts.getOrNull(1) == "app") SpaceWindows.Close.App else SpaceWindows.Close.Phone
                         when (val id = parts[0]) {
                             "all" -> app.session.spaceClose(null, how)
+                            // The window a check opened last, leaving the others (the smoke test).
+                            "newest" -> app.session.space.windows.newest()?.let { app.session.spaceClose(it, how) } ?: app.log.log("space:close: no window")
                             else -> id.toIntOrNull()?.let { app.session.spaceClose(it, how) } ?: app.log.log("diag: space:close needs <id|all>[:app|phone]")
                         }
                     }
@@ -319,7 +321,7 @@ class DiagReceiver : BroadcastReceiver() {
                         app.log.log("space:offset: pitch ${app.session.space.scene.pitchOffsetDeg}, roll ${app.session.space.scene.rollOffsetDeg}")
                     }
                     else -> app.log.log("diag: space needs vd|pose[:<seconds>]|drift|calib[:forget]|latency|filter:<fusion|gyro>|open|exit|state|" +
-                        "open:<package[/activity]>|open:home|close:<id|all>[:app|phone]|layout|resume|text[:<scale>]|scale:<s>|fov:<deg>|fov:off|perf[:<seconds>]|mtp|lead:<ms>|snap:<on|off>|hold:<px>|chrome:<on|off>|dock:<deg below>|sharpen:<k>|offset:<pitch>:<roll>|" +
+                        "open:<package[/activity]>|open:home|close:<id|all|newest>[:app|phone]|layout|resume|text[:<scale>]|scale:<s>|fov:<deg>|fov:off|perf[:<seconds>]|mtp|lead:<ms>|snap:<on|off>|hold:<px>|chrome:<on|off>|dock:<deg below>|sharpen:<k>|offset:<pitch>:<roll>|" +
                         "where|move:<x>,<y>|click:<x>,<y>|click:newest|drag:<x>,<y>:<x>,<y>|scroll:<ticks>|resize:<x>,<y>:<ticks>|key:<code>|type:<text>|grab:<id>:<yaw>,<pitch>|scale:<id>:<s>|rotate:<id>")
                 }
             }
@@ -542,9 +544,9 @@ class DiagReceiver : BroadcastReceiver() {
         fun point(s: String?): Pair<Float, Float>? = s?.split(',')?.mapNotNull { it.trim().toFloatOrNull() }?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
         when (op) {
             "move" -> point(value)?.let { (x, y) -> p.moveTo(x, y); app.log.log("space:move: ${p.hit()}") } ?: app.log.log("diag: space:move needs <x>,<y>")
-            // click:newest clicks the newest window's centre, wherever the head looks (the smoke test).
+            // click:newest brings the newest window to where the head looks and clicks its centre (the smoke test).
             "click" -> if (value == "newest") {
-                val id = app.session.space.windows.newest()
+                val id = app.session.space.windows.newest()?.also { app.session.space.windows.bringHere(it) }
                 val at = id?.let { n -> p.where().firstOrNull { it.startsWith("w$n ") } }?.substringAfter(' ')?.let { point(it) }
                 if (at == null) app.log.log("space:click: no window in view") else { p.moveTo(at.first, at.second); p.click() }
             } else point(value)?.let { (x, y) -> p.moveTo(x, y); p.click() } ?: app.log.log("diag: space:click needs <x>,<y>|newest")

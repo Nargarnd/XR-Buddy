@@ -78,6 +78,16 @@ class SpaceWindows(
     var glassesKey: () -> String = { "glasses" }
     /** The density the text page is drawn at (the work display's, which its sizes were judged at). */
     var textDensityDpi: () -> Int = { DENSITY_DPI }
+    /** The windows' displays' density: Settings › XR Space › Text size. */
+    var densityDpi: () -> Int = { DENSITY_DPI }
+
+    /** One window as the phone's trackpad lists it (mockup 3A). */
+    data class Chip(val id: Int, val label: String, val packageName: String?, val focused: Boolean)
+
+    private val _chips = kotlinx.coroutines.flow.MutableStateFlow<List<Chip>>(emptyList())
+    /** The windows in the order they opened, for the trackpad's strip. */
+    val chips: kotlinx.coroutines.flow.StateFlow<List<Chip>> = _chips
+    private val labels = HashMap<String, String>()
 
     /** Called (main thread) with the number of windows whenever they change. */
     var onChange: ((Int) -> Unit)? = null
@@ -167,7 +177,7 @@ class SpaceWindows(
 
     private fun createDisplay(service: IShellService, id: Int, entry: SpaceSurfaces.Entry, width: Int, height: Int): Int {
         val displayId = runCatching {
-            SpaceDisplay.create(service, "XR Buddy space $id", width, height, DENSITY_DPI, entry.surface, refreshHz())
+            SpaceDisplay.create(service, "XR Buddy space $id", width, height, densityDpi(), entry.surface, refreshHz())
         }.getOrDefault(-1)
         if (displayId < 0) return -1
         // No soft keyboard in a window (text comes from the phone); some builds make a display off;
@@ -330,7 +340,7 @@ class SpaceWindows(
         val portrait = w.state.width > w.state.height
         val (width, height) = if (portrait) HEIGHT to WIDTH else WIDTH to HEIGHT
         val service = shell() ?: return false
-        val ok = withContext(Dispatchers.IO) { runCatching { service.resizeVirtualDisplay(w.displayId, width, height, DENSITY_DPI) }.getOrDefault(false) }
+        val ok = withContext(Dispatchers.IO) { runCatching { service.resizeVirtualDisplay(w.displayId, width, height, densityDpi()) }.getOrDefault(false) }
         if (!ok || wins[id] !== w) { log("XR Space: window $id not turned (the system refused)"); return false }
         w.entry.resize(width, height)
         w.state = w.state.copy(width = width, height = height, scale = if (portrait) PORTRAIT_SCALE else 1f)
@@ -339,6 +349,20 @@ class SpaceWindows(
         log("XR Space: window $id turned ${if (portrait) "upright" else "back"} (${width}x$height)")
         return true
     }
+
+    /** Every window's display at the density [densityDpi] gives now (Text size changed); their apps lay out again. */
+    suspend fun applyDensity() {
+        val service = shell() ?: return
+        val dpi = densityDpi()
+        val all = wins.values.filter { it.displayId >= 0 }
+        withContext(Dispatchers.IO) {
+            all.forEach { w -> runCatching { service.resizeVirtualDisplay(w.displayId, w.state.width, w.state.height, dpi) } }
+        }
+        if (all.isNotEmpty()) log("XR Space: ${all.size} window(s) at $dpi dpi")
+    }
+
+    /** Window [id] to where the head looks, on the ring (the trackpad's strip: a double tap). */
+    fun bringHere(id: Int): Boolean = moveTo(id, gazeYawDeg(), 0f).also { if (it) focus(id) }
 
     /** The display of window [id], -1 for none (the text page) or no such window. */
     fun displayOf(id: Int): Int = wins[id]?.displayId ?: -1
@@ -469,6 +493,7 @@ class SpaceWindows(
 
     private fun publish() {
         scene.windows = wins.values.map { it.state }
+        _chips.value = wins.values.map { w -> Chip(w.state.id, label(w.content), (w.content as? Content.App)?.component?.packageName, w.state.focused) }
         summary = summarize()
         onChange?.invoke(wins.size)
     }
@@ -491,6 +516,16 @@ class SpaceWindows(
             w.state.yawDeg, w.state.pitchDeg, w.state.scale, w.state.order,
             if (w.state.focused) ", focused" else "", if (w.state.left) ", app left" else "",
         )
+    }
+
+    /** What the trackpad's chip says: the app's name. */
+    private fun label(c: Content): String = when (c) {
+        is Content.App -> labels.getOrPut(c.component.packageName) {
+            runCatching { context.packageManager.let { pm -> pm.getApplicationLabel(pm.getApplicationInfo(c.component.packageName, 0)).toString() } }
+                .getOrDefault(c.component.packageName)
+        }
+        Content.Home -> "Apps"
+        Content.TextPage -> "Text page"
     }
 
     private fun what(c: Content): String = when (c) {

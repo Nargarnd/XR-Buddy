@@ -77,6 +77,9 @@ class SpaceScene {
     /** Diag `space:lead`: how far ahead the pose is predicted, in ms; null for the view's own value. */
     @Volatile var predictMs: Float? = null
 
+    /** Tracking paused (Settings › XR Space): the picture stays as it was, as on a plain display. */
+    @Volatile var paused = false
+
     /** While the head is still, the focused window at scale 1 is put on whole pixels. */
     @Volatile var pixelSnap = true
 

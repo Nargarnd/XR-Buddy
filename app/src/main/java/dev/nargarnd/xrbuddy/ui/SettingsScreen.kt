@@ -146,6 +146,7 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
                 trailing = if (setup.missing == 0) "All good" else "${setup.missing} to fix",
                 trailingColor = if (setup.missing == 0) Xr.Good else Xr.Warn,
             ) { onOpen(Screen.Setup) }
+            ChevronRow("XR Space", trailing = "Calibrate, text size, ring height") { onOpen(Screen.SpaceSettings) }
             ChevronRow("Diagnostics & log") { onOpen(Screen.Diagnostics) }
             ChevronRow("Advanced", trailing = "USB link, SDK log, cursor", divider = false) { onOpen(Screen.Advanced) }
         }

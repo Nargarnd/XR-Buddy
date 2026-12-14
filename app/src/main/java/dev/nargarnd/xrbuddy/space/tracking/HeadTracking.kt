@@ -108,6 +108,31 @@ class HeadTracking(
         return !t.tempC.isNaN() && !was.isNaN() && abs(t.tempC - was) > 10f
     }
 
+    /** The bias stored for the glasses in use (Settings shows when it was measured), or null. */
+    fun storedBias(): SpaceCalibrationStore.Bias? = store.load(glassesKey())
+
+    /**
+     * Starts a manual calibration (the calibration screen, mockup 4B): the tracker runs for it, and
+     * the glasses must lie still until the capture is [BiasCapture.done]; it stores itself then.
+     * Null when head tracking can't run ([unavailable] says why). End it with [endCalibration].
+     */
+    fun startCalibration(): BiasCapture? {
+        if (!acquire()) return null
+        val t = tracker ?: run { release(); return null }
+        return BiasCapture().also { t.capture = it }
+    }
+
+    /** Ends what [startCalibration] began, finished or not. */
+    fun endCalibration(c: BiasCapture) {
+        tracker?.let { t -> if (t.capture === c) t.capture = null }
+        release()
+    }
+
+    /** The samples the running tracker has had (0 while it does not run): the calibration screen measures the rate from it. */
+    fun samplesNow(): Long = tracker?.samples ?: 0L
+
+    private fun glassesKey(): String = glasses.state.value.let { s -> s.snHash.ifEmpty { s.marketName.ifEmpty { "glasses" } } }
+
     /** Diag: drops the stored bias of the glasses in use, so that the next start learns it from nothing. */
     @Synchronized fun forget() {
         val k = glasses.state.value.let { s -> s.snHash.ifEmpty { s.marketName.ifEmpty { "glasses" } } }

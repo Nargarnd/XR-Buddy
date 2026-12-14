@@ -429,6 +429,28 @@ fun IconSquare(icon: ImageVector, description: String, size: Dp = 48.dp, shape: 
     }
 }
 
+/**
+ * A progress ring (mockups 4A and 4B): [fraction] of it in the accent, the rest on the background,
+ * [text] in its middle.
+ */
+@Composable
+fun ProgressRing(fraction: Float, text: String, size: Dp = 76.dp, modifier: Modifier = Modifier) {
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+            val stroke = this.size.minDimension * 0.08f
+            val inset = stroke / 2f
+            val arc = androidx.compose.ui.geometry.Size(this.size.width - stroke, this.size.height - stroke)
+            val at = androidx.compose.ui.geometry.Offset(inset, inset)
+            drawArc(Xr.Bg, 0f, 360f, false, at, arc, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+            drawArc(
+                Xr.Accent, -90f, 360f * fraction.coerceIn(0f, 1f), false, at, arc,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+            )
+        }
+        Text(text, color = Xr.Text, fontSize = (size.value * 0.22f).sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
 /** Header for sub-screens: back chevron + title. */
 @Composable
 fun SubScreenHeader(title: String, onBack: () -> Unit) {

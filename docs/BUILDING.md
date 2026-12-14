@@ -248,6 +248,15 @@ again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's 
       resize it meanwhile); on a corner, it resizes the window; Rotate turns its display between
       1600x900 and 900x1600; Close opens a menu: "Move to phone" or "Close app". The dock's apps
       open in windows, "+" opens the picker, Recenter recenters (also the notification's Recenter).
+    - On the phone (mockups 3A, 4B, 5A): while the space is open the trackpad shows its own layout
+      (`trackpad/SpaceTrackpad`): the tracking state, a chip per window (tap: focus; double tap:
+      bring it to where the head looks), the trackpad, Back / Recenter / Apps, and Keyboard / Lock
+      phone / Exit space; three fingers recenter. Settings › XR Space (`ui/SpaceSettingsScreen`,
+      `SpaceSettings` under `space_*` keys): Calibrate sensor (a three-step screen: the sensor's
+      rate, 5 s of resting drift with a progress ring, then look ahead), Pause tracking (while the
+      space is open; not kept), Text size (the windows' density, applied at once), Restore last
+      space (on: the space opens with the windows it had), and Advanced: ring height, tilt, pointer
+      speed in the space.
 
     While it is open the other display modes are greyed out ("Exit XR Space first"); the
     120 Hz switch stays. A session restart (a re-plug, the shell service started again) closes only

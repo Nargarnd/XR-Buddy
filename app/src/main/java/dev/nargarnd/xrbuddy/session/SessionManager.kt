@@ -300,6 +300,8 @@ class SessionManager(
         runCatching { overlay?.hide() }
         log("XR Space: ${if (resume) "back" else "open"} (${kind.label} on display ${s.displayId})")
         if (resume) space.windows.resume()
+        // Settings › XR Space › Restore last space: the windows these glasses had last time.
+        else if (space.settings.value.restoreLastSpace && space.windows.count == 0) space.windows.resumeStored()
     }
 
     /**
