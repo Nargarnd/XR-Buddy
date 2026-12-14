@@ -8,6 +8,11 @@ import kotlin.math.abs
  * The head tracker on the glasses in use: starts it on their raw IMU
  * ([XrGlasses.openImu], which turns their own head tracking off meanwhile), gives it the stored
  * bias of these glasses, and stores what it learned when it stops.
+ *
+ * The background estimate takes any turn slower than 3 °/s that lasts 5 s for bias: a car on a
+ * long curve teaches it a wrong one. That costs the run it happens in, but it is not stored to
+ * spoil the next ones: a learned bias is stored only near the stored one ([AGREE]), or, with
+ * none stored, after a minute of learning in all, longer than such a curve lasts.
  */
 class HeadTracking(
     private val glasses: XrGlasses,
@@ -27,6 +32,21 @@ class HeadTracking(
     /** Why the head can't be tracked now, for a greyed-out control; null when it can. */
     val unavailable: String? get() = glasses.hostImuUnavailable
 
+    /** Users of [acquire]: the tracker runs while there is one. */
+    private var users = 0
+
+    /** Starts the tracker if it is not running, and counts a user. False when it can't run (no user counted). */
+    @Synchronized fun acquire(): Boolean {
+        if (!start()) return false
+        users++
+        return true
+    }
+
+    /** One user less; the tracker stops with the last. */
+    @Synchronized fun release() {
+        if (users > 0 && --users == 0) stop()
+    }
+
     @Synchronized fun start(): Boolean {
         if (tracker != null) return true
         val t = HeadTracker(if (gyroOnly) GyroOnly() else FusionAhrs())
@@ -40,7 +60,9 @@ class HeadTracking(
         }
         val opened = glasses.openImu(GlassesController.HOST_IMU_MAX_HZ, t) { reason ->
             log("Head tracking: stopped ($reason)")
-            synchronized(this) { if (tracker === t) tracker = null }
+            synchronized(this) {
+                if (tracker === t) { tracker = null; users = 0; keepLearned(t) }
+            }
         }
         if (!opened) { log("Head tracking: not started (${glasses.hostImuUnavailable})"); return false }
         tracker = t
@@ -51,11 +73,21 @@ class HeadTracking(
     @Synchronized fun stop() {
         val t = tracker ?: return
         tracker = null
+        users = 0
         glasses.closeImu()
-        // What the background estimate learned is worth keeping once it has had the still time to
-        // settle (its low-pass takes about 8 s to close most of the distance).
-        if (t.bias.learnedS >= LEARNED_ENOUGH_S) save(t, manual = false)
-        log("Head tracking: off (${t.samples} samples, ${t.outOfOrder} out of order, ${t.gaps} gap(s); bias ${fmt(t.bias.value)} rad/s)")
+        keepLearned(t)
+        log("Head tracking: off (${t.samples} samples, ${t.outOfOrder} out of order, ${t.gaps} gap(s), ${t.restarts} clock restart(s); bias ${fmt(t.bias.value)} rad/s)")
+    }
+
+    /** Stores what the background estimate learned, when it can be trusted (see the class). */
+    private fun keepLearned(t: HeadTracker) {
+        val learned = t.bias.learnedS
+        if (learned < LEARNED_ENOUGH_S) return
+        val v = t.bias.value
+        val s = stored
+        val agrees = s != null && abs(v[0] - s.x) <= AGREE && abs(v[1] - s.y) <= AGREE && abs(v[2] - s.z) <= AGREE
+        if (agrees || (s == null && learned >= FIRST_LEARNED_S)) save(t, manual = false)
+        else log("Head tracking: learned bias ${fmt(v)} rad/s not stored (${if (s == null) "%.0f s of learning, a first one needs %.0f".format(learned, FIRST_LEARNED_S) else "too far from the stored one"})")
     }
 
     /**
@@ -77,8 +109,9 @@ class HeadTracking(
         log("Head tracking: stored bias forgotten")
     }
 
-    private fun save(t: HeadTracker, manual: Boolean) {
-        val b = SpaceCalibrationStore.Bias(t.bias.value[0], t.bias.value[1], t.bias.value[2], t.tempC, System.currentTimeMillis(), manual || stored?.manual == true)
+    /** [manual]: the value comes from a capture by hand. A learned value replaces a captured one only where they agree. */
+    @Synchronized private fun save(t: HeadTracker, manual: Boolean) {
+        val b = SpaceCalibrationStore.Bias(t.bias.value[0], t.bias.value[1], t.bias.value[2], t.tempC, System.currentTimeMillis(), manual)
         store.save(key, b)
         stored = b
     }
@@ -86,6 +119,10 @@ class HeadTracking(
     private fun fmt(v: FloatArray) = "%.4f %.4f %.4f".format(v[0], v[1], v[2])
 
     private companion object {
+        /** Seconds of learning in all before a learned bias is worth storing; [FIRST_LEARNED_S] with none stored. */
         const val LEARNED_ENOUGH_S = 20f
+        const val FIRST_LEARNED_S = 60f
+        /** rad/s on each axis (0.5 °/s): how near a learned bias must be to the stored one to replace it. */
+        const val AGREE = 0.0087f
     }
 }

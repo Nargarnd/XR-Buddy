@@ -202,6 +202,22 @@ class HeadTrackerTest {
         assertEquals(yaw + Math.toDegrees(0.02).toFloat(), angles(t)[0], 0.2f)
     }
 
+    @Test fun aClockThatStartsAgainIsANewStreamAndThePoseGoesOn() {
+        val sim = Sim(); val t = HeadTracker()
+        sim.run(t, 1f)
+        sim.run(t, 0.5f, wy = 1f)
+        val yaw = angles(t)[0]
+        // Unplugged for a while, plugged again: the glasses' clock starts near zero.
+        sim.tNs = 2_000_000L
+        sim.clockOffsetNs += 7_000_000_000L
+        sim.run(t, 0.5f, wy = 1f)
+        assertEquals(1L, t.restarts)
+        assertEquals(0L, t.outOfOrder)
+        assertEquals(yaw + 28.65f, angles(t)[0], 0.5f)              // the turn goes on being tracked
+        // On the new time base: a pose is carried ahead again, not held as stale.
+        assertEquals(angles(t)[0] + 0.573f, yawAt(t, sim.lastArrivedNs + 10_000_000L), 0.05f)
+    }
+
     @Test fun thePoseIsCarriedAheadByTheHeadsRateButNotFar() {
         val sim = Sim(); val t = HeadTracker()
         sim.run(t, 1f)

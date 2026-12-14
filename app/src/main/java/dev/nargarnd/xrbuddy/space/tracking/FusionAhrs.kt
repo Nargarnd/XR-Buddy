@@ -64,12 +64,8 @@ class FusionAhrs(
     private var recoveryTrigger = 0
     private var recoveryTimeout = recoverySamples
 
-    /** True while the tilt is still being found, after a start or a reset. */
-    val settling: Boolean get() = initialising
-
-    /** True when the last sample's accelerometer was ignored as movement. */
-    var accelerometerIgnored = false
-        private set
+    /** The last sample's accelerometer was ignored as movement. */
+    private var accelerometerIgnored = false
 
     override fun reset() {
         Quat.identity(q)

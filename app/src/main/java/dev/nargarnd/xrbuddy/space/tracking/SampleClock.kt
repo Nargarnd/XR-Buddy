@@ -37,6 +37,12 @@ class SampleClock(windowNs: Long = 5_000_000_000L) {
         lastLateNs = diff - best
     }
 
+    /** Forgets every offset seen: the glasses' clock started again (a re-plug powers them off). */
+    fun reset() {
+        min.fill(Long.MAX_VALUE); slot.fill(Long.MIN_VALUE)
+        known = false
+    }
+
     /** When a sample taken at [tNs] on the glasses' clock was taken, on the phone's. */
     fun toPhone(tNs: Long): Long = tNs + offsetNs
 

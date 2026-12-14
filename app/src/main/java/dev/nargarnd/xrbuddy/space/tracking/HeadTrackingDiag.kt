@@ -7,14 +7,13 @@ import kotlin.math.max
 
 /**
  * Diag checks of the head tracker (debug builds), each on its own thread:
- * `space:pose[:<seconds>]`, `space:drift`, `space:calib`, `space:latency`. Each starts the tracker
- * if it is not running, and stops it again if it started it.
+ * `space:pose[:<seconds>]`, `space:drift`, `space:calib`, `space:latency`. Each is a user of the
+ * tracker ([HeadTracking.acquire]): it runs while one of them does.
  */
 object HeadTrackingDiag {
     private fun run(name: String, tracking: HeadTracking, log: (String) -> Unit, body: (HeadTracker) -> Unit) {
         thread(name = "diag-space-$name", isDaemon = true) {
-            val mine = tracking.tracker == null
-            if (!tracking.start()) { log("space:$name: head tracking is not available (${tracking.unavailable})"); return@thread }
+            if (!tracking.acquire()) { log("space:$name: head tracking is not available (${tracking.unavailable})"); return@thread }
             try {
                 val t = tracking.tracker
                 // The stream opens on the glasses' worker: wait for the first samples.
@@ -22,7 +21,7 @@ object HeadTrackingDiag {
                 while (t != null && t.samples == 0L && SystemClock.uptimeMillis() < deadline) Thread.sleep(50)
                 if (t == null || t.samples == 0L) log("space:$name: no samples arrived") else body(t)
             } finally {
-                if (mine) tracking.stop()
+                tracking.release()
             }
         }
     }

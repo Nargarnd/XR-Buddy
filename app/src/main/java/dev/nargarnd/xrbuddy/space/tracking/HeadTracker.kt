@@ -16,10 +16,13 @@ import java.util.concurrent.locks.StampedLock
  * "Straight ahead" is where the head pointed at the last [recenter] (only its heading is taken,
  * so the horizon stays level). It is set by itself at the start.
  *
- * What the stream does wrong is expected here: a sample stamped earlier than the one before is
- * dropped; the time between two samples is the real one, so a lost sample costs nothing; after a
- * longer silence (a canvas switch loses about 0.4 s) the pose holds and the next sample goes in
- * with a short step, so that the accelerometer brings the tilt back.
+ * What the stream does wrong is expected here: a sample stamped a little earlier than the one
+ * before is dropped; the time between two samples is the real one, so a lost sample costs nothing;
+ * after a longer silence (a canvas switch loses about 0.4 s) the pose holds and the next sample
+ * goes in with a short step, so that the accelerometer brings the tilt back. A timestamp more than
+ * [RESTART_NS] earlier is the glasses' clock starting again (they power off when unplugged, and the
+ * stream comes back by itself after the re-plug): the stream is taken up as a new one, with the
+ * orientation kept.
  */
 class HeadTracker(
     private val filter: ImuFilter = FusionAhrs(),
@@ -62,6 +65,9 @@ class HeadTracker(
     /** Silences of more than [GAP_S] between two samples. */
     @Volatile var gaps = 0L
         private set
+    /** Times the glasses' clock started again (a re-plug). */
+    @Volatile var restarts = 0L
+        private set
     @Volatile var tempC = Float.NaN
         private set
 
@@ -78,13 +84,19 @@ class HeadTracker(
         tNs: Long, gx: Float, gy: Float, gz: Float, ax: Float, ay: Float, az: Float,
         tempC: Float, vsyncNs: Long, arrivedNs: Long,
     ) {
-        val first = samples == 0L
-        if (!first && tNs <= lastTNs) { outOfOrder++; return }
+        var first = samples == 0L
+        if (!first && tNs <= lastTNs) {
+            if (lastTNs - tNs < RESTART_NS) { outOfOrder++; return }
+            // The glasses' clock started again: a new stream, on a new time base.
+            restarts++
+            clock.reset()
+            first = true
+        }
         val elapsed = if (first) 0f else (tNs - lastTNs) / 1e9f
         if (elapsed > GAP_S) gaps++
         // The real time since the last sample, within what one step can stand for.
         val dt = if (first) 0f else elapsed.coerceIn(MIN_DT_S, MAX_DT_S)
-        if (first) firstTNs = tNs
+        if (first) { firstTNs = tNs; settled = false }
         lastTNs = tNs
         samples++
         this.tempC = tempC
@@ -180,6 +192,8 @@ class HeadTracker(
         private const val GAP_NS = 100_000_000L
         /** The furthest a pose is carried ahead of its sample. */
         const val MAX_PREDICT_NS = 50_000_000L
+        /** A timestamp this much earlier than the one before is the glasses' clock starting again. */
+        const val RESTART_NS = 1_000_000_000L
         /** After this long the strong pull of the filter's start has found the tilt. */
         private const val SETTLE_NS = 500_000_000L
     }
