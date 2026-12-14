@@ -41,7 +41,11 @@ class SessionService : Service() {
             ACTION_LOCK -> app.session.lockRequested()
             ACTION_UNLOCK -> app.session.lock.unlock("notification")
             ACTION_CANVAS_STANDARD -> app.glasses.setCanvas(Canvas.Standard)
-            ACTION_RECENTER -> { app.log.log("Recenter (notification)"); app.glasses.recenter() }
+            ACTION_RECENTER -> {
+                app.log.log("Recenter (notification)")
+                // In XR Space the app tracks the head itself, with the glasses' own tracking off.
+                if (app.session.space.isOpen) app.session.space.recenter() else app.glasses.recenter()
+            }
         }
         startForeground(NOTIFICATION_ID, buildNotification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         if (lockJob == null) {

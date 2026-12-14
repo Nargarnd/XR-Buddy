@@ -32,6 +32,38 @@ class SpaceScene {
     @Volatile var windows: List<Window> = emptyList()
     @Volatile var cursor: Cursor? = null
 
+    /**
+     * What the cursor shows on a window: a handle drawn larger, or the resize marker on a corner
+     * (0 top-left, 1 top-right, 2 bottom-left, 3 bottom-right).
+     */
+    data class Hover(val windowId: Int, val handle: SpaceChromeAtlas.Handle? = null, val corner: Int? = null)
+
+    @Volatile var hover: Hover? = null
+
+    /** The window whose close menu is open under its handle bar. */
+    @Volatile var closeMenu: Int? = null
+
+    /** The pose the view drew last, after the dead zone, and its shift: the pointer's rays follow what is seen. */
+    val drawn = DrawnPose()
+
+    class DrawnPose {
+        private val q = floatArrayOf(1f, 0f, 0f, 0f)
+        private var shiftX = 0f
+        private var shiftY = 0f
+        @Volatile var valid = false
+            private set
+
+        /** GL thread, each frame. */
+        @Synchronized fun set(pose: FloatArray, dx: Float, dy: Float) {
+            System.arraycopy(pose, 0, q, 0, 4); shiftX = dx; shiftY = dy; valid = true
+        }
+
+        /** Into [pose]: the orientation; returns the shift as (x, y) in [shift]. */
+        @Synchronized fun get(pose: FloatArray, shift: FloatArray) {
+            System.arraycopy(q, 0, pose, 0, 4); shift[0] = shiftX; shift[1] = shiftY
+        }
+    }
+
     /** Diag `space:fov`: the grid with this diagonal field of view instead of the model's; null for the model's. */
     @Volatile var fovOverrideDeg: Float? = null
 

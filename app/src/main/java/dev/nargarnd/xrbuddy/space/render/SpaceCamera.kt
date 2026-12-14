@@ -40,8 +40,10 @@ class SpaceCamera {
     val pxPerRad: Float get() = width / 2f / tanHalfH
 
     /** A shift of the whole picture, in pixels (x right, y down): puts a window on whole pixels. */
-    private var shiftX = 0f
-    private var shiftY = 0f
+    var shiftX = 0f
+        private set
+    var shiftY = 0f
+        private set
 
     /**
      * The lens: [fovDiagonalDeg] across the diagonal of a picture [width] x [height] pixels. The
@@ -154,6 +156,20 @@ class SpaceCamera {
     }
 
     /**
+     * Into [out]: the world direction (unit length) of the picture's pixel ([px], [py]) from its
+     * top-left corner, as the last [setPose] and [setShift] draw it: where a cursor there points.
+     */
+    fun ray(px: Float, py: Float, out: FloatArray) {
+        val dx = (2f * (px - shiftX) / width - 1f) * tanHalfH
+        val dy = (1f - 2f * (py - shiftY) / height) * tanHalfV
+        val dz = -1f
+        // The view is the head's rotation transposed: back to the world with the rotation itself.
+        for (i in 0 until 3) out[i] = view[i * 4] * dx + view[i * 4 + 1] * dy + view[i * 4 + 2] * dz
+        val n = kotlin.math.sqrt(out[0] * out[0] + out[1] * out[1] + out[2] * out[2])
+        out[0] /= n; out[1] /= n; out[2] /= n
+    }
+
+    /**
      * Where the world direction ([x], [y], [z]) lands on the picture: [out] gets x and y from -1
      * (left, bottom) to 1 (right, top). False when it is behind the wearer.
      */
@@ -177,6 +193,41 @@ class SpaceCamera {
             val ry = aw * by - ax * bz + ay * bw + az * bx
             val rz = aw * bz + ax * by - ay * bx + az * bw
             return Math.toDegrees(2.0 * kotlin.math.atan2(kotlin.math.sqrt(rx * rx + ry * ry + rz * rz), kotlin.math.abs(rw))).toFloat()
+        }
+
+        /**
+         * Where the ray from the camera along [d] (unit length) meets the plane of the rectangle that
+         * [windowMatrix] draws with the same [yawDeg], [pitchDeg], offsets and [tiltDeg]: [out] gets
+         * the point in that plane, in view pixels from the rectangle's centre (x right, y up). False
+         * when the ray runs along the plane or away from it. Whether the point is inside the
+         * rectangle is the caller's test.
+         */
+        fun hitPlane(
+            d: FloatArray, yawDeg: Float, pitchDeg: Float, pxPerRad: Float, out: FloatArray,
+            offsetXPx: Float = 0f, offsetYPx: Float = 0f, tiltDeg: Float = 0f,
+        ): Boolean {
+            val yaw = Math.toRadians(yawDeg.toDouble()); val pitch = Math.toRadians(pitchDeg.toDouble())
+            val cy = cos(yaw).toFloat(); val sy = sin(yaw).toFloat()
+            val cp = cos(pitch).toFloat(); val sp = sin(pitch).toFloat()
+            // The plane's axes, as in windowMatrix.
+            val xx = cy; val xy = 0f; val xz = -sy
+            val yx = sy * sp; val yy = cp; val yz = cy * sp
+            val zx = sy * cp; val zy = -sp; val zz = cy * cp
+            val t0 = Math.toRadians(tiltDeg.toDouble())
+            val ct = cos(t0).toFloat(); val st = sin(t0).toFloat()
+            val ux = xx; val uy = xy; val uz = xz
+            val vx = ct * yx - st * zx; val vy = ct * yy - st * zy; val vz = ct * yz - st * zz
+            val nx = st * yx + ct * zx; val ny = st * yy + ct * zy; val nz = st * yz + ct * zz
+            val ox = offsetXPx / pxPerRad; val oy = offsetYPx / pxPerRad
+            val px = -zx + ox * xx + oy * yx; val py = -zy + ox * xy + oy * yy; val pz = -zz + ox * xz + oy * yz
+            val dn = d[0] * nx + d[1] * ny + d[2] * nz
+            if (kotlin.math.abs(dn) < 1e-5f) return false
+            val t = (px * nx + py * ny + pz * nz) / dn
+            if (t <= 0f) return false
+            val lx = d[0] * t - px; val ly = d[1] * t - py; val lz = d[2] * t - pz
+            out[0] = (lx * ux + ly * uy + lz * uz) * pxPerRad
+            out[1] = (lx * vx + ly * vy + lz * vz) * pxPerRad
+            return true
         }
 
         /** [out] = [a] · [b], 4x4 column-major; [out] must be neither. */

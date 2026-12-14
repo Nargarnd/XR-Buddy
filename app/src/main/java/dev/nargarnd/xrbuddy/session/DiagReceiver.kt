@@ -260,11 +260,26 @@ class DiagReceiver : BroadcastReceiver() {
                         if (text != null && w.setScale(text, scale)) app.log.log("space:text: window $text at scale $scale")
                         else app.session.spaceOpen(SpaceWindows.Content.TextPage, scale)
                     }
+                    // scale:<s> for the newest window, scale:<id>:<s> for one.
                     "scale" -> {
                         val w = app.session.space.windows
-                        val id = w.newest()
-                        if (id == null || !w.setScale(id, value?.toFloatOrNull() ?: 1f)) app.log.log("space:scale: no window")
+                        val parts = value.orEmpty().split(':')
+                        val id = if (parts.size == 2) parts[0].toIntOrNull() else w.newest()
+                        val s = parts.last().toFloatOrNull() ?: 1f
+                        if (id == null || !w.setScale(id, s)) app.log.log("space:scale: no window") else app.log.log("space:scale: window $id at $s")
                     }
+                    // The pointer (the trackpad's, in the space): the cursor in view pixels.
+                    "move", "click", "drag", "scroll", "key", "type", "resize" -> spacePointer(app, op, value, rawArg)
+                    "where" -> app.session.space.pointer?.where()?.let { app.log.log("space:where: ${it.joinToString("; ")}") } ?: app.log.log("space:where: XR Space is not open")
+                    "grab" -> {
+                        // grab:<id>:<yaw>,<pitch>
+                        val parts = value.orEmpty().split(':')
+                        val angles = parts.getOrNull(1)?.split(',')?.mapNotNull { it.toFloatOrNull() }
+                        val id = parts[0].toIntOrNull()
+                        if (id == null || angles?.size != 2 || !app.session.space.windows.moveTo(id, angles[0], angles[1])) app.log.log("diag: space:grab needs <id>:<yaw>,<pitch> of a window")
+                        else app.log.log("space:grab: window $id at yaw ${angles[0]}, pitch ${angles[1]}")
+                    }
+                    "rotate" -> value?.toIntOrNull()?.let { id -> app.session.spaceRotate(id) } ?: app.log.log("diag: space:rotate needs <id>")
                     "fov" -> {
                         app.session.space.scene.fovOverrideDeg = value?.toFloatOrNull()
                         app.log.log("space:fov: ${app.session.space.scene.fovOverrideDeg?.let { "the grid at $it degrees diagonal" } ?: "the model's field of view"}")
@@ -303,15 +318,9 @@ class DiagReceiver : BroadcastReceiver() {
                         app.session.space.scene.rollOffsetDeg = r.coerceIn(-10f, 10f)
                         app.log.log("space:offset: pitch ${app.session.space.scene.pitchOffsetDeg}, roll ${app.session.space.scene.rollOffsetDeg}")
                     }
-                    "cursor" -> {
-                        val parts = value.orEmpty().split(':')
-                        val x = parts.getOrNull(0)?.toFloatOrNull(); val y = parts.getOrNull(1)?.toFloatOrNull()
-                        val kind = dev.nargarnd.xrbuddy.space.render.SpaceScene.CursorKind.entries.firstOrNull { it.name.equals(parts.getOrNull(2), true) }
-                            ?: dev.nargarnd.xrbuddy.space.render.SpaceScene.CursorKind.Window
-                        app.session.space.scene.cursor = if (x != null && y != null) dev.nargarnd.xrbuddy.space.render.SpaceScene.Cursor(x, y, kind) else null
-                    }
                     else -> app.log.log("diag: space needs vd|pose[:<seconds>]|drift|calib[:forget]|latency|filter:<fusion|gyro>|open|exit|state|" +
-                        "open:<package[/activity]>|open:home|close:<id|all>[:app|phone]|layout|resume|text[:<scale>]|scale:<s>|fov:<deg>|fov:off|perf[:<seconds>]|mtp|lead:<ms>|snap:<on|off>|hold:<px>|chrome:<on|off>|dock:<deg below>|sharpen:<k>|offset:<pitch>:<roll>|cursor:<x>:<y>[:<kind>]|cursor:off")
+                        "open:<package[/activity]>|open:home|close:<id|all>[:app|phone]|layout|resume|text[:<scale>]|scale:<s>|fov:<deg>|fov:off|perf[:<seconds>]|mtp|lead:<ms>|snap:<on|off>|hold:<px>|chrome:<on|off>|dock:<deg below>|sharpen:<k>|offset:<pitch>:<roll>|" +
+                        "where|move:<x>,<y>|click:<x>,<y>|drag:<x>,<y>:<x>,<y>|scroll:<ticks>|resize:<x>,<y>:<ticks>|key:<code>|type:<text>|grab:<id>:<yaw>,<pitch>|scale:<id>:<s>|rotate:<id>")
                 }
             }
             "canvas" -> when (arg) {
@@ -520,6 +529,44 @@ class DiagReceiver : BroadcastReceiver() {
             "sibling" -> kotlin.concurrent.thread(name = "diag-sibling") { app.log.log("sibling: ${app.session.siblingReport()}") }
             "wear" -> app.log.log("wear status (cached) = ${app.glasses.state.value.wearStatus}")
             else -> app.log.log("diag: unknown check '$check'")
+        }
+    }
+
+    /**
+     * The space's pointer driven over adb: move:<x>,<y> and click:<x>,<y> (view pixels),
+     * drag:<x>,<y>:<x>,<y> (a long press at the first point, moved to the second in steps, let go),
+     * scroll:<ticks>, key:<code>, type:<text>.
+     */
+    private fun spacePointer(app: XrBuddyApp, op: String, value: String?, rawArg: String?) {
+        val p = app.session.space.pointer ?: run { app.log.log("space:$op: XR Space is not open"); return }
+        fun point(s: String?): Pair<Float, Float>? = s?.split(',')?.mapNotNull { it.trim().toFloatOrNull() }?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
+        when (op) {
+            "move" -> point(value)?.let { (x, y) -> p.moveTo(x, y); app.log.log("space:move: ${p.hit()}") } ?: app.log.log("diag: space:move needs <x>,<y>")
+            "click" -> point(value)?.let { (x, y) -> p.moveTo(x, y); p.click() } ?: app.log.log("diag: space:click needs <x>,<y>")
+            "drag" -> {
+                val ends = value.orEmpty().split(':').map { point(it) }
+                val a = ends.getOrNull(0); val b = ends.getOrNull(1)
+                if (a == null || b == null) { app.log.log("diag: space:drag needs <x>,<y>:<x>,<y>"); return }
+                p.moveTo(a.first, a.second)
+                p.dragStart()
+                val h = android.os.Handler(android.os.Looper.getMainLooper())
+                val steps = 20
+                for (i in 1..steps) h.postDelayed({
+                    p.moveTo(a.first + (b.first - a.first) * i / steps, a.second + (b.second - a.second) * i / steps)
+                    if (i == steps) { p.dragEnd(); app.log.log("space:drag: done at ${b.first},${b.second}") }
+                }, i * 30L)
+            }
+            "scroll" -> p.scroll(value?.toFloatOrNull() ?: 1f, 0f)
+            // resize:<x>,<y>:<ticks>: holds the window there and scrolls with two fingers.
+            "resize" -> {
+                val parts = value.orEmpty().split(':')
+                val a = point(parts.getOrNull(0)); val ticks = parts.getOrNull(1)?.toFloatOrNull()
+                if (a == null || ticks == null) { app.log.log("diag: space:resize needs <x>,<y>:<ticks>"); return }
+                p.moveTo(a.first, a.second); p.dragStart(); p.scroll(ticks, 0f); p.dragEnd()
+            }
+            "key" -> value?.toIntOrNull()?.let { p.key(it) } ?: app.log.log("diag: space:key needs a key code")
+            // The text keeps its case: the raw argument.
+            "type" -> p.typeText(rawArg.orEmpty().substringAfter(':'))
         }
     }
 

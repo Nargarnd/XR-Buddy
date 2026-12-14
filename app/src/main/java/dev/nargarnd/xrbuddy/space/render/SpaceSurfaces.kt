@@ -22,9 +22,26 @@ import java.util.concurrent.ConcurrentHashMap
  * view's context current, given the view's owner token.
  */
 class SpaceSurfaces(private val log: (String) -> Unit = {}) {
-    class Entry internal constructor(val id: Int, val width: Int, val height: Int) {
+    class Entry internal constructor(val id: Int, width: Int, height: Int) {
         val texture = SurfaceTexture(false).apply { setDefaultBufferSize(width, height) }
         val surface = Surface(texture)
+
+        /** Its display's size; [resize] changes it (Rotate). */
+        @Volatile var width = width
+            private set
+        @Volatile var height = height
+            private set
+
+        /** The display behind it is now [w] x [h]: its buffers follow. */
+        fun resize(w: Int, h: Int) = synchronized(this) {
+            width = w; height = h
+            texture.setDefaultBufferSize(w, h)
+            mipStale = true
+        }
+
+        /** GL thread: the size the mipmapped copy was made at. */
+        internal var mipWidth = 0
+        internal var mipHeight = 0
 
         /** Frames that arrived and are not latched yet ([SurfaceTexture.updateTexImage] takes one each). */
         internal val pending = java.util.concurrent.atomic.AtomicInteger()

@@ -197,6 +197,7 @@ class SpaceView(
             camera.setPose(q, scene.pitchOffsetDeg, scene.rollOffsetDeg)
             val windows = sortedWindows()
             snap(windows.lastOrNull()?.takeIf { it.focused }, now)
+            scene.drawn.set(q, camera.shiftX, camera.shiftY)
 
             val latched = surfaces.glUpdate(this)
             // The copies of windows drawn small, before this frame's drawing starts: a switch of
@@ -312,6 +313,32 @@ class SpaceView(
             val below = (w.height / 2f + SpaceChromeAtlas.BAR_GAP_PX + bar.height / 2f) * w.scale
             camera.windowMatrix(w.yawDeg, w.pitchDeg, bar.width * w.scale, bar.height * w.scale, m, offsetYPx = -below)
             drawPart(chrome, bar, m, opacity)
+            val hover = scene.hover?.takeIf { it.windowId == w.id }
+            // The handle under the cursor, larger (the plan, 6.2).
+            hover?.handle?.let { h ->
+                val part = SpaceChromeAtlas.handlePart(bar, h)
+                val x = (SpaceChromeAtlas.handleX(h, bar.width) - bar.width / 2f) * w.scale
+                val size = SpaceChromeAtlas.HANDLE_PX * HOVER_GROW * w.scale
+                camera.windowMatrix(w.yawDeg, w.pitchDeg, size, size, m, offsetXPx = x, offsetYPx = -below)
+                // Round: the circle without the bar around it.
+                drawPart(chrome, part, m, 1f, radiusPx = SpaceChromeAtlas.HANDLE_PX / 2f)
+            }
+            // The resize marker on the corner under the cursor, mirrored to fit it.
+            hover?.corner?.let { c ->
+                val sx = if (c % 2 == 1) 1f else -1f; val sy = if (c >= 2) -1f else 1f
+                val r = SpaceChromeAtlas.RESIZE
+                val x = sx * (w.width * w.scale / 2f - r.width / 2f); val y = sy * (w.height * w.scale / 2f - r.height / 2f)
+                camera.windowMatrix(w.yawDeg, w.pitchDeg, sx * r.width, -sy * r.height, m, offsetXPx = x, offsetYPx = y)
+                drawPart(chrome, r, m, 1f)
+            }
+            // The close menu, under the bar's right end.
+            if (scene.closeMenu == w.id) {
+                val menu = SpaceChromeAtlas.CLOSE_MENU
+                val x = (bar.width - menu.width) / 2f * w.scale
+                val y = below + (bar.height / 2f + SpaceChromeAtlas.CLOSE_MENU_GAP_PX + menu.height / 2f) * w.scale
+                camera.windowMatrix(w.yawDeg, w.pitchDeg, menu.width * w.scale, menu.height * w.scale, m, offsetXPx = x, offsetYPx = -y)
+                drawPart(chrome, menu, m, 1f)
+            }
         }
 
         /** The dock: straight ahead, below the horizon, tilted back (2A). */
@@ -329,7 +356,7 @@ class SpaceView(
         }
 
         /** [part] of the chrome's texture through [matrix], with the texture's own alpha. */
-        private fun drawPart(chrome: SpaceSurfaces.Entry, part: SpaceChromeAtlas.Part, matrix: FloatArray, opacity: Float) {
+        private fun drawPart(chrome: SpaceSurfaces.Entry, part: SpaceChromeAtlas.Part, matrix: FloatArray, opacity: Float, radiusPx: Float = 0f) {
             part.uvRect(uv)
             GLES30.glUseProgram(oes.id)
             GLES30.glUniformMatrix4fv(oes.mvp, 1, false, matrix, 0)
@@ -337,7 +364,7 @@ class SpaceView(
             GLES30.glUniform4f(oes.uvRect, uv[0], uv[1], uv[2], uv[3])
             GLES30.glUniform2f(oes.size, part.width.toFloat(), part.height.toFloat())
             GLES30.glUniform2f(oes.texel, 1f / SpaceChromeAtlas.WIDTH, 1f / SpaceChromeAtlas.HEIGHT)
-            GLES30.glUniform1f(oes.radius, 0f)
+            GLES30.glUniform1f(oes.radius, radiusPx)
             GLES30.glUniform1f(oes.border, 0f)
             GLES30.glUniform1f(oes.opacity, opacity)
             GLES30.glUniform1f(oes.sharpen, 0f)
@@ -357,8 +384,11 @@ class SpaceView(
 
         /** A window drawn small: its frame copied into a 2D texture with mipmaps, when it changed. */
         private fun updateMipmaps(e: SpaceSurfaces.Entry) {
+            // Turned (Rotate): a copy of the old size goes.
+            if (e.mipTexture != 0 && (e.mipWidth != e.width || e.mipHeight != e.height)) freeMipmaps(e)
             if (e.mipTexture == 0) {
                 val ids = IntArray(1)
+                e.mipWidth = e.width; e.mipHeight = e.height
                 GLES30.glGenTextures(1, ids, 0)
                 e.mipTexture = ids[0]
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, e.mipTexture)
@@ -530,6 +560,8 @@ class SpaceView(
         const val FOCUS_BORDER_PX = 2f
         /** Windows without focus (2A). */
         const val UNFOCUSED_OPACITY = 0.8f
+        /** (ref) A handle under the cursor is drawn this much larger. */
+        const val HOVER_GROW = 1.35f
         /** A window whose app left it (its handle bar says so). */
         const val LEFT_OPACITY = 0.35f
         /** (ref) The cursor's radius at size 1, in view pixels. */

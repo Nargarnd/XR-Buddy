@@ -10,8 +10,8 @@ import android.content.Context
  * One entry per glasses key, one line per window ([encode]).
  */
 class SpaceStore(context: Context) {
-    /** One app window: its component (`ComponentName.flattenToString`) and its place. */
-    data class Record(val component: String, val yawDeg: Float, val pitchDeg: Float, val scale: Float, val order: Int)
+    /** One app window: its component (`ComponentName.flattenToString`), its place, and whether it is upright. */
+    data class Record(val component: String, val yawDeg: Float, val pitchDeg: Float, val scale: Float, val order: Int, val portrait: Boolean = false)
 
     private val prefs = context.getSharedPreferences("xr_space_windows", Context.MODE_PRIVATE)
 
@@ -35,28 +35,31 @@ class SpaceStore(context: Context) {
             return (open + stored.filter { pkg(it) !in openPkgs && pkg(it) != dropped }).take(max)
         }
 
-        /** A version line, then `component<TAB>yaw<TAB>pitch<TAB>scale<TAB>order` for each window. */
+        /** A version line, then `component<TAB>yaw<TAB>pitch<TAB>scale<TAB>order<TAB>portrait (0|1)` for each window. */
         fun encode(records: List<Record>): String = buildString {
             append(VERSION)
             records.forEach { r ->
                 append('\n').append(r.component).append('\t').append(r.yawDeg).append('\t').append(r.pitchDeg)
-                    .append('\t').append(r.scale).append('\t').append(r.order)
+                    .append('\t').append(r.scale).append('\t').append(r.order).append('\t').append(if (r.portrait) 1 else 0)
             }
         }
 
-        /** What [encode] wrote; lines it can't read are left out, and anything not of this version is empty. */
+        /**
+         * What [encode] wrote; lines it can't read are left out, and anything not of this version is
+         * empty. A line without the last field (written before Rotate) is a landscape window.
+         */
         fun decode(s: String): List<Record> {
             val lines = s.lines()
             if (lines.firstOrNull() != VERSION) return emptyList()
             return lines.drop(1).mapNotNull { line ->
                 val f = line.split('\t')
-                if (f.size != 5 || '/' !in f[0]) return@mapNotNull null
+                if (f.size !in 5..6 || '/' !in f[0]) return@mapNotNull null
                 val yaw = f[1].toFloatOrNull() ?: return@mapNotNull null
                 val pitch = f[2].toFloatOrNull() ?: return@mapNotNull null
                 val scale = f[3].toFloatOrNull() ?: return@mapNotNull null
                 val order = f[4].toIntOrNull() ?: return@mapNotNull null
                 if (!yaw.isFinite() || !pitch.isFinite() || !scale.isFinite()) return@mapNotNull null
-                Record(f[0], yaw, pitch, scale, order)
+                Record(f[0], yaw, pitch, scale, order, f.getOrNull(5) == "1")
             }
         }
     }

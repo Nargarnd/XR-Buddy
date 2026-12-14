@@ -228,9 +228,11 @@ class SessionManager(
     private val _probedModes = MutableStateFlow(loadProbedModes())
     val probedModes: StateFlow<Map<Int, Boolean>> = _probedModes
 
-    /** Pointer on the glasses display; non-null only while Active. */
-    var pointer: PointerController? = null
-        private set
+    /** Pointer on the glasses display (or the 3D desktop's); non-null only while Active. */
+    private var desktopPointer: PointerController? = null
+
+    /** Where the trackpad's gestures go: XR Space's pointer while it is open, else the display's. */
+    val pointer: dev.nargarnd.xrbuddy.trackpad.PointerSink? get() = space.pointer ?: desktopPointer
     private var overlay: CursorOverlay? = null
 
     /** The 3D desktop; running only while a session is Active with [State.Active.desktop3d]. */
@@ -244,6 +246,7 @@ class SessionManager(
         onGone = { onSpaceHostGone() }
         windows.textDensityDpi = { _settings.value.display.density }
         windows.locked = { block -> sessionMutex.withLock { block() } }
+        act = { what, block -> spaceWindows(what, block) }
         onTrackingLost = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked("head tracking stopped: $why") } } }
         onRendererFailed = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked(why) } } }
     }
@@ -293,6 +296,8 @@ class SessionManager(
         // restart the hold is still on: the work display started without the mirror.
         if (kind == XrSpace.Host.Overlay && !desktop.mirrorHeld) log("XR Space: work display mirror ${desktop.holdMirror(true)}")
         _state.value = s.copy(space = SpaceState(kind))
+        // The space draws its own cursor: the display's would show over it (activity host).
+        runCatching { overlay?.hide() }
         log("XR Space: ${if (resume) "back" else "open"} (${kind.label} on display ${s.displayId})")
         if (resume) space.windows.resume()
     }
@@ -313,6 +318,7 @@ class SessionManager(
         space.windows.closeAll()
         val active = _state.value as? State.Active
         active?.takeIf { it.space != null }?.let { _state.value = it.copy(space = null) }
+        if (active != null && playerDisplayId == null) runCatching { overlay?.show() }
         // In a session that stops, the work display goes anyway: only the hold is let go.
         if (desktop.mirrorHeld) desktop.holdMirror(false, apply = active != null).let { if (active != null) log("XR Space: work display mirror $it") }
         if (was && report) log("XR Space: closed ($why)")
@@ -330,6 +336,9 @@ class SessionManager(
 
     /** Opens again the windows the space of these glasses had ("Resume"). */
     fun spaceResume() = spaceWindows("resume") { it.resumeStored() }
+
+    /** Turns window [id] between landscape and portrait (its handle bar's Rotate). */
+    fun spaceRotate(id: Int) = spaceWindows("rotate") { if (!it.rotate(id)) log("XR Space: window $id not turned") }
 
     /** The picker on [pickerDisplayId] picked [component]: it opens in the picker's place. */
     fun spacePicked(pickerDisplayId: Int, component: android.content.ComponentName) = spaceWindows("pick") { it.picked(pickerDisplayId, component) }
@@ -1788,21 +1797,21 @@ class SessionManager(
         val (w, h) = CursorOverlay.logicalSize(context, display)
         overlay = if (android.provider.Settings.canDrawOverlays(context) && _settings.value.drawCursor) {
             // No cursor while the SBS player is on the glasses (onPlayerShown shows it again after).
-            runCatching { CursorOverlay(context, display).also { if (playerDisplayId == null) it.show() } }
+            runCatching { CursorOverlay(context, display).also { if (playerDisplayId == null && !spaceWanted) it.show() } }
                 .onFailure { log("Cursor overlay failed: $it") }.getOrNull()
         } else {
             log("No 'display over other apps' permission: cursor will not be drawn on the glasses")
             null
         }
-        pointer = PointerController({ shell.service }, displayId, w, h, overlay, log)
+        desktopPointer = PointerController({ shell.service }, displayId, w, h, overlay, log)
         if (playerDisplayId == displayId && displayId != (_state.value as? State.Active)?.workDisplayId) log("Pointer follows the SBS player")
         log("Pointer ready on display $displayId (${w}x${h})")
     }
 
     private fun teardownPointer() {
         pointerDisplayId = -1
-        pointer?.release()
-        pointer = null
+        desktopPointer?.release()
+        desktopPointer = null
         overlay?.hide()
         overlay = null
     }
