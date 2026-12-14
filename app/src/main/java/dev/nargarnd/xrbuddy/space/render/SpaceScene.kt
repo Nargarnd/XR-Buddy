@@ -9,6 +9,7 @@ class SpaceScene {
      * One window as the renderer needs it. [width] x [height] are the pixels of its display; at
      * [scale] 1 one of them is one pixel of the glasses at the window's centre. [yawDeg] (+ left)
      * and [pitchDeg] (+ up) are its direction; windows are drawn by [order], the focused one last.
+     * [left]: its app left it, and its handle bar says so.
      */
     data class Window(
         val id: Int,
@@ -19,6 +20,7 @@ class SpaceScene {
         val scale: Float = 1f,
         val order: Int = 0,
         val focused: Boolean = false,
+        val left: Boolean = false,
     )
 
     /** What the cursor is over; its disc is drawn at the size given (the plan, 4.2). */

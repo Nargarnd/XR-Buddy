@@ -8,6 +8,7 @@ import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.glasses.Canvas
 import dev.nargarnd.xrbuddy.glasses.Viture
 import dev.nargarnd.xrbuddy.media.SbsSession
+import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
 import dev.nargarnd.xrbuddy.ui.applyPreset
 
 /**
@@ -27,7 +28,8 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *         desktop3d:<on|off|weak|medium|strong> |
  *         hud:<on|off|color:<name|#RRGGBB>|fill:<x>|glow:<x>|stroke:<x>|debug:<0|1>> |
  *         vd:<create:<flags> | shell:<flags> | shot | close> |
- *         space:<vd | pose[:<seconds>] | drift | calib[:forget] | latency | filter:<fusion|gyro>> |
+ *         space:<vd | pose[:<seconds>] | drift | calib[:forget] | latency | filter:<fusion|gyro> | open[:<package[/activity]>|home] |
+ *               close:<id|all>[:app|phone] | layout | resume | ...> (the full list: the `space` branch below) |
  *         camera:<on | small | full | next | off | dump | uvc | sdk | auto> |
  *         depthmodels[:reset] | sibling | audio |
  *         npu[:<on | off | download | install:<path> | failtest:<0|1> | recompile | remove>] | power[:<seconds>]
@@ -193,6 +195,7 @@ class DiagReceiver : BroadcastReceiver() {
             // XR Space. vd: every shell call a space window needs, on a display made for the check.
             // pose, drift, calib, latency, filter: the head tracker (HeadTrackingDiag).
             // open, exit, state: XR Space over the session (the grid until a window opens).
+            // open:<app>|home, close, layout, resume: its windows.
             "space" -> {
                 val (op, value) = arg.orEmpty().split(':', limit = 2).let { it[0] to it.getOrNull(1) }
                 val diag = dev.nargarnd.xrbuddy.space.tracking.HeadTrackingDiag
@@ -209,28 +212,53 @@ class DiagReceiver : BroadcastReceiver() {
                         app.headTracking.gyroOnly = value == "gyro"
                         app.log.log("space:filter: ${if (app.headTracking.gyroOnly) "the gyroscope alone" else "fusion"} from the next start of the tracker")
                     }
-                    "open" -> app.session.openSpace()
+                    "open" -> when (value) {
+                        null, "" -> app.session.openSpace()
+                        "home" -> app.session.spaceOpen(SpaceWindows.Content.Home)
+                        // A package, or package/activity; class names keep their case: the raw argument.
+                        else -> {
+                            val target = rawArg.orEmpty().substringAfter(':')
+                            if ('/' in target) {
+                                android.content.ComponentName.unflattenFromString(target)?.let { app.session.spaceOpen(SpaceWindows.Content.App(it)) }
+                                    ?: app.log.log("space:open: not a component: $target")
+                            } else kotlin.concurrent.thread(name = "diag-space-open", isDaemon = true) {
+                                // A package: its launcher activity (the plan, 5.2 step 6).
+                                val service = app.shell.service ?: run { app.log.log("space:open: no shell service"); return@thread }
+                                val c = runCatching { dev.nargarnd.xrbuddy.space.windows.SpaceLaunch.resolve(service, target) }.getOrNull()
+                                if (c == null) app.log.log("space:open: $target has no launcher activity")
+                                else android.os.Handler(android.os.Looper.getMainLooper()).post { app.session.spaceOpen(SpaceWindows.Content.App(c)) }
+                            }
+                        }
+                    }
+                    "close" -> {
+                        val parts = value.orEmpty().split(':')
+                        val how = if (parts.getOrNull(1) == "app") SpaceWindows.Close.App else SpaceWindows.Close.Phone
+                        when (val id = parts[0]) {
+                            "all" -> app.session.spaceClose(null, how)
+                            else -> id.toIntOrNull()?.let { app.session.spaceClose(it, how) } ?: app.log.log("diag: space:close needs <id|all>[:app|phone]")
+                        }
+                    }
+                    "layout" -> {
+                        val lines = app.session.space.windows.layout()
+                        app.log.log("space:layout: ${lines.size} window(s)")
+                        lines.forEach { app.log.log("space:layout: $it") }
+                        val pip = app.session.space.windows.pip.journaled()
+                        if (pip.isNotEmpty()) app.log.log("space:layout: picture-in-picture off for ${pip.sorted().joinToString()}")
+                    }
+                    "resume" -> app.session.spaceResume()
                     "exit" -> app.session.exitSpace()
                     "state" -> kotlin.concurrent.thread(name = "diag-space-state", isDaemon = true) {
                         val open = (app.session.state.value as? SessionManager.State.Active)?.space
                         app.log.log("space:state: ${app.session.space.report()}; session ${if (open != null) "has it open" else "has it closed"}" +
                             (app.session.spaceUnavailable()?.let { "; can't open: $it" } ?: ""))
                     }
-                    // The renderer: windows, the field of view, sampling, cost.
-                    "window" -> when (value) {
-                        null, "" -> app.log.log("diag: space:window needs <package/activity>|close")
-                        "close" -> app.session.spaceWindow(null)
-                        // Class names keep their case: the raw argument, not the lowercased one.
-                        else -> android.content.ComponentName.unflattenFromString(rawArg.orEmpty().substringAfter(':'))
-                            ?.let { app.session.spaceWindow(dev.nargarnd.xrbuddy.space.SpaceWindows.Content.App(it)) }
-                            ?: app.log.log("space:window: not a component: $value")
-                    }
+                    // The renderer: the text page, the field of view, sampling, cost.
                     "text" -> {
                         val scale = value?.toFloatOrNull() ?: 1f
                         val w = app.session.space.windows
-                        val text = w.idOf(dev.nargarnd.xrbuddy.space.SpaceWindows.Content.TextPage)
+                        val text = w.idOf(SpaceWindows.Content.TextPage)
                         if (text != null && w.setScale(text, scale)) app.log.log("space:text: window $text at scale $scale")
-                        else app.session.spaceWindow(dev.nargarnd.xrbuddy.space.SpaceWindows.Content.TextPage, scale)
+                        else app.session.spaceOpen(SpaceWindows.Content.TextPage, scale)
                     }
                     "scale" -> {
                         val w = app.session.space.windows
@@ -283,7 +311,7 @@ class DiagReceiver : BroadcastReceiver() {
                         app.session.space.scene.cursor = if (x != null && y != null) dev.nargarnd.xrbuddy.space.render.SpaceScene.Cursor(x, y, kind) else null
                     }
                     else -> app.log.log("diag: space needs vd|pose[:<seconds>]|drift|calib[:forget]|latency|filter:<fusion|gyro>|open|exit|state|" +
-                        "window:<component>|window:close|text[:<scale>]|scale:<s>|fov:<deg>|fov:off|perf[:<seconds>]|mtp|lead:<ms>|snap:<on|off>|hold:<px>|chrome:<on|off>|dock:<deg below>|sharpen:<k>|offset:<pitch>:<roll>|cursor:<x>:<y>[:<kind>]|cursor:off")
+                        "open:<package[/activity]>|open:home|close:<id|all>[:app|phone]|layout|resume|text[:<scale>]|scale:<s>|fov:<deg>|fov:off|perf[:<seconds>]|mtp|lead:<ms>|snap:<on|off>|hold:<px>|chrome:<on|off>|dock:<deg below>|sharpen:<k>|offset:<pitch>:<roll>|cursor:<x>:<y>[:<kind>]|cursor:off")
                 }
             }
             "canvas" -> when (arg) {

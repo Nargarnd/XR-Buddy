@@ -285,6 +285,8 @@ class SpaceView(
             val small = w.scale < SpaceScene.MIPMAP_BELOW && e.mipTexture != 0
             val prog = if (small) flat else oes
             val opacity = if (w.focused || scene.windows.size == 1) 1f else UNFOCUSED_OPACITY
+            // A window whose app left still holds the app's last picture: faint, so it does not look alive.
+            val content = if (w.left) opacity * LEFT_OPACITY else opacity
             camera.windowMatrix(w.yawDeg, w.pitchDeg, w.width * w.scale, w.height * w.scale, m)
             GLES30.glUseProgram(prog.id)
             GLES30.glUniformMatrix4fv(prog.mvp, 1, false, m, 0)
@@ -296,7 +298,7 @@ class SpaceView(
             GLES30.glUniform1f(prog.radius, CORNER_PX)
             GLES30.glUniform1f(prog.border, if (w.focused) FOCUS_BORDER_PX / w.scale else 0f)
             GLES30.glUniform3f(prog.borderColor, ACCENT.red, ACCENT.green, ACCENT.blue)
-            GLES30.glUniform1f(prog.opacity, opacity)
+            GLES30.glUniform1f(prog.opacity, content)
             GLES30.glUniform1f(prog.sharpen, if (!small && w.scale >= 1f) scene.sharpen else 0f)
             GLES30.glUniform1f(prog.texAlpha, 0f)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
@@ -306,7 +308,7 @@ class SpaceView(
             drawQuad()
             if (chrome == null) return
             // The handle bar, in the window's plane, under it; scaled with it (the plan, 4.2).
-            val bar = SpaceChromeAtlas.barFor(w.width, w.height)
+            val bar = SpaceChromeAtlas.barFor(w.width, w.height, w.left)
             val below = (w.height / 2f + SpaceChromeAtlas.BAR_GAP_PX + bar.height / 2f) * w.scale
             camera.windowMatrix(w.yawDeg, w.pitchDeg, bar.width * w.scale, bar.height * w.scale, m, offsetYPx = -below)
             drawPart(chrome, bar, m, opacity)
@@ -528,6 +530,8 @@ class SpaceView(
         const val FOCUS_BORDER_PX = 2f
         /** Windows without focus (2A). */
         const val UNFOCUSED_OPACITY = 0.8f
+        /** A window whose app left it (its handle bar says so). */
+        const val LEFT_OPACITY = 0.35f
         /** (ref) The cursor's radius at size 1, in view pixels. */
         const val CURSOR_RADIUS_PX = 10f
         /** The head counts as still below this rate, after [STILL_NS] (the plan, 4.2). */

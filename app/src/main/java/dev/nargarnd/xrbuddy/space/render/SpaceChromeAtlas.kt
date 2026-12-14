@@ -11,7 +11,7 @@ object SpaceChromeAtlas {
     const val ID = 0
 
     const val WIDTH = 1024
-    const val HEIGHT = 320
+    const val HEIGHT = 384
 
     /** A part of the texture, in its pixels from the top-left corner. */
     data class Part(val x: Int, val y: Int, val width: Int, val height: Int) {
@@ -32,8 +32,10 @@ object SpaceChromeAtlas {
     val BAR_PORTRAIT = Part(0, 120, 856, 64)
     /** Up to 6 apps, a separator, "+" and Recenter; the dock is centred in it, the rest is clear. */
     val DOCK = Part(0, 192, 880, 120)
+    /** The handle bar of a window whose app left it (the plan, 5.2): the message instead of the grab bar. */
+    val BAR_LEFT = Part(0, 320, 800, 64)
 
-    val PARTS = listOf(STATUS, BAR, BAR_PORTRAIT, DOCK)
+    val PARTS = listOf(STATUS, BAR, BAR_PORTRAIT, DOCK, BAR_LEFT)
 
     /** The status line's place on the picture, in pixels from its top-left corner: its text 40 px in (2A), after the pill's 14. */
     const val STATUS_LEFT_PX = 26f
@@ -51,6 +53,10 @@ object SpaceChromeAtlas {
     const val DOCK_PITCH_DEG = -17f
     const val DOCK_TILT_DEG = 24f
 
-    /** The handle bar of a window [width] x [height] pixels. */
-    fun barFor(width: Int, height: Int): Part = if (height > width) BAR_PORTRAIT else BAR
+    /** The handle bar of a window [width] x [height] pixels; [left]: its app left it. */
+    fun barFor(width: Int, height: Int, left: Boolean = false): Part = when {
+        left -> BAR_LEFT
+        height > width -> BAR_PORTRAIT
+        else -> BAR
+    }
 }

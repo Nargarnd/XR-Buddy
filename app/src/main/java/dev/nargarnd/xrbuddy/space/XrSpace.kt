@@ -8,6 +8,7 @@ import android.os.SystemClock
 import android.view.Display
 import dev.nargarnd.xrbuddy.glasses.XrGlasses
 import dev.nargarnd.xrbuddy.shell.IShellService
+import dev.nargarnd.xrbuddy.space.render.SpaceCamera
 import dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas
 import dev.nargarnd.xrbuddy.space.render.SpacePerf
 import dev.nargarnd.xrbuddy.space.render.SpaceScene
@@ -15,6 +16,7 @@ import dev.nargarnd.xrbuddy.space.render.SpaceSurfaces
 import dev.nargarnd.xrbuddy.space.render.SpaceView
 import dev.nargarnd.xrbuddy.space.tracking.HeadTracking
 import dev.nargarnd.xrbuddy.space.tracking.Quat
+import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -36,7 +38,6 @@ class XrSpace(
     private val tracking: HeadTracking,
     private val glasses: XrGlasses,
     shell: () -> IShellService?,
-    launch: (IShellService, android.content.ComponentName, Int) -> String,
     private val log: (String) -> Unit,
 ) {
     /** What the view draws; it outlives every host. */
@@ -45,7 +46,7 @@ class XrSpace(
     val surfaces = SpaceSurfaces(log)
     /** What the last frames cost (diag `space:perf`). */
     val perf = SpacePerf()
-    val windows = SpaceWindows(surfaces, scene, shell, launch, log)
+    val windows = SpaceWindows(context, surfaces, scene, shell, log)
     /** The status line, handle bars and dock (2A); their display outlives every host, like the windows'. */
     val chrome = SpaceChrome(context, surfaces, {
         runCatching { (context.applicationContext as dev.nargarnd.xrbuddy.XrBuddyApp).homeLayout.layout }.getOrNull()
@@ -70,6 +71,13 @@ class XrSpace(
 
     init {
         windows.onChange = { chrome.update(it, tracking.tracker != null) }
+        windows.onNotice = { chrome.notice(it) }
+        windows.gazeYawDeg = ::gazeYawDeg
+        windows.pxPerRad = { pxPerRad }
+        windows.refreshHz = { context.getSystemService(DisplayManager::class.java).getDisplay(displayId)?.refreshRate ?: 60f }
+        windows.glassesKey = { glasses.state.value.let { s -> s.snHash.ifEmpty { s.marketName.ifEmpty { "glasses" } } } }
+        // The last window closed: the next space starts straight ahead (the plan, 5.3).
+        windows.onEmptied = { tracking.tracker?.let { it.recenter(); log("XR Space: the last window closed; straight ahead is where the head looks now") } }
         tracking.onStopped = { reason ->
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 if (tracked) { tracked = false; onTrackingLost?.invoke(reason) }
@@ -119,7 +127,9 @@ class XrSpace(
         }
         if (error != null) host = null
         else {
-            val height = context.getSystemService(DisplayManager::class.java).getDisplay(displayId)?.mode?.physicalHeight ?: DEFAULT_HEIGHT_PX
+            val mode = context.getSystemService(DisplayManager::class.java).getDisplay(displayId)?.mode
+            val height = mode?.physicalHeight ?: DEFAULT_HEIGHT_PX
+            pxPerRad = SpaceCamera().apply { setLens(fov(), mode?.physicalWidth ?: DEFAULT_WIDTH_PX, height) }.pxPerRad
             chrome.show(height)
             chrome.update(windows.count, tracking.tracker != null)
         }
@@ -150,6 +160,18 @@ class XrSpace(
         hideHost()
         chrome.release()
         if (tracked) { tracked = false; tracking.release() }
+    }
+
+    /** View pixels per radian on the glasses in use: how wide a window is in degrees. */
+    private var pxPerRad = SpaceWindows.DEFAULT_PX_PER_RAD
+
+    /** Where the head looks, in degrees of yaw (+ left); straight ahead without head tracking. */
+    private fun gazeYawDeg(): Float {
+        val t = tracking.tracker ?: return 0f
+        val q = FloatArray(4); val a = FloatArray(3)
+        if (!t.pose(q, FloatArray(4))) return 0f
+        Quat.yawPitchRollDeg(q, a)
+        return a[0]
     }
 
     /** The view each host holds; one at a time. */
@@ -224,7 +246,8 @@ class XrSpace(
     private companion object {
         /** Only for glasses whose field of view is not in the model table (none with head tracking today). */
         const val FALLBACK_FOV_DEG = 50f
-        /** The glasses display's height when it can't be read (the Beast's). */
+        /** The glasses display's size when it can't be read (the Beast's). */
+        const val DEFAULT_WIDTH_PX = 1920
         const val DEFAULT_HEIGHT_PX = 1200
     }
 }
