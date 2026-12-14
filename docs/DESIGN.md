@@ -93,7 +93,7 @@ Home, raises the foreground service, builds the pointer and cursor overlay.
 | Unlock trigger | Hold Volume Down (accessibility key filter), three-finger hold as fallback |
 | Cursor | Own overlay; UHID mouse remains possible |
 | Multi-window | XR Space: a compositor with host IMU (one VD per app), not HyperOS freeform windows |
-| Not planned | AI 2D→3D, browser shortcuts, Remote Stream, notification mirroring |
+| Not planned | Browser shortcuts, Remote Stream, notification mirroring |
 
 ## Debugging
 
