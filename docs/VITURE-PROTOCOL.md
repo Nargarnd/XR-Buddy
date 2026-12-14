@@ -56,8 +56,8 @@ without waiting for the reply. HidLink waits briefly for those and treats a miss
 | Firmware version | | 0x3003 (ASCII after the status) | | get |
 | Raw IMU stream | 0x0301 `[2, rate code]` to start, `[0, 0]` to stop | | 0x7309, one sample each | start, stop, samples (below) |
 
-The regression smoke test passes 11/11 on the HID link, and 11/11 on a build with neither
-`libglasses.so` nor the VITURE headers (camera peek through `UvcCapture`).
+The regression smoke test passes 12/12 on a build with neither `libglasses.so` nor the VITURE
+headers (the HID link; camera peek through `UvcCapture`).
 
 ## Raw IMU stream (Gen2)
 
@@ -89,9 +89,16 @@ Payload of a raw report (offsets from the payload's first byte, little endian):
 
 - **Sample time** in nanoseconds: `milliseconds × 1 000 000 + (microseconds − age of the sample) ×
   1000`. The vsync time is the same with the vsync's age. Both are on the glasses' own clock.
-- **Axes** (Beast, standing as worn): the accelerometer reads −1 g on y at rest, and a turn about
-  the vertical shows on the gyroscope's y. So y is the vertical axis. Its sign, and x and z, are
-  not mapped yet.
+- **Axes** (Beast, as worn): the sensor's **x points to the right, y down and z forward**. The
+  accelerometer gives the specific force (at rest, 1 g on the axis that points up, so −1 g on y).
+  Found with three quarter turns by hand from the worn pose (below), and kept in
+  `VitureModel.imuAxes`, which turns a sample into the app's frame (x right, y up, z back).
+
+  | Movement | Gyroscope's integral in the app's frame (x, y, z; rad) | Accelerometer in the held pose (m/s²) |
+  |---|---|---|
+  | Turn to the left | 0.13, **1.68**, −0.03 | 0.7, **9.7**, −1.4 |
+  | Lenses down | **−1.65**, 0.07, −0.03 | −0.8, −0.1, **9.8** |
+  | Right side down | 0.05, 0.18, **−1.64** | **−9.8**, −0.2, −0.7 |
 - **Checked** on the Beast (fw 20.0.01.026_20260716): the decoded values equal what VITURE's SDK
   gives for the same glasses at rest (gyroscope mean −0.0042 / −0.0062 / 0.0099 against −0.0041 /
   −0.0063 / 0.0099; accelerometer norm 1.0005 on both), the timestamps continue the SDK's, and a

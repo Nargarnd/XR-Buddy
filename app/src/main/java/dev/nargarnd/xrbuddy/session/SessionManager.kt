@@ -1686,6 +1686,9 @@ class SessionManager(
             setSbsLeft(SbsLeft.Unplugged)
         }
         if (userRequested || !glasses.usbPresent.value) {
+            // The session is over (not a restart, and not a display on its way back): the app's own
+            // head tracking ends with it, and the glasses get theirs back.
+            glasses.closeImu()
             context.stopService(Intent(context, SessionService::class.java))
             log("Session stopped")
         } else {

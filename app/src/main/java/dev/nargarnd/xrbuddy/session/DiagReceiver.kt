@@ -18,7 +18,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *
  * The debug build's id has a `.debug` suffix and its classes don't, so the class name is written out.
  *
- * Checks: info | imu_pose | imu_raw[:<rate code 0..5>[:<seconds>]] | imu_bypass | imu_stream:<rate code|off> | imu_tap[:<reports>] | duty:<0..100> | mode:<hex code> | keep |
+ * Checks: info | imu_pose | imu_raw[:<rate code 0..5>[:<seconds>]] | imu_bypass | imu_stream:<rate code|off> | imu_tap[:<reports>] | hostimu[:<seconds>|on|off] | duty:<0..100> | mode:<hex code> | keep |
  *         standard | usb | sdklog:<0..3> | link:<ondemand|session|always> | connect | wear | hz120:<0|1> |
  *         display | state | start | autostart:<on|off> | home | tasks | launch:<package/class> | stop | gc | recovery[:reset] |
  *         sbs:<play | file:<path> | preview:<path> | pause | seek:<ms> | stop | format:<name> | zoom:<x> |
@@ -54,6 +54,12 @@ class DiagReceiver : BroadcastReceiver() {
             "imu_stream" -> if (arg == "off") app.viture?.imuStreamStop() else app.viture?.imuStreamStart(arg?.toIntOrNull() ?: Viture.IMU_500HZ)
             // Logs the next reports of the HID link byte for byte (16 without a count): what the glasses really send.
             "imu_tap" -> app.viture?.hidTap(arg?.toIntOrNull() ?: 16)
+            // The app's head tracking stream (XrGlasses.openImu): for <seconds> (5), or left on until hostimu:off.
+            "hostimu" -> when (arg) {
+                "on" -> app.hostImuDiag.start()
+                "off" -> app.hostImuDiag.stop()
+                else -> app.hostImuDiag.run(arg?.toLongOrNull() ?: 5)
+            }
             "duty" -> arg?.toIntOrNull()?.let { app.viture?.setDutyCycle(it) } ?: app.log.log("diag: duty needs a value")
             "mode" -> arg?.toIntOrNull(16)?.let { app.viture?.tryDisplayMode(it) } ?: app.log.log("diag: mode needs a hex code, e.g. mode:36")
             "keep" -> app.viture?.keepProbedMode()

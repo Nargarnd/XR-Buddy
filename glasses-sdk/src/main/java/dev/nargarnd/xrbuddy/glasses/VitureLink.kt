@@ -59,11 +59,20 @@ interface VitureLink {
      * reader thread, and the array they get may be reused for the next sample.
      */
     var poseListener: ((data: FloatArray, timestamp: Long) -> Unit)?
-    var rawListener: ((data: FloatArray, timestamp: Long, vsync: Long) -> Unit)?
+    var rawListener: RawImuListener?
     fun openPoseStream(frequency: Int): Int
     fun closePoseStream(): Int
     fun openRawStream(frequency: Int): Int
     fun closeRawStream(): Int
+}
+
+/**
+ * Receives a link's raw IMU samples: [data] is gyro xyz, accel xyz, mag xyz and the temperature, as
+ * the glasses send them, with the sample's and the last vsync's time in nanoseconds on the glasses'
+ * clock. An interface, not a function type, so that the two times are not boxed for every sample.
+ */
+fun interface RawImuListener {
+    fun onRaw(data: FloatArray, timestampNs: Long, vsyncNs: Long)
 }
 
 /** VITURE's libglasses through the JNI bridge. Only usable when [GlassesBridge.available]. */
@@ -123,7 +132,7 @@ class SdkLink : VitureLink {
     override var poseListener: ((FloatArray, Long) -> Unit)?
         get() = GlassesBridge.poseListener
         set(v) { GlassesBridge.poseListener = v }
-    override var rawListener: ((FloatArray, Long, Long) -> Unit)?
+    override var rawListener: RawImuListener?
         get() = GlassesBridge.rawListener
         set(v) { GlassesBridge.rawListener = v }
     override fun openPoseStream(frequency: Int) = GlassesBridge.openPoseStream(frequency)

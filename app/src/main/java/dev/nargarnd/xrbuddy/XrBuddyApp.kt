@@ -29,6 +29,8 @@ class XrBuddyApp : Application() {
     /** Closes the phone maker's DisplayPort error tip on plug-in. */
     lateinit var vendorTip: dev.nargarnd.xrbuddy.session.VendorTip
     lateinit var session: SessionManager
+    /** Diag `hostimu` (debug builds). */
+    val hostImuDiag by lazy { dev.nargarnd.xrbuddy.session.HostImuDiag(glasses, log::log) }
     lateinit var presets: dev.nargarnd.xrbuddy.ui.PresetStore
     lateinit var sbs: dev.nargarnd.xrbuddy.media.SbsSession
     lateinit var homeLayout: dev.nargarnd.xrbuddy.home.HomeLayoutStore
