@@ -167,9 +167,14 @@ timestamps is more than a period and a half, and no sample stamped out of order 
   60 at 60 Hz). Lines 10° apart lie about 358 px apart at the picture's centre, as 58° across the
   diagonal gives. The other modes refuse with "Exit XR Space first". It comes back by itself after
   each 120 Hz switch (both directions) and after the shell service is killed, with the tracker
-  running throughout; a stop closes it and the glasses' head tracking is back to Anchor.
+  running throughout; a stop closes it and the glasses' head tracking is back to Anchor. Galaxy Tab
+  S8 (Android 15, build without the SDK): the activity host does the same, also across the 120 Hz
+  switches where One UI gives the glasses display a new id. It draws 60 frames/s on the 120 Hz
+  glasses display: SurfaceFlinger paces the app by the tablet's own screen (its pacesetter, at
+  60 Hz), and a frame rate asked for on the surface changes nothing.
 - **Not checked:** the glasses' sound while the stream runs (it needs ears).
-- `tools/regression/smoke.sh` passes 14/14 on the POCO, with its host IMU and XR Space steps.
+- `tools/regression/smoke.sh` passes 14/14 on the POCO and on the Tab S8 (build without the SDK),
+  with its host IMU and XR Space steps.
 
 ### Display re-plugs on Android 17 (2026-12-03)
 
