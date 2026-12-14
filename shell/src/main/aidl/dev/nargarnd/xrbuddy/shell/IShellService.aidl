@@ -68,6 +68,34 @@ interface IShellService {
      */
     String grantUsbPermission(String deviceName, String packageName) = 34;
 
+    /** VirtualDisplay.resize on a display this service created. False for a display it does not own. */
+    boolean resizeVirtualDisplay(int displayId, int width, int height, int densityDpi) = 35;
+
+    /**
+     * Where the soft keyboard of displayId's apps shows (IWindowManager.setDisplayImePolicy):
+     * 0 on that display, 1 on the phone's, 2 nowhere.
+     */
+    boolean setDisplayImePolicy(int displayId, int policy) = 36;
+
+    /**
+     * VirtualDisplay.setSurface on a display this service created. Null turns the display off: its
+     * apps stay, and stop drawing until it has a surface again.
+     */
+    boolean setVirtualDisplaySurface(int displayId, in Surface surface) = 37;
+
+    /**
+     * Turns displayId on or off (IDisplayManager.requestDisplayPower): some phones create a virtual
+     * display off. True when the request was made, also for a display already in that state.
+     */
+    boolean requestDisplayPower(int displayId, boolean on) = 38;
+
+    /**
+     * Holds, or with on false releases, a SCREEN_BRIGHT wake lock for displayId (tag
+     * "xrbuddy:vd:<id>"), so that a display in its own group does not go to sleep by itself.
+     * releaseVirtualDisplay releases it too.
+     */
+    boolean keepDisplayAwake(int displayId, boolean on) = 39;
+
     // ---- Audio routing (shell holds MODIFY_AUDIO_ROUTING) ----
 
     /**
