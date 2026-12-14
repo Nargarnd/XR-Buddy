@@ -35,6 +35,8 @@ data class GlassesCapabilities(
     val camera: Boolean = false,
     /** Raw IMU samples the app can read, to track the head itself ([XrGlasses.openImu]). */
     val hostImu: Boolean = false,
+    /** The optical field of view across the diagonal, in degrees, for a renderer that keeps things still in the world; null while unknown. */
+    val fovDiagonalDeg: Float? = null,
 ) {
     companion object {
         /** Display-only glasses: nothing to control. */

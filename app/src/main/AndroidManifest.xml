@@ -90,6 +90,17 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden"
             android:theme="@style/Theme.XrBuddy.Home" />
 
+        <!-- XR Space on the glasses display where it hosts activities (Android 15 and 16). -->
+        <activity
+            android:name=".space.XrSpaceActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.space"
+            android:excludeFromRecents="true"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden"
+            android:theme="@style/Theme.XrBuddy.Home" />
+
         <activity
             android:name=".media.SbsPlayerActivity"
             android:exported="false"

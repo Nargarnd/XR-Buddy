@@ -94,6 +94,7 @@ data class VitureModel(
         brightness = true, volume = true, volumeMax = volumeMax, dimming = film != FilmKind.None,
         displaySize = native, displayDistance = native, sideMode = native,
         wearSensor = wearSensor, camera = camera, hostImu = imuStream && imuAxes != null,
+        fovDiagonalDeg = fovDiagonalDeg,
     )
 
     /** Message ids, per family. */

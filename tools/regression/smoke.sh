@@ -8,7 +8,7 @@
 # files/test/mono.mp4 in the app's private storage. It switches display modes and turns the
 # camera on and off; it leaves the session in the Standard mode. It changes no glasses settings
 # (brightness, dimming...), it only reads them; on glasses whose IMU the app can read, it turns
-# their head tracking off for 3 s and puts it back.
+# their head tracking off for 3 s and puts it back, then opens XR Space and closes it.
 #
 # The debug build has its own id and installs next to the release; with the release running too,
 # the debug build takes the glasses from it when the test starts a session. XRBUDDY_PKG names
@@ -76,6 +76,11 @@ send camera:off; sleep 2
 
 # The app's own head tracking stream, only where the glasses and the link give it.
 [ "$hostimu" = "hostImu=true" ] && { step hostimu:3; expect "host IMU"            15 "Host IMU: [1-9][0-9]* samples"; }
+# XR Space over the session (it needs that stream), opened and closed.
+[ "$hostimu" = "hostImu=true" ] && {
+  step space:open;              expect "XR Space"              15 "XR Space: open \("
+  step space:exit;              expect "  XR Space closed"     10 "XR Space: closed"
+}
 
 step state;                     expect "session still active"  10 "session state = Active"
 

@@ -43,7 +43,7 @@ adb shell am broadcast -n dev.nargarnd.xrbuddy.debug/dev.nargarnd.xrbuddy.sessio
 adb logcat --pid=$(adb shell pidof dev.nargarnd.xrbuddy.debug) -s XrBuddy XrBuddyGlasses libglasses
 ```
 
-Checks: `info`, `imu_pose`, `imu_raw[:<rate code 0..5>[:<seconds>]]` (logs the rate that arrived, the spread of the intervals, lost samples, each axis' mean and spread, and the gyroscope's integral), `imu_stream:<rate code|off>` (leaves the raw stream open beside other commands; `off` logs what arrived), `imu_tap[:<reports>]` (HID link: logs the next reports byte for byte), `space:pose[:<seconds>]` (the head tracker's yaw, pitch and roll twice a second: turn left, look up and tilt toward the left shoulder are positive), `space:drift` (30 s of rest, then how far the heading moves in 60 s; the glasses must lie still), `space:calib` (the manual bias capture: 5 s lying still; `space:calib:forget` drops the stored bias), `space:latency` (how old the newest pose is when read, and the samples' arrival jitter), `space:filter:<fusion|gyro>` (the gyroscope alone, to compare), `hostimu[:<seconds>|on|off]` (the app's own head tracking stream, `XrGlasses.openImu`: samples in the app's frame and in m/s², with the glasses' head tracking off while it runs; logs `Host IMU: <n> samples` and the same figures as `imu_raw`), `imu_bypass`, `duty:<n>`, `mode:<hex>`, `keep`, `standard`,
+Checks: `info`, `imu_pose`, `imu_raw[:<rate code 0..5>[:<seconds>]]` (logs the rate that arrived, the spread of the intervals, lost samples, each axis' mean and spread, and the gyroscope's integral), `imu_stream:<rate code|off>` (leaves the raw stream open beside other commands; `off` logs what arrived), `imu_tap[:<reports>]` (HID link: logs the next reports byte for byte), `space:pose[:<seconds>]` (the head tracker's yaw, pitch and roll twice a second: turn left, look up and tilt toward the left shoulder are positive), `space:drift` (30 s of rest, then how far the heading moves in 60 s; the glasses must lie still), `space:calib` (the manual bias capture: 5 s lying still; `space:calib:forget` drops the stored bias), `space:latency` (how old the newest pose is when read, and the samples' arrival jitter), `space:filter:<fusion|gyro>` (the gyroscope alone, to compare), `space:open` / `space:exit` (XR Space over the session: for now an empty world-locked grid, a line every 10°, straight ahead and the horizon brighter), `space:state` (its host, frames per second and pose, or why it can't open), `hostimu[:<seconds>|on|off]` (the app's own head tracking stream, `XrGlasses.openImu`: samples in the app's frame and in m/s², with the glasses' head tracking off while it runs; logs `Host IMU: <n> samples` and the same figures as `imu_raw`), `imu_bypass`, `duty:<n>`, `mode:<hex>`, `keep`, `standard`,
 `usb`, `vendortip` (closes the phone maker's DisplayPort error tip, Honor's "Easy Projection" dialog, when it has the focus), `usbgrant` (grants the glasses' USB permission through the shell, then logs whether the app holds it), `sdklog:<0..3>`, `link:<ondemand|session|always>`, `connect`, `wear`, `hz120:<0|1>`,
 `canvas:<standard|wide|sbs>`, `dof:<0|1|2>`, `side:<0|1>`, `brightness:<n>`, `size:<n>`,
 `distance:<n>`, `film:<n>`, `preset:<name>`, `sbs:<play|file:<path>|pause|seek:<ms>|stop|tracks|audio:<key>|text:<key|off>|subfile:<path>|format:<auto|full|half>|gpuprep:<0|1>|depthredraw:<0|1>|depthoverlap:<0|1>|depthsame:<0|1>|depth>` (depth: the depth curve and the black bars of the AI 3D that runs, a film's or the 3D desktop's, how many inputs were equal to one of the last two, the model runs skipped for them, and the time spent comparing (far longer in a debuggable build, see BUILDING.md); gpuprep: the depth input prepared on the GPU or the CPU; depthredraw:1: a full redraw for every depth map, as before 0.4.0; depthoverlap:0: each map normalised before the model takes the next input, as before 0.4.0; depthsame:0: the model runs on an input equal to one of the last two too, as before (still counted); tracks: the film's audio and subtitle tracks as the film remote lists them, `<group>:<track>` keys, `*` on the ones playing; audio/text pick one by key, text:off hides subtitles; subfile: loads a subtitle file the app can read),
@@ -157,8 +157,19 @@ timestamps is more than a period and a half, and no sample stamped out of order 
   - **Manual capture** (`space:calib`): the same bias, from 2511 samples in 5 s.
   - **Timing** (`space:latency`): 2515 samples in 5 s; the newest pose is 1.6 ms old on average
     when read, 3.7 ms at most; a sample arrives 0.45 ms later than the fastest on average.
+  - POCO F8 Ultra (Android 17) with the SDK link: drift 0.12° in 60 s with no stored bias, −0.04°
+    from the bias the first run stored; the same bias as on the tablet. About 0.1 % of the samples
+    come out of order on the SDK link (counted and dropped; none on HID). A USB re-plug by
+    `svc usb enableUsbDataSignal` keeps the glasses powered: the stream comes back with the link and
+    the glasses' clock does not restart.
+- **XR Space over the session** (`space:open`, `space:exit`, `space:state`), POCO F8 Ultra (Android
+  17) with the Beast: the overlay host draws the grid at the display's rate (120 frames/s at 120 Hz,
+  60 at 60 Hz). Lines 10° apart lie about 358 px apart at the picture's centre, as 58° across the
+  diagonal gives. The other modes refuse with "Exit XR Space first". It comes back by itself after
+  each 120 Hz switch (both directions) and after the shell service is killed, with the tracker
+  running throughout; a stop closes it and the glasses' head tracking is back to Anchor.
 - **Not checked:** the glasses' sound while the stream runs (it needs ears).
-- `tools/regression/smoke.sh` passes 12/12 on a build without VITURE's SDK, with its host IMU step.
+- `tools/regression/smoke.sh` passes 14/14 on the POCO, with its host IMU and XR Space steps.
 
 ### Display re-plugs on Android 17 (2026-12-03)
 

@@ -1,0 +1,179 @@
+package dev.nargarnd.xrbuddy.space
+
+import android.app.ActivityOptions
+import android.content.Context
+import android.content.Intent
+import android.hardware.display.DisplayManager
+import android.os.SystemClock
+import android.view.Display
+import dev.nargarnd.xrbuddy.glasses.XrGlasses
+import dev.nargarnd.xrbuddy.space.render.SpaceView
+import dev.nargarnd.xrbuddy.space.tracking.HeadTracking
+import dev.nargarnd.xrbuddy.space.tracking.Quat
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** XR Space as the session sees it: open, and in which host. Part of `SessionManager.State.Active`. */
+data class SpaceState(val host: XrSpace.Host)
+
+/**
+ * XR Space's host and head tracking. A layer on top of what the session shows, like Moonlight: the
+ * session decides when it opens and closes (`SessionManager.openSpace` and its rules), this class
+ * does it.
+ *
+ * Head tracking runs from [open] to [close]. [hideHost] closes only the host, for a session restart
+ * that brings the space back: the tracker keeps its pose and bias meanwhile.
+ *
+ * Main thread, except [report].
+ */
+class XrSpace(
+    private val context: Context,
+    private val tracking: HeadTracking,
+    private val glasses: XrGlasses,
+    private val log: (String) -> Unit,
+) {
+    /** Where XR Space is drawn (see the plan, 3b.1). */
+    enum class Host(val label: String) {
+        /** Android 17+: an overlay window on the glasses display, over the work display's ([SpaceOverlay]). */
+        Overlay("overlay window"),
+        /** Android 15-16, apps on the glasses display: an activity there ([XrSpaceActivity]). */
+        Activity("activity"),
+    }
+
+    /** Called when the host went away by itself (not after [hideHost] or [close]). */
+    var onGone: (() -> Unit)? = null
+
+    /** The host asked for and not closed since; null while there is none. */
+    @Volatile var host: Host? = null
+        private set
+    private var displayId = Display.INVALID_DISPLAY
+    private var overlay: SpaceOverlay? = null
+    private var activity: XrSpaceActivity? = null
+    @Volatile private var view: SpaceView? = null
+    private var tracked = false
+    @Volatile private var openedAtMs = 0L
+
+    /** Head tracking runs for the space (open, or its host closed for a restart). */
+    val isOpen: Boolean get() = tracked
+
+    /** The host is on the glasses now. */
+    val hostShown: Boolean get() = overlay != null || activity != null
+
+    /**
+     * Starts head tracking if it does not run yet, and shows [kind] of host on the glasses display
+     * [displayId]. Null when the host was asked for (an activity comes up a moment later:
+     * [awaitHost]); otherwise why it could not be.
+     */
+    fun open(displayId: Int, kind: Host): String? {
+        hideHost()
+        if (!tracked) {
+            if (!tracking.acquire()) return tracking.unavailable ?: "Head tracking did not start"
+            tracked = true
+            openedAtMs = SystemClock.uptimeMillis()
+        }
+        this.displayId = displayId
+        host = kind
+        val error = when (kind) {
+            Host.Overlay -> {
+                val display = context.getSystemService(DisplayManager::class.java).getDisplay(displayId)
+                if (display == null) "The glasses display $displayId is gone"
+                else runCatching { SpaceOverlay(context, display, ::newView, ::overlayGone).also { it.show(); overlay = it } }
+                    .exceptionOrNull()?.let { "The overlay window could not be added ($it)" }
+            }
+            Host.Activity -> runCatching { startActivity() }.exceptionOrNull()?.let { "The activity could not be started (${it.message})" }
+        }
+        if (error != null) host = null
+        return error
+    }
+
+    /** Waits up to [ms] for the host to be on the glasses; false if it did not come. */
+    suspend fun awaitHost(ms: Long): Boolean = withTimeoutOrNull(ms) {
+        while (!hostShown) { if (host == null) return@withTimeoutOrNull false; delay(50) }
+        true
+    } ?: false
+
+    /** Brings the activity host in front again (apps opened on the glasses display went over it). */
+    fun bringToFront() {
+        if (activity != null) runCatching { startActivity() }
+    }
+
+    /** Closes the host only; head tracking goes on. Nothing is reported to [onGone]. */
+    fun hideHost() {
+        host = null
+        view = null
+        overlay?.let { overlay = null; it.hide() }
+        activity?.let { activity = null; it.finishAndRemoveTask() }
+    }
+
+    /** Closes the host and stops head tracking. */
+    fun close() {
+        hideHost()
+        if (tracked) { tracked = false; tracking.release() }
+    }
+
+    /** The view each host holds; one at a time. */
+    internal fun newView(context: Context, display: Display): SpaceView =
+        SpaceView(context, { tracking.tracker }, fov(), display.refreshRate).also { view = it }
+
+    private fun fov(): Float = glasses.capabilities.value.fovDiagonalDeg ?: run {
+        log("XR Space: the field of view of these glasses is not known; drawing with ${FALLBACK_FOV_DEG.toInt()} degrees")
+        FALLBACK_FOV_DEG
+    }
+
+    private fun startActivity() {
+        val intent = Intent(context, XrSpaceActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent, ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle())
+    }
+
+    /** From [XrSpaceActivity.onCreate]: false when no activity host is expected on its display. */
+    internal fun attach(a: XrSpaceActivity): Boolean {
+        if (host != Host.Activity || a.display.displayId != displayId) return false
+        activity?.takeIf { it !== a }?.finishAndRemoveTask()
+        activity = a
+        return true
+    }
+
+    /** From [XrSpaceActivity.onDestroy]. */
+    internal fun detached(a: XrSpaceActivity) {
+        if (activity !== a) return
+        activity = null
+        view = null
+        gone()
+    }
+
+    private fun overlayGone() {
+        overlay = null
+        view = null
+        gone()
+    }
+
+    private fun gone() {
+        if (host == null) return
+        log("XR Space: its ${host?.label} went away")
+        host = null
+        onGone?.invoke()
+    }
+
+    /** For diag `space:state`; blocks for a second to count frames. Any thread. */
+    fun report(): String {
+        val kind = host ?: return if (tracked) "host closed, head tracking on (waiting for the session)" else "closed"
+        val v = view
+        val f0 = v?.frames ?: 0L
+        Thread.sleep(1_000)
+        val fps = (v?.frames ?: 0L) - f0
+        val t = tracking.tracker
+        val pose = if (t == null) "head tracking off" else {
+            val q = FloatArray(4); val a = FloatArray(3)
+            t.pose(q, FloatArray(4))
+            Quat.yawPitchRollDeg(q, a)
+            "pose yaw %.1f pitch %.1f roll %.1f, %d samples".format(a[0], a[1], a[2], t.samples)
+        }
+        val s = (SystemClock.uptimeMillis() - openedAtMs) / 1000
+        return "open for $s s (${kind.label} on display $displayId, ${if (v == null) "no view yet" else "$fps frames/s"}); $pose"
+    }
+
+    private companion object {
+        /** Only for glasses whose field of view is not in the model table (none with head tracking today). */
+        const val FALLBACK_FOV_DEG = 50f
+    }
+}

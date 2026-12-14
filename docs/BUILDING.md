@@ -199,6 +199,19 @@ again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's 
    `adb shell 'kill $(pidof dev.nargarnd.xrbuddy.debug:shell)'`; the log shows
    `Shell service disconnected; binding it again`, `Shell service bound`, then
    `Shell service ready: <restart|autostart|nothing> (before: …, session: …)`.
+10. XR Space (`space/`, being built on the `xr-space` branch) is a layer on top of what the session
+    shows, not a display mode. `SessionManager.openSpace` starts the app's own head tracking
+    (`HeadTracking`, which turns the glasses' head tracking off) and shows a host on the glasses
+    display: where apps run on a work display (Android 17), an overlay window (`SpaceOverlay`) above
+    the work display's, which keeps running unseen with its mirror held off; where apps run on the
+    glasses display (Android 15 and 16), a black activity there (`XrSpaceActivity`) above Glasses
+    Home. Both hold a `SpaceView`, which draws the scene turned by the head pose predicted for the
+    frame. While it is open the other display modes are greyed out ("Exit XR Space first"); the
+    120 Hz switch stays. A session restart (a re-plug, the shell service started again) closes only
+    the host and brings it back, with the tracker still running; a stop or an unplug closes the
+    space and gives the glasses their own head tracking back. It can't open without head tracking
+    (no motion sensor the app can read, the Wide canvas, no USB control link), or while HUD, the 3D
+    desktop or a film runs. Diag `space:open`, `space:exit`, `space:state`.
 
 ## Debugging over adb (debug builds)
 

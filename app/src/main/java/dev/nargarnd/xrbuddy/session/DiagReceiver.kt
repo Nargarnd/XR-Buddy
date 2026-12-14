@@ -192,6 +192,7 @@ class DiagReceiver : BroadcastReceiver() {
             }
             // XR Space. vd: every shell call a space window needs, on a display made for the check.
             // pose, drift, calib, latency, filter: the head tracker (HeadTrackingDiag).
+            // open, exit, state: XR Space over the session (an empty scene for now).
             "space" -> {
                 val (op, value) = arg.orEmpty().split(':', limit = 2).let { it[0] to it.getOrNull(1) }
                 val diag = dev.nargarnd.xrbuddy.space.tracking.HeadTrackingDiag
@@ -208,7 +209,14 @@ class DiagReceiver : BroadcastReceiver() {
                         app.headTracking.gyroOnly = value == "gyro"
                         app.log.log("space:filter: ${if (app.headTracking.gyroOnly) "the gyroscope alone" else "fusion"} from the next start of the tracker")
                     }
-                    else -> app.log.log("diag: space needs vd|pose[:<seconds>]|drift|calib[:forget]|latency|filter:<fusion|gyro>")
+                    "open" -> app.session.openSpace()
+                    "exit" -> app.session.exitSpace()
+                    "state" -> kotlin.concurrent.thread(name = "diag-space-state", isDaemon = true) {
+                        val open = (app.session.state.value as? SessionManager.State.Active)?.space
+                        app.log.log("space:state: ${app.session.space.report()}; session ${if (open != null) "has it open" else "has it closed"}" +
+                            (app.session.spaceUnavailable()?.let { "; can't open: $it" } ?: ""))
+                    }
+                    else -> app.log.log("diag: space needs vd|pose[:<seconds>]|drift|calib[:forget]|latency|filter:<fusion|gyro>|open|exit|state")
                 }
             }
             "canvas" -> when (arg) {
