@@ -80,10 +80,10 @@ send camera:off; sleep 2
 # XR Space over the session (it needs that stream), opened and closed.
 [ "$hostimu" = "hostImu=true" ] && {
   step space:open;              expect "XR Space"              15 "XR Space: open \("
-  # An app in a window, a click through the space's pointer at the picture's centre, closed again.
+  # An app in a window, a click at its centre through the space's pointer, closed again.
   step space:open:com.android.settings
                                 expect "  app in a window"     25 "XR Space: window [0-9]+: com.android.settings on display"
-  step space:click:960,600;     expect "  click in the window" 10 "XR Space: click on window [0-9]+ at"
+  step space:click:newest;      expect "  click in the window" 10 "XR Space: click on window [0-9]+ at .*: delivered"
   step space:close:all:app;     expect "  window closed"       10 "XR Space: window [0-9]+ closed"
   step space:exit;              expect "  XR Space closed"     10 "XR Space: closed"
 }

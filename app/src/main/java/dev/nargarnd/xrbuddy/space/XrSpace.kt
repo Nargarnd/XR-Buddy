@@ -139,9 +139,12 @@ class XrSpace(
             val height = mode?.physicalHeight ?: DEFAULT_HEIGHT_PX
             val width = mode?.physicalWidth ?: DEFAULT_WIDTH_PX
             pxPerRad = SpaceCamera().apply { setLens(fov(), width, height) }.pxPerRad
+            // A restart can bring the space back on a display of another size: the pointer follows it.
+            pointer?.takeIf { it.viewWidth != width || it.viewHeight != height }?.let { it.release(); pointer = null }
             if (pointer == null) pointer = SpacePointer(
                 scene, windows, shell, width, height, fov(), { what, block -> act(what, block) },
-                { chrome.dockComponents() }, { recenter() }, log,
+                { chrome.dockComponents() }, { recenter() },
+                { scene.chrome && surfaces[SpaceChromeAtlas.ID]?.framed == true }, log,
             )
             chrome.show(height)
             chrome.update(windows.count, tracking.tracker != null)

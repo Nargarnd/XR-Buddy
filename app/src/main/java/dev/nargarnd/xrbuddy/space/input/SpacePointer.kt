@@ -34,14 +34,16 @@ class SpacePointer(
     private val scene: SpaceScene,
     private val windows: SpaceWindows,
     private val shell: () -> IShellService?,
-    private val viewWidth: Int,
-    private val viewHeight: Int,
+    val viewWidth: Int,
+    val viewHeight: Int,
     private val fovDiagonalDeg: Float,
     /** Runs a change of the windows with the session's lock held. */
     private val act: (String, suspend (SpaceWindows) -> Unit) -> Unit,
     /** The dock's apps, in its order. */
     private val dockApps: () -> List<ComponentName>,
     private val recenter: () -> Unit,
+    /** The controls (handle bars, close menu, dock) are drawn: only then can they be hit. */
+    private val controlsDrawn: () -> Boolean,
     private val log: (String) -> Unit,
 ) : PointerSink {
     /** The cursor, in view pixels from the picture's top-left corner. */
@@ -83,7 +85,18 @@ class SpacePointer(
     private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "space-pointer").apply { isDaemon = true } }
     @Volatile private var goneLogged = false
     private val hoverScheduled = AtomicBoolean(false)
-    @Volatile private var hoverAt: Triple<Int, Float, Float>? = null
+
+    /** A move to inject: a hover, or ([downTime] > 0) a drag's move with the button down. */
+    private data class Move(val displayId: Int, val x: Float, val y: Float, val downTime: Long)
+
+    /** The newest move not injected yet; the worker takes it. */
+    @Volatile private var pending: Move? = null
+
+    /** Where a drag in an app is now: its button is let go there. */
+    private var dragAt: Move? = null
+
+    /** After [release]: the trackpad may still send a trailing event, which changes nothing. */
+    private var released = false
 
     /** The last handle the cursor was over, and until when it stays drawn larger (the plan, 6.2). */
     private var lingering: SpaceScene.Hover? = null
@@ -114,6 +127,7 @@ class SpacePointer(
 
     /** The cursor to ([px], [py]) view pixels (diag `space:move`). */
     fun moveTo(px: Float, py: Float) {
+        if (released) return
         x = px.coerceIn(0f, viewWidth - 1f)
         y = py.coerceIn(0f, viewHeight - 1f)
         when (val m = mode) {
@@ -123,7 +137,7 @@ class SpacePointer(
                 windows.moveTo(m.window, yaw - m.dYawDeg, pitch - m.dPitchDeg, keep = false)
             }
             is Mode.Resize -> {
-                val w = window(m.window) ?: return
+                val w = window(m.window) ?: return endGone()
                 aim()
                 if (SpaceCamera.hitPlane(ray, w.yawDeg, w.pitchDeg, camera.pxPerRad, local)) {
                     val dist = hypot(local[0], local[1])
@@ -131,23 +145,31 @@ class SpacePointer(
                 }
             }
             is Mode.Drag -> {
-                val w = window(m.window) ?: return
+                val w = window(m.window) ?: return endGone()
                 aim()
                 if (SpaceCamera.hitPlane(ray, w.yawDeg, w.pitchDeg, camera.pxPerRad, local)) {
                     val ax = (local[0] / w.scale + w.width / 2f).coerceIn(0f, w.width - 1f)
                     val ay = (w.height / 2f - local[1] / w.scale).coerceIn(0f, w.height - 1f)
-                    hoverTo(m.displayId, ax, ay)
+                    Move(m.displayId, ax, ay, m.downTime).also { dragAt = it; queue(it) }
                 }
             }
             Mode.None -> {
                 val h = hit()
-                if (h is Hit.Content) windows.displayOf(h.window).takeIf { it >= 0 }?.let { hoverTo(it, h.ax, h.ay) }
+                if (h is Hit.Content) windows.displayOf(h.window).takeIf { it >= 0 }?.let { queue(Move(it, h.ax, h.ay, 0L)) }
             }
         }
         update()
     }
 
+    /** The window of a drag or resize went: the gesture ends, the cursor goes on. */
+    private fun endGone() {
+        mode = Mode.None
+        dragAt = null
+        update()
+    }
+
     override fun click(button: Int) {
+        if (released) return
         val h = hit()
         val menuOpen = scene.closeMenu
         if (menuOpen != null) {
@@ -190,12 +212,16 @@ class SpacePointer(
     private fun clickContent(window: Int, ax: Float, ay: Float, button: Int) {
         windows.focus(window)
         val d = windows.displayOf(window)
-        log("XR Space: click on window $window at (%.0f, %.0f)".format(ax, ay))
-        if (d >= 0) shellCall { it.injectClick(d, ax, ay, button) }
+        val at = "window $window at (%.0f, %.0f)".format(ax, ay)
+        if (d < 0) { log("XR Space: click on $at: the window has no display"); return }
+        shellCall { log("XR Space: click on $at, display $d: ${if (it.injectClick(d, ax, ay, button)) "delivered" else "refused"}") }
     }
 
     override fun scroll(vertical: Float, horizontal: Float) {
+        if (released) return
         val m = mode
+        // A drag in an app or a corner resize: the wheel would turn under a pressed button.
+        if (m is Mode.Drag || m is Mode.Resize) return
         if (m is Mode.Grab) {
             // While a window is held, two fingers resize it (the plan, 6.2).
             val w = window(m.window) ?: return
@@ -213,7 +239,7 @@ class SpacePointer(
     }
 
     override fun dragStart() {
-        if (mode != Mode.None) return
+        if (released || mode != Mode.None) return
         scene.closeMenu = null
         when (val h = hit()) {
             is Hit.Bar, is Hit.Handle -> {
@@ -237,7 +263,9 @@ class SpacePointer(
                 windows.focus(h.window)
                 val down = SystemClock.uptimeMillis()
                 mode = Mode.Drag(h.window, d, down)
-                hoverAt = Triple(d, h.ax, h.ay)
+                dragAt = Move(d, h.ax, h.ay, down)
+                // A hover still queued is not sent after the press.
+                pending = null
                 shellCall {
                     it.injectMouse(d, MotionEvent.ACTION_DOWN, h.ax, h.ay, MotionEvent.BUTTON_PRIMARY, 0f, 0f, down)
                     it.injectMouse(d, MotionEvent.ACTION_BUTTON_PRESS, h.ax, h.ay, MotionEvent.BUTTON_PRIMARY, 0f, 0f, down)
@@ -251,10 +279,11 @@ class SpacePointer(
     override fun dragEnd() {
         when (val m = mode) {
             is Mode.Drag -> {
-                val (d, ax, ay) = hoverAt ?: Triple(m.displayId, 0f, 0f)
+                val at = dragAt ?: Move(m.displayId, 0f, 0f, m.downTime)
+                dragAt = null
                 shellCall {
-                    it.injectMouse(d, MotionEvent.ACTION_BUTTON_RELEASE, ax, ay, 0, 0f, 0f, m.downTime)
-                    it.injectMouse(d, MotionEvent.ACTION_UP, ax, ay, 0, 0f, 0f, m.downTime)
+                    it.injectMouse(at.displayId, MotionEvent.ACTION_BUTTON_RELEASE, at.x, at.y, 0, 0f, 0f, m.downTime)
+                    it.injectMouse(at.displayId, MotionEvent.ACTION_UP, at.x, at.y, 0, 0f, 0f, m.downTime)
                 }
             }
             is Mode.Grab, is Mode.Resize -> windows.keep()
@@ -265,12 +294,13 @@ class SpacePointer(
     }
 
     override fun key(keyCode: Int) {
+        if (released) return
         val d = windows.focused()?.let { windows.displayOf(it) }?.takeIf { it >= 0 } ?: run { log("XR Space: no window to send the key to"); return }
         shellCall { if (!it.injectKey(d, keyCode)) log("XR Space: key ${KeyEvent.keyCodeToString(keyCode)} not injected") }
     }
 
     override fun typeText(text: String) {
-        if (text.isEmpty()) return
+        if (released || text.isEmpty()) return
         val d = windows.focused()?.let { windows.displayOf(it) }?.takeIf { it >= 0 } ?: run { log("XR Space: no window to type into"); return }
         shellCall { it.exec("input -d $d text ${AppLauncher.shellQuote(text.replace(" ", "%s"))}") }
     }
@@ -278,6 +308,7 @@ class SpacePointer(
     /** The trackpad is gone or the space closes: a drag in progress ends, the worker stops. */
     fun release() {
         dragEnd()
+        released = true
         scene.cursor = null
         scene.hover = null
         scene.closeMenu = null
@@ -311,7 +342,8 @@ class SpacePointer(
     fun hit(): Hit {
         aim()
         val pxPerRad = camera.pxPerRad
-        scene.closeMenu?.let { id ->
+        val controls = controlsDrawn()
+        if (controls) scene.closeMenu?.let { id ->
             val w = window(id) ?: return@let
             val bar = SpaceChromeAtlas.barFor(w.width, w.height, w.left)
             val menu = SpaceChromeAtlas.CLOSE_MENU
@@ -327,7 +359,7 @@ class SpacePointer(
         }
         for (w in scene.windows.sortedByDescending { it.order }) {
             val bar = SpaceChromeAtlas.barFor(w.width, w.height, w.left)
-            if (SpaceCamera.hitPlane(ray, w.yawDeg, w.pitchDeg, pxPerRad, local, 0f, -barBelow(w, bar))) {
+            if (controls && SpaceCamera.hitPlane(ray, w.yawDeg, w.pitchDeg, pxPerRad, local, 0f, -barBelow(w, bar))) {
                 val bx = local[0] / w.scale + bar.width / 2f; val by = bar.height / 2f - local[1] / w.scale
                 for (handle in Handle.entries) {
                     val pad = if (handle == Handle.Close) CLOSE_PAD_PX else HANDLE_PAD_PX
@@ -350,8 +382,7 @@ class SpacePointer(
                 if (inside) return Hit.Content(w.id, ax, ay)
             }
         }
-        if (scene.chrome) {
-            val dock = SpaceChromeAtlas.DOCK
+        if (controls) {
             if (SpaceCamera.hitPlane(ray, 0f, scene.dockPitchDeg, pxPerRad, local, tiltDeg = SpaceChromeAtlas.DOCK_TILT_DEG)) {
                 val half = SpaceChromeAtlas.DOCK_BUTTON_PX / 2f + DOCK_PAD_PX
                 for ((item, cx) in SpaceChromeAtlas.dockItems(dockApps().size)) {
@@ -405,6 +436,7 @@ class SpacePointer(
 
     /** The cursor's disc and what it shows (the plan, 4.2 and 6.2). */
     private fun update() {
+        if (released) return
         val m = mode
         val h = if (m == Mode.None) hit() else null
         val kind = when {
@@ -430,16 +462,19 @@ class SpacePointer(
         scene.hover = hover ?: lingering?.takeIf { now < lingerUntil }
     }
 
-    /** A hover or drag move to ([ax], [ay]) on [displayId], coalesced: a fast finger never queues up. */
-    private fun hoverTo(displayId: Int, ax: Float, ay: Float) {
-        hoverAt = Triple(displayId, ax, ay)
+    /**
+     * A hover or drag move, coalesced: a fast finger never queues up. What it injects was decided
+     * here, on the main thread, so a press or a release queued after it can't change it.
+     */
+    private fun queue(move: Move) {
+        pending = move
         if (!hoverScheduled.compareAndSet(false, true)) return
         shellCall { s ->
             hoverScheduled.set(false)
-            val (d, hx, hy) = hoverAt ?: return@shellCall
-            val drag = mode as? Mode.Drag
-            if (drag != null && drag.displayId == d) s.injectMouse(d, MotionEvent.ACTION_MOVE, hx, hy, MotionEvent.BUTTON_PRIMARY, 0f, 0f, drag.downTime)
-            else s.injectMouse(d, MotionEvent.ACTION_HOVER_MOVE, hx, hy, 0, 0f, 0f, 0L)
+            val m = pending ?: return@shellCall
+            pending = null
+            if (m.downTime > 0L) s.injectMouse(m.displayId, MotionEvent.ACTION_MOVE, m.x, m.y, MotionEvent.BUTTON_PRIMARY, 0f, 0f, m.downTime)
+            else s.injectMouse(m.displayId, MotionEvent.ACTION_HOVER_MOVE, m.x, m.y, 0, 0f, 0f, 0L)
         }
     }
 
