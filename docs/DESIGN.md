@@ -8,7 +8,7 @@ in [SDK-VERIFICATION.md](SDK-VERIFICATION.md).
 ## Mechanisms
 
 Everything the app does reduces to six mechanisms. Five need the shell uid (Shizuku); two use the
-glasses' USB link, and only one of them needs the VITURE SDK.
+glasses' USB link, through XR Buddy's own protocol or, in builds that have it, VITURE's SDK.
 
 | Need | Mechanism | Privilege |
 |---|---|---|
@@ -16,7 +16,7 @@ glasses' USB link, and only one of them needs the VITURE SDK.
 | Correct layout on the glasses | `wm density -d N`, `wm set-ignore-orientation-request -d N` | shell |
 | Phone as trackpad | Gestures become mouse `MotionEvent`s injected with `displayId = N` through `InputManagerGlobal.injectInputEvent` | shell (`INJECT_EVENTS`) |
 | Phone dark, glasses on | `SurfaceControl.setDisplayPowerMode(internalPanel, OFF)`; the keyguard is never engaged | shell |
-| Head tracking, size, tint, canvas | Beast native-mode features over USB through libglasses | USB permission only |
+| Head tracking, size, tint, canvas | Beast native-mode features over USB (own protocol, or libglasses) | USB permission only |
 | Floating app windows in a head-tracked space | One shell-owned VirtualDisplay per app, composed by our GL renderer, posed by host IMU | shell + USB |
 
 Consequence: the glasses must be an **extended** display, never a mirror. With a mirror the trackpad
