@@ -46,6 +46,9 @@ class SpaceScene {
     /** While the head is still, the focused window at scale 1 is put on whole pixels. */
     @Volatile var pixelSnap = true
 
+    /** The controls (status line, handle bars, dock) are drawn; diag `space:chrome` turns them off to compare. */
+    @Volatile var chrome = true
+
     companion object {
         /** (ref) A first value, to judge on the glasses and with tools/space-sim. */
         const val DEFAULT_SHARPEN = 0.25f

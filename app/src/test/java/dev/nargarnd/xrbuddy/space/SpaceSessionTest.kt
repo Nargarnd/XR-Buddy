@@ -1,6 +1,7 @@
 package dev.nargarnd.xrbuddy.space
 
 import dev.nargarnd.xrbuddy.space.render.SpaceCamera
+import dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas
 import dev.nargarnd.xrbuddy.space.render.SpaceGrid
 import dev.nargarnd.xrbuddy.space.render.SpaceScene
 import dev.nargarnd.xrbuddy.space.tracking.Quat
@@ -132,6 +133,65 @@ class SpaceSessionTest {
         val c = camera()
         c.setPose(floatArrayOf(1f, 0f, 0f, 0f), pitchOffsetDeg = 10f)
         assertEquals(0f, projected(c, 0f, 10f)!![1], 1e-4f)
+    }
+
+    /** Like [cornerPx], for a rectangle moved in its plane or tilted. */
+    private fun partPx(c: SpaceCamera, pitch: Float, w: Float, h: Float, cx: Float, cy: Float, offsetY: Float = 0f, tilt: Float = 0f): FloatArray {
+        val m = FloatArray(16)
+        c.windowMatrix(0f, pitch, w, h, m, offsetYPx = offsetY, tiltDeg = tilt)
+        assertTrue(SpaceCamera.projectWith(m, cx, cy, 0f, 1f, p))
+        return floatArrayOf(p[0] * c.width / 2f, p[1] * c.height / 2f)
+    }
+
+    @Test fun `a handle bar is 12 pixels under its window, in the window's plane`() {
+        val c = camera()
+        val bar = SpaceChromeAtlas.BAR
+        val below = 900f / 2f + SpaceChromeAtlas.BAR_GAP_PX + bar.height / 2f
+        val top = partPx(c, 0f, bar.width.toFloat(), bar.height.toFloat(), 1f, 1f, offsetY = -below)
+        assertEquals(-450f - 12f, top[1], 0.05f)
+        assertEquals(bar.width / 2f, top[0], 0.05f)
+        // Half the width of a 1600-pixel window (the plan, 4.2).
+        assertEquals(800, bar.width)
+    }
+
+    @Test fun `the dock leans back and stays in view straight ahead`() {
+        val c = camera()
+        val d = SpaceChromeAtlas.DOCK
+        val w = d.width.toFloat(); val h = d.height.toFloat(); val pitch = SpaceChromeAtlas.DOCK_PITCH_DEG
+        val centre = partPx(c, pitch, w, h, 0f, 0f, tilt = SpaceChromeAtlas.DOCK_TILT_DEG)
+        val flatTop = partPx(c, pitch, w, h, 0f, 1f)
+        val top = partPx(c, pitch, w, h, 0f, 1f, tilt = SpaceChromeAtlas.DOCK_TILT_DEG)
+        val bottom = partPx(c, pitch, w, h, 0f, -1f, tilt = SpaceChromeAtlas.DOCK_TILT_DEG)
+        // Its top goes away from the wearer: it looks shorter than flat.
+        assertTrue(top[1] - centre[1] < flatTop[1] - centre[1])
+        // All of it is on the picture (1200 pixels tall) while the head looks straight ahead.
+        assertTrue("dock bottom at ${bottom[1]}", bottom[1] > -600f)
+    }
+
+    @Test fun `the status line is fixed on the picture`() {
+        val c = camera(yawDeg = 30f, pitchDeg = 10f)
+        val m = FloatArray(16)
+        c.screenMatrix(40f, 36f, 520f, 40f, m)
+        assertTrue(SpaceCamera.projectWith(m, -1f, 1f, 0f, 1f, p))
+        // Its top-left corner, in pixels from the picture's top-left corner.
+        assertEquals(40f, (p[0] + 1f) / 2f * c.width, 0.01f)
+        assertEquals(36f, (1f - p[1]) / 2f * c.height, 0.01f)
+    }
+
+    @Test fun `the controls' parts fit their texture and do not overlap`() {
+        val parts = SpaceChromeAtlas.PARTS
+        for (a in parts) {
+            assertTrue(a.x >= 0 && a.y >= 0 && a.x + a.width <= SpaceChromeAtlas.WIDTH && a.y + a.height <= SpaceChromeAtlas.HEIGHT)
+            for (b in parts) if (a !== b) {
+                val apart = a.x + a.width <= b.x || b.x + b.width <= a.x || a.y + a.height <= b.y || b.y + b.height <= a.y
+                assertTrue("$a and $b overlap", apart)
+            }
+        }
+        // The texture's rows start at the bottom: the top part's rectangle ends at 1.
+        val uv = FloatArray(4)
+        SpaceChromeAtlas.STATUS.uvRect(uv)
+        assertEquals(1f, uv[1] + uv[3], 1e-6f)
+        assertEquals(520f / 1024f, uv[2], 1e-6f)
     }
 
     @Test fun `window scales are clamped and snap to 1`() {

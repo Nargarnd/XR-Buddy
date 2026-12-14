@@ -19,16 +19,22 @@ out vec4 color;
 void main() { color = uColor; }
 """
 
-    /** A window: the square -1..1 drawn through uMvp; vUv runs 0..1 from the top-left, vTex is the texture's own. */
+    /**
+     * A window: the square -1..1 drawn through uMvp; vUv runs 0..1 from the top-left, vTex is the
+     * texture's own. uUvRect is the part of the texture drawn (x, y from its bottom-left, width,
+     * height; 0, 0, 1, 1 for all of it): the chrome's pieces share one texture.
+     */
     const val WINDOW_VERTEX = """#version 300 es
 uniform mat4 uMvp;
 uniform mat4 uTexMatrix;
+uniform vec4 uUvRect;
 in vec2 aPos;
 out vec2 vUv;
 out vec2 vTex;
 void main() {
     vUv = vec2(aPos.x * 0.5 + 0.5, 0.5 - aPos.y * 0.5);
-    vTex = (uTexMatrix * vec4(aPos.x * 0.5 + 0.5, aPos.y * 0.5 + 0.5, 0.0, 1.0)).xy;
+    vec2 uv = uUvRect.xy + vec2(aPos.x * 0.5 + 0.5, aPos.y * 0.5 + 0.5) * uUvRect.zw;
+    vTex = (uTexMatrix * vec4(uv, 0.0, 1.0)).xy;
     gl_Position = uMvp * vec4(aPos, 0.0, 1.0);
 }
 """
@@ -36,8 +42,9 @@ void main() {
     /**
      * A window's pixels: the sharpen (scale 1 and above), the rounded corners, the focus border and
      * the opacity of a window without focus. No tone mapping: an app keeps its exact colours. The
-     * output is premultiplied (blend ONE, ONE_MINUS_SRC_ALPHA). SAMPLER_DECL and SAMPLER_TYPE are put
-     * in by [windowFragment].
+     * output is premultiplied (blend ONE, ONE_MINUS_SRC_ALPHA). An app's display is opaque; the
+     * chrome's texture has its own alpha, premultiplied (uTexAlpha 1). SAMPLER_DECL and SAMPLER_TYPE
+     * are put in by [windowFragment].
      */
     const val WINDOW_FRAGMENT = """#version 300 es
 SAMPLER_DECL
@@ -50,6 +57,7 @@ uniform float uBorder;     // focus border width, in its pixels; 0 for none
 uniform vec3 uBorderColor;
 uniform float uOpacity;
 uniform float uSharpen;    // 0 for none
+uniform float uTexAlpha;   // 1: the texture's alpha counts (premultiplied); 0: opaque
 in vec2 vUv;
 in vec2 vTex;
 out vec4 color;
@@ -59,7 +67,8 @@ void main() {
     float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - uRadius;
     float aa = max(fwidth(d), 1e-4);
     float inside = clamp(0.5 - d / aa, 0.0, 1.0);
-    vec3 c = texture(uTex, vTex).rgb;
+    vec4 t = texture(uTex, vTex);
+    vec3 c = t.rgb;
     if (uSharpen > 0.0) {
         // Four bilinear taps half a pixel off on the diagonals: a 3x3 blur centred on the pixel.
         vec3 b = 0.25 * (texture(uTex, vTex + vec2(0.5, 0.5) * uTexel).rgb
@@ -72,8 +81,8 @@ void main() {
         float ring = clamp(0.5 + (d + uBorder) / aa, 0.0, 1.0);
         c = mix(c, uBorderColor, ring);
     }
-    float a = inside * uOpacity;
-    color = vec4(c * a, a);
+    float k = inside * uOpacity;
+    color = vec4(c * k, mix(1.0, t.a, uTexAlpha) * k);
 }
 """
 

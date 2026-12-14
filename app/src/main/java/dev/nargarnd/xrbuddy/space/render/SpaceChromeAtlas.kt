@@ -1,0 +1,51 @@
+package dev.nargarnd.xrbuddy.space.render
+
+/**
+ * Where the space's own controls (mockup 2A) are in their one texture, and where they are drawn.
+ * `SpaceChrome` draws them with Compose into a display of [WIDTH] x [HEIGHT] pixels; [SpaceView]
+ * draws each part of that texture at its place. One pixel of the texture is one pixel of the
+ * glasses (at a window's scale 1), so the parts are as sharp as the windows.
+ */
+object SpaceChromeAtlas {
+    /** The chrome's texture in [SpaceSurfaces]; windows start at 1. */
+    const val ID = 0
+
+    const val WIDTH = 1024
+    const val HEIGHT = 320
+
+    /** A part of the texture, in its pixels from the top-left corner. */
+    data class Part(val x: Int, val y: Int, val width: Int, val height: Int) {
+        /** Into [out]: the part for the window shader's uUvRect (x, y from the bottom-left, width, height; 0..1). */
+        fun uvRect(out: FloatArray) {
+            out[0] = x.toFloat() / WIDTH
+            out[1] = 1f - (y + height).toFloat() / HEIGHT
+            out[2] = width.toFloat() / WIDTH
+            out[3] = height.toFloat() / HEIGHT
+        }
+    }
+
+    /** Head-locked, top-left: the tracking dot and the window count. */
+    val STATUS = Part(0, 0, 520, 40)
+    /** Under a landscape window of 1600 pixels: half its width (the plan, 4.2). */
+    val BAR = Part(0, 48, 800, 64)
+    /** Under a portrait window of 900 pixels: 0.95 of its width. */
+    val BAR_PORTRAIT = Part(0, 120, 856, 64)
+    /** Up to 6 apps, a separator, "+" and Recenter; the dock is centred in it, the rest is clear. */
+    val DOCK = Part(0, 192, 880, 120)
+
+    val PARTS = listOf(STATUS, BAR, BAR_PORTRAIT, DOCK)
+
+    /** The status line's place on the picture, in pixels from its top-left corner (2A). */
+    const val STATUS_LEFT_PX = 40f
+    const val STATUS_TOP_PX = 36f
+
+    /** The gap between a window and its handle bar, in the window's pixels (the plan, 4.2). */
+    const val BAR_GAP_PX = 12f
+
+    /** (ref) The dock: straight ahead this far below the horizon (at 15° half of it is out of view), tilted back. */
+    const val DOCK_PITCH_DEG = -10f
+    const val DOCK_TILT_DEG = 24f
+
+    /** The handle bar of a window [width] x [height] pixels. */
+    fun barFor(width: Int, height: Int): Part = if (height > width) BAR_PORTRAIT else BAR
+}

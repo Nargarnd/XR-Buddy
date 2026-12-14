@@ -106,6 +106,8 @@ class Sim:
         p = self.prog
         p["uMvp"].write(matrices(scale, w, h, shift_px))
         p["uTexMatrix"].write(np.eye(4, dtype="f4").tobytes())
+        p["uUvRect"] = (0.0, 0.0, 1.0, 1.0)
+        p["uTexAlpha"] = 0.0
         p["uTex"] = 0
         p["uSize"] = (float(w), float(h))
         p["uTexel"] = (1.0 / w, 1.0 / h)

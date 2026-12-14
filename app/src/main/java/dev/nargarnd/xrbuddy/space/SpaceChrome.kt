@@ -1,0 +1,276 @@
+package dev.nargarnd.xrbuddy.space
+
+import android.app.Presentation
+import android.content.Context
+import android.graphics.Color as AndroidColor
+import android.graphics.PixelFormat
+import android.graphics.drawable.ColorDrawable
+import android.hardware.display.DisplayManager
+import android.hardware.display.VirtualDisplay
+import android.os.Bundle
+import android.view.ViewGroup
+import android.view.WindowManager
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.CenterFocusStrong
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import dev.nargarnd.xrbuddy.home.AppCatalog
+import dev.nargarnd.xrbuddy.home.AppEntry
+import dev.nargarnd.xrbuddy.home.HomeLayout
+import dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas
+import dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas.Part
+import dev.nargarnd.xrbuddy.space.render.SpaceSurfaces
+import dev.nargarnd.xrbuddy.ui.theme.StatusDot
+import dev.nargarnd.xrbuddy.ui.theme.Xr
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
+
+/**
+ * The space's own controls (mockup 2A): the head-locked status line, the handle bar under each
+ * window and the dock. Compose draws them, with the app's theme, on a small display of the app's
+ * own ([SpaceChromeAtlas.WIDTH] x [SpaceChromeAtlas.HEIGHT]); its frames go into the texture
+ * [SpaceChromeAtlas.ID] of [surfaces], and the renderer draws each part at its place.
+ *
+ * The display lives from [show] to [release], across hosts that come and go. Main thread.
+ */
+class SpaceChrome(
+    private val context: Context,
+    private val surfaces: SpaceSurfaces,
+    /** Glasses Home's layout: the dock shows its favourites. Asked for at [show] (null: an empty dock). */
+    private val homeLayout: () -> StateFlow<HomeLayout>?,
+    private val log: (String) -> Unit,
+) {
+    private var display: VirtualDisplay? = null
+    private var presentation: Presentation? = null
+    private var owner: Owner? = null
+    private var scope: CoroutineScope? = null
+
+    private var windowCount by mutableIntStateOf(0)
+    private var tracking by mutableStateOf(true)
+    private var dock by mutableStateOf<List<AppEntry>>(emptyList())
+
+    val shown: Boolean get() = presentation != null
+
+    /** The apps in the dock (diag `space:state`). */
+    val dockApps: Int get() = dock.size
+
+    /**
+     * Makes the display and shows the controls on it, for glasses [glassesHeightPx] pixels tall.
+     * Nothing happens if they are shown already. False (logged) if the system refused.
+     */
+    fun show(glassesHeightPx: Int): Boolean {
+        if (presentation != null) return true
+        // Compose content for the glasses: about 540 dp tall on any panel (the plan, 4.2).
+        val density = maxOf(2f, glassesHeightPx / 540f)
+        val entry = surfaces[SpaceChromeAtlas.ID] ?: surfaces.create(SpaceChromeAtlas.ID, SpaceChromeAtlas.WIDTH, SpaceChromeAtlas.HEIGHT)
+        return runCatching {
+            val vd = context.getSystemService(DisplayManager::class.java).createVirtualDisplay(
+                "XR Space controls", SpaceChromeAtlas.WIDTH, SpaceChromeAtlas.HEIGHT, (160 * density).roundToInt(), entry.surface, 0,
+            )
+            display = vd
+            val o = Owner().also { owner = it }
+            val p = Presentation(context, vd.display)
+            p.window?.apply {
+                setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
+                setFormat(PixelFormat.TRANSLUCENT)
+                clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+                setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            }
+            val view = ComposeView(p.context).apply { setContent { Controls() } }
+            p.setContentView(view)
+            p.window?.decorView?.let { it.setViewTreeLifecycleOwner(o); it.setViewTreeSavedStateRegistryOwner(o) }
+            p.show()
+            presentation = p
+            watchDock()
+            true
+        }.getOrElse { e ->
+            log("XR Space: the controls could not be shown ($e)")
+            release()
+            false
+        }
+    }
+
+    /** The space has [count] windows; head tracking runs or not. */
+    fun update(count: Int, tracking: Boolean) {
+        windowCount = count
+        this.tracking = tracking
+    }
+
+    fun release() {
+        scope?.cancel(); scope = null
+        presentation?.let { runCatching { it.dismiss() } }; presentation = null
+        owner?.destroy(); owner = null
+        display?.release(); display = null
+        surfaces.release(SpaceChromeAtlas.ID)
+    }
+
+    /** The dock follows Glasses Home's favourites, in the order of the app list. */
+    private fun watchDock() {
+        val layout = homeLayout() ?: return
+        val s = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { scope = it }
+        s.launch {
+            combine(layout, AppCatalog.version) { l, _ -> l }.collect { l ->
+                val apps = withContext(Dispatchers.IO) { runCatching { AppCatalog.load(context) }.getOrDefault(emptyList()) }
+                dock = apps.filter { it.component.flattenToString() in l.favourites }.take(MAX_DOCK_APPS)
+            }
+        }
+    }
+
+    @Composable
+    private fun Controls() {
+        Box(Modifier.fillMaxSize()) {
+            Part(SpaceChromeAtlas.STATUS, Alignment.CenterStart) { StatusLine() }
+            Part(SpaceChromeAtlas.BAR, Alignment.Center) { HandleBar() }
+            Part(SpaceChromeAtlas.BAR_PORTRAIT, Alignment.Center) { HandleBar() }
+            Part(SpaceChromeAtlas.DOCK, Alignment.Center) { Dock() }
+        }
+    }
+
+    @Composable
+    private fun Part(part: Part, alignment: Alignment, content: @Composable BoxScope.() -> Unit) {
+        Box(
+            Modifier.offset { IntOffset(part.x, part.y) }.size(px(part.width), px(part.height)),
+            contentAlignment = alignment, content = content,
+        )
+    }
+
+    @Composable
+    private fun StatusLine() {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            StatusDot(if (tracking) Xr.Good else Xr.TextFaint, px(9))
+            Spacer(Modifier.width(px(10)))
+            val windows = when (windowCount) { 0 -> "no windows"; 1 -> "1 window"; else -> "$windowCount windows" }
+            Text(
+                "${if (tracking) "Tracking" else "Not tracking"} · $windows",
+                color = Xr.TextDim, fontFamily = Xr.Mono, fontSize = textPx(20), maxLines = 1,
+            )
+        }
+    }
+
+    /** Back on the left, the grab bar in the middle, Rotate and Close on the right (the plan, 4.2). */
+    @Composable
+    private fun HandleBar() {
+        Box(
+            Modifier.fillMaxSize().clip(RoundedCornerShape(px(32))).background(Xr.SurfaceHi)
+                .border(px(1), Xr.Border, RoundedCornerShape(px(32))),
+        ) {
+            Row(Modifier.fillMaxSize().padding(horizontal = px(8)), verticalAlignment = Alignment.CenterVertically) {
+                Handle(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Back", Xr.TextMuted)
+                Spacer(Modifier.weight(1f))
+                Handle(Icons.Filled.ScreenRotation, "Rotate", Xr.TextMuted)
+                Spacer(Modifier.width(px(10)))
+                Handle(Icons.Filled.Close, "Close", Xr.Bad)
+            }
+            Box(Modifier.align(Alignment.Center).size(px(300), px(8)).clip(CircleShape).background(Xr.Accent))
+        }
+    }
+
+    @Composable
+    private fun Handle(icon: ImageVector, description: String, tint: Color) {
+        Box(Modifier.size(px(48)).clip(CircleShape).background(Xr.Bg), contentAlignment = Alignment.Center) {
+            Icon(icon, description, Modifier.size(px(26)), tint = tint)
+        }
+    }
+
+    /** Up to 6 favourites, a separator, "+" (all apps) and Recenter (2A). */
+    @Composable
+    private fun Dock() {
+        val shape = RoundedCornerShape(px(30))
+        Row(
+            Modifier.clip(shape).background(Xr.Surface).border(px(1), Xr.Line, shape).padding(horizontal = px(24), vertical = px(18)),
+            horizontalArrangement = Arrangement.spacedBy(px(18)), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            dock.forEach { app ->
+                Image(app.icon, app.label, Modifier.size(px(72)).clip(RoundedCornerShape(px(20))))
+            }
+            if (dock.isNotEmpty()) Box(Modifier.size(px(1), px(56)).background(Xr.Border))
+            DockButton(Icons.Filled.Add, "All apps", Xr.Accent)
+            DockButton(Icons.Filled.CenterFocusStrong, "Recenter", Xr.TextMuted)
+        }
+    }
+
+    @Composable
+    private fun DockButton(icon: ImageVector, description: String, tint: Color) {
+        val shape = RoundedCornerShape(px(20))
+        Box(
+            Modifier.size(px(72)).clip(shape).background(Xr.Bg).border(px(2), Xr.Border, shape),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, description, Modifier.size(px(32)), tint = tint) }
+    }
+
+    /** Sizes are written in pixels of the glasses, as in the mockup. */
+    @Composable
+    private fun px(n: Int): Dp = with(LocalDensity.current) { n.toDp() }
+
+    @Composable
+    private fun textPx(n: Int): TextUnit = with(LocalDensity.current) { (n / density / fontScale).sp }
+
+    /** A lifecycle for Compose outside an activity: resumed from creation until [destroy]. */
+    private class Owner : LifecycleOwner, SavedStateRegistryOwner {
+        private val registry = LifecycleRegistry(this)
+        private val saved = SavedStateRegistryController.create(this)
+        override val lifecycle: Lifecycle get() = registry
+        override val savedStateRegistry: SavedStateRegistry get() = saved.savedStateRegistry
+
+        init {
+            saved.performRestore(null as Bundle?)
+            registry.currentState = Lifecycle.State.RESUMED
+        }
+
+        fun destroy() { registry.currentState = Lifecycle.State.DESTROYED }
+    }
+
+    private companion object {
+        const val MAX_DOCK_APPS = 6
+    }
+}

@@ -25,6 +25,10 @@ class SpaceSurfaces {
         /** Frames that arrived and are not latched yet ([SurfaceTexture.updateTexImage] takes one each). */
         internal val pending = java.util.concurrent.atomic.AtomicInteger()
 
+        /** A frame arrived at least once: before that the texture holds nothing to draw. */
+        @Volatile var framed = false
+            internal set
+
         /** GL thread: the OES texture it is attached to (0 = detached), and its transform. */
         internal var glTexture = 0
         internal val transform = FloatArray(16).also { android.opengl.Matrix.setIdentityM(it, 0) }
@@ -45,7 +49,7 @@ class SpaceSurfaces {
     /** A new window texture of [width] x [height]. */
     fun create(id: Int, width: Int, height: Int): Entry {
         val e = Entry(id, width, height)
-        e.texture.setOnFrameAvailableListener({ e.pending.incrementAndGet() }, main)
+        e.texture.setOnFrameAvailableListener({ e.framed = true; e.pending.incrementAndGet() }, main)
         entries[id] = e
         return e
     }

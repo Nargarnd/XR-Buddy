@@ -8,6 +8,7 @@ import android.os.SystemClock
 import android.view.Display
 import dev.nargarnd.xrbuddy.glasses.XrGlasses
 import dev.nargarnd.xrbuddy.shell.IShellService
+import dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas
 import dev.nargarnd.xrbuddy.space.render.SpacePerf
 import dev.nargarnd.xrbuddy.space.render.SpaceScene
 import dev.nargarnd.xrbuddy.space.render.SpaceSurfaces
@@ -45,6 +46,10 @@ class XrSpace(
     /** What the last frames cost (diag `space:perf`). */
     val perf = SpacePerf()
     val windows = SpaceWindows(surfaces, scene, shell, launch, log)
+    /** The status line, handle bars and dock (2A); their display outlives every host, like the windows'. */
+    val chrome = SpaceChrome(context, surfaces, {
+        runCatching { (context.applicationContext as dev.nargarnd.xrbuddy.XrBuddyApp).homeLayout.layout }.getOrNull()
+    }, log)
 
     /** Where XR Space is drawn (see the plan, 3b.1). */
     enum class Host(val label: String) {
@@ -61,6 +66,7 @@ class XrSpace(
     var onTrackingLost: ((reason: String) -> Unit)? = null
 
     init {
+        windows.onChange = { chrome.update(it, tracking.tracker != null) }
         tracking.onStopped = { reason ->
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 if (tracked) { tracked = false; onTrackingLost?.invoke(reason) }
@@ -109,6 +115,11 @@ class XrSpace(
             Host.Activity -> runCatching { startActivity() }.exceptionOrNull()?.let { "The activity could not be started (${it.message})" }
         }
         if (error != null) host = null
+        else {
+            val height = context.getSystemService(DisplayManager::class.java).getDisplay(displayId)?.mode?.physicalHeight ?: DEFAULT_HEIGHT_PX
+            chrome.show(height)
+            chrome.update(windows.count, tracking.tracker != null)
+        }
         return error
     }
 
@@ -134,6 +145,7 @@ class XrSpace(
     /** Closes the host and stops head tracking. */
     fun close() {
         hideHost()
+        chrome.release()
         if (tracked) { tracked = false; tracking.release() }
     }
 
@@ -195,11 +207,19 @@ class XrSpace(
             "pose yaw %.1f pitch %.1f roll %.1f, %d samples".format(a[0], a[1], a[2], t.samples)
         }
         val s = (SystemClock.uptimeMillis() - openedAtMs) / 1000
-        return "open for $s s (${kind.label} on display $displayId, ${if (v == null) "no view yet" else "$fps frames/s"}); $pose; ${windows.describe()}"
+        val controls = when {
+            !chrome.shown -> "controls not shown"
+            surfaces[SpaceChromeAtlas.ID]?.framed != true -> "controls shown, no frame yet"
+            !scene.chrome -> "controls off (diag)"
+            else -> "controls drawn, dock ${chrome.dockApps} app(s)"
+        }
+        return "open for $s s (${kind.label} on display $displayId, ${if (v == null) "no view yet" else "$fps frames/s"}); $pose; ${windows.describe()}; $controls"
     }
 
     private companion object {
         /** Only for glasses whose field of view is not in the model table (none with head tracking today). */
         const val FALLBACK_FOV_DEG = 50f
+        /** The glasses display's height when it can't be read (the Beast's). */
+        const val DEFAULT_HEIGHT_PX = 1200
     }
 }

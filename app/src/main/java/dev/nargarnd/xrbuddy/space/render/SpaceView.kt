@@ -23,7 +23,8 @@ import kotlin.math.roundToInt
 /**
  * What the glasses show while XR Space is open, drawn at the display's rate and turned by the head
  * pose predicted for the moment the frame is shown: the windows of [scene] (their textures from
- * [surfaces]), the cursor, and the grid when there is no window (or diag `space:fov` asks for it).
+ * [surfaces]), the controls of mockup 2A ([SpaceChromeAtlas]: dock, handle bars, status line), the
+ * cursor, and the grid when there is no window (or diag `space:fov` asks for it).
  *
  * [tracker] is read on every frame (null while head tracking is not running: the view holds still).
  * [refreshHz] is the display's rate, for the prediction.
@@ -84,6 +85,7 @@ class SpaceView(
         private val step = FloatArray(4)
         private val m = FloatArray(16)
         private val p2 = FloatArray(2)
+        private val uv = FloatArray(4)
         private val dir = FloatArray(3)
 
         private var line = 0; private var lineMvp = 0; private var lineColor = 0
@@ -162,11 +164,14 @@ class SpaceView(
             val latched = surfaces.glUpdate()
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
             if (windows.isEmpty() || scene.fovOverrideDeg != null) drawGrid()
-            if (windows.isNotEmpty()) {
-                GLES30.glEnable(GLES30.GL_BLEND)
-                GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
-                windows.forEach { drawWindow(it) }
-            }
+            GLES30.glEnable(GLES30.GL_BLEND)
+            GLES30.glBlendFunc(GLES30.GL_ONE, GLES30.GL_ONE_MINUS_SRC_ALPHA)
+            // The controls (2A), once their display drew a frame: the dock under everything, a
+            // handle bar with each window, the status line over them.
+            val chrome = surfaces[SpaceChromeAtlas.ID]?.takeIf { it.glTexture != 0 && it.framed && scene.chrome }
+            chrome?.let { drawDock(it) }
+            windows.forEach { drawWindow(it, chrome) }
+            chrome?.let { drawStatus(it) }
             scene.cursor?.let { drawCursor(it) }
             GLES30.glDisable(GLES30.GL_BLEND)
             timer.end()
@@ -210,28 +215,75 @@ class SpaceView(
             color(ACCENT); GLES30.glDrawArrays(GLES30.GL_LINES, lines.accentFirst, lines.accentCount)
         }
 
-        private fun drawWindow(w: SpaceScene.Window) {
+        private fun drawWindow(w: SpaceScene.Window, chrome: SpaceSurfaces.Entry?) {
             val e = surfaces[w.id] ?: return
             if (e.glTexture == 0) return
             val small = w.scale < SpaceScene.MIPMAP_BELOW
             if (small) updateMipmaps(e) else if (e.mipTexture != 0) freeMipmaps(e)
             val prog = if (small) flat else oes
+            val opacity = if (w.focused || scene.windows.size == 1) 1f else UNFOCUSED_OPACITY
             camera.windowMatrix(w.yawDeg, w.pitchDeg, w.width * w.scale, w.height * w.scale, m)
             GLES30.glUseProgram(prog.id)
             GLES30.glUniformMatrix4fv(prog.mvp, 1, false, m, 0)
             GLES30.glUniformMatrix4fv(prog.texMatrix, 1, false, if (small) identity else e.transform, 0)
+            GLES30.glUniform4f(prog.uvRect, 0f, 0f, 1f, 1f)
             GLES30.glUniform2f(prog.size, w.width.toFloat(), w.height.toFloat())
             GLES30.glUniform2f(prog.texel, 1f / w.width, 1f / w.height)
             // In the window's own pixels: the border is 2 pixels of the glasses whatever the scale.
             GLES30.glUniform1f(prog.radius, CORNER_PX)
             GLES30.glUniform1f(prog.border, if (w.focused) FOCUS_BORDER_PX / w.scale else 0f)
             GLES30.glUniform3f(prog.borderColor, ACCENT.red, ACCENT.green, ACCENT.blue)
-            GLES30.glUniform1f(prog.opacity, if (w.focused || scene.windows.size == 1) 1f else UNFOCUSED_OPACITY)
+            GLES30.glUniform1f(prog.opacity, opacity)
             GLES30.glUniform1f(prog.sharpen, if (!small && w.scale >= 1f) scene.sharpen else 0f)
+            GLES30.glUniform1f(prog.texAlpha, 0f)
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             if (small) GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, e.mipTexture)
             else GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, e.glTexture)
             GLES30.glUniform1i(prog.tex, 0)
+            drawQuad()
+            if (chrome == null) return
+            // The handle bar, in the window's plane, under it; scaled with it (the plan, 4.2).
+            val bar = SpaceChromeAtlas.barFor(w.width, w.height)
+            val below = (w.height / 2f + SpaceChromeAtlas.BAR_GAP_PX + bar.height / 2f) * w.scale
+            camera.windowMatrix(w.yawDeg, w.pitchDeg, bar.width * w.scale, bar.height * w.scale, m, offsetYPx = -below)
+            drawPart(chrome, bar, m, opacity)
+        }
+
+        /** The dock: straight ahead, below the horizon, tilted back (2A). */
+        private fun drawDock(chrome: SpaceSurfaces.Entry) {
+            val p = SpaceChromeAtlas.DOCK
+            camera.windowMatrix(0f, SpaceChromeAtlas.DOCK_PITCH_DEG, p.width.toFloat(), p.height.toFloat(), m, tiltDeg = SpaceChromeAtlas.DOCK_TILT_DEG)
+            drawPart(chrome, p, m, 1f)
+        }
+
+        /** The status line, fixed on the picture: it does not move with the head (2A). */
+        private fun drawStatus(chrome: SpaceSurfaces.Entry) {
+            val p = SpaceChromeAtlas.STATUS
+            camera.screenMatrix(SpaceChromeAtlas.STATUS_LEFT_PX, SpaceChromeAtlas.STATUS_TOP_PX, p.width.toFloat(), p.height.toFloat(), m)
+            drawPart(chrome, p, m, 1f)
+        }
+
+        /** [part] of the chrome's texture through [matrix], with the texture's own alpha. */
+        private fun drawPart(chrome: SpaceSurfaces.Entry, part: SpaceChromeAtlas.Part, matrix: FloatArray, opacity: Float) {
+            part.uvRect(uv)
+            GLES30.glUseProgram(oes.id)
+            GLES30.glUniformMatrix4fv(oes.mvp, 1, false, matrix, 0)
+            GLES30.glUniformMatrix4fv(oes.texMatrix, 1, false, chrome.transform, 0)
+            GLES30.glUniform4f(oes.uvRect, uv[0], uv[1], uv[2], uv[3])
+            GLES30.glUniform2f(oes.size, part.width.toFloat(), part.height.toFloat())
+            GLES30.glUniform2f(oes.texel, 1f / SpaceChromeAtlas.WIDTH, 1f / SpaceChromeAtlas.HEIGHT)
+            GLES30.glUniform1f(oes.radius, 0f)
+            GLES30.glUniform1f(oes.border, 0f)
+            GLES30.glUniform1f(oes.opacity, opacity)
+            GLES30.glUniform1f(oes.sharpen, 0f)
+            GLES30.glUniform1f(oes.texAlpha, 1f)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, chrome.glTexture)
+            GLES30.glUniform1i(oes.tex, 0)
+            drawQuad()
+        }
+
+        private fun drawQuad() {
             GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, quadVbo)
             GLES30.glEnableVertexAttribArray(0)
             GLES30.glVertexAttribPointer(0, 2, GLES30.GL_FLOAT, false, 8, 0)
@@ -313,6 +365,8 @@ class SpaceView(
         val borderColor = GLES30.glGetUniformLocation(id, "uBorderColor")
         val opacity = GLES30.glGetUniformLocation(id, "uOpacity")
         val sharpen = GLES30.glGetUniformLocation(id, "uSharpen")
+        val uvRect = GLES30.glGetUniformLocation(id, "uUvRect")
+        val texAlpha = GLES30.glGetUniformLocation(id, "uTexAlpha")
     }
 
     /**

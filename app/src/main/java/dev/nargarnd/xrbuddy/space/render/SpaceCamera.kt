@@ -106,19 +106,50 @@ class SpaceCamera {
      * Into [out]: the matrix that draws a window, the square (-1..1, -1..1) in its own plane, as
      * a flat rectangle facing the wearer at [yawDeg] (+ left) and [pitchDeg] (+ up), touching the
      * unit sphere at its centre, [widthPx] x [heightPx] view pixels big.
+     *
+     * [offsetXPx] and [offsetYPx] (x right, y up) move the rectangle in that plane: a window's
+     * handle bar is in the window's plane, under it. [tiltDeg] turns the rectangle about its own
+     * horizontal axis, its top away from the wearer (the dock).
      */
-    fun windowMatrix(yawDeg: Float, pitchDeg: Float, widthPx: Float, heightPx: Float, out: FloatArray) {
+    fun windowMatrix(
+        yawDeg: Float, pitchDeg: Float, widthPx: Float, heightPx: Float, out: FloatArray,
+        offsetXPx: Float = 0f, offsetYPx: Float = 0f, tiltDeg: Float = 0f,
+    ) {
         val yaw = Math.toRadians(yawDeg.toDouble()); val pitch = Math.toRadians(pitchDeg.toDouble())
         val cy = cos(yaw).toFloat(); val sy = sin(yaw).toFloat()
         val cp = cos(pitch).toFloat(); val sp = sin(pitch).toFloat()
         val hw = widthPx / 2f / pxPerRad; val hh = heightPx / 2f / pxPerRad
-        // model = Ry(yaw) · Rx(pitch) · translate(0, 0, -1) · scale(hw, hh, 1), column by column.
+        val ox = offsetXPx / pxPerRad; val oy = offsetYPx / pxPerRad
+        // The plane's axes in the world: R = Ry(yaw) · Rx(pitch) gives x, y and its normal z.
+        val xx = cy; val xy = 0f; val xz = -sy
+        val yx = sy * sp; val yy = cp; val yz = cy * sp
+        val zx = sy * cp; val zy = -sp; val zz = cy * cp
+        // Tilted about x: its y leans toward -z (away from the wearer), its normal follows.
+        val tilt = Math.toRadians(tiltDeg.toDouble())
+        val ct = cos(tilt).toFloat(); val st = sin(tilt).toFloat()
+        // model = R · translate(ox, oy, -1) · Rx(tilt) · scale(hw, hh, 1), column by column.
         model.fill(0f)
-        model[0] = cy * hw; model[1] = 0f; model[2] = -sy * hw
-        model[4] = sy * sp * hh; model[5] = cp * hh; model[6] = cy * sp * hh
-        model[8] = sy * cp; model[9] = -sp; model[10] = cy * cp
-        model[12] = -sy * cp; model[13] = sp; model[14] = -cy * cp; model[15] = 1f
+        model[0] = xx * hw; model[1] = xy * hw; model[2] = xz * hw
+        model[4] = (ct * yx - st * zx) * hh; model[5] = (ct * yy - st * zy) * hh; model[6] = (ct * yz - st * zz) * hh
+        model[8] = st * yx + ct * zx; model[9] = st * yy + ct * zy; model[10] = st * yz + ct * zz
+        model[12] = -zx + ox * xx + oy * yx; model[13] = -zy + ox * xy + oy * yy; model[14] = -zz + ox * xz + oy * yz
+        model[15] = 1f
         mul(mvp, model, out)
+    }
+
+    /**
+     * Into [out]: the matrix that draws the square (-1..1, -1..1) as a rectangle fixed on the
+     * picture, [leftPx] and [topPx] from its top-left corner, [widthPx] x [heightPx] big: it does
+     * not move with the head (the status line).
+     */
+    fun screenMatrix(leftPx: Float, topPx: Float, widthPx: Float, heightPx: Float, out: FloatArray) {
+        out.fill(0f)
+        out[0] = widthPx / width
+        out[5] = heightPx / height
+        out[10] = 1f
+        out[12] = (leftPx + widthPx / 2f) / width * 2f - 1f
+        out[13] = 1f - (topPx + heightPx / 2f) / height * 2f
+        out[15] = 1f
     }
 
     /**

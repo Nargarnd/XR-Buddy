@@ -36,6 +36,9 @@ class SpaceWindows(
 
     val count: Int get() = wins.size
 
+    /** Called (main thread) with the number of windows whenever they change. */
+    var onChange: ((Int) -> Unit)? = null
+
     /**
      * Opens a window showing [content], [width] x [height] pixels at [densityDpi], in the next free
      * place of a ring at eye height. Its display runs at [refreshHz]. Returns its id; null when it
@@ -124,7 +127,10 @@ class SpaceWindows(
         log("XR Space: ${lost.size} window(s) lost with their display")
     }
 
-    private fun publish() { scene.windows = wins.values.map { it.state } }
+    private fun publish() {
+        scene.windows = wins.values.map { it.state }
+        onChange?.invoke(wins.size)
+    }
 
     /** For diag `space:state`. */
     fun describe(): String = if (wins.isEmpty()) "no windows" else wins.values.joinToString { w ->
