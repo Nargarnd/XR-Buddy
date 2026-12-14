@@ -120,8 +120,9 @@ data class VitureModel(
                 "Beast", setOf(0x1201, 0x1211), VitureFamily.Gen2, 5, native = true, brightnessMax = 8, volumeMax = 15, film = FilmKind.Steps, wearSensor = true, verified = true,
                 // The sensor's x is to the right, its y down and its z forward (docs/VITURE-PROTOCOL.md).
                 imuAxes = ImuAxes(1, -2, -3),
-                // VITURE's figure; not measured yet.
-                fovDiagonalDeg = 58f,
+                // (ref) Measured on a worn Beast with diag space:fov (a grid line held on a door edge
+                // while the head turns): 52 still moved with the head, 48 against it. VITURE says 58.
+                fovDiagonalDeg = 50f,
             ),
             VitureModel("Pro 2", setOf(0x1301), VitureFamily.Gen2, 0, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.None, wearSensor = true, verified = false),
             VitureModel("One", setOf(0x1011, 0x1013, 0x1017), VitureFamily.Gen1, 1, native = false, brightnessMax = 6, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),

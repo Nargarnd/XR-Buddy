@@ -192,7 +192,7 @@ class DiagReceiver : BroadcastReceiver() {
             }
             // XR Space. vd: every shell call a space window needs, on a display made for the check.
             // pose, drift, calib, latency, filter: the head tracker (HeadTrackingDiag).
-            // open, exit, state: XR Space over the session (an empty scene for now).
+            // open, exit, state: XR Space over the session (the grid until a window opens).
             "space" -> {
                 val (op, value) = arg.orEmpty().split(':', limit = 2).let { it[0] to it.getOrNull(1) }
                 val diag = dev.nargarnd.xrbuddy.space.tracking.HeadTrackingDiag
@@ -216,7 +216,74 @@ class DiagReceiver : BroadcastReceiver() {
                         app.log.log("space:state: ${app.session.space.report()}; session ${if (open != null) "has it open" else "has it closed"}" +
                             (app.session.spaceUnavailable()?.let { "; can't open: $it" } ?: ""))
                     }
-                    else -> app.log.log("diag: space needs vd|pose[:<seconds>]|drift|calib[:forget]|latency|filter:<fusion|gyro>|open|exit|state")
+                    // The renderer: windows, the field of view, sampling, cost.
+                    "window" -> when (value) {
+                        null, "" -> app.log.log("diag: space:window needs <package/activity>|close")
+                        "close" -> app.session.spaceWindow(null)
+                        // Class names keep their case: the raw argument, not the lowercased one.
+                        else -> android.content.ComponentName.unflattenFromString(rawArg.orEmpty().substringAfter(':'))
+                            ?.let { app.session.spaceWindow(dev.nargarnd.xrbuddy.space.SpaceWindows.Content.App(it)) }
+                            ?: app.log.log("space:window: not a component: $value")
+                    }
+                    "text" -> {
+                        val scale = value?.toFloatOrNull() ?: 1f
+                        val w = app.session.space.windows
+                        val text = w.idOf(dev.nargarnd.xrbuddy.space.SpaceWindows.Content.TextPage)
+                        if (text != null && w.setScale(text, scale)) app.log.log("space:text: window $text at scale $scale")
+                        else app.session.spaceWindow(dev.nargarnd.xrbuddy.space.SpaceWindows.Content.TextPage, scale)
+                    }
+                    "scale" -> {
+                        val w = app.session.space.windows
+                        val id = w.newest()
+                        if (id == null || !w.setScale(id, value?.toFloatOrNull() ?: 1f)) app.log.log("space:scale: no window")
+                    }
+                    "fov" -> {
+                        app.session.space.scene.fovOverrideDeg = value?.toFloatOrNull()
+                        app.log.log("space:fov: ${app.session.space.scene.fovOverrideDeg?.let { "the grid at $it degrees diagonal" } ?: "the model's field of view"}")
+                    }
+                    "perf" -> kotlin.concurrent.thread(name = "diag-space-perf", isDaemon = true) {
+                        app.session.space.perf.reset()
+                        Thread.sleep((value?.toLongOrNull() ?: 5L) * 1000)
+                        app.log.log("space:perf: ${app.session.space.perf.report()}")
+                    }
+                    "mtp" -> kotlin.concurrent.thread(name = "diag-space-mtp", isDaemon = true) {
+                        Thread.sleep(1_500) // a full ring of frames
+                        val service = app.shell.service ?: run { app.log.log("space:mtp: no shell service"); return@thread }
+                        app.log.log("space:mtp: " + runCatching { dev.nargarnd.xrbuddy.space.render.MotionToPhoton.run(service, app.session.space.perf) }.getOrElse { "failed ($it)" })
+                    }
+                    "lead" -> {
+                        app.session.space.scene.predictMs = value?.toFloatOrNull()?.coerceIn(0f, 50f)
+                        app.log.log("space:lead: ${app.session.space.scene.predictMs?.let { "$it ms" } ?: "the view's own (three frames)"}")
+                    }
+                    "snap" -> { app.session.space.scene.pixelSnap = value != "off"; app.log.log("space:snap: ${if (app.session.space.scene.pixelSnap) "on" else "off"}") }
+                    "hold" -> {
+                        app.session.space.scene.holdPx = value?.toFloatOrNull()?.coerceIn(0f, 20f) ?: dev.nargarnd.xrbuddy.space.render.SpaceScene.DEFAULT_HOLD_PX
+                        app.log.log("space:hold: ${app.session.space.scene.holdPx.let { if (it == 0f) "off" else "$it px" }}")
+                    }
+                    "dock" -> {
+                        app.session.space.scene.dockPitchDeg = value?.toFloatOrNull()?.let { -kotlin.math.abs(it).coerceIn(0f, 45f) } ?: dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas.DOCK_PITCH_DEG
+                        app.log.log("space:dock: ${-app.session.space.scene.dockPitchDeg} degrees below the horizon")
+                    }
+                    "chrome" -> { app.session.space.scene.chrome = value != "off"; app.log.log("space:chrome: ${if (app.session.space.scene.chrome) "on" else "off"}") }
+                    "sharpen" -> {
+                        app.session.space.scene.sharpen = value?.toFloatOrNull()?.coerceIn(0f, 2f) ?: dev.nargarnd.xrbuddy.space.render.SpaceScene.DEFAULT_SHARPEN
+                        app.log.log("space:sharpen: ${app.session.space.scene.sharpen}")
+                    }
+                    "offset" -> {
+                        val (p, r) = value.orEmpty().split(':').let { (it.getOrNull(0)?.toFloatOrNull() ?: 0f) to (it.getOrNull(1)?.toFloatOrNull() ?: 0f) }
+                        app.session.space.scene.pitchOffsetDeg = p.coerceIn(-30f, 30f)
+                        app.session.space.scene.rollOffsetDeg = r.coerceIn(-10f, 10f)
+                        app.log.log("space:offset: pitch ${app.session.space.scene.pitchOffsetDeg}, roll ${app.session.space.scene.rollOffsetDeg}")
+                    }
+                    "cursor" -> {
+                        val parts = value.orEmpty().split(':')
+                        val x = parts.getOrNull(0)?.toFloatOrNull(); val y = parts.getOrNull(1)?.toFloatOrNull()
+                        val kind = dev.nargarnd.xrbuddy.space.render.SpaceScene.CursorKind.entries.firstOrNull { it.name.equals(parts.getOrNull(2), true) }
+                            ?: dev.nargarnd.xrbuddy.space.render.SpaceScene.CursorKind.Window
+                        app.session.space.scene.cursor = if (x != null && y != null) dev.nargarnd.xrbuddy.space.render.SpaceScene.Cursor(x, y, kind) else null
+                    }
+                    else -> app.log.log("diag: space needs vd|pose[:<seconds>]|drift|calib[:forget]|latency|filter:<fusion|gyro>|open|exit|state|" +
+                        "window:<component>|window:close|text[:<scale>]|scale:<s>|fov:<deg>|fov:off|perf[:<seconds>]|mtp|lead:<ms>|snap:<on|off>|hold:<px>|chrome:<on|off>|dock:<deg below>|sharpen:<k>|offset:<pitch>:<roll>|cursor:<x>:<y>[:<kind>]|cursor:off")
                 }
             }
             "canvas" -> when (arg) {

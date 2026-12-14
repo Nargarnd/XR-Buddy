@@ -47,7 +47,7 @@ Source: `VITURE_XR_Glasses_SDK_for_Android/` (headers, Doxygen docs, Kotlin+JNI 
 
 ## Beast hardware facts that matter for us (web research, Sept 2026)
 
-- Panel: 1920x1200 per eye micro-OLED, up to 120 Hz, 58° FOV. Shipped at 1080p; the April 2026
+- Panel: 1920x1200 per eye micro-OLED, up to 120 Hz, 58° FOV (VITURE's figure; XR Space measured about 50°). Shipped at 1080p; the April 2026
   firmware unlocked 1200p.
 - Stock EDID exposes exactly three modes to the host: 1920x1080@60 (default), 1920x1080@120 and
   3840x1080@60 (32:9 "UltraWide"). The active mode is chosen on the glasses' OSD (long-press L+) or

@@ -206,12 +206,32 @@ again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's 
     the work display's, which keeps running unseen with its mirror held off; where apps run on the
     glasses display (Android 15 and 16), a black activity there (`XrSpaceActivity`) above Glasses
     Home. Both hold a `SpaceView`, which draws the scene turned by the head pose predicted for the
-    frame. While it is open the other display modes are greyed out ("Exit XR Space first"); the
+    frame (three frames ahead: what a frame takes to reach the display).
+    - Each window is an app on a shell-owned display of its own (`SpaceDisplay`, 1600x900), drawn
+      into a `SurfaceTexture` that the space owns (`SpaceSurfaces`), not the view: the textures are
+      attached to each new view's GL context and detached before it goes, so the displays keep their
+      surfaces across a host that closes and comes back. Only windows with a new frame are latched.
+    - A window is a flat rectangle facing the wearer at its direction, sized so that at scale 1 one
+      pixel of the app is one pixel of the glasses at its centre (`SpaceCamera`, the field of view
+      from the model table). Below scale 0.8 it is drawn through a mipmapped copy, or minified text
+      shimmers; at 1 and above with a light sharpen. A dead zone holds the picture while the head only
+      trembles (within 6 px) and pulls it along beyond; while the head is still, the focused window
+      at scale 1 is shifted onto whole pixels. The shader (`SpaceShaders`) adds rounded corners, the
+      focus border and 80 % for windows without focus, and leaves the app's colours as they are.
+      `tools/space-sim` runs it on a PC.
+    - The controls of mockup 2A (`SpaceChrome`): Compose draws the status line, the handle bars and
+      the dock, with `XrTheme`, on a small virtual display of the app's own; its texture holds the
+      four parts (`SpaceChromeAtlas`), drawn with the texture's alpha. A handle bar lies in its
+      window's plane, under it; the dock is world-anchored 17° below the horizon straight ahead and
+      shows Glasses Home's favourites; the status line is fixed on the picture.
+
+    While it is open the other display modes are greyed out ("Exit XR Space first"); the
     120 Hz switch stays. A session restart (a re-plug, the shell service started again) closes only
     the host and brings it back, with the tracker still running; a stop or an unplug closes the
     space and gives the glasses their own head tracking back. It can't open without head tracking
     (no motion sensor the app can read, the Wide canvas, no USB control link), or while HUD, the 3D
-    desktop or a film runs. Diag `space:open`, `space:exit`, `space:state`.
+    desktop or a film runs. Diag `space:open`, `space:exit`, `space:state`, and for the renderer
+    `space:window`, `space:text`, `space:fov`, `space:perf`, `space:mtp`, `space:chrome`, `space:dock` ([SDK-VERIFICATION.md](SDK-VERIFICATION.md)).
 
 ## Debugging over adb (debug builds)
 
