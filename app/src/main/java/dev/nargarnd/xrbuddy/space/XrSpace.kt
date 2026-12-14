@@ -43,10 +43,21 @@ class XrSpace(
     /** Called when the host went away by itself (not after [hideHost] or [close]). */
     var onGone: (() -> Unit)? = null
 
+    /** Called (main thread) when head tracking stopped by itself while the space had it: the space can't go on. */
+    var onTrackingLost: ((reason: String) -> Unit)? = null
+
+    init {
+        tracking.onStopped = { reason ->
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                if (tracked) { tracked = false; onTrackingLost?.invoke(reason) }
+            }
+        }
+    }
+
     /** The host asked for and not closed since; null while there is none. */
     @Volatile var host: Host? = null
         private set
-    private var displayId = Display.INVALID_DISPLAY
+    @Volatile private var displayId = Display.INVALID_DISPLAY
     private var overlay: SpaceOverlay? = null
     private var activity: XrSpaceActivity? = null
     @Volatile private var view: SpaceView? = null
@@ -66,7 +77,8 @@ class XrSpace(
      */
     fun open(displayId: Int, kind: Host): String? {
         hideHost()
-        if (!tracked) {
+        // A tracker that stopped by itself dropped its users: ask for it again.
+        if (!tracked || tracking.tracker == null) {
             if (!tracking.acquire()) return tracking.unavailable ?: "Head tracking did not start"
             tracked = true
             openedAtMs = SystemClock.uptimeMillis()

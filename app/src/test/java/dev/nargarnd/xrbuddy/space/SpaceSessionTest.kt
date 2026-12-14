@@ -98,9 +98,9 @@ class SpaceSessionTest {
         assertNull(SpaceRules.unavailable(true, null, null, false, false, false))
     }
 
-    @Test fun `the host follows where the session's apps run`() {
-        assertEquals(XrSpace.Host.Overlay, SpaceRules.host(displayId = 2, workDisplayId = 7))
-        assertEquals(XrSpace.Host.Activity, SpaceRules.host(displayId = 2, workDisplayId = 2))
+    @Test fun `the host follows whether the glasses display hosts apps`() {
+        assertEquals(XrSpace.Host.Overlay, SpaceRules.host(glassesHostApps = false))
+        assertEquals(XrSpace.Host.Activity, SpaceRules.host(glassesHostApps = true))
     }
 
     @Test fun `only a stop asked for or an unplug closes the space`() {

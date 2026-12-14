@@ -239,7 +239,10 @@ class SessionManager(
     // ---- XR Space ---------------------------------------------------------------------------
 
     /** XR Space's host and head tracking; open only while a session is Active ([openSpace]). */
-    val space: XrSpace = XrSpace(context, headTracking, glasses, log).apply { onGone = { onSpaceHostGone() } }
+    val space: XrSpace = XrSpace(context, headTracking, glasses, log).apply {
+        onGone = { onSpaceHostGone() }
+        onTrackingLost = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked("head tracking stopped: $why") } } }
+    }
 
     /**
      * XR Space was opened and not closed since: across a session restart (a mode switch's re-plug,
@@ -272,13 +275,13 @@ class SessionManager(
             return
         }
         s ?: return
-        val kind = SpaceRules.host(s.displayId, s.workDisplayId)
+        val kind = SpaceRules.host(glassesHostApps = sessionHostApps)
         val error = space.open(s.displayId, kind)
             ?: if (space.awaitHost(HOST_WAIT_MS)) null else "its ${kind.label} did not come up"
         if (error != null) {
-            space.close()
-            spaceWanted = false
-            log("XR Space: not opened ($error)")
+            // Also lets go of the mirror's hold that a restart kept for the space.
+            if (resume) closeSpaceLocked("it can't come back: $error")
+            else { log("XR Space: not opened ($error)"); closeSpaceLocked(error, report = false) }
             return
         }
         spaceWanted = true
@@ -289,8 +292,16 @@ class SessionManager(
         log("XR Space: ${if (resume) "back" else "open"} (${kind.label} on display ${s.displayId})")
     }
 
-    /** With [sessionMutex] held. Closes the space and the head tracking it ran; [why] is for the log. */
-    private suspend fun closeSpaceLocked(why: String) {
+    /**
+     * Closes a space kept for a restart that will not come: a stop asked for while the session
+     * waits for its display (Idle), the other build taking the glasses, an unplug.
+     */
+    private suspend fun closeKeptSpace(why: String) {
+        if (spaceWanted || space.isOpen) sessionMutex.withLock { closeSpaceLocked(why) }
+    }
+
+    /** With [sessionMutex] held. Closes the space and the head tracking it ran; [why] is for the log ([report]). */
+    private suspend fun closeSpaceLocked(why: String, report: Boolean = true) {
         val was = spaceWanted || space.isOpen
         spaceWanted = false
         space.close()
@@ -298,16 +309,17 @@ class SessionManager(
         active?.takeIf { it.space != null }?.let { _state.value = it.copy(space = null) }
         // In a session that stops, the work display goes anyway: only the hold is let go.
         if (desktop.mirrorHeld) desktop.holdMirror(false, apply = active != null).let { if (active != null) log("XR Space: work display mirror $it") }
-        if (was) log("XR Space: closed ($why)")
+        if (was && report) log("XR Space: closed ($why)")
     }
 
     /**
      * The host went away by itself. A mode switch's re-plug takes it down, and the session restart
      * that follows brings it back; so does a re-plug the display collector restarts the session for.
-     * If neither has brought it back after a moment, the space closes.
+     * If neither has brought it back after a moment (and the switch, if one is in flight, is over),
+     * the space closes.
      */
     private fun onSpaceHostGone() = scope.launch {
-        if (switching) return@launch
+        while (switching) delay(500)
         delay(2_000)
         sessionMutex.withLock {
             val s = _state.value as? State.Active ?: return@withLock // stopped: a start brings it back, or an unplug closes it
@@ -888,7 +900,7 @@ class SessionManager(
                     delay(UNPLUG_MS)
                     holding = false
                     // A session that stopped for a re-plug kept the space for the display's return.
-                    if (spaceWanted || space.isOpen) sessionMutex.withLock { closeSpaceLocked("the glasses were unplugged") }
+                    closeKeptSpace("the glasses were unplugged")
                 }
             }
         }
@@ -1166,7 +1178,11 @@ class SessionManager(
 
     fun requestStop() {
         holding = false
-        scope.launch { stopSession(userRequested = true) }
+        scope.launch {
+            stopSession(userRequested = true)
+            // A session already stopped for a re-plug (Idle) kept the space for its return.
+            closeKeptSpace("the session stopped")
+        }
     }
 
     /**
@@ -1282,6 +1298,7 @@ class SessionManager(
                     log("${sibling.name} takes the glasses; stopping the session")
                     stopSession(userRequested = true)
                 }
+                closeKeptSpace("${sibling.name} takes the glasses")
                 // Let go of the USB control link too, so the debug build can open it at once.
                 viture.disconnect()
             }

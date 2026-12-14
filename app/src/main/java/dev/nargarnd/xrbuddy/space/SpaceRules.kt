@@ -21,9 +21,12 @@ object SpaceRules {
         else -> null
     }
 
-    /** The host for a session whose apps run on [workDisplayId], shown on the glasses display [displayId]. */
-    fun host(displayId: Int, workDisplayId: Int): XrSpace.Host =
-        if (workDisplayId != displayId) XrSpace.Host.Overlay else XrSpace.Host.Activity
+    /**
+     * The host for a session: an activity where the glasses display hosts apps, an overlay window
+     * where it can't (also when the work display that was to show them failed to start).
+     */
+    fun host(glassesHostApps: Boolean): XrSpace.Host =
+        if (glassesHostApps) XrSpace.Host.Activity else XrSpace.Host.Overlay
 
     /**
      * On a session stop: true when XR Space closes with it (a stop asked for, or the glasses off

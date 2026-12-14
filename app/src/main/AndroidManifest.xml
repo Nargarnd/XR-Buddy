@@ -98,7 +98,7 @@
             android:taskAffinity="${applicationId}.space"
             android:excludeFromRecents="true"
             android:resizeableActivity="true"
-            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden|keyboard|navigation|uiMode|fontScale|locale|layoutDirection|colorMode"
             android:theme="@style/Theme.XrBuddy.Home" />
 
         <activity
