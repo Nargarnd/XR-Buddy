@@ -51,8 +51,8 @@ class SpaceWindows(
         App("app closed"),
     }
 
-    /** Where a window is: its yaw and pitch on the ring, and its scale. */
-    data class Place(val yawDeg: Float, val pitchDeg: Float = 0f, val scale: Float = 1f)
+    /** Where a window is: its yaw and pitch on the ring, its scale, and whether it is turned upright (Rotate). */
+    data class Place(val yawDeg: Float, val pitchDeg: Float = 0f, val scale: Float = 1f, val portrait: Boolean = false)
 
     private class Win(val content: Content, val entry: SpaceSurfaces.Entry, val displayId: Int, var state: SpaceScene.Window) {
         /** The frame the last "is the app still there?" check saw ([SpaceSurfaces.Entry.lastFrameNs]). */
@@ -122,15 +122,15 @@ class SpaceWindows(
             return null
         }
         val id = nextId++
-        val (width, height) = WIDTH to HEIGHT
-        val place = at ?: Place(nextYaw(width * SpaceScene.clampScale(scale)), 0f, scale)
+        val place = at ?: Place(nextYaw(WIDTH * SpaceScene.clampScale(scale)), 0f, scale)
+        val (width, height) = if (place.portrait) HEIGHT to WIDTH else WIDTH to HEIGHT
         val entry = surfaces.create(id, width, height)
         var displayId = -1
         when (content) {
             Content.TextPage -> SpaceTextPage.draw(entry.surface, width, height, textDensityDpi() / 160f)
             is Content.App, Content.Home -> {
                 val service = shell() ?: return fail(id, "no shell service")
-                displayId = withContext(Dispatchers.IO) { createDisplay(service, id, entry) }
+                displayId = withContext(Dispatchers.IO) { createDisplay(service, id, entry, width, height) }
                 if (displayId < 0) return fail(id, "the system refused its display (see logcat XrBuddyShell)")
                 val why = when (content) {
                     is Content.App -> withContext(Dispatchers.IO) { startApp(service, content.component, displayId) }
@@ -160,14 +160,14 @@ class SpaceWindows(
             log("XR Space: a pick from display $pickerDisplayId, which is no picker of the space")
             return
         }
-        val place = Place(picker.state.yawDeg, picker.state.pitchDeg, picker.state.scale)
+        val place = Place(picker.state.yawDeg, picker.state.pitchDeg, picker.state.scale, picker.state.height > picker.state.width)
         close(picker.state.id, Close.Phone, emptied = false)
         open(Content.App(component), at = if (idOfPackage(component.packageName) == null) place else null)
     }
 
-    private fun createDisplay(service: IShellService, id: Int, entry: SpaceSurfaces.Entry): Int {
+    private fun createDisplay(service: IShellService, id: Int, entry: SpaceSurfaces.Entry, width: Int, height: Int): Int {
         val displayId = runCatching {
-            SpaceDisplay.create(service, "XR Buddy space $id", WIDTH, HEIGHT, DENSITY_DPI, entry.surface, refreshHz())
+            SpaceDisplay.create(service, "XR Buddy space $id", width, height, DENSITY_DPI, entry.surface, refreshHz())
         }.getOrDefault(-1)
         if (displayId < 0) return -1
         // No soft keyboard in a window (text comes from the phone); some builds make a display off;
@@ -274,7 +274,7 @@ class SpaceWindows(
             val component = ComponentName.unflattenFromString(r.component) ?: continue
             if (!installed(component.packageName)) { gone++; continue }
             if (idOfPackage(component.packageName) != null) continue
-            if (open(Content.App(component), freePlace(Place(r.yawDeg, r.pitchDeg, r.scale))) != null) opened++
+            if (open(Content.App(component), freePlace(Place(r.yawDeg, r.pitchDeg, r.scale, r.portrait))) != null) opened++
         }
         log("XR Space: resumed $opened of ${records.size} window(s)" + if (gone > 0) " ($gone app(s) no longer installed)" else "")
         return opened
@@ -285,7 +285,7 @@ class SpaceWindows(
      * before "Resume" does not end up under a resumed one.
      */
     private fun freePlace(p: Place): Place {
-        val width = SpacePlacement.widthDeg(WIDTH * SpaceScene.clampScale(p.scale), pxPerRad())
+        val width = SpacePlacement.widthDeg((if (p.portrait) HEIGHT else WIDTH) * SpaceScene.clampScale(p.scale), pxPerRad())
         val yaws = wins.values.map { it.state.yawDeg }
         val minGap = SpacePlacement.MIN_GAP_SPACINGS * (width + SpacePlacement.GAP_DEG)
         if (yaws.all { SpacePlacement.distance(it, p.yawDeg) >= minGap }) return p
@@ -295,14 +295,56 @@ class SpaceWindows(
     private fun installed(pkg: String): Boolean =
         runCatching { context.packageManager.getPackageInfo(pkg, 0); true }.getOrDefault(false)
 
-    /** The window [id] at [scale] (clamped, and snapped to 1 near it); false if there is no such window. */
-    fun setScale(id: Int, scale: Float): Boolean {
+    /**
+     * The window [id] at [scale] (clamped, and snapped to 1 near it); false if there is no such
+     * window. [keep]: written to the store (not while a resize is under way).
+     */
+    fun setScale(id: Int, scale: Float, keep: Boolean = true): Boolean {
         val w = wins[id] ?: return false
         w.state = w.state.copy(scale = SpaceScene.clampScale(scale))
         publish()
-        save()
+        if (keep) save()
         return true
     }
+
+    /** The window [id] at [yawDeg], [pitchDeg] (clamped to ±60°); [keep] as for [setScale]. */
+    fun moveTo(id: Int, yawDeg: Float, pitchDeg: Float, keep: Boolean = true): Boolean {
+        val w = wins[id] ?: return false
+        w.state = w.state.copy(yawDeg = SpacePlacement.wrap(yawDeg), pitchDeg = pitchDeg.coerceIn(-MAX_PITCH_DEG, MAX_PITCH_DEG))
+        publish()
+        if (keep) save()
+        return true
+    }
+
+    /** Writes the windows' places to the store (after a grab or a resize ends). */
+    fun keep() = save()
+
+    /**
+     * Turns window [id] between 1600 x 900 and 900 x 1600 (Rotate): its display is resized, and an
+     * upright window opens at scale 0.7, as 1600 pixels would not fit the picture's height (the
+     * plan, 4.2). False if it can't be turned (the text page has no display).
+     */
+    suspend fun rotate(id: Int): Boolean {
+        val w = wins[id] ?: return false
+        if (w.displayId < 0) return false
+        val portrait = w.state.width > w.state.height
+        val (width, height) = if (portrait) HEIGHT to WIDTH else WIDTH to HEIGHT
+        val service = shell() ?: return false
+        val ok = withContext(Dispatchers.IO) { runCatching { service.resizeVirtualDisplay(w.displayId, width, height, DENSITY_DPI) }.getOrDefault(false) }
+        if (!ok || wins[id] !== w) { log("XR Space: window $id not turned (the system refused)"); return false }
+        w.entry.resize(width, height)
+        w.state = w.state.copy(width = width, height = height, scale = if (portrait) PORTRAIT_SCALE else 1f)
+        publish()
+        save()
+        log("XR Space: window $id turned ${if (portrait) "upright" else "back"} (${width}x$height)")
+        return true
+    }
+
+    /** The display of window [id], -1 for none (the text page) or no such window. */
+    fun displayOf(id: Int): Int = wins[id]?.displayId ?: -1
+
+    /** The focused window's id, or null. */
+    fun focused(): Int? = wins.values.firstOrNull { it.state.focused }?.state?.id
 
     /** Window [id] gets the focus and is drawn over the others. */
     fun focus(id: Int): Boolean {
@@ -363,7 +405,7 @@ class SpaceWindows(
         var back = 0
         for (w in lost.sortedBy { it.state.order }) {
             if (w.content == Content.Home) SpaceHomeActivity.finishOn(w.displayId)
-            if (open(w.content, Place(w.state.yawDeg, w.state.pitchDeg, w.state.scale)) != null) back++
+            if (open(w.content, Place(w.state.yawDeg, w.state.pitchDeg, w.state.scale, w.state.height > w.state.width)) != null) back++
         }
         log("XR Space: $back of ${lost.size} window(s) back")
     }
@@ -420,7 +462,7 @@ class SpaceWindows(
     private fun save(dropped: String? = null) {
         val open = wins.values.mapNotNull { w ->
             val c = w.content as? Content.App ?: return@mapNotNull null
-            SpaceStore.Record(c.component.flattenToString(), w.state.yawDeg, w.state.pitchDeg, w.state.scale, w.state.order)
+            SpaceStore.Record(c.component.flattenToString(), w.state.yawDeg, w.state.pitchDeg, w.state.scale, w.state.order, w.state.height > w.state.width)
         }
         store.save(glassesKey(), SpaceStore.merge(open, store.load(glassesKey()), dropped, MAX_WINDOWS))
     }
@@ -465,6 +507,10 @@ class SpaceWindows(
         const val HEIGHT = 900
         /** (ref) Settings will set it (phase 7). */
         const val DENSITY_DPI = 200
+        /** An upright window's scale: 1600 pixels tall at scale 1 would not fit the picture (1200). */
+        const val PORTRAIT_SCALE = 0.7f
+        /** How far above or below the horizon a window can be moved. */
+        const val MAX_PITCH_DEG = 60f
         /** The Beast's, until the space gives the glasses' own. */
         const val DEFAULT_PX_PER_RAD = 2428f
         /** How often the windows are checked, and how long an app draws nothing before its window is. */

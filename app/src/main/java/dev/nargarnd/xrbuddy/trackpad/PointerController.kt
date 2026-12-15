@@ -20,7 +20,7 @@ class PointerController(
     val height: Int,
     private val overlay: CursorOverlay?,
     private val log: (String) -> Unit,
-) {
+) : PointerSink {
     @Volatile var x: Float = width / 2f; private set
     @Volatile var y: Float = height / 2f; private set
 
@@ -48,7 +48,7 @@ class PointerController(
         overlay?.setPosition(x, y)
     }
 
-    fun move(dx: Float, dy: Float) {
+    override fun move(dx: Float, dy: Float) {
         x = (x + dx).coerceIn(0f, (width - 1).toFloat())
         y = (y + dy).coerceIn(0f, (height - 1).toFloat())
         overlay?.setPosition(x, y)
@@ -69,16 +69,17 @@ class PointerController(
         }
     }
 
-    fun click(button: Int = MotionEvent.BUTTON_PRIMARY) = worker.execute {
+    override fun click(button: Int) = worker.execute {
         overlay?.flash()
         shell()?.injectClick(displayId, x, y, button)
     }
 
-    fun scroll(vertical: Float, horizontal: Float) = worker.execute {
+    /** Not while a drag is held: the wheel would turn under a pressed button. */
+    override fun scroll(vertical: Float, horizontal: Float) = if (dragging) Unit else worker.execute {
         shell()?.injectMouse(displayId, MotionEvent.ACTION_SCROLL, x, y, 0, vertical, horizontal, 0L)
     }
 
-    fun dragStart() {
+    override fun dragStart() {
         if (dragging) return
         dragging = true
         dragDownTime = SystemClock.uptimeMillis()
@@ -90,7 +91,7 @@ class PointerController(
         }
     }
 
-    fun dragEnd() {
+    override fun dragEnd() {
         if (!dragging) return
         val down = dragDownTime
         dragging = false
@@ -102,13 +103,13 @@ class PointerController(
         }
     }
 
-    fun key(keyCode: Int) = worker.execute {
+    override fun key(keyCode: Int) = worker.execute {
         val ok = shell()?.injectKey(displayId, keyCode) ?: false
         if (!ok) log("key ${KeyEvent.keyCodeToString(keyCode)} failed (shell not bound?)")
     }
 
     /** `input text` targeted at the glasses display; spaces become %s as the tool expects. */
-    fun typeText(text: String) = worker.execute {
+    override fun typeText(text: String) = worker.execute {
         if (text.isEmpty()) return@execute
         val escaped = text.replace(" ", "%s").replace("'", "'\\''")
         shell()?.exec("input -d $displayId text '$escaped'")

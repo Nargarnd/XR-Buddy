@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -106,6 +107,9 @@ class SpaceChrome(
     /** The apps in the dock (diag `space:state`). */
     val dockApps: Int get() = dock.size
 
+    /** The dock's apps, in its order (the pointer's clicks on it). */
+    fun dockComponents(): List<android.content.ComponentName> = dock.map { it.component }
+
     /**
      * Makes the display and shows the controls on it, for glasses [glassesHeightPx] pixels tall.
      * Nothing happens if they are shown already. False (logged) if the system refused.
@@ -184,6 +188,8 @@ class SpaceChrome(
             Part(SpaceChromeAtlas.BAR_PORTRAIT, Alignment.Center) { HandleBar() }
             Part(SpaceChromeAtlas.DOCK, Alignment.Center) { Dock() }
             Part(SpaceChromeAtlas.BAR_LEFT, Alignment.Center) { HandleBar(note = "App left the window") }
+            Part(SpaceChromeAtlas.CLOSE_MENU, Alignment.Center) { CloseMenu() }
+            Part(SpaceChromeAtlas.RESIZE, Alignment.Center) { ResizeMarker() }
         }
     }
 
@@ -231,6 +237,31 @@ class SpaceChrome(
             }
             if (note != null) Text(note, Modifier.align(Alignment.Center), color = Xr.Warn, fontSize = textPx(22), maxLines = 1)
             else Box(Modifier.align(Alignment.Center).size(px(300), px(8)).clip(CircleShape).background(Xr.Accent))
+        }
+    }
+
+    /** The two ways a window closes (the plan, 5.6): its app to the phone, or the app stopped. */
+    @Composable
+    private fun CloseMenu() {
+        val shape = RoundedCornerShape(px(32))
+        Row(
+            Modifier.fillMaxSize().clip(shape).background(Xr.SurfaceHi).border(px(1), Xr.Border, shape).padding(px(8)),
+            horizontalArrangement = Arrangement.spacedBy(px(8)), verticalAlignment = Alignment.CenterVertically,
+        ) {
+            listOf("Move to phone" to Xr.TextMuted, "Close app" to Xr.Bad).forEach { (label, tint) ->
+                Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(px(24))).background(Xr.Bg), contentAlignment = Alignment.Center) {
+                    Text(label, color = tint, fontSize = textPx(20), maxLines = 1)
+                }
+            }
+        }
+    }
+
+    /** An L on the bottom-right corner, in the accent colour; mirrored for the other corners. */
+    @Composable
+    private fun ResizeMarker() {
+        Box(Modifier.fillMaxSize()) {
+            Box(Modifier.align(Alignment.BottomEnd).size(px(6), px(40)).clip(CircleShape).background(Xr.Accent))
+            Box(Modifier.align(Alignment.BottomEnd).size(px(40), px(6)).clip(CircleShape).background(Xr.Accent))
         }
     }
 

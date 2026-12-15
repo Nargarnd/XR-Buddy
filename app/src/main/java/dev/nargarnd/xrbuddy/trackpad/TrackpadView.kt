@@ -20,13 +20,14 @@ import kotlin.math.min
  *  - one finger: relative pointer movement with acceleration
  *  - tap: left click
  *  - long-press (finger still), then move: drag; lift to release
- *  - two fingers moving: scroll (vertical / horizontal)
+ *  - two fingers moving: scroll (vertical / horizontal), also while dragging (XR Space resizes
+ *    the window it holds)
  *  - two-finger tap: Back
  *  - three-finger tap: Home (handled by the activity through [onThreeFingerTap])
  */
 class TrackpadView(context: Context) : View(context) {
 
-    var pointer: PointerController? = null
+    var pointer: PointerSink? = null
     var onThreeFingerTap: (() -> Unit)? = null
     /** User multipliers from settings. */
     var speed: Float = 1f
@@ -83,7 +84,7 @@ class TrackpadView(context: Context) : View(context) {
                 }
             }
             MotionEvent.ACTION_MOVE -> {
-                if (ev.pointerCount >= 2 && !dragging) {
+                if (ev.pointerCount >= 2) {
                     val cy = (ev.getY(0) + ev.getY(1)) / 2f
                     val cx = (ev.getX(0) + ev.getX(1)) / 2f
                     val dy = cy - lastScrollY
@@ -113,6 +114,11 @@ class TrackpadView(context: Context) : View(context) {
                 }
             }
             MotionEvent.ACTION_POINTER_UP -> {
+                // One finger stays: it moves the pointer from where it is, without a jump.
+                if (ev.pointerCount == 2) {
+                    val stay = if (ev.actionIndex == 0) 1 else 0
+                    lastX = ev.getX(stay); lastY = ev.getY(stay)
+                }
                 if (ev.pointerCount == 2 && maxPointers == 2 && !moved &&
                     ev.eventTime - downTime < TAP_MS
                 ) {

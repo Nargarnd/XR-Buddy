@@ -8,7 +8,8 @@
 # files/test/mono.mp4 in the app's private storage. It switches display modes and turns the
 # camera on and off; it leaves the session in the Standard mode. It changes no glasses settings
 # (brightness, dimming...), it only reads them; on glasses whose IMU the app can read, it turns
-# their head tracking off for 3 s and puts it back, then opens XR Space and closes it.
+# their head tracking off for 3 s and puts it back, then opens XR Space, opens Settings in a window,
+# clicks in it and closes it (Settings is stopped), and closes the space.
 #
 # The debug build has its own id and installs next to the release; with the release running too,
 # the debug build takes the glasses from it when the test starts a session. XRBUDDY_PKG names
@@ -79,6 +80,11 @@ send camera:off; sleep 2
 # XR Space over the session (it needs that stream), opened and closed.
 [ "$hostimu" = "hostImu=true" ] && {
   step space:open;              expect "XR Space"              15 "XR Space: open \("
+  # An app in a window, a click at its centre through the space's pointer, closed again.
+  step space:open:com.android.settings
+                                expect "  app in a window"     25 "XR Space: window [0-9]+: com.android.settings on display"
+  step space:click:newest;      expect "  click in the window" 10 "XR Space: click on window [0-9]+ at .*: delivered"
+  step space:close:all:app;     expect "  window closed"       10 "XR Space: window [0-9]+ closed"
   step space:exit;              expect "  XR Space closed"     10 "XR Space: closed"
 }
 

@@ -8,6 +8,7 @@ import android.os.SystemClock
 import android.view.Display
 import dev.nargarnd.xrbuddy.glasses.XrGlasses
 import dev.nargarnd.xrbuddy.shell.IShellService
+import dev.nargarnd.xrbuddy.space.input.SpacePointer
 import dev.nargarnd.xrbuddy.space.render.SpaceCamera
 import dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas
 import dev.nargarnd.xrbuddy.space.render.SpacePerf
@@ -37,7 +38,7 @@ class XrSpace(
     private val context: Context,
     private val tracking: HeadTracking,
     private val glasses: XrGlasses,
-    shell: () -> IShellService?,
+    private val shell: () -> IShellService?,
     private val log: (String) -> Unit,
 ) {
     /** What the view draws; it outlives every host. */
@@ -68,6 +69,13 @@ class XrSpace(
 
     /** Called (main thread) when head tracking stopped by itself while the space had it: the space can't go on. */
     var onTrackingLost: ((reason: String) -> Unit)? = null
+
+    /** Runs a change of the windows with the session's lock held ([SpacePointer]'s clicks). */
+    var act: (String, suspend (SpaceWindows) -> Unit) -> Unit = { _, _ -> }
+
+    /** The trackpad's pointer while the space is open; null while it is closed. */
+    var pointer: SpacePointer? = null
+        private set
 
     init {
         windows.onChange = { chrome.update(it, tracking.tracker != null) }
@@ -129,7 +137,15 @@ class XrSpace(
         else {
             val mode = context.getSystemService(DisplayManager::class.java).getDisplay(displayId)?.mode
             val height = mode?.physicalHeight ?: DEFAULT_HEIGHT_PX
-            pxPerRad = SpaceCamera().apply { setLens(fov(), mode?.physicalWidth ?: DEFAULT_WIDTH_PX, height) }.pxPerRad
+            val width = mode?.physicalWidth ?: DEFAULT_WIDTH_PX
+            pxPerRad = SpaceCamera().apply { setLens(fov(), width, height) }.pxPerRad
+            // A restart can bring the space back on a display of another size: the pointer follows it.
+            pointer?.takeIf { it.viewWidth != width || it.viewHeight != height }?.let { it.release(); pointer = null }
+            if (pointer == null) pointer = SpacePointer(
+                scene, windows, shell, width, height, fov(), { what, block -> act(what, block) },
+                { chrome.dockComponents() }, { recenter() },
+                { scene.chrome && surfaces[SpaceChromeAtlas.ID]?.framed == true }, log,
+            )
             chrome.show(height)
             chrome.update(windows.count, tracking.tracker != null)
         }
@@ -155,8 +171,15 @@ class XrSpace(
         activity?.let { activity = null; it.finishAndRemoveTask() }
     }
 
+    /** Straight ahead is where the head looks now (the dock's Recenter, the notification's). */
+    fun recenter() {
+        tracking.tracker?.recenter()
+        log("XR Space: recentered")
+    }
+
     /** Closes the host and stops head tracking. */
     fun close() {
+        pointer?.release(); pointer = null
         hideHost()
         chrome.release()
         if (tracked) { tracked = false; tracking.release() }
