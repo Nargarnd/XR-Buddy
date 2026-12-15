@@ -214,7 +214,7 @@ class DiagReceiver : BroadcastReceiver() {
                     }
                     "open" -> when (value) {
                         null, "" -> app.session.openSpace()
-                        // The space without the windows Restore last space would bring back (the smoke test).
+                        // The space without the stored windows Restore last space would reopen (the smoke test); windows kept since an Exit come back.
                         "bare" -> app.session.openSpace(restore = false)
                         "home" -> app.session.spaceOpen(SpaceWindows.Content.Home)
                         // A package, or package/activity; class names keep their case: the raw argument.
@@ -239,6 +239,8 @@ class DiagReceiver : BroadcastReceiver() {
                             "all" -> app.session.spaceClose(null, how)
                             // The window a check opened last, leaving the others (the smoke test).
                             "newest" -> app.session.space.windows.newest()?.let { app.session.spaceClose(it, how) } ?: app.log.log("space:close: no window")
+                            // The window that has the focus: the one a check just opened, or found open and focused.
+                            "focused" -> app.session.space.windows.focused()?.let { app.session.spaceClose(it, how) } ?: app.log.log("space:close: no window")
                             else -> id.toIntOrNull()?.let { app.session.spaceClose(it, how) } ?: app.log.log("diag: space:close needs <id|all>[:app|phone]")
                         }
                     }
@@ -354,8 +356,8 @@ class DiagReceiver : BroadcastReceiver() {
                         app.log.log("space:offset: pitch ${app.session.space.scene.pitchOffsetDeg}, roll ${app.session.space.scene.rollOffsetDeg}")
                     }
                     else -> app.log.log("diag: space needs vd|pose[:<seconds>]|drift|calib[:forget]|latency|filter:<fusion|gyro>|open|exit|state|" +
-                        "open:<package[/activity]>|open:home|close:<id|all|newest>[:app|phone]|layout|resume|text[:<scale>]|scale:<s>|fov:<deg>|fov:off|perf[:<seconds>]|mtp|lead:<ms>|snap:<on|off>|hold:<px>|chrome:<on|off>|dock:<deg below>|sharpen:<k>|offset:<pitch>:<roll>|" +
-                        "where|move:<x>,<y>|click:<x>,<y>|click:newest|drag:<x>,<y>:<x>,<y>|scroll:<ticks>|resize:<x>,<y>:<ticks>|key:<code>|type:<text>|grab:<id>:<yaw>,<pitch>|scale:<id>:<s>|rotate:<id>|open:bare|set:<key>:<value>|chip:<id>[:here]|entry[:tap]")
+                        "open:<package[/activity]>|open:home|close:<id|all|newest|focused>[:app|phone]|layout|resume|text[:<scale>]|scale:<s>|fov:<deg>|fov:off|perf[:<seconds>]|mtp|lead:<ms>|snap:<on|off>|hold:<px>|chrome:<on|off>|dock:<deg below>|sharpen:<k>|offset:<pitch>:<roll>|" +
+                        "where|move:<x>,<y>|click:<x>,<y>|click:newest|click:focused|drag:<x>,<y>:<x>,<y>|scroll:<ticks>|resize:<x>,<y>:<ticks>|key:<code>|type:<text>|grab:<id>:<yaw>,<pitch>|scale:<id>:<s>|rotate:<id>|open:bare|set:<key>:<value>|chip:<id>[:here]|entry[:tap]")
                 }
             }
             "canvas" -> when (arg) {
@@ -578,8 +580,9 @@ class DiagReceiver : BroadcastReceiver() {
         when (op) {
             "move" -> point(value)?.let { (x, y) -> p.moveTo(x, y); app.log.log("space:move: ${p.hit()}") } ?: app.log.log("diag: space:move needs <x>,<y>")
             // click:newest brings the newest window to where the head looks and clicks its centre (the smoke test).
-            "click" -> if (value == "newest") {
-                val id = app.session.space.windows.newest()?.also { app.session.space.windows.bringHere(it) }
+            "click" -> if (value == "newest" || value == "focused") {
+                val w = app.session.space.windows
+                val id = (if (value == "newest") w.newest() else w.focused())?.also { w.bringHere(it) }
                 val at = id?.let { n -> p.where().firstOrNull { it.startsWith("w$n ") } }?.substringAfter(' ')?.let { point(it) }
                 if (at == null) app.log.log("space:click: no window in view") else { p.moveTo(at.first, at.second); p.click() }
             } else point(value)?.let { (x, y) -> p.moveTo(x, y); p.click() } ?: app.log.log("diag: space:click needs <x>,<y>|newest")

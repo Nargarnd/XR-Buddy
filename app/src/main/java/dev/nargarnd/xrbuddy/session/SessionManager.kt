@@ -272,20 +272,15 @@ class SessionManager(
     fun spaceEntry(): dev.nargarnd.xrbuddy.space.SpaceEntryState {
         val s = _state.value
         val open = (s as? State.Active)?.space != null
-        // Windows kept since an Exit come back whatever Restore last space says.
         val parked = space.windows.parked
-        val restore = space.settings.value.restoreLastSpace || parked
+        val restore = space.settings.value.restoreLastSpace
         val unavailable = if (open) null else spaceUnavailable()
         return SpaceRules.entry(
             open = open, hostShown = space.hostShown, windows = space.windows.count,
             starting = s is State.Starting, unavailable = unavailable, restore = restore,
+            kept = if (parked) space.windows.count else 0,
             // Only read when it shows: the store and the installed apps.
-            stored = when {
-                open || unavailable != null -> 0
-                parked -> space.windows.count
-                restore -> space.windows.storedCount()
-                else -> 0
-            },
+            stored = if (!open && unavailable == null && restore && !parked) space.windows.storedCount() else 0,
         )
     }
 
@@ -343,8 +338,9 @@ class SessionManager(
     }
 
     /**
-     * Closes a space kept for a restart that will not come: a stop asked for while the session
-     * waits for its display (Idle), the other build taking the glasses, an unplug.
+     * Closes a space kept for a restart that will not come, and releases windows kept since an Exit:
+     * a stop asked for while the session waits for its display (Idle), the other build taking the
+     * glasses, an unplug.
      */
     private suspend fun closeKeptSpace(why: String) {
         if (spaceWanted || space.isOpen || space.windows.count > 0) sessionMutex.withLock { closeSpaceLocked(why) }

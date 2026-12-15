@@ -26,7 +26,7 @@ data class SpaceState(val host: XrSpace.Host)
 
 /** What Glasses Home's XR Space entry shows (mockup 1C, the plan's phase 8). */
 sealed interface SpaceEntryState {
-    /** It can open; [lastWindows] windows come back with it (0: none, or Restore last space is off). */
+    /** It can open; [lastWindows] windows come back with it: kept since an Exit, or stored (Restore last space). */
     data class Ready(val lastWindows: Int) : SpaceEntryState
     /** It can't open now, and why (`SessionManager.spaceUnavailable`). */
     data class Unavailable(val reason: String) : SpaceEntryState
@@ -288,7 +288,11 @@ class XrSpace(
 
     /** For diag `space:state`; blocks for a second to count frames. Any thread. */
     fun report(): String {
-        val kind = host ?: return if (tracked) "host closed, head tracking on (waiting for the session)" else "closed"
+        val kind = host ?: return when {
+            tracked -> "host closed, head tracking on (waiting for the session)"
+            windows.parked -> "closed; ${windows.count} window(s) kept, displays off: ${windows.describe()}"
+            else -> "closed"
+        }
         val v = view
         val f0 = v?.frames ?: 0L
         Thread.sleep(1_000)

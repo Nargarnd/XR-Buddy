@@ -13,6 +13,7 @@ import dev.nargarnd.xrbuddy.space.render.SpaceSurfaces
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -254,8 +255,9 @@ class SpaceWindows(
     }
 
     /**
-     * Closes every window as the space closes: their displays go and their apps move to the phone.
-     * The store keeps them for "Resume".
+     * Releases every window, as a session stop, an unplug or the other build taking the glasses
+     * close the space: their displays go and their apps move to the phone. The store keeps them for
+     * "Resume". (Exit keeps them instead: [park].)
      */
     suspend fun closeAll() {
         val all = wins.values.toList()
@@ -430,6 +432,8 @@ class SpaceWindows(
         if (wins.isEmpty()) return
         suspended = true
         parked = true
+        // Nothing to watch while the displays are off; resume starts it again.
+        watch?.cancel(); watch = null
         withContext(Dispatchers.IO) {
             val service = shell() ?: return@withContext
             wins.values.forEach { w ->
@@ -451,15 +455,25 @@ class SpaceWindows(
      * place (the plan, 3b.2).
      */
     suspend fun resume() {
-        try { resumeDisplays() } finally { suspended = false }
-        if (parked) {
+        val wasParked = parked
+        try { resumeDisplays() } finally {
+            suspended = false
             parked = false
-            log("XR Space: ${wins.size} kept window(s) back")
-            // Parked displays let their wake locks go; the shell holds one a display, so asking again is safe.
-            withContext(Dispatchers.IO) {
-                val service = shell() ?: return@withContext
-                wins.values.forEach { w -> if (w.displayId >= 0) runCatching { service.keepDisplayAwake(w.displayId, true) } }
+            if (wasParked) {
+                // A parked display let its wake lock go, so its display group may have gone to sleep
+                // (the phone's screen off meanwhile): wake it as a new window's is, then hold it
+                // awake again. The shell holds one lock a display, so asking again is safe.
+                withContext(NonCancellable + Dispatchers.IO) {
+                    val service = shell() ?: return@withContext
+                    wins.values.forEach { w ->
+                        if (w.displayId < 0) return@forEach
+                        runCatching { service.requestDisplayPower(w.displayId, true) }
+                        runCatching { service.keepDisplayAwake(w.displayId, true) }
+                    }
+                }
+                log("XR Space: ${wins.size} kept window(s) back")
             }
+            if (wins.values.any { it.content is Content.App }) startWatch()
         }
     }
 
