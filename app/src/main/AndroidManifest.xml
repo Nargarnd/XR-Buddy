@@ -79,6 +79,16 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden"
             android:theme="@style/Theme.XrBuddy.Home" />
 
+        <!-- XR Space's app picker: Glasses Home's screen in a window of the space, one task per window. -->
+        <activity
+            android:name=".home.SpaceHomeActivity"
+            android:exported="false"
+            android:taskAffinity="${applicationId}.spacehome"
+            android:excludeFromRecents="true"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden"
+            android:theme="@style/Theme.XrBuddy.Home" />
+
         <!-- SBS video surface on the glasses display (state and controls live in SbsSession). -->
         <activity
             android:name=".desktop.Desktop3DActivity"

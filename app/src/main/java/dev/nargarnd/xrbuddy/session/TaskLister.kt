@@ -69,4 +69,24 @@ object TaskLister {
         }
         return result.distinctBy { it.packageName }
     }
+
+    /** The displays that have a task of [pkg], at any place in their root tasks. */
+    fun displaysOf(shell: IShellService, pkg: String): Set<Int> {
+        val t = SystemClock.elapsedRealtime()
+        val out = shell.exec("am stack list")
+        calls.incrementAndGet(); totalMs.addAndGet(SystemClock.elapsedRealtime() - t)
+        return displaysOf(out, pkg)
+    }
+
+    /** [displaysOf] from the output of `am stack list`. */
+    fun displaysOf(stackList: String, pkg: String): Set<Int> {
+        val displays = mutableSetOf<Int>()
+        var currentDisplay = -1
+        for (line in stackList.lineSequence()) {
+            rootTask.find(line)?.let { currentDisplay = it.groupValues[2].toInt(); continue }
+            val m = task.find(line) ?: continue
+            if (m.groupValues[2] == pkg && currentDisplay >= 0) displays += currentDisplay
+        }
+        return displays
+    }
 }

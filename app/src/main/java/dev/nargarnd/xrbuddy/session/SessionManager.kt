@@ -44,6 +44,7 @@ import dev.nargarnd.xrbuddy.glasses.XrGlasses
 import dev.nargarnd.xrbuddy.space.SpaceRules
 import dev.nargarnd.xrbuddy.space.SpaceState
 import dev.nargarnd.xrbuddy.space.XrSpace
+import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
 import dev.nargarnd.xrbuddy.space.tracking.HeadTracking
 
 /**
@@ -239,8 +240,10 @@ class SessionManager(
     // ---- XR Space ---------------------------------------------------------------------------
 
     /** XR Space's host and head tracking; open only while a session is Active ([openSpace]). */
-    val space: XrSpace = XrSpace(context, headTracking, glasses, { shell.service }, { sh, c, id -> launcher.launch(sh, c, id) }, log).apply {
+    val space: XrSpace = XrSpace(context, headTracking, glasses, { shell.service }, log).apply {
         onGone = { onSpaceHostGone() }
+        windows.textDensityDpi = { _settings.value.display.density }
+        windows.locked = { block -> sessionMutex.withLock { block() } }
         onTrackingLost = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked("head tracking stopped: $why") } } }
         onRendererFailed = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked(why) } } }
     }
@@ -291,7 +294,7 @@ class SessionManager(
         if (kind == XrSpace.Host.Overlay && !desktop.mirrorHeld) log("XR Space: work display mirror ${desktop.holdMirror(true)}")
         _state.value = s.copy(space = SpaceState(kind))
         log("XR Space: ${if (resume) "back" else "open"} (${kind.label} on display ${s.displayId})")
-        if (resume) space.windows.resume(_settings.value.display.density)
+        if (resume) space.windows.resume()
     }
 
     /**
@@ -315,16 +318,28 @@ class SessionManager(
         if (was && report) log("XR Space: closed ($why)")
     }
 
-    /** Diag `space:window` / `space:text`: a window in the open space; [content] null closes them all. */
-    fun spaceWindow(content: dev.nargarnd.xrbuddy.space.SpaceWindows.Content?, scale: Float = 1f) {
+    /** Opens a window showing [content] in the open space (an app, the app picker, the diag's text page). */
+    fun spaceOpen(content: SpaceWindows.Content, scale: Float = 1f) = spaceWindows("open") { w ->
+        w.open(content, scale = scale)?.let { log("XR Space: window $it open (${w.count} in all)") }
+    }
+
+    /** Closes window [id] [how]; [id] null closes them all that way. */
+    fun spaceClose(id: Int?, how: SpaceWindows.Close) = spaceWindows("close") { w ->
+        if (id == null) w.closeEach(how) else if (!w.close(id, how)) log("XR Space: no window $id")
+    }
+
+    /** Opens again the windows the space of these glasses had ("Resume"). */
+    fun spaceResume() = spaceWindows("resume") { it.resumeStored() }
+
+    /** The picker on [pickerDisplayId] picked [component]: it opens in the picker's place. */
+    fun spacePicked(pickerDisplayId: Int, component: android.content.ComponentName) = spaceWindows("pick") { it.picked(pickerDisplayId, component) }
+
+    /** Runs [action] on the windows of the open space, with the session's lock held. */
+    private fun spaceWindows(what: String, action: suspend (SpaceWindows) -> Unit) {
         scope.launch {
             sessionMutex.withLock {
-                val s = _state.value as? State.Active
-                if (s?.space == null) { log("XR Space: open it first (space:open)"); return@withLock }
-                if (content == null) { space.windows.closeAll(); return@withLock }
-                val hz = displayManager.getDisplay(s.displayId)?.refreshRate ?: 60f
-                space.windows.open(content, SPACE_WINDOW_W, SPACE_WINDOW_H, _settings.value.display.density, hz, scale)
-                    ?.let { log("XR Space: window $it open (${space.windows.count} in all)") }
+                if ((_state.value as? State.Active)?.space == null) { log("XR Space: open it first (no $what)"); return@withLock }
+                action(space.windows)
             }
         }
     }
@@ -988,6 +1003,17 @@ class SessionManager(
                 ) {
                     log("Found stale display journal; restoring")
                     withContext(Dispatchers.IO) { shell.call("Stale display journal not restored") { displayConfig.restore(it) } }
+                }
+            }
+        }
+        // XR Space's picture-in-picture journal: apps a process that died left blocked get their
+        // value back when a shell service is ready and the space has no window.
+        scope.launch {
+            shell.state.filter { it is ShellClient.State.Ready }.collect { now ->
+                val service = (now as ShellClient.State.Ready).service
+                sessionMutex.withLock {
+                    if (space.windows.count > 0 || space.windows.pip.journaled().isEmpty()) return@withLock
+                    withContext(Dispatchers.IO) { runCatching { space.windows.pip.restoreAll(service) }.onFailure { log("XR Space: picture-in-picture journal not restored ($it)") } }
                 }
             }
         }
@@ -1883,8 +1909,6 @@ class SessionManager(
         /** How long XR Space waits for its host to be on the glasses. */
         const val HOST_WAIT_MS = 3_000L
         /** A window's display (the plan, 4.2): 5/6 of the Beast's view wide at scale 1. */
-        const val SPACE_WINDOW_W = 1600
-        const val SPACE_WINDOW_H = 900
 
         /** HUD colours offered in the UI, ARGB; mint first (the default, as in the agreed mock-up). */
         const val HUD_MINT = 0xFF5CF2B0.toInt()

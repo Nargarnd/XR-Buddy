@@ -1,0 +1,77 @@
+package dev.nargarnd.xrbuddy.space.windows
+
+import android.content.ComponentName
+import dev.nargarnd.xrbuddy.session.AppLauncher
+import dev.nargarnd.xrbuddy.session.TaskLister
+import dev.nargarnd.xrbuddy.shell.IShellService
+
+/**
+ * Starts an app on a window's display through the shell (the plan, 5.2 steps 5 to 7). Blocks: call
+ * from a background thread.
+ */
+object SpaceLaunch {
+    /** (ref) How long the app gets to show up on its display before the start is tried again. */
+    const val CHECK_MS = 500L
+
+    /**
+     * The app's launcher activity, from `cmd package resolve-activity --brief`: the last line is
+     * `<pkg>/<activity>`. Null if the package has none.
+     */
+    fun resolve(shell: IShellService, pkg: String): ComponentName? =
+        parseResolved(shell.exec("cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER ${AppLauncher.shellQuote(pkg)}"), pkg)
+            ?.let { ComponentName.unflattenFromString(it) }
+
+    /** [resolve]'s answer as `<pkg>/<full class name>`, or null. */
+    fun parseResolved(out: String, pkg: String): String? {
+        val last = out.lines().map { it.trim() }.lastOrNull { it.isNotEmpty() } ?: return null
+        val parts = last.split('/', limit = 2)
+        if (parts.size != 2 || parts[0] != pkg || parts[1].isEmpty() || ' ' in last) return null
+        val cls = if (parts[1].startsWith(".")) pkg + parts[1] else parts[1]
+        return "$pkg/$cls"
+    }
+
+    /**
+     * The explicit start of [component] (`ComponentName.flattenToShortString`): a new task, with
+     * whatever task the app had cleared (`--activity-clear-task`).
+     */
+    fun startCommand(component: String, displayId: Int): String =
+        "am start -W --display $displayId --activity-clear-task -f 0x10000000 " +
+            "-a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n ${AppLauncher.shellQuote(component)}"
+
+    /** The implicit start, when Android refuses the explicit one. */
+    fun implicitCommand(pkg: String, displayId: Int): String =
+        "am start -W --display $displayId --activity-clear-task -f 0x10000000 " +
+            "-a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p ${AppLauncher.shellQuote(pkg)}"
+
+    /**
+     * Starts [component] on [displayId]. A task of the app on another display is force-stopped
+     * first, or Android would reuse it where it is; never for [ownPackage] (that would end the
+     * session). Checks after [CHECK_MS] that the app is on the display and tries once more if not.
+     * Returns null when it is there, else why not.
+     */
+    fun start(shell: IShellService, component: ComponentName, displayId: Int, ownPackage: String, log: (String) -> Unit): String? {
+        val pkg = component.packageName
+        if (pkg != ownPackage) {
+            val elsewhere = TaskLister.displaysOf(shell, pkg) - displayId
+            if (elsewhere.isNotEmpty()) {
+                log("XR Space: $pkg runs on display(s) ${elsewhere.joinToString()}; stopped to start it in its window")
+                shell.exec("am force-stop ${AppLauncher.shellQuote(pkg)}")
+            }
+        }
+        var why: String? = null
+        for (attempt in 1..2) {
+            var out = shell.exec(startCommand(component.flattenToShortString(), displayId))
+            if (AppLauncher.refusal(out) != null) out = shell.exec(implicitCommand(pkg, displayId))
+            why = AppLauncher.refusal(out)
+            if (why != null) break // Android said no: asking again gets the same answer.
+            Thread.sleep(CHECK_MS)
+            if (on(shell, pkg, displayId)) { TaskLister.changed(); return null }
+            why = "it did not show up on its display"
+            if (attempt == 1) log("XR Space: $pkg did not show up on display $displayId; starting it again")
+        }
+        return why
+    }
+
+    /** [pkg] has a task on [displayId]. */
+    fun on(shell: IShellService, pkg: String, displayId: Int): Boolean = displayId in TaskLister.displaysOf(shell, pkg)
+}

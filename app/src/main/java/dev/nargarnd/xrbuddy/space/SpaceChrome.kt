@@ -98,6 +98,8 @@ class SpaceChrome(
     private var windowCount by mutableIntStateOf(0)
     private var tracking by mutableStateOf(true)
     private var dock by mutableStateOf<List<AppEntry>>(emptyList())
+    private var notice by mutableStateOf<String?>(null)
+    private var noticeJob: kotlinx.coroutines.Job? = null
 
     val shown: Boolean get() = presentation != null
 
@@ -146,7 +148,15 @@ class SpaceChrome(
         this.tracking = tracking
     }
 
+    /** Shows [text] in the status line for a few seconds ("Close a window first"). */
+    fun notice(text: String) {
+        notice = text
+        noticeJob?.cancel()
+        noticeJob = scope?.launch { kotlinx.coroutines.delay(NOTICE_MS); notice = null }
+    }
+
     fun release() {
+        noticeJob = null; notice = null
         scope?.cancel(); scope = null
         presentation?.let { runCatching { it.dismiss() } }; presentation = null
         owner?.destroy(); owner = null
@@ -156,8 +166,8 @@ class SpaceChrome(
 
     /** The dock follows Glasses Home's favourites, in the order of the app list. */
     private fun watchDock() {
-        val layout = homeLayout() ?: return
         val s = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { scope = it }
+        val layout = homeLayout() ?: return
         s.launch {
             combine(layout, AppCatalog.version) { l, _ -> l }.collect { l ->
                 val apps = withContext(Dispatchers.IO) { runCatching { AppCatalog.load(context) }.getOrDefault(emptyList()) }
@@ -173,6 +183,7 @@ class SpaceChrome(
             Part(SpaceChromeAtlas.BAR, Alignment.Center) { HandleBar() }
             Part(SpaceChromeAtlas.BAR_PORTRAIT, Alignment.Center) { HandleBar() }
             Part(SpaceChromeAtlas.DOCK, Alignment.Center) { Dock() }
+            Part(SpaceChromeAtlas.BAR_LEFT, Alignment.Center) { HandleBar(note = "App left the window") }
         }
     }
 
@@ -195,15 +206,18 @@ class SpaceChrome(
             Spacer(Modifier.width(px(10)))
             val windows = when (windowCount) { 0 -> "no windows"; 1 -> "1 window"; else -> "$windowCount windows" }
             Text(
-                "${if (tracking) "Tracking" else "Not tracking"} · $windows",
-                color = Xr.TextDim, fontFamily = Xr.Mono, fontSize = textPx(20), maxLines = 1,
+                "${if (tracking) "Tracking" else "Not tracking"} · ${notice ?: windows}",
+                color = if (notice != null) Xr.Warn else Xr.TextDim, fontFamily = Xr.Mono, fontSize = textPx(20), maxLines = 1,
             )
         }
     }
 
-    /** Back on the left, the grab bar in the middle, Rotate and Close on the right (the plan, 4.2). */
+    /**
+     * Back on the left, the grab bar in the middle, Rotate and Close on the right (the plan, 4.2).
+     * With a [note], the note in place of the grab bar.
+     */
     @Composable
-    private fun HandleBar() {
+    private fun HandleBar(note: String? = null) {
         Box(
             Modifier.fillMaxSize().clip(RoundedCornerShape(px(32))).background(Xr.SurfaceHi)
                 .border(px(1), Xr.Border, RoundedCornerShape(px(32))),
@@ -215,7 +229,8 @@ class SpaceChrome(
                 Spacer(Modifier.width(px(10)))
                 Handle(Icons.Filled.Close, "Close", Xr.Bad)
             }
-            Box(Modifier.align(Alignment.Center).size(px(300), px(8)).clip(CircleShape).background(Xr.Accent))
+            if (note != null) Text(note, Modifier.align(Alignment.Center), color = Xr.Warn, fontSize = textPx(22), maxLines = 1)
+            else Box(Modifier.align(Alignment.Center).size(px(300), px(8)).clip(CircleShape).background(Xr.Accent))
         }
     }
 
@@ -276,5 +291,6 @@ class SpaceChrome(
 
     private companion object {
         const val MAX_DOCK_APPS = 6
+        const val NOTICE_MS = 4_000L
     }
 }

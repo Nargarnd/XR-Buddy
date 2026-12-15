@@ -205,20 +205,26 @@ private data class RunningEntry(val task: TaskLister.RunningTask, val label: Str
  */
 private val LocalHudLook = compositionLocalOf { false }
 
+/**
+ * Glasses Home's screen. As XR Space's app picker ([picker], `SpaceHomeActivity`), a tap on an app
+ * goes to [onLaunch] the same way, and the parts that act on the display (Moonlight, running apps)
+ * are left out.
+ */
 @Composable
-private fun HomeScreen(
+internal fun HomeScreen(
     displayId: Int,
     showRunningPanel: MutableState<Boolean>,
     onLaunch: (ComponentName, String) -> Unit,
     onMoonlight: () -> Unit,
     onClose: (String) -> Unit,
+    picker: Boolean = false,
 ) {
     val app = XrBuddyApp.from(LocalContext.current)
     val session by app.session.state.collectAsState()
     val settings by app.session.settings.collectAsState()
     val hud = settings.hud && (session as? SessionManager.State.Active)?.let { it.desktop3d && it.workDisplayId == displayId } == true
     CompositionLocalProvider(LocalHudLook provides hud) {
-        HomeContent(displayId, showRunningPanel, onLaunch, onMoonlight, onClose)
+        HomeContent(displayId, showRunningPanel, onLaunch, onMoonlight, onClose, picker)
     }
 }
 
@@ -229,6 +235,7 @@ private fun HomeContent(
     onLaunch: (ComponentName, String) -> Unit,
     onMoonlight: () -> Unit,
     onClose: (String) -> Unit,
+    picker: Boolean,
 ) {
     val context = LocalContext.current
     val app = XrBuddyApp.from(context)
@@ -276,7 +283,7 @@ private fun HomeContent(
             withTimeoutOrNull(RUNNING_SAFETY_TICK_MS) { kicks.receive() }
             val shell = app.shell.service
             val resumed = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
-            if (shell != null && apps.isNotEmpty() && resumed) {
+            if (shell != null && apps.isNotEmpty() && resumed && !picker) {
                 value = withContext(Dispatchers.IO) {
                     runCatching {
                         TaskLister.runningOnDisplay(shell, displayId, exclude).map { t ->
@@ -342,10 +349,13 @@ private fun HomeContent(
                         size,
                         runCatching { context.display.refreshRate.toInt() }.getOrNull()?.let { "$it Hz" },
                     ).joinToString(" · ")
-                    if (readout.isNotEmpty()) Text(readout, color = Xr.TextFaint, fontSize = 15.sp, fontFamily = Xr.Mono, modifier = Modifier.padding(top = 8.dp))
+                    // In a window of XR Space the glasses' display is not this screen's.
+                    if (readout.isNotEmpty() && !picker) Text(readout, color = Xr.TextFaint, fontSize = 15.sp, fontFamily = Xr.Mono, modifier = Modifier.padding(top = 8.dp))
                 }
-                PrimaryButton("Moonlight stream", icon = Icons.Filled.SportsEsports, onClick = onMoonlight)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (picker) {
+                    Text("Pick an app to open it in a window.", color = Xr.TextDim, fontSize = 20.sp)
+                } else PrimaryButton("Moonlight stream", icon = Icons.Filled.SportsEsports, onClick = onMoonlight)
+                if (!picker) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionLabel("Running")
                     if (running.isEmpty()) {
                         Text("Nothing running yet", color = Xr.TextFaint, fontSize = 17.sp, modifier = Modifier.padding(top = 6.dp))

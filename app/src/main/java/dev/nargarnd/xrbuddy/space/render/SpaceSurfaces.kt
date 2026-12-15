@@ -33,6 +33,10 @@ class SpaceSurfaces(private val log: (String) -> Unit = {}) {
         @Volatile var framed = false
             internal set
 
+        /** When the newest frame arrived ([System.nanoTime]); 0 before the first. */
+        @Volatile var lastFrameNs = 0L
+            internal set
+
         /** The view whose context holds the texture (null = detached), the OES texture there, and its transform. */
         @Volatile internal var owner: Any? = null
         internal var glTexture = 0
@@ -57,7 +61,7 @@ class SpaceSurfaces(private val log: (String) -> Unit = {}) {
     /** A new window texture of [width] x [height]. */
     fun create(id: Int, width: Int, height: Int): Entry {
         val e = Entry(id, width, height)
-        e.texture.setOnFrameAvailableListener({ e.framed = true; e.pending.incrementAndGet() }, frames)
+        e.texture.setOnFrameAvailableListener({ e.framed = true; e.lastFrameNs = System.nanoTime(); e.pending.incrementAndGet() }, frames)
         entries[id] = e
         return e
     }
