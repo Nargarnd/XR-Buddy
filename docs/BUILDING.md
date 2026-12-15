@@ -143,12 +143,12 @@ are in [SDK-VERIFICATION.md](SDK-VERIFICATION.md).
 | Whole GPU busy, plain session / 1 / 4 / 6 windows | 19 / 30 / 54 / 55 % (one window redraws all the time) | 0 / 8 / 8 / 8 % (still pages) |
 | Battery current, plain session / 0 / 1 / 4 / 6 windows | 1099 / 1111 / 1135 / 1207 / 1225 mA: about +0.5 W for six | Not measured (on USB power) |
 | Sample to display (`space:mtp`, p50), prediction on | 25.8 ms; the pose is predicted 25 ms ahead | 79 ms; 54 ms of it is not covered (#93) |
-| Sample to display, prediction off | Not measured | 79 ms (the prediction changes what is drawn, not the delay) |
+| Sample to display, prediction off | 25.3–25.8 ms (build without the SDK) | 79 ms (the prediction changes what is drawn, not the delay) |
 | Heading drift, glasses lying still | Within 0.1° in 173 s with four windows | 0.0° in 10 min and in 30 min with four windows |
 | Heading drift, 10 min of use (worn) | Not measured | Not measured |
 | Temperature, 30 min with four windows | Not measured | Battery 30.4 → 32.1 °C, skin 35.0 → 35.6 °C, SoC 37 °C (on USB power) |
 
-The empty cells are in the manual test of #78. A head that lies still lets the head tracker learn
+The cells marked "Not measured" are in the manual test of #78. A head that lies still lets the head tracker learn
 the gyroscope's bias, so the drift of glasses lying still is the best case.
 
 Windows outside the view cost the renderer nothing. On the POCO with four or six windows, most of

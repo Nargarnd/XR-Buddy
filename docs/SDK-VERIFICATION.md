@@ -254,6 +254,12 @@ timestamps is more than a period and a half, and no sample stamped out of order 
   - 30 minutes with four windows open: the heading stayed at 0.0° (yaw read at 0, 10 and 30 min),
     the renderer's time was the same at the end (1.07 / 1.08 ms), the battery went from 30.4 to
     32.1 °C, the skin from 35.0 to 35.6 °C, the SoC stayed at 37 °C.
+- **XR Space checks on the POCO F8 Ultra without the SDK** (debug build, HID link, Android 17):
+  `space:vd` 9 of 9; `hostimu` 2496 samples in 5 s (500 Hz) with the glasses' head tracking off;
+  `space:drift` 0.13° in 60 s; sample to the display 25.1–25.9 ms p50 with the prediction on or
+  off (four runs); the smoke test 19 of 19. Over the HID link the glasses' serial is not read
+  (`sn=n/a`), so the stored bias and the stored space are kept under the model's name, not under
+  the serial as with the SDK link: switching between the two builds starts from another store.
 - **XR Space entry in Glasses Home** (mockup 1C), POCO F8 Ultra (Android 17) with the Beast: on
   the glasses the entry shows "Ready", "Ready · last space: 1 window", and "Turn off HUD first"
   (greyed) with HUD on; a tap on it opens the space with the last space's window in its place.
