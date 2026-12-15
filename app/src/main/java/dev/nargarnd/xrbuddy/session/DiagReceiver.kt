@@ -245,6 +245,11 @@ class DiagReceiver : BroadcastReceiver() {
                             else -> id.toIntOrNull()?.let { app.session.spaceClose(it, how) } ?: app.log.log("diag: space:close needs <id|all>[:app|phone]")
                         }
                     }
+                    // The phone's screen held at its fastest rate while the space is an activity on the glasses (#93); from the next open.
+                    "peak" -> {
+                        if (value == "on" || value == "off") app.session.spacePeakRefresh = value == "on"
+                        app.log.log("space:peak: ${if (app.session.spacePeakRefresh) "on" else "off"}")
+                    }
                     // The question of a new window whose app runs already: what its buttons do.
                     "answer" -> {
                         val parts = value.orEmpty().split(':')
