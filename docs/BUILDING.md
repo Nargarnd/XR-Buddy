@@ -295,8 +295,11 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
 
     While it is open the other display modes are greyed out ("Exit XR Space first"); the
     120 Hz switch stays. A session restart (a re-plug, the shell service started again) closes only
-    the host and brings it back, with the tracker still running; a stop or an unplug closes the
-    space and gives the glasses their own head tracking back. It can't open without head tracking
+    the host and brings it back, with the tracker still running. Exit (and a failure that closes the
+    space while the session goes on) stops the tracker and keeps the windows: each display turns off
+    and lets its wake lock go, and its app stays in it as it was until the space opens again
+    (`SpaceWindows.park`). A stop or an unplug closes the space, releases the windows (their apps
+    move to the phone) and gives the glasses their own head tracking back. It can't open without head tracking
     (no motion sensor the app can read, the Wide canvas, no USB control link), or while HUD, the 3D
     desktop or a film runs. Diag `space:open`, `space:exit`, `space:state`; for the windows
     `space:entry[:tap]`, `space:open:<app>`, `space:open:home`, `space:close`, `space:layout`, `space:resume`; for the

@@ -13,6 +13,7 @@ import dev.nargarnd.xrbuddy.space.render.SpaceSurfaces
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -254,12 +255,15 @@ class SpaceWindows(
     }
 
     /**
-     * Closes every window as the space closes: their displays go and their apps move to the phone.
-     * The store keeps them for "Resume".
+     * Releases every window, as a session stop, an unplug or the other build taking the glasses
+     * close the space: their displays go and their apps move to the phone. The store keeps them for
+     * "Resume". (Exit keeps them instead: [park].)
      */
     suspend fun closeAll() {
         val all = wins.values.toList()
         wins.clear()
+        parked = false
+        suspended = false
         watch?.cancel(); watch = null
         publish()
         all.filter { it.content == Content.Home }.forEach { SpaceHomeActivity.finishOn(it.displayId) }
@@ -410,6 +414,7 @@ class SpaceWindows(
      * surfaces back.
      */
     suspend fun suspend() {
+        if (wins.isEmpty()) return
         suspended = true
         withContext(Dispatchers.IO) {
             val service = shell() ?: return@withContext
@@ -418,12 +423,58 @@ class SpaceWindows(
     }
 
     /**
+     * The space closes and the session goes on (Exit, or a failure that closes the space): the
+     * windows stay, as on a session restart (the plan, 3b.2). Each display turns off (no surface)
+     * and lets its wake lock go; its app stays in it, as it was, until [resume] gives the surface
+     * back. A session stop or an unplug releases them ([closeAll]).
+     */
+    suspend fun park() {
+        if (wins.isEmpty()) return
+        suspended = true
+        parked = true
+        // Nothing to watch while the displays are off; resume starts it again.
+        watch?.cancel(); watch = null
+        withContext(Dispatchers.IO) {
+            val service = shell() ?: return@withContext
+            wins.values.forEach { w ->
+                if (w.displayId < 0) return@forEach
+                runCatching { service.setVirtualDisplaySurface(w.displayId, null) }
+                runCatching { service.keepDisplayAwake(w.displayId, false) }
+            }
+        }
+        log("XR Space: ${wins.size} window(s) kept with their apps, their displays off")
+    }
+
+    /** The windows wait, displays off, for the space to open again ([park]). */
+    var parked = false
+        private set
+
+    /**
      * After [suspend]: each display gets its surface back. A display that is gone (the shell
      * service's process died, and its displays with it) is made again, with its app, in the same
      * place (the plan, 3b.2).
      */
     suspend fun resume() {
-        try { resumeDisplays() } finally { suspended = false }
+        val wasParked = parked
+        try { resumeDisplays() } finally {
+            suspended = false
+            parked = false
+            if (wasParked) {
+                // A parked display let its wake lock go, so its display group may have gone to sleep
+                // (the phone's screen off meanwhile): wake it as a new window's is, then hold it
+                // awake again. The shell holds one lock a display, so asking again is safe.
+                withContext(NonCancellable + Dispatchers.IO) {
+                    val service = shell() ?: return@withContext
+                    wins.values.forEach { w ->
+                        if (w.displayId < 0) return@forEach
+                        runCatching { service.requestDisplayPower(w.displayId, true) }
+                        runCatching { service.keepDisplayAwake(w.displayId, true) }
+                    }
+                }
+                log("XR Space: ${wins.size} kept window(s) back")
+            }
+            if (wins.values.any { it.content is Content.App }) startWatch()
+        }
     }
 
     private suspend fun resumeDisplays() {

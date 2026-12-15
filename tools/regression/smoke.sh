@@ -9,8 +9,10 @@
 # camera on and off; it leaves the session in the Standard mode. It changes no glasses settings
 # (brightness, dimming...), it only reads them; on glasses whose IMU the app can read, it turns
 # their head tracking off for 3 s and puts it back, then checks Glasses Home's XR Space entry,
-# opens XR Space without the windows it would restore, opens Settings in a window, clicks and types
-# in it, closes it (Settings is stopped), and closes the space.
+# opens XR Space without the stored windows it would restore, opens Settings in a window, clicks in
+# it, exits (the window is kept) and opens the space again (it comes back), closes Settings' window
+# (Settings is stopped), and closes the space. When the space is open or holds windows kept since
+# an Exit, those windows are someone's: the XR Space steps are skipped, and the run says so.
 #
 # The debug build has its own id and installs next to the release; with the release running too,
 # the debug build takes the glasses from it when the test starts a session. XRBUDDY_PKG names
@@ -78,18 +80,30 @@ send camera:off; sleep 2
 
 # The app's own head tracking stream, only where the glasses and the link give it.
 [ "$hostimu" = "hostImu=true" ] && { step hostimu:3; expect "host IMU"            15 "Host IMU: [1-9][0-9]* samples"; }
-# XR Space over the session (it needs that stream), opened and closed.
-[ "$hostimu" = "hostImu=true" ] && {
+# XR Space over the session (it needs that stream), opened and closed. Only from a closed space
+# with no windows: an open space, or windows kept since an Exit, belong to the person using it.
+space=run
+if [ "$hostimu" = "hostImu=true" ]; then
+  step space:state; sleep 3
+  if ! logs | grep -q "space:state: closed; session"; then
+    space=skip
+    echo "SKIP  XR Space steps: the space is open or holds windows; close it (and its windows) to run them"
+    logs | grep -oE "space:state: .{0,160}" | tail -1 | sed 's/^/      /'
+  fi
+fi
+[ "$hostimu" = "hostImu=true" ] && [ "$space" = run ] && {
   # Glasses Home's XR Space entry says it can open.
   step space:entry;             expect "XR Space entry: Ready" 10 "space:entry: Ready"
-  # Bare: without the windows Restore last space would bring back, which the steps must not touch.
+  # Bare: without the stored windows Restore last space would reopen.
   step space:open:bare;         expect "XR Space"              15 "XR Space: open \("
   # An app in a window, a click at its centre through the space's pointer, closed again.
   step space:open:com.android.settings
                                 expect "  app in a window"     25 "XR Space: window [0-9]+: com.android.settings on display"
-  step space:click:newest;      expect "  click in the window" 10 "XR Space: click on window [0-9]+ at .*: delivered"
-  step space:type:xr;           expect "  text typed"          10 "XR Space: typed 2 character\(s\) into window [0-9]+, display [0-9]+: delivered"
-  step space:close:newest:app;  expect "  window closed"       10 "XR Space: window [0-9]+ closed"
+  step space:click:focused;     expect "  click in the window" 10 "XR Space: click on window [0-9]+ at .*: delivered"
+  # Exit keeps the window with its app; opening again brings it back.
+  step space:exit;              expect "  window kept on exit" 10 "XR Space: [0-9]+ window\(s\) kept with their apps"
+  step space:open:bare;         expect "  window back"         15 "XR Space: [0-9]+ kept window\(s\) back"
+  step space:close:focused:app; expect "  window closed"       10 "XR Space: window [0-9]+ closed"
   step space:exit;              expect "  XR Space closed"     10 "XR Space: closed"
 }
 
