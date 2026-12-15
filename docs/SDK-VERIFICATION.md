@@ -245,6 +245,12 @@ timestamps is more than a period and a half, and no sample stamped out of order 
   - The dock's "+" opens the picker; Recenter recenters.
   - The handle under the cursor is drawn round and larger; a corner under it shows the resize
     marker. The display's own cursor is hidden while the space is open and back after.
+- **XR Space Exit keeps the windows** (#95), POCO F8 Ultra (Android 17, build without the SDK):
+  with Calculator and Clock in windows, Exit logged "2 window(s) kept with their apps, their
+  displays off"; Calculator's process and its task on its own display stayed; the space displays'
+  wake locks went from 2 to 0. Opening the space again brought both windows back in their places,
+  Calculator showing the number typed before Exit, and the wake locks back to 2. A session stop
+  then released them.
 - **XR Space entry in Glasses Home** (mockup 1C), POCO F8 Ultra (Android 17) with the Beast: on
   the glasses the entry shows "Ready", "Ready · last space: 1 window", and "Turn off HUD first"
   (greyed) with HUD on; a tap on it opens the space with the last space's window in its place.

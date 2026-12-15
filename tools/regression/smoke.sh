@@ -87,6 +87,9 @@ send camera:off; sleep 2
   step space:open:com.android.settings
                                 expect "  app in a window"     25 "XR Space: window [0-9]+: com.android.settings on display"
   step space:click:newest;      expect "  click in the window" 10 "XR Space: click on window [0-9]+ at .*: delivered"
+  # Exit keeps the window with its app; opening again brings it back.
+  step space:exit;              expect "  window kept on exit" 10 "XR Space: [0-9]+ window\(s\) kept with their apps"
+  step space:open:bare;         expect "  window back"         15 "XR Space: [0-9]+ kept window\(s\) back"
   step space:close:newest:app;  expect "  window closed"       10 "XR Space: window [0-9]+ closed"
   step space:exit;              expect "  XR Space closed"     10 "XR Space: closed"
 }
