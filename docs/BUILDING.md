@@ -240,10 +240,12 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
     frame takes to reach the glasses. SurfaceFlinger paces the activity host by the phone's own
     screen, so while it is open `PeakRefresh` holds that screen at its fastest rate through the
     shell (`min_refresh_rate`, the setting of Developer options › Force peak refresh rate; One UI
-    ignores a window's or a surface's frame rate while an external display is on). The value it had
-    goes to a journal first and comes back when the space closes, or at the next start after a
-    process died. At 60 Hz each frame waits about four times as long (the Galaxy Tab S8: 64–80 ms
-    instead of 23–31 ms, #93).
+    ignores a window's or a surface's frame rate while an external display is on); this overrides a
+    60 Hz choice of the user's while the space is open. The value it had goes to a journal first (the
+    global setting `xr_buddy_min_refresh_was`, which both builds see) and comes back when the space
+    closes or its host closes for a restart; after a process died, when the shell service is next
+    ready (until then the screen stays fast). At 60 Hz each frame waits about four times as long (the
+    Galaxy Tab S8: 64–80 ms instead of 23–31 ms, #93).
     - Each window is an app on a shell-owned display of its own (`SpaceDisplay`, 1600x900), drawn
       into a `SurfaceTexture` that the space owns (`SpaceSurfaces`), not the view: the textures are
       attached to each new view's GL context and detached before it goes, so the displays keep their
