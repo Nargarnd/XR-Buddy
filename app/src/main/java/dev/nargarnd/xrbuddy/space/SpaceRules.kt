@@ -33,4 +33,18 @@ object SpaceRules {
      * USB); false when only its host goes and it comes back with the session (a restart, a re-plug).
      */
     fun closesOnStop(userRequested: Boolean, usbPresent: Boolean): Boolean = userRequested || !usbPresent
+
+    /**
+     * What Glasses Home's XR Space entry shows (the plan, phase 8). The first that applies: open
+     * with its host on the glasses ([open], [hostShown]): Running; open with its host gone for a
+     * moment (a restart): coming back; a session starting ([starting]); why it can't open
+     * ([unavailable]); else Ready, with the [stored] windows Restore last space reopens ([restore]).
+     */
+    fun entry(open: Boolean, hostShown: Boolean, windows: Int, starting: Boolean, unavailable: String?, restore: Boolean, stored: Int): SpaceEntryState = when {
+        open && hostShown -> SpaceEntryState.Running(windows)
+        open -> SpaceEntryState.Unavailable("XR Space is coming back")
+        starting -> SpaceEntryState.Unavailable("The session is starting")
+        unavailable != null -> SpaceEntryState.Unavailable(unavailable)
+        else -> SpaceEntryState.Ready(if (restore) stored else 0)
+    }
 }

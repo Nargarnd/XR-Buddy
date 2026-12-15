@@ -248,6 +248,10 @@ again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's 
       resize it meanwhile); on a corner, it resizes the window; Rotate turns its display between
       1600x900 and 900x1600; Close opens a menu: "Move to phone" or "Close app". The dock's apps
       open in windows, "+" opens the picker, Recenter recenters (also the notification's Recenter).
+    - The way in (mockup 1C): Glasses Home shows Moonlight and XR Space as two rows of one stack
+      (`LaunchStack`, `LaunchRow`). The XR Space row says "Ready" (with the windows the last space
+      had), why it can't open (greyed), or "Running" (a tap brings the space back in front); a tap
+      opens it (`SessionManager.spaceEntry`, `spaceEntryTapped`).
     - On the phone (mockups 3A, 4B, 5A): while the space is open the trackpad shows its own layout
       (`trackpad/SpaceTrackpad`): the tracking state, a chip per window (tap: focus; double tap:
       bring it to where the head looks), the trackpad, Back / Recenter / Apps, and Keyboard / Lock
@@ -264,7 +268,7 @@ again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's 
     space and gives the glasses their own head tracking back. It can't open without head tracking
     (no motion sensor the app can read, the Wide canvas, no USB control link), or while HUD, the 3D
     desktop or a film runs. Diag `space:open`, `space:exit`, `space:state`; for the windows
-    `space:open:<app>`, `space:open:home`, `space:close`, `space:layout`, `space:resume`; for the
+    `space:entry[:tap]`, `space:open:<app>`, `space:open:home`, `space:close`, `space:layout`, `space:resume`; for the
     pointer `space:where`, `space:move`, `space:click`, `space:drag`, `space:scroll`, `space:resize`,
     `space:key`, `space:type`, `space:grab`, `space:scale`, `space:rotate`; for the
     renderer `space:text`, `space:fov`, `space:perf`, `space:mtp`, `space:chrome`, `space:dock` ([SDK-VERIFICATION.md](SDK-VERIFICATION.md)).

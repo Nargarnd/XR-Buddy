@@ -510,6 +510,52 @@ fun AppChip(
     }
 }
 
+/**
+ * Launch rows stacked in one rounded container (mockup 1C, Glasses Home: Moonlight over XR Space),
+ * on the surface with a line around it.
+ */
+@Composable
+fun LaunchStack(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(17.dp)
+    Column(modifier.fillMaxWidth().clip(shape).background(Xr.Surface).border(1.dp, Xr.Line, shape), content = content)
+}
+
+/**
+ * One row of a [LaunchStack]: an icon, a title and a chevron, with an optional [status] line under
+ * the title (a dot of [statusColor] and the text in it). [primary] fills it with the accent (69 dp);
+ * the others are raised (83 dp with a status line). A row that can't be used ([enabled] false) is
+ * faded and its status says why.
+ */
+@Composable
+fun LaunchRow(
+    title: String,
+    icon: ImageVector,
+    primary: Boolean = false,
+    status: String? = null,
+    statusColor: Color = Xr.TextDim,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val fg = if (primary) Xr.OnAccent else Xr.Text
+    Row(
+        Modifier.fillMaxWidth().height(if (status != null) 83.dp else 69.dp)
+            .background(if (primary) Xr.Accent else Xr.SurfaceHi)
+            .clickable(enabled = enabled, onClickLabel = title, onClick = onClick)
+            .padding(horizontal = 19.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(icon, null, Modifier.size(25.dp), tint = if (primary) Xr.OnAccent else if (enabled) Xr.Accent else Xr.TextFaint)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = if (enabled) fg else Xr.TextDim, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            if (status != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                StatusDot(statusColor, 7.dp)
+                Text(status, color = statusColor, fontSize = 13.sp, maxLines = 2, lineHeight = 16.sp, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(19.dp), tint = if (primary) Xr.OnAccent else Xr.TextMuted)
+    }
+}
+
 /** Header for sub-screens: back chevron + title. */
 @Composable
 fun SubScreenHeader(title: String, onBack: () -> Unit) {

@@ -289,4 +289,17 @@ class SpaceSessionTest {
         assertTrue(SpaceRules.closesOnStop(userRequested = false, usbPresent = false))
         assertFalse(SpaceRules.closesOnStop(userRequested = false, usbPresent = true))
     }
+
+    @Test fun `Glasses Home's entry says what a tap would do`() {
+        fun e(open: Boolean = false, shown: Boolean = false, windows: Int = 0, starting: Boolean = false, why: String? = null, restore: Boolean = true, stored: Int = 0) =
+            SpaceRules.entry(open, shown, windows, starting, why, restore, stored)
+        assertEquals(SpaceEntryState.Running(2), e(open = true, shown = true, windows = 2))
+        // Open with its host gone for a restart: no tap that does nothing.
+        assertEquals(SpaceEntryState.Unavailable("XR Space is coming back"), e(open = true, shown = false, windows = 2))
+        assertEquals(SpaceEntryState.Unavailable("The session is starting"), e(starting = true, why = "Start a session first"))
+        assertEquals(SpaceEntryState.Unavailable("Turn off HUD first"), e(why = "Turn off HUD first", stored = 3))
+        assertEquals(SpaceEntryState.Ready(3), e(stored = 3))
+        // Restore last space off: nothing comes back with it.
+        assertEquals(SpaceEntryState.Ready(0), e(restore = false, stored = 3))
+    }
 }

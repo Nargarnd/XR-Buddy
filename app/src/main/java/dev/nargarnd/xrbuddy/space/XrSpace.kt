@@ -24,6 +24,16 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** XR Space as the session sees it: open, and in which host. Part of `SessionManager.State.Active`. */
 data class SpaceState(val host: XrSpace.Host)
 
+/** What Glasses Home's XR Space entry shows (mockup 1C, the plan's phase 8). */
+sealed interface SpaceEntryState {
+    /** It can open; [lastWindows] windows come back with it (0: none, or Restore last space is off). */
+    data class Ready(val lastWindows: Int) : SpaceEntryState
+    /** It can't open now, and why (`SessionManager.spaceUnavailable`). */
+    data class Unavailable(val reason: String) : SpaceEntryState
+    /** It is open with [windows] windows: a tap brings it back in front. */
+    data class Running(val windows: Int) : SpaceEntryState
+}
+
 /**
  * XR Space's host and head tracking. A layer on top of what the session shows, like Moonlight: the
  * session decides when it opens and closes (`SessionManager.openSpace` and its rules), this class
@@ -186,9 +196,7 @@ class XrSpace(
     } ?: false
 
     /** Brings the activity host in front again (apps opened on the glasses display went over it). */
-    fun bringToFront() {
-        if (activity != null) runCatching { startActivity() }
-    }
+    fun bringToFront(): Boolean = activity != null && runCatching { startActivity() }.isSuccess
 
     /** Closes the host only; head tracking goes on. Nothing is reported to [onGone]. */
     fun hideHost() {

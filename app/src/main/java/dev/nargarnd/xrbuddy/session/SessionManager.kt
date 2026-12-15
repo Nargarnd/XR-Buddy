@@ -267,6 +267,29 @@ class SessionManager(
         film = dev.nargarnd.xrbuddy.media.SbsPlayerActivity.current != null,
     )
 
+    /** What Glasses Home's XR Space entry shows now (and diag `space:entry`). Main thread. */
+    fun spaceEntry(): dev.nargarnd.xrbuddy.space.SpaceEntryState {
+        val s = _state.value
+        val open = (s as? State.Active)?.space != null
+        val restore = space.settings.value.restoreLastSpace
+        val unavailable = if (open) null else spaceUnavailable()
+        return SpaceRules.entry(
+            open = open, hostShown = space.hostShown, windows = space.windows.count,
+            starting = s is State.Starting, unavailable = unavailable, restore = restore,
+            // Only read when it shows: the store and the installed apps.
+            stored = if (!open && unavailable == null && restore) space.windows.storedCount() else 0,
+        )
+    }
+
+    /** Glasses Home's XR Space entry: opens the space, or brings it back in front if it is open. */
+    fun spaceEntryTapped() {
+        // Greyed: the row can't be tapped; this keeps the diag's tap to the same rule.
+        (spaceEntry() as? dev.nargarnd.xrbuddy.space.SpaceEntryState.Unavailable)?.let { log("XR Space: not opened from Glasses Home (${it.reason})"); return }
+        if ((_state.value as? State.Active)?.space == null) { log("XR Space: opened from Glasses Home"); openSpace(); return }
+        if (space.bringToFront()) log("XR Space: back in front (Glasses Home)")
+        else log("XR Space: Glasses Home's entry tapped while the space is open; nothing to bring in front (its host is ${space.host?.label ?: "coming back"})")
+    }
+
     /**
      * Opens XR Space over what the session shows; the log says why when it can't. [restore]: with
      * Restore last space on, the windows it had come back (not for the smoke test's space).
