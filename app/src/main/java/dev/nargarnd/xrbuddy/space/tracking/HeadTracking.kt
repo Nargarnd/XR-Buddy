@@ -41,6 +41,30 @@ class HeadTracking(
     /** Users of [acquire]: the tracker runs while there is one. */
     private var users = 0
 
+    /** Counts the trackers started: a [Lease] lets go only of the one it was given. */
+    private var generation = 0
+
+    /**
+     * One holder's use of the tracker, from [lease]. [release] can be called any number of times,
+     * and does nothing once the tracker it was given stopped (by itself: the stop dropped every user
+     * already), so a holder that outlives its tracker can't take a later one's user.
+     */
+    inner class Lease internal constructor(private val gen: Int) {
+        private var released = false
+
+        /** The tracker this lease was given still runs. */
+        val alive: Boolean get() = synchronized(this@HeadTracking) { !released && gen == generation && tracker != null }
+
+        fun release(): Unit = synchronized(this@HeadTracking) {
+            if (released) return@synchronized
+            released = true
+            if (gen == generation && tracker != null) this@HeadTracking.release()
+        }
+    }
+
+    /** [acquire] for a holder that may outlive the tracker (a screen): null when it can't run. */
+    @Synchronized fun lease(): Lease? = if (acquire()) Lease(generation) else null
+
     /** Starts the tracker if it is not running, and counts a user. False when it can't run (no user counted). */
     @Synchronized fun acquire(): Boolean {
         if (!start()) return false
@@ -55,6 +79,7 @@ class HeadTracking(
 
     @Synchronized fun start(): Boolean {
         if (tracker != null) return true
+        generation++
         val t = HeadTracker(if (gyroOnly) GyroOnly() else FusionAhrs())
         // The glasses' own id where the link gives one, else their model: one bias for each pair.
         key = glasses.state.value.let { s -> s.snHash.ifEmpty { s.marketName.ifEmpty { "glasses" } } }
@@ -107,6 +132,26 @@ class HeadTracking(
         val was = stored?.tempC ?: return false
         return !t.tempC.isNaN() && !was.isNaN() && abs(t.tempC - was) > 10f
     }
+
+    /** The bias stored for the glasses in use (Settings shows when it was measured), or null. */
+    fun storedBias(): SpaceCalibrationStore.Bias? = store.load(glassesKey())
+
+    /**
+     * Starts a manual calibration (the calibration screen, mockup 4B) on the running tracker (the
+     * caller holds a [lease]); the glasses must lie still until the capture is [BiasCapture.done],
+     * and it stores itself then. Null when no tracker runs. End it with [endCalibration].
+     */
+    fun startCalibration(): BiasCapture? = tracker?.let { t -> BiasCapture().also { t.capture = it } }
+
+    /** Ends what [startCalibration] began, finished or not. */
+    fun endCalibration(c: BiasCapture) {
+        tracker?.let { t -> if (t.capture === c) t.capture = null }
+    }
+
+    /** The samples the running tracker has had (0 while it does not run): the calibration screen measures the rate from it. */
+    fun samplesNow(): Long = tracker?.samples ?: 0L
+
+    private fun glassesKey(): String = glasses.state.value.let { s -> s.snHash.ifEmpty { s.marketName.ifEmpty { "glasses" } } }
 
     /** Diag: drops the stored bias of the glasses in use, so that the next start learns it from nothing. */
     @Synchronized fun forget() {

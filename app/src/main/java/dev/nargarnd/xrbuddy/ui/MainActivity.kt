@@ -96,14 +96,18 @@ class MainActivity : ComponentActivity() {
         handleScreenIntent(intent)
     }
 
-    /** [EXTRA_SCREEN] "sbs": the SBS screen, as when a film stops on the film remote. */
+    /** [EXTRA_SCREEN] "sbs": the SBS screen, as when a film stops on the film remote; "space_calibrate": XR Space's calibration (the trackpad's suggestion). */
     private fun handleScreenIntent(intent: Intent?) {
-        if (intent?.getStringExtra(EXTRA_SCREEN) == SCREEN_SBS) screenRequests.value = Screen.Sbs
+        when (intent?.getStringExtra(EXTRA_SCREEN)) {
+            SCREEN_SBS -> screenRequests.value = Screen.Sbs
+            SCREEN_SPACE_CALIBRATE -> screenRequests.value = Screen.SpaceCalibrate
+        }
     }
 
     companion object {
         const val EXTRA_SCREEN = "dev.nargarnd.xrbuddy.SCREEN"
         const val SCREEN_SBS = "sbs"
+        const val SCREEN_SPACE_CALIBRATE = "space_calibrate"
         /** A screen to show, asked by an intent; Root shows it and clears it. */
         internal val screenRequests = kotlinx.coroutines.flow.MutableStateFlow<Screen?>(null)
     }
@@ -123,7 +127,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-internal enum class Screen { Home, Sbs, Setup, Settings, Advanced, Diagnostics, Wizard }
+internal enum class Screen { Home, Sbs, Setup, Settings, Advanced, Diagnostics, Wizard, SpaceSettings, SpaceAdvanced, SpaceCalibrate }
 
 @Composable
 private fun Root() {
@@ -141,8 +145,12 @@ private fun Root() {
     LaunchedEffect(screenRequest) { screenRequest?.let { screen = it; MainActivity.screenRequests.value = null } }
     val showRequest by SetupModel.showRequests.collectAsStateWithLifecycle()
     LaunchedEffect(showRequest) { if (showRequest > 0) screen = Screen.Wizard }
-    // Advanced and Diagnostics are reached from Settings, so Back returns there.
-    val parent = if (screen == Screen.Advanced || screen == Screen.Diagnostics) Screen.Settings else Screen.Home
+    // Advanced, Diagnostics and XR Space are reached from Settings, so Back returns there; XR Space's own from it.
+    val parent = when (screen) {
+        Screen.Advanced, Screen.Diagnostics, Screen.SpaceSettings -> Screen.Settings
+        Screen.SpaceAdvanced, Screen.SpaceCalibrate -> Screen.SpaceSettings
+        else -> Screen.Home
+    }
     BackHandler(enabled = screen != Screen.Home && screen != Screen.Wizard) { screen = parent }
     Column(Modifier.fillMaxSize().background(Xr.Bg).safeDrawingPadding()) {
         when (screen) {
@@ -153,6 +161,9 @@ private fun Root() {
             Screen.Settings -> SettingsScreen(onBack = { screen = Screen.Home }, onOpen = { screen = it })
             Screen.Advanced -> AdvancedSettingsScreen(onBack = { screen = Screen.Settings })
             Screen.Diagnostics -> DiagnosticsScreen(onBack = { screen = Screen.Settings })
+            Screen.SpaceSettings -> SpaceSettingsScreen(onBack = { screen = Screen.Settings }, onOpen = { screen = it })
+            Screen.SpaceAdvanced -> SpaceAdvancedScreen(onBack = { screen = Screen.SpaceSettings })
+            Screen.SpaceCalibrate -> SpaceCalibrationScreen(onDone = { screen = Screen.SpaceSettings })
         }
     }
 }

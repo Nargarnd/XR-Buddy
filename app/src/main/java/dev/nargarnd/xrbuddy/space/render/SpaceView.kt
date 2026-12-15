@@ -191,8 +191,11 @@ class SpaceView(
             if (fov != fovNow) { camera.setLens(fov, viewW, viewH); fovNow = fov }
             val now = SystemClock.elapsedRealtimeNanos()
             val t = tracker()
-            if (t == null || !t.predictedPose(now + leadNs, q, step)) Quat.identity(q)
-            deadZone()
+            // Paused: the pose the last frame drew stays.
+            if (!scene.paused) {
+                if (t == null || !t.predictedPose(now + leadNs, q, step)) Quat.identity(q)
+                deadZone()
+            }
             camera.setShift(0f, 0f)
             camera.setPose(q, scene.pitchOffsetDeg, scene.rollOffsetDeg)
             val windows = sortedWindows()

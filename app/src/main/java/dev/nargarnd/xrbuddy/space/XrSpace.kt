@@ -70,6 +70,31 @@ class XrSpace(
     /** Called (main thread) when head tracking stopped by itself while the space had it: the space can't go on. */
     var onTrackingLost: ((reason: String) -> Unit)? = null
 
+    private val settingsStore = SpaceSettingsStore(context)
+    private val _settings = kotlinx.coroutines.flow.MutableStateFlow(settingsStore.load())
+    /** Settings › XR Space. */
+    val settings: kotlinx.coroutines.flow.StateFlow<SpaceSettings> = _settings
+
+    /** Changes the settings; they apply at once (the density through [act], as it resizes the windows' displays). */
+    fun updateSettings(transform: (SpaceSettings) -> SpaceSettings) {
+        val before = _settings.value
+        val now = transform(before)
+        _settings.value = now
+        if (now != before) log("XR Space: settings: $now")
+        settingsStore.save(now)
+        applySettings(now)
+        // Only while the space shows: a space suspended for a restart applies it as it comes back,
+        // and a closed one opens its windows at the new density.
+        if (now.densityDpi != before.densityDpi && hostShown) act("density") { it.applyDensity() }
+    }
+
+    private fun applySettings(s: SpaceSettings) {
+        scene.pitchOffsetDeg = s.pitchOffsetDeg
+        scene.rollOffsetDeg = s.rollOffsetDeg
+        scene.paused = s.paused
+        pointer?.speed = s.pointerSpeed
+    }
+
     /** Runs a change of the windows with the session's lock held ([SpacePointer]'s clicks). */
     var act: (String, suspend (SpaceWindows) -> Unit) -> Unit = { _, _ -> }
 
@@ -79,6 +104,8 @@ class XrSpace(
 
     init {
         windows.onChange = { chrome.update(it, tracking.tracker != null) }
+        windows.densityDpi = { _settings.value.densityDpi }
+        applySettings(_settings.value)
         windows.onNotice = { chrome.notice(it) }
         windows.gazeYawDeg = ::gazeYawDeg
         windows.pxPerRad = { pxPerRad }
@@ -145,7 +172,7 @@ class XrSpace(
                 scene, windows, shell, width, height, fov(), { what, block -> act(what, block) },
                 { chrome.dockComponents() }, { recenter() },
                 { scene.chrome && surfaces[SpaceChromeAtlas.ID]?.framed == true }, log,
-            )
+            ).also { it.speed = _settings.value.pointerSpeed }
             chrome.show(height)
             chrome.update(windows.count, tracking.tracker != null)
         }
@@ -177,8 +204,9 @@ class XrSpace(
         log("XR Space: recentered")
     }
 
-    /** Closes the host and stops head tracking. */
+    /** Closes the host and stops head tracking. A pause ends with the space. */
     fun close() {
+        if (_settings.value.paused) { _settings.value = _settings.value.copy(paused = false); applySettings(_settings.value) }
         pointer?.release(); pointer = null
         hideHost()
         chrome.release()
@@ -188,10 +216,18 @@ class XrSpace(
     /** View pixels per radian on the glasses in use: how wide a window is in degrees. */
     private var pxPerRad = SpaceWindows.DEFAULT_PX_PER_RAD
 
-    /** Where the head looks, in degrees of yaw (+ left); straight ahead without head tracking. */
+    /**
+     * Where the head looks, in degrees of yaw (+ left); straight ahead without head tracking. While
+     * tracking is paused, where the frozen picture looks: a window put there is in view.
+     */
     private fun gazeYawDeg(): Float {
-        val t = tracking.tracker ?: return 0f
         val q = FloatArray(4); val a = FloatArray(3)
+        if (scene.paused && scene.drawn.valid) {
+            scene.drawn.get(q, FloatArray(2))
+            Quat.yawPitchRollDeg(q, a)
+            return a[0]
+        }
+        val t = tracking.tracker ?: return 0f
         if (!t.pose(q, FloatArray(4))) return 0f
         Quat.yawPitchRollDeg(q, a)
         return a[0]

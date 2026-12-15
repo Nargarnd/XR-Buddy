@@ -214,6 +214,8 @@ class DiagReceiver : BroadcastReceiver() {
                     }
                     "open" -> when (value) {
                         null, "" -> app.session.openSpace()
+                        // The space without the windows Restore last space would bring back (the smoke test).
+                        "bare" -> app.session.openSpace(restore = false)
                         "home" -> app.session.spaceOpen(SpaceWindows.Content.Home)
                         // A package, or package/activity; class names keep their case: the raw argument.
                         else -> {
@@ -235,6 +237,8 @@ class DiagReceiver : BroadcastReceiver() {
                         val how = if (parts.getOrNull(1) == "app") SpaceWindows.Close.App else SpaceWindows.Close.Phone
                         when (val id = parts[0]) {
                             "all" -> app.session.spaceClose(null, how)
+                            // The window a check opened last, leaving the others (the smoke test).
+                            "newest" -> app.session.space.windows.newest()?.let { app.session.spaceClose(it, how) } ?: app.log.log("space:close: no window")
                             else -> id.toIntOrNull()?.let { app.session.spaceClose(it, how) } ?: app.log.log("diag: space:close needs <id|all>[:app|phone]")
                         }
                     }
@@ -280,6 +284,31 @@ class DiagReceiver : BroadcastReceiver() {
                         else app.log.log("space:grab: window $id at yaw ${angles[0]}, pitch ${angles[1]}")
                     }
                     "rotate" -> value?.toIntOrNull()?.let { id -> app.session.spaceRotate(id) } ?: app.log.log("diag: space:rotate needs <id>")
+                    // Settings › XR Space, as the phone's screen sets them: set:<density|pause|restore|ring|tilt|speed>:<value>.
+                    "set" -> {
+                        val (key, v) = value.orEmpty().split(':', limit = 2).let { it[0] to it.getOrNull(1) }
+                        val f = v?.toFloatOrNull()
+                        val on = v == "on" || v == "1" || v == "true"
+                        val change: ((dev.nargarnd.xrbuddy.space.SpaceSettings) -> dev.nargarnd.xrbuddy.space.SpaceSettings)? = when (key) {
+                            "density" -> f?.let { d -> { s -> s.copy(densityDpi = d.toInt().coerceIn(dev.nargarnd.xrbuddy.space.SpaceSettings.DENSITY_RANGE)) } }
+                            "pause" -> { s -> s.copy(paused = on) }
+                            "restore" -> { s -> s.copy(restoreLastSpace = on) }
+                            "ring" -> f?.let { r -> { s -> s.copy(pitchOffsetDeg = 0f - r.coerceIn(-30f, 30f)) } }
+                            "tilt" -> f?.let { t -> { s -> s.copy(rollOffsetDeg = t.coerceIn(-10f, 10f)) } }
+                            "speed" -> f?.let { k -> { s -> s.copy(pointerSpeed = k.coerceIn(dev.nargarnd.xrbuddy.space.SpaceSettings.POINTER_SPEED_RANGE)) } }
+                            else -> null
+                        }
+                        if (change == null) app.log.log("diag: space:set needs density:<dpi>|pause:<on|off>|restore:<on|off>|ring:<deg>|tilt:<deg>|speed:<k>")
+                        else app.session.space.updateSettings(change)
+                    }
+                    // The trackpad's window chips: chip:<id> focuses, chip:<id>:here brings it to where the head looks.
+                    "chip" -> {
+                        val parts = value.orEmpty().split(':')
+                        val id = parts[0].toIntOrNull()
+                        val w = app.session.space.windows
+                        val ok = id != null && if (parts.getOrNull(1) == "here") w.bringHere(id) else w.focus(id)
+                        app.log.log(if (ok) "space:chip: window $id ${if (parts.getOrNull(1) == "here") "brought here" else "focused"}" else "diag: space:chip needs <id>[:here] of a window")
+                    }
                     "fov" -> {
                         app.session.space.scene.fovOverrideDeg = value?.toFloatOrNull()
                         app.log.log("space:fov: ${app.session.space.scene.fovOverrideDeg?.let { "the grid at $it degrees diagonal" } ?: "the model's field of view"}")
@@ -319,8 +348,8 @@ class DiagReceiver : BroadcastReceiver() {
                         app.log.log("space:offset: pitch ${app.session.space.scene.pitchOffsetDeg}, roll ${app.session.space.scene.rollOffsetDeg}")
                     }
                     else -> app.log.log("diag: space needs vd|pose[:<seconds>]|drift|calib[:forget]|latency|filter:<fusion|gyro>|open|exit|state|" +
-                        "open:<package[/activity]>|open:home|close:<id|all>[:app|phone]|layout|resume|text[:<scale>]|scale:<s>|fov:<deg>|fov:off|perf[:<seconds>]|mtp|lead:<ms>|snap:<on|off>|hold:<px>|chrome:<on|off>|dock:<deg below>|sharpen:<k>|offset:<pitch>:<roll>|" +
-                        "where|move:<x>,<y>|click:<x>,<y>|click:newest|drag:<x>,<y>:<x>,<y>|scroll:<ticks>|resize:<x>,<y>:<ticks>|key:<code>|type:<text>|grab:<id>:<yaw>,<pitch>|scale:<id>:<s>|rotate:<id>")
+                        "open:<package[/activity]>|open:home|close:<id|all|newest>[:app|phone]|layout|resume|text[:<scale>]|scale:<s>|fov:<deg>|fov:off|perf[:<seconds>]|mtp|lead:<ms>|snap:<on|off>|hold:<px>|chrome:<on|off>|dock:<deg below>|sharpen:<k>|offset:<pitch>:<roll>|" +
+                        "where|move:<x>,<y>|click:<x>,<y>|click:newest|drag:<x>,<y>:<x>,<y>|scroll:<ticks>|resize:<x>,<y>:<ticks>|key:<code>|type:<text>|grab:<id>:<yaw>,<pitch>|scale:<id>:<s>|rotate:<id>|open:bare|set:<key>:<value>|chip:<id>[:here]")
                 }
             }
             "canvas" -> when (arg) {
@@ -542,9 +571,9 @@ class DiagReceiver : BroadcastReceiver() {
         fun point(s: String?): Pair<Float, Float>? = s?.split(',')?.mapNotNull { it.trim().toFloatOrNull() }?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
         when (op) {
             "move" -> point(value)?.let { (x, y) -> p.moveTo(x, y); app.log.log("space:move: ${p.hit()}") } ?: app.log.log("diag: space:move needs <x>,<y>")
-            // click:newest clicks the newest window's centre, wherever the head looks (the smoke test).
+            // click:newest brings the newest window to where the head looks and clicks its centre (the smoke test).
             "click" -> if (value == "newest") {
-                val id = app.session.space.windows.newest()
+                val id = app.session.space.windows.newest()?.also { app.session.space.windows.bringHere(it) }
                 val at = id?.let { n -> p.where().firstOrNull { it.startsWith("w$n ") } }?.substringAfter(' ')?.let { point(it) }
                 if (at == null) app.log.log("space:click: no window in view") else { p.moveTo(at.first, at.second); p.click() }
             } else point(value)?.let { (x, y) -> p.moveTo(x, y); p.click() } ?: app.log.log("diag: space:click needs <x>,<y>|newest")

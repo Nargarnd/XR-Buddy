@@ -123,7 +123,10 @@ class SpacePointer(
 
     // ---- PointerSink ----------------------------------------------------------------------------
 
-    override fun move(dx: Float, dy: Float) = moveTo(x + dx * GAIN, y + dy * GAIN)
+    /** Settings › XR Space › Advanced: on top of the trackpad's own speed. */
+    @Volatile var speed = 1f
+
+    override fun move(dx: Float, dy: Float) = moveTo(x + dx * GAIN * speed, y + dy * GAIN * speed)
 
     /** The cursor to ([px], [py]) view pixels (diag `space:move`). */
     fun moveTo(px: Float, py: Float) {
