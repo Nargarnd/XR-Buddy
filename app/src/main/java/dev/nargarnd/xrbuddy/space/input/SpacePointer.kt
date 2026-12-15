@@ -307,7 +307,8 @@ class SpacePointer(
         val id = windows.focused()
         val d = id?.let { windows.displayOf(it) }?.takeIf { it >= 0 } ?: run { log("XR Space: no window to type into"); return }
         shellCall {
-            // `input text` prints nothing when it worked, else the error.
+            // `input text` prints an error only when the command itself fails: "delivered" means
+            // the events were injected, not that a field on that display took them.
             val out = it.exec("input -d $d text ${AppLauncher.shellQuote(text.replace(" ", "%s"))}").trim()
             log("XR Space: typed ${text.length} character(s) into window $id, display $d: ${if (out.isEmpty()) "delivered" else "refused (${out.take(120)})"}")
         }

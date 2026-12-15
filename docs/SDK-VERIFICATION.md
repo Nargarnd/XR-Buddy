@@ -272,11 +272,13 @@ timestamps is more than a period and a half, and no sample stamped out of order 
     back to 200), Restore last space (the space opened with its two windows, one moved to the next
     free place); Advanced: Ring height +10° moved the windows up the picture.
 - **Not checked:** the glasses' sound while the stream runs (it needs ears).
-- `tools/regression/smoke.sh` passes on the Tab S8 (19/19, build without the SDK) and passed on the
-  POCO (18/18, SDK build, before the type step), with its host IMU and XR Space steps: Glasses
-  Home's entry reads Ready, the space opened bare (`space:open:bare`, so a stored space is left
-  whole), Settings in a window, a click and typed text through the space's pointer, that window
-  closed, the space closed.
+- `tools/regression/smoke.sh` passes on the Tab S8 (19/19, build without the SDK). It passed on the
+  POCO (18/18, SDK build) before the type step was added. Its XR Space steps:
+  - Glasses Home's entry reads Ready.
+  - The space opens bare (`space:open:bare`), so a stored space is left whole.
+  - Settings opens in a window; a click and typed text go to it. For both, the shell gave no
+    error; the step does not check that the app got the text.
+  - That window closes, then the space closes.
 
 ### Display re-plugs on Android 17 (2026-12-03)
 

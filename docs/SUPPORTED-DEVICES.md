@@ -24,7 +24,7 @@ Needs Android 15 or later (arm64), USB-C video output (DisplayPort alt mode), an
 | AI 3D (depth model) | GPU, ~14–30 ms per map | Measured on first use; greyed when only the CPU can run it (over 100 ms) |
 | AI 3D on the NPU (Qualcomm runtime supplied by the user) | Verified: 16–19 ms per map (SM8850, Hexagon v81) | Verified on the Galaxy Tab S8 (SM8450, Hexagon v69): 45–48 ms per map, against 86–88 ms on its GPU. Other Snapdragon 8 Gen 1 to 8 Elite Gen 5 expected; greyed with the reason on other chips |
 | 3840-wide output for 3D | Verified | Some phones only mirror their own screen; then 3D can't work |
-| XR Space (apps in head-tracked windows) | Verified on Android 17 (overlay host, 120 frames/s) | Verified on the Galaxy Tab S8 (Android 15, activity host, 60 frames/s; the picture trails fast head turns there: #93). Needs glasses whose motion sensor XR Buddy reads; Android 15 and 16 phones that host apps on the glasses display use the activity host, the others the overlay |
+| XR Space (apps in head-tracked windows) | Verified on Android 17 (overlay host, 120 frames/s) | Verified on the Galaxy Tab S8 (Android 15, activity host, 60 frames/s). There the picture is 79 ms behind the head (#93). Needs glasses whose motion sensor XR Buddy reads. Phones that host apps on the glasses display use the activity host; the others use the overlay |
 
 Also tested with the VITURE Beast: **Samsung Galaxy Tab S8** (SM-X700, Snapdragon 8 Gen 1, One UI,
 Android 15). Guided setup, session, Glasses Home, trackpad, every display mode, SBS player, camera
