@@ -88,15 +88,18 @@ class SpaceAskActivity : ComponentActivity() {
                             LaunchRow(
                                 title = "Move it here",
                                 icon = Icons.Filled.SwapHoriz,
-                                primary = true,
-                                status = cantMove?.let { "Can't move it: $it" } ?: "As it is now, as far as the app keeps it",
+                                // When it can't move, "Start fresh" is the one filled.
+                                primary = cantMove == null,
+                                status = cantMove ?: "As it is now, as far as the app keeps it",
                                 statusColor = if (cantMove == null) Xr.OnAccent else Xr.TextDim,
                                 enabled = !answered && cantMove == null,
                             ) { answer(SpaceWindows.Arrival.Move) }
                             LaunchRow(
                                 title = "Start fresh",
                                 icon = Icons.Filled.Replay,
+                                primary = cantMove != null,
                                 status = "Closes it $where and opens it new",
+                                statusColor = if (cantMove != null) Xr.OnAccent else Xr.TextDim,
                                 enabled = !answered,
                             ) { answer(SpaceWindows.Arrival.Fresh) }
                         }
