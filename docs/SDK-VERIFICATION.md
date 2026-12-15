@@ -248,7 +248,10 @@ timestamps is more than a period and a half, and no sample stamped out of order 
 - **XR Space entry in Glasses Home** (mockup 1C), POCO F8 Ultra (Android 17) with the Beast: on
   the glasses the entry shows "Ready", "Ready · last space: 1 window", and "Turn off HUD first"
   (greyed) with HUD on; a tap on it opens the space with the last space's window in its place.
-  "Running" can't be seen there (the space's overlay covers Glasses Home while it is open).
+  "Running" can't be seen there (the space's overlay covers Glasses Home while it is open). On the
+  Galaxy Tab S8 (Android 15, activity host): "Ready", "Turn off HUD first", a tap that opens the
+  space, a tap that resumes the last space's window, and, with Glasses Home brought in front of the
+  open space, "Running · 1 window", whose tap brings the space back in front.
 - **XR Space on the phone**, Galaxy Tab S8 (the tablet is the phone here), with the Beast:
   - The trackpad in the space shows the layout of mockup 3A; a tap on a window's chip focuses it,
     a double tap brings it to where the head looks.

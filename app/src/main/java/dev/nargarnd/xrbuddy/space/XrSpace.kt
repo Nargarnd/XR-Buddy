@@ -196,9 +196,7 @@ class XrSpace(
     } ?: false
 
     /** Brings the activity host in front again (apps opened on the glasses display went over it). */
-    fun bringToFront() {
-        if (activity != null) runCatching { startActivity() }
-    }
+    fun bringToFront(): Boolean = activity != null && runCatching { startActivity() }.isSuccess
 
     /** Closes the host only; head tracking goes on. Nothing is reported to [onGone]. */
     fun hideHost() {

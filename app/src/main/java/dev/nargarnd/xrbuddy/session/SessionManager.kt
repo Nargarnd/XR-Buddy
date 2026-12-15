@@ -269,16 +269,25 @@ class SessionManager(
 
     /** What Glasses Home's XR Space entry shows now (and diag `space:entry`). Main thread. */
     fun spaceEntry(): dev.nargarnd.xrbuddy.space.SpaceEntryState {
-        if ((_state.value as? State.Active)?.space != null) return dev.nargarnd.xrbuddy.space.SpaceEntryState.Running(space.windows.count)
-        spaceUnavailable()?.let { return dev.nargarnd.xrbuddy.space.SpaceEntryState.Unavailable(it) }
-        val last = if (space.settings.value.restoreLastSpace) space.windows.storedCount() else 0
-        return dev.nargarnd.xrbuddy.space.SpaceEntryState.Ready(last)
+        val s = _state.value
+        val open = (s as? State.Active)?.space != null
+        val restore = space.settings.value.restoreLastSpace
+        val unavailable = if (open) null else spaceUnavailable()
+        return SpaceRules.entry(
+            open = open, hostShown = space.hostShown, windows = space.windows.count,
+            starting = s is State.Starting, unavailable = unavailable, restore = restore,
+            // Only read when it shows: the store and the installed apps.
+            stored = if (!open && unavailable == null && restore) space.windows.storedCount() else 0,
+        )
     }
 
     /** Glasses Home's XR Space entry: opens the space, or brings it back in front if it is open. */
     fun spaceEntryTapped() {
-        if ((_state.value as? State.Active)?.space != null) { log("XR Space: back in front (Glasses Home)"); space.bringToFront() }
-        else { log("XR Space: opened from Glasses Home"); openSpace() }
+        // Greyed: the row can't be tapped; this keeps the diag's tap to the same rule.
+        (spaceEntry() as? dev.nargarnd.xrbuddy.space.SpaceEntryState.Unavailable)?.let { log("XR Space: not opened from Glasses Home (${it.reason})"); return }
+        if ((_state.value as? State.Active)?.space == null) { log("XR Space: opened from Glasses Home"); openSpace(); return }
+        if (space.bringToFront()) log("XR Space: back in front (Glasses Home)")
+        else log("XR Space: Glasses Home's entry tapped while the space is open; nothing to bring in front (its host is ${space.host?.label ?: "coming back"})")
     }
 
     /**

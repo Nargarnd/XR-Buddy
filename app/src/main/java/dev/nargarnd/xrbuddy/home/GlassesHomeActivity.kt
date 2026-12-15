@@ -488,8 +488,13 @@ private fun SpaceEntryRow(app: XrBuddyApp) {
     val session by app.session.state.collectAsState()
     val settings by app.session.space.settings.collectAsState()
     var entry by remember { mutableStateOf(app.session.spaceEntry()) }
+    // Only while Home is on screen, as the running apps are read.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(session, settings) {
-        while (true) { entry = app.session.spaceEntry(); delay(SPACE_ENTRY_POLL_MS) }
+        lifecycle.currentStateFlow.collectLatest { state ->
+            if (!state.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return@collectLatest
+            while (true) { entry = app.session.spaceEntry(); delay(SPACE_ENTRY_POLL_MS) }
+        }
     }
     val (status, color) = when (val e = entry) {
         is SpaceEntryState.Ready -> (if (e.lastWindows > 0) "Ready · last space: ${windows(e.lastWindows)}" else "Ready") to Xr.Good

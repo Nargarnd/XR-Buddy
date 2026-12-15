@@ -251,9 +251,10 @@ class DiagReceiver : BroadcastReceiver() {
                     }
                     "resume" -> app.session.spaceResume()
                     // What Glasses Home's XR Space entry shows; entry:tap does what its tap does.
+                    // The state is logged before the tap: what a tap acts on (the open finishes later).
                     "entry" -> {
+                        app.log.log("space:entry: ${app.session.spaceEntry()}" + if (value == "tap") "; tapped" else "")
                         if (value == "tap") app.session.spaceEntryTapped()
-                        app.log.log("space:entry: ${app.session.spaceEntry()}")
                     }
                     "exit" -> app.session.exitSpace()
                     "state" -> kotlin.concurrent.thread(name = "diag-space-state", isDaemon = true) {

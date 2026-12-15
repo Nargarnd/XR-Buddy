@@ -549,7 +549,7 @@ fun LaunchRow(
             Text(title, color = if (enabled) fg else Xr.TextDim, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             if (status != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 StatusDot(statusColor, 7.dp)
-                Text(status, color = statusColor, fontSize = 13.sp, maxLines = 2, lineHeight = 16.sp)
+                Text(status, color = statusColor, fontSize = 13.sp, maxLines = 2, lineHeight = 16.sp, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(19.dp), tint = if (primary) Xr.OnAccent else Xr.TextMuted)
