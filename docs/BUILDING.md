@@ -137,13 +137,13 @@ are in [SDK-VERIFICATION.md](SDK-VERIFICATION.md).
 | | POCO F8 Ultra (Android 17, overlay host) | Galaxy Tab S8 (Android 15, activity host) |
 |---|---|---|
 | Build, head-tracking link | With VITURE's SDK (SDK link) | Without the SDK (HID) |
-| Frames per second | 120 | 60 (paced by the tablet's own screen) |
-| Renderer GPU time, 0 / 1 / 4 / 6 windows, p50 | 0.03 / 0.77 / 1.05 / 0.88 ms | 0.03 / 1.06 / 1.06 / 1.06 ms |
-| Renderer GPU time, 1 / 4 / 6 windows, p95 | 1.13 / 1.43 / 0.91 ms | 1.07 / 1.07 / 1.07 ms |
+| Frames per second | 120 | 120 (the tablet's screen held at 120 Hz while the space is open; 60 without) |
+| Renderer GPU time, 0 / 1 / 4 / 6 windows, p50 | 0.03 / 0.77 / 1.05 / 0.88 ms | At 120 frames/s: 0.56 ms with 1. At 60: 0.03 / 1.06 / 1.06 / 1.06 ms |
+| Renderer GPU time, 1 / 4 / 6 windows, p95 | 1.13 / 1.43 / 0.91 ms | At 120 frames/s: 0.57 ms with 1. At 60: 1.07 / 1.07 / 1.07 ms |
 | Whole GPU busy, plain session / 1 / 4 / 6 windows | 19 / 30 / 54 / 55 % (one window redraws all the time) | 0 / 8 / 8 / 8 % (still pages) |
 | Battery current, plain session / 0 / 1 / 4 / 6 windows | 1099 / 1111 / 1135 / 1207 / 1225 mA: about +0.5 W for six | Not measured (on USB power) |
-| Sample to display (`space:mtp`, p50), prediction on | 25.8 ms; the pose is predicted 25 ms ahead | 79 ms; 54 ms of it is not covered (#93) |
-| Sample to display, prediction off | 25.3–25.8 ms (build without the SDK) | 79 ms (the prediction changes what is drawn, not the delay) |
+| Sample to display (`space:mtp`, p50), prediction on | 25.8 ms; the pose is predicted 25 ms ahead | 23–31 ms, p95 47–55 ms; the 25 ms prediction covers it (64–80 ms with the tablet's screen at 60 Hz, #93) |
+| Sample to display, prediction off | 25.3–25.8 ms (build without the SDK) | Not measured at 120 frames/s (at 60: 79 ms; the prediction changes what is drawn, not the delay) |
 | Heading drift, glasses lying still | Within 0.1° in 173 s with four windows | 0.0° in 10 min and in 30 min with four windows |
 | Heading drift, 10 min of use (worn) | Not measured | Not measured |
 | Temperature, 30 min with four windows | Not measured | Battery 30.4 → 32.1 °C, skin 35.0 → 35.6 °C, SoC 37 °C (on USB power) |
@@ -236,8 +236,14 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
     display keeps running unseen with its mirror held off. Where apps run on the glasses display
     (Android 15 and 16, and Android 17 phones with desktop mode), it is a black activity there
     (`XrSpaceActivity`) above Glasses Home. Both hold a `SpaceView`, which draws the scene turned by
-    the head pose predicted three frames of the display's refresh rate ahead. On the POCO F8 Ultra
-    that covers what a frame takes to reach the glasses; on the Galaxy Tab S8 it does not (#93).
+    the head pose predicted three frames of the display's refresh rate ahead, which covers what a
+    frame takes to reach the glasses. SurfaceFlinger paces the activity host by the phone's own
+    screen, so while it is open `PeakRefresh` holds that screen at its fastest rate through the
+    shell (`min_refresh_rate`, the setting of Developer options › Force peak refresh rate; One UI
+    ignores a window's or a surface's frame rate while an external display is on). The value it had
+    goes to a journal first and comes back when the space closes, or at the next start after a
+    process died. At 60 Hz each frame waits about four times as long (the Galaxy Tab S8: 64–80 ms
+    instead of 23–31 ms, #93).
     - Each window is an app on a shell-owned display of its own (`SpaceDisplay`, 1600x900), drawn
       into a `SurfaceTexture` that the space owns (`SpaceSurfaces`), not the view: the textures are
       attached to each new view's GL context and detached before it goes, so the displays keep their

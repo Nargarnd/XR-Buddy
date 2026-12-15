@@ -242,6 +242,9 @@ class SessionManager(
     // ---- XR Space ---------------------------------------------------------------------------
 
     /** XR Space's host and head tracking; open only while a session is Active ([openSpace]). */
+    /** The phone's screen rate held while the space is an activity on the glasses (#93). */
+    private val peakRefresh = dev.nargarnd.xrbuddy.space.PeakRefresh(context, log)
+
     val space: XrSpace = XrSpace(context, headTracking, glasses, { shell.service }, log).apply {
         onGone = { onSpaceHostGone() }
         windows.textDensityDpi = { _settings.value.display.density }
@@ -321,6 +324,10 @@ class SessionManager(
         // The work display's mirror composes layers nobody sees while the space covers it. After a
         // restart the hold is still on: the work display started without the mirror.
         if (kind == XrSpace.Host.Overlay && !desktop.mirrorHeld) log("XR Space: work display mirror ${desktop.holdMirror(true)}")
+        // The activity host is paced by the phone's screen: held at its fastest rate meanwhile (#93).
+        if (kind == XrSpace.Host.Activity && spacePeakRefresh) peakScreenRate()?.let { hz ->
+            shell.service?.let { service -> withContext(Dispatchers.IO) { runCatching { peakRefresh.hold(service, hz) }.onFailure { log("XR Space: the phone's screen rate not set ($it)") } } }
+        }
         _state.value = s.copy(space = SpaceState(kind))
         // The space draws its own cursor: the display's would show over it (activity host).
         runCatching { overlay?.hide() }
@@ -349,7 +356,27 @@ class SessionManager(
         if (active != null && playerDisplayId == null) runCatching { overlay?.show() }
         // In a session that stops, the work display goes anyway: only the hold is let go.
         if (desktop.mirrorHeld) desktop.holdMirror(false, apply = active != null).let { if (active != null) log("XR Space: work display mirror $it") }
+        releasePeakRefresh()
         if (was && report) log("XR Space: closed ($why)")
+    }
+
+    /** Diag `space:peak`: whether the phone's screen is held at its fastest rate while the space is an activity on the glasses. */
+    @Volatile var spacePeakRefresh = true
+
+    /** Puts the phone's screen rate back, if the space held it. */
+    private suspend fun releasePeakRefresh() {
+        if (!peakRefresh.held) return
+        val service = shell.service ?: return
+        withContext(Dispatchers.IO) { runCatching { peakRefresh.release(service) }.onFailure { log("XR Space: the phone's screen rate not put back ($it)") } }
+    }
+
+    /** The phone screen's fastest refresh rate at its current size; null with one rate only. */
+    private fun peakScreenRate(): Float? {
+        val d = displayManager.getDisplay(android.view.Display.DEFAULT_DISPLAY) ?: return null
+        val modes = d.supportedModes.map { dev.nargarnd.xrbuddy.space.FastScreen.Mode(it.modeId, it.physicalWidth, it.physicalHeight, it.refreshRate) }
+        val id = dev.nargarnd.xrbuddy.space.FastScreen.fastest(modes, d.mode.modeId) ?: return null
+        // A phone whose screen does not go above 60 Hz has nothing to hold.
+        return modes.first { it.id == id }.hz.takeIf { it > 61f }
     }
 
     /** Opens a window showing [content] in the open space (an app, the app picker, the diag's text page). */
@@ -1049,6 +1076,10 @@ class SessionManager(
             shell.state.filter { it is ShellClient.State.Ready }.collect { now ->
                 val service = (now as ShellClient.State.Ready).service
                 sessionMutex.withLock {
+                    // The phone's screen rate a closed space (or a process that died) left held.
+                    if (!space.isOpen && !spaceWanted && peakRefresh.held) {
+                        withContext(Dispatchers.IO) { runCatching { peakRefresh.release(service) }.onFailure { log("XR Space: the phone's screen rate not put back ($it)") } }
+                    }
                     if (space.windows.count > 0 || space.windows.pip.journaled().isEmpty()) return@withLock
                     withContext(Dispatchers.IO) { runCatching { space.windows.pip.restoreAll(service) }.onFailure { log("XR Space: picture-in-picture journal not restored ($it)") } }
                 }
