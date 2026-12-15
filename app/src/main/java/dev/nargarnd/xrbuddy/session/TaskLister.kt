@@ -78,6 +78,52 @@ object TaskLister {
         return displaysOf(out, pkg)
     }
 
+    /**
+     * A task of an app, and the root task it is in: what a move to another display needs
+     * (`am display move-stack` moves the whole root task).
+     */
+    data class AppTask(val taskId: Int, val rootTaskId: Int, val displayId: Int, val tasksInRoot: Int, val windowingMode: String) {
+        /** The root task holds only this task, full screen: a move takes this app and nothing else. */
+        val movable: Boolean get() = tasksInRoot == 1 && windowingMode == "fullscreen"
+
+        /** Why it can't move, or null. */
+        val notMovable: String? get() = when {
+            tasksInRoot > 1 -> "it shares its root task with ${tasksInRoot - 1} other task(s), as in split screen"
+            windowingMode != "fullscreen" -> "it is in $windowingMode mode"
+            else -> null
+        }
+    }
+
+    /** Every task of [pkg], top first on each display. */
+    fun tasksOf(shell: IShellService, pkg: String): List<AppTask> {
+        val t = SystemClock.elapsedRealtime()
+        val out = shell.exec("am stack list")
+        calls.incrementAndGet(); totalMs.addAndGet(SystemClock.elapsedRealtime() - t)
+        return tasksOf(out, pkg)
+    }
+
+    private val windowingMode = Regex("""mWindowingMode=(\w+)""")
+
+    /** [tasksOf] from the output of `am stack list`. */
+    fun tasksOf(stackList: String, pkg: String): List<AppTask> {
+        class Root(val id: Int, val displayId: Int) {
+            var mode = "undefined"
+            val tasks = mutableListOf<Pair<Int, String>>()
+        }
+        val roots = mutableListOf<Root>()
+        for (line in stackList.lineSequence()) {
+            rootTask.find(line)?.let { roots += Root(it.groupValues[1].toInt(), it.groupValues[2].toInt()); continue }
+            val root = roots.lastOrNull() ?: continue
+            val m = task.find(line)
+            if (m != null) { root.tasks += m.groupValues[1].toInt() to m.groupValues[2]; continue }
+            // The root task's own configuration line comes before its tasks.
+            if (root.tasks.isEmpty()) windowingMode.find(line)?.let { if (root.mode == "undefined") root.mode = it.groupValues[1] }
+        }
+        return roots.flatMap { r ->
+            r.tasks.filter { it.second == pkg }.map { (id, _) -> AppTask(id, r.id, r.displayId, r.tasks.size, r.mode) }
+        }
+    }
+
     /** [displaysOf] from the output of `am stack list`. */
     fun displaysOf(stackList: String, pkg: String): Set<Int> {
         val displays = mutableSetOf<Int>()

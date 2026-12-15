@@ -44,9 +44,9 @@ object SpaceLaunch {
             "-a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p ${AppLauncher.shellQuote(pkg)}"
 
     /**
-     * Starts [component] on [displayId]. A task of the app on another display is force-stopped
-     * first, or Android would reuse it where it is; never for [ownPackage] (that would end the
-     * session). Checks after [CHECK_MS] that the app is on the display and tries once more if not.
+     * Starts [component] on [displayId], fresh. A task of the app on another display is
+     * force-stopped first, or Android would reuse it where it is; never for [ownPackage] (that would
+     * end the session). To keep the app as it is, [move] its task instead. Checks after [CHECK_MS] that the app is on the display and tries once more if not.
      * Returns null when it is there, else why not.
      */
     fun start(shell: IShellService, component: ComponentName, displayId: Int, ownPackage: String, log: (String) -> Unit): String? {
@@ -70,6 +70,24 @@ object SpaceLaunch {
             if (attempt == 1) log("XR Space: $pkg did not show up on display $displayId; starting it again")
         }
         return why
+    }
+
+    /** The tasks of [pkg] on displays other than [displayId]; none for [ownPackage] (XR Buddy itself). */
+    fun elsewhere(shell: IShellService, pkg: String, displayId: Int, ownPackage: String): List<TaskLister.AppTask> =
+        if (pkg == ownPackage) emptyList() else TaskLister.tasksOf(shell, pkg).filter { it.displayId != displayId }
+
+    /** Moves a root task, with its tasks, their activities and their state, to another display. */
+    fun moveCommand(rootTaskId: Int, displayId: Int): String = "am display move-stack $rootTaskId $displayId"
+
+    /**
+     * Moves [task] of [pkg] to [displayId], as it is: the same process, the same screens. Checks
+     * after [CHECK_MS] that the app is on the display. Returns null when it is there, else why not.
+     */
+    fun move(shell: IShellService, pkg: String, task: TaskLister.AppTask, displayId: Int): String? {
+        val out = shell.exec(moveCommand(task.rootTaskId, displayId))
+        Thread.sleep(CHECK_MS)
+        if (on(shell, pkg, displayId)) { TaskLister.changed(); return null }
+        return out.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "it did not show up on its display"
     }
 
     /** [pkg] has a task on [displayId]. */

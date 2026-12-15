@@ -9,7 +9,8 @@
 # camera on and off; it leaves the session in the Standard mode. It changes no glasses settings
 # (brightness, dimming...), it only reads them; on glasses whose IMU the app can read, it turns
 # their head tracking off for 3 s and puts it back, then checks Glasses Home's XR Space entry,
-# opens XR Space without the stored windows it would restore, opens Settings in a window, clicks in
+# opens XR Space without the stored windows it would restore, starts Settings on the phone and opens
+# it in a window (the window asks, the test answers "Move it here", Settings moves in), clicks in
 # it, exits (the window is kept) and opens the space again (it comes back), closes Settings' window
 # (Settings is stopped), and closes the space. When the space is open or holds windows kept since
 # an Exit, those windows are someone's: the XR Space steps are skipped, and the run says so.
@@ -96,9 +97,13 @@ fi
   step space:entry;             expect "XR Space entry: Ready" 10 "space:entry: Ready"
   # Bare: without the stored windows Restore last space would reopen.
   step space:open:bare;         expect "XR Space"              15 "XR Space: open \("
-  # An app in a window, a click at its centre through the space's pointer, closed again.
+  # An app that runs on the phone, in a window: the window asks, and the answer moves it in. Then a
+  # click at its centre through the space's pointer, and it closes again.
+  adb shell am start -W --display 0 -a android.settings.SETTINGS > /dev/null < /dev/null
   step space:open:com.android.settings
-                                expect "  app in a window"     25 "XR Space: window [0-9]+: com.android.settings on display"
+                                expect "  window asks"         25 "XR Space: window [0-9]+ asks how com.android.settings comes in"
+  step space:answer:focused:move
+                                expect "  app moved in"        15 "XR Space: window [0-9]+: com.android.settings on display [0-9]+ \(moved from display"
   step space:click:focused;     expect "  click in the window" 10 "XR Space: click on window [0-9]+ at .*: delivered"
   # Exit keeps the window with its app; opening again brings it back.
   step space:exit;              expect "  window kept on exit" 10 "XR Space: [0-9]+ window\(s\) kept with their apps"

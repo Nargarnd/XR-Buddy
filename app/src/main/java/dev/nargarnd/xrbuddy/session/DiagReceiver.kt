@@ -218,17 +218,18 @@ class DiagReceiver : BroadcastReceiver() {
                         "bare" -> app.session.openSpace(restore = false)
                         "home" -> app.session.spaceOpen(SpaceWindows.Content.Home)
                         // A package, or package/activity; class names keep their case: the raw argument.
+                        // :move or :fresh brings an app that runs already in that way, without the question.
                         else -> {
-                            val target = rawArg.orEmpty().substringAfter(':')
+                            val (target, arrival) = openTarget(rawArg.orEmpty().substringAfter(':'))
                             if ('/' in target) {
-                                android.content.ComponentName.unflattenFromString(target)?.let { app.session.spaceOpen(SpaceWindows.Content.App(it)) }
+                                android.content.ComponentName.unflattenFromString(target)?.let { app.session.spaceOpen(SpaceWindows.Content.App(it), arrival = arrival) }
                                     ?: app.log.log("space:open: not a component: $target")
                             } else kotlin.concurrent.thread(name = "diag-space-open", isDaemon = true) {
                                 // A package: its launcher activity (the plan, 5.2 step 6).
                                 val service = app.shell.service ?: run { app.log.log("space:open: no shell service"); return@thread }
                                 val c = runCatching { dev.nargarnd.xrbuddy.space.windows.SpaceLaunch.resolve(service, target) }.getOrNull()
                                 if (c == null) app.log.log("space:open: $target has no launcher activity")
-                                else android.os.Handler(android.os.Looper.getMainLooper()).post { app.session.spaceOpen(SpaceWindows.Content.App(c)) }
+                                else android.os.Handler(android.os.Looper.getMainLooper()).post { app.session.spaceOpen(SpaceWindows.Content.App(c), arrival = arrival) }
                             }
                         }
                     }
@@ -243,6 +244,14 @@ class DiagReceiver : BroadcastReceiver() {
                             "focused" -> app.session.space.windows.focused()?.let { app.session.spaceClose(it, how) } ?: app.log.log("space:close: no window")
                             else -> id.toIntOrNull()?.let { app.session.spaceClose(it, how) } ?: app.log.log("diag: space:close needs <id|all>[:app|phone]")
                         }
+                    }
+                    // The question of a new window whose app runs already: what its buttons do.
+                    "answer" -> {
+                        val parts = value.orEmpty().split(':')
+                        val arrival = when (parts.getOrNull(1)) { "move" -> SpaceWindows.Arrival.Move; "fresh" -> SpaceWindows.Arrival.Fresh; else -> null }
+                        val id = parts[0].toIntOrNull()
+                        if (arrival == null || (id == null && parts[0] != "focused")) app.log.log("diag: space:answer needs <id|focused>:<move|fresh>")
+                        else app.session.spaceAnswer(id, arrival)
                     }
                     "layout" -> {
                         val lines = app.session.space.windows.layout()
@@ -613,5 +622,21 @@ class DiagReceiver : BroadcastReceiver() {
         }
     }
 
-    companion object { const val ACTION = "dev.nargarnd.xrbuddy.DIAG" }
+    companion object {
+        const val ACTION = "dev.nargarnd.xrbuddy.DIAG"
+
+        /**
+         * `space:open`'s app and how it comes in when it runs already: `<package[/activity]>[:ask|move|fresh]`,
+         * asked when nothing is said (as from the dock).
+         */
+        fun openTarget(arg: String): Pair<String, SpaceWindows.Arrival> {
+            val arrival = when (arg.substringAfterLast(':', "")) {
+                "ask" -> SpaceWindows.Arrival.Ask
+                "move" -> SpaceWindows.Arrival.Move
+                "fresh" -> SpaceWindows.Arrival.Fresh
+                else -> return arg to SpaceWindows.Arrival.Ask
+            }
+            return arg.substringBeforeLast(':') to arrival
+        }
+    }
 }
