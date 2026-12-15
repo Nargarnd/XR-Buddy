@@ -86,11 +86,13 @@ object TaskLister {
         /** The root task holds only this task, full screen: a move takes this app and nothing else. */
         val movable: Boolean get() = tasksInRoot == 1 && windowingMode == "fullscreen"
 
-        /** Why it can't move, or null. */
+        /** Why it can't move, for the user and the log; null when it can. */
         val notMovable: String? get() = when {
-            tasksInRoot > 1 -> "it shares its root task with ${tasksInRoot - 1} other task(s), as in split screen"
-            windowingMode != "fullscreen" -> "it is in $windowingMode mode"
-            else -> null
+            tasksInRoot > 1 -> "It is in split screen"
+            windowingMode == "fullscreen" -> null
+            windowingMode == "pinned" -> "It is in picture-in-picture"
+            windowingMode == "freeform" -> "It is in a floating window"
+            else -> "It is in $windowingMode mode"
         }
     }
 
@@ -102,7 +104,7 @@ object TaskLister {
         return tasksOf(out, pkg)
     }
 
-    private val windowingMode = Regex("""mWindowingMode=(\w+)""")
+    private val windowingMode = Regex("""mWindowingMode=([\w-]+)""")
 
     /** [tasksOf] from the output of `am stack list`. */
     fun tasksOf(stackList: String, pkg: String): List<AppTask> {

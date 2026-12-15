@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,21 +37,27 @@ import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
 
 /**
- * The question in a new window of XR Space whose app runs already, on the phone or on the glasses'
- * own display: move it into the window as it is, or start it fresh there ([SpaceWindows.Arrival]).
- * The user answers with the space's pointer, as in any window.
+ * The question in a new window of XR Space whose app runs already, on the phone, on the glasses' own
+ * display or in another window: move it into the window as it is, or start it fresh there
+ * ([SpaceWindows.Arrival]). A task that can't move (split screen, picture-in-picture, a floating
+ * window) greys "Move it here" with the reason. The user answers with the space's pointer, as in
+ * any window.
  *
  * It has a task of its own on its window's display, under the app once that comes in, and never
  * lives on the phone: a display that goes away would move it there, so it closes instead. Back does
  * nothing; closing the window from its handle bar leaves the app where it runs.
  */
 class SpaceAskActivity : ComponentActivity() {
+    /** An answer was given and is being acted on: the buttons are off until [rearm]. */
+    private val answered = mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val displayId = display.displayId
         if (displayId == Display.DEFAULT_DISPLAY) { finishAndRemoveTask(); return }
         val pkg = intent.getStringExtra(EXTRA_PACKAGE) ?: run { finishAndRemoveTask(); return }
-        val from = intent.getStringExtra(EXTRA_FROM)?.toIntOrNull() ?: Display.DEFAULT_DISPLAY
+        val where = intent.getStringExtra(EXTRA_WHERE) ?: "on the phone"
+        val cantMove = intent.getStringExtra(EXTRA_CANT_MOVE)
         enableEdgeToEdge()
         val app = XrBuddyApp.from(this)
         open[displayId] = this
@@ -61,10 +66,9 @@ class SpaceAskActivity : ComponentActivity() {
         val info = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull()
         val label = info?.let { pm.getApplicationLabel(it).toString() } ?: pkg
         val icon = info?.let { runCatching { pm.getApplicationIcon(it).toBitmap(ICON_PX, ICON_PX).asImageBitmap() }.getOrNull() }
-        val where = if (from == Display.DEFAULT_DISPLAY) "on the phone" else "on the glasses"
         setContent {
             XrTheme {
-                var answered by remember { mutableStateOf(false) }
+                var answered by this@SpaceAskActivity.answered
                 fun answer(arrival: SpaceWindows.Arrival) {
                     if (answered) return
                     answered = true
@@ -85,9 +89,9 @@ class SpaceAskActivity : ComponentActivity() {
                                 title = "Move it here",
                                 icon = Icons.Filled.SwapHoriz,
                                 primary = true,
-                                status = "As it is now, as far as the app keeps it",
-                                statusColor = Xr.OnAccent,
-                                enabled = !answered,
+                                status = cantMove?.let { "Can't move it: $it" } ?: "As it is now, as far as the app keeps it",
+                                statusColor = if (cantMove == null) Xr.OnAccent else Xr.TextDim,
+                                enabled = !answered && cantMove == null,
                             ) { answer(SpaceWindows.Arrival.Move) }
                             LaunchRow(
                                 title = "Start fresh",
@@ -124,14 +128,22 @@ class SpaceAskActivity : ComponentActivity() {
 
     companion object {
         private const val EXTRA_PACKAGE = "package"
-        private const val EXTRA_FROM = "from_display"
+        private const val EXTRA_WHERE = "where"
+        private const val EXTRA_CANT_MOVE = "cant_move"
         private const val ICON_PX = 144
 
         /** The questions open now, by display: [finishOn] closes one when it is answered or its window closes. */
         private val open = java.util.concurrent.ConcurrentHashMap<Int, SpaceAskActivity>()
 
-        /** What the activity needs: the app's package and the display it runs on. */
-        fun extras(pkg: String, fromDisplay: Int): Map<String, String> = mapOf(EXTRA_PACKAGE to pkg, EXTRA_FROM to fromDisplay.toString())
+        /**
+         * What the activity needs: the app's package, where it runs ("on the phone", "on the
+         * glasses", "in another window") and, if its task can't move, why.
+         */
+        fun extras(pkg: String, where: String, cantMove: String?): Map<String, String> =
+            mapOf(EXTRA_PACKAGE to pkg, EXTRA_WHERE to where) + (cantMove?.let { mapOf(EXTRA_CANT_MOVE to it) } ?: emptyMap())
+
+        /** Any thread: the answer on [displayId] was not acted on (the space closed meanwhile): its buttons work again. */
+        fun rearm(displayId: Int) { open[displayId]?.let { a -> a.runOnUiThread { a.answered.value = false } } }
 
         /** Main thread: closes the question on [displayId], if there is one. */
         fun finishOn(displayId: Int) { open.remove(displayId)?.finishAndRemoveTask() }

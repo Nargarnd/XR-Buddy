@@ -234,9 +234,13 @@ again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's 
       own on the window's display): "Move it here" moves the app's root task to the window's display
       with `am display move-stack`, as it is (the same process and screens; the app is laid out
       again for the new size and keeps what it keeps through a configuration change); "Start fresh"
-      force-stops it and starts it new. Restore last space and an app that left its window move
-      without asking. A task that shares its root task (split screen) or is not full screen
-      (picture-in-picture, freeform) can't move: the app starts fresh, without the question. A new window goes to the next free place of a ring at the horizon
+      force-stops it and starts it new. A task that shares its root task (split screen) or is not
+      full screen (picture-in-picture, a floating window) can't move: the question greys "Move it
+      here" and says why. Restore last space, an app that left its window and the windows made
+      again after the shell service died move without asking. A move that can't be done or does
+      not arrive within 2 s never falls back to a fresh start: the app stays where it was and the
+      window closes (or, for Restore, does not open). A window that still asks is not kept for
+      Restore. A new window goes to the next free place of a ring at the horizon
       (`SpacePlacement`: 3.5° apart, to the right of the window looked at). At most 6. A window
       closes with its app moved to the phone, or with the app stopped. An app window that draws
       nothing for 2 s is checked: an app that left is started there once more, then its handle bar

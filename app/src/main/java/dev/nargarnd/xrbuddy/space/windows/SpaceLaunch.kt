@@ -12,6 +12,8 @@ import dev.nargarnd.xrbuddy.shell.IShellService
 object SpaceLaunch {
     /** (ref) How long the app gets to show up on its display before the start is tried again. */
     const val CHECK_MS = 500L
+    /** (ref) How long a moved app gets to show up on its new display, checked every [CHECK_MS] / 2. */
+    const val MOVE_WAIT_MS = 2_000L
 
     /**
      * The app's launcher activity, from `cmd package resolve-activity --brief`: the last line is
@@ -80,13 +82,17 @@ object SpaceLaunch {
     fun moveCommand(rootTaskId: Int, displayId: Int): String = "am display move-stack $rootTaskId $displayId"
 
     /**
-     * Moves [task] of [pkg] to [displayId], as it is: the same process, the same screens. Checks
-     * after [CHECK_MS] that the app is on the display. Returns null when it is there, else why not.
+     * Moves [task] of [pkg] to [displayId], as it is: the same process, the same screens. Waits up
+     * to [MOVE_WAIT_MS] for the app to be on the display. Returns null when it is there, else why
+     * not; it never starts the app another way.
      */
     fun move(shell: IShellService, pkg: String, task: TaskLister.AppTask, displayId: Int): String? {
         val out = shell.exec(moveCommand(task.rootTaskId, displayId))
-        Thread.sleep(CHECK_MS)
-        if (on(shell, pkg, displayId)) { TaskLister.changed(); return null }
+        val step = CHECK_MS / 2
+        for (waited in step..MOVE_WAIT_MS step step) {
+            Thread.sleep(step)
+            if (on(shell, pkg, displayId)) { TaskLister.changed(); return null }
+        }
         return out.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "it did not show up on its display"
     }
 

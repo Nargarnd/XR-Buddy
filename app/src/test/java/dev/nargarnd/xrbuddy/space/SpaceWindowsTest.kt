@@ -169,10 +169,11 @@ class SpaceWindowsTest {
         val split = TaskLister.tasksOf(out, "com.split").single()
         assertEquals(7300, split.rootTaskId)
         assertEquals(false, split.movable)
-        assertTrue(split.notMovable!!.contains("split screen"))
+        assertEquals("multi-window", split.windowingMode)
+        assertEquals("It is in split screen", split.notMovable)
         val pip = TaskLister.tasksOf(out, "com.pip").single()
         assertEquals(false, pip.movable)
-        assertEquals("it is in pinned mode", pip.notMovable)
+        assertEquals("It is in picture-in-picture", pip.notMovable)
         assertEquals(emptyList<TaskLister.AppTask>(), TaskLister.tasksOf(out, "com.none"))
     }
 
