@@ -246,7 +246,7 @@ class SessionManager(
         onGone = { onSpaceHostGone() }
         windows.textDensityDpi = { _settings.value.display.density }
         windows.locked = { block -> sessionMutex.withLock { block() } }
-        act = { what, block -> spaceWindows(what, block) }
+        act = { what, block -> spaceWindows(what, action = block) }
         // The session goes on: the windows are kept for the next open (the plan, 3b.2).
         onTrackingLost = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked("head tracking stopped: $why", keepWindows = true) } } }
         onRendererFailed = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked(why, keepWindows = true) } } }
@@ -365,8 +365,8 @@ class SessionManager(
     }
 
     /** Opens a window showing [content] in the open space (an app, the app picker, the diag's text page). */
-    fun spaceOpen(content: SpaceWindows.Content, scale: Float = 1f) = spaceWindows("open") { w ->
-        w.open(content, scale = scale)?.let { log("XR Space: window $it open (${w.count} in all)") }
+    fun spaceOpen(content: SpaceWindows.Content, scale: Float = 1f, arrival: SpaceWindows.Arrival = SpaceWindows.Arrival.Ask) = spaceWindows("open") { w ->
+        w.open(content, scale = scale, arrival = arrival)?.let { log("XR Space: window $it open (${w.count} in all)") }
     }
 
     /** Closes window [id] [how]; [id] null closes them all that way. */
@@ -383,11 +383,21 @@ class SessionManager(
     /** The picker on [pickerDisplayId] picked [component]: it opens in the picker's place. */
     fun spacePicked(pickerDisplayId: Int, component: android.content.ComponentName) = spaceWindows("pick") { it.picked(pickerDisplayId, component) }
 
+    /** The question in the window on [askDisplayId] was answered: its app comes in as [arrival] says. */
+    fun spaceAnswered(askDisplayId: Int, arrival: SpaceWindows.Arrival) =
+        spaceWindows("answer", skipped = { dev.nargarnd.xrbuddy.space.windows.SpaceAskActivity.rearm(askDisplayId) }) { it.answered(askDisplayId, arrival) }
+
+    /** Diag: answers the question of window [id] (null: the focused one). */
+    fun spaceAnswer(id: Int?, arrival: SpaceWindows.Arrival) = spaceWindows("answer") { w ->
+        val target = id ?: w.focused()
+        if (target == null || !w.answer(target, arrival)) log("XR Space: window ${target ?: "-"} asks nothing")
+    }
+
     /** Runs [action] on the windows of the open space, with the session's lock held. */
-    private fun spaceWindows(what: String, action: suspend (SpaceWindows) -> Unit) {
+    private fun spaceWindows(what: String, skipped: () -> Unit = {}, action: suspend (SpaceWindows) -> Unit) {
         scope.launch {
             sessionMutex.withLock {
-                if ((_state.value as? State.Active)?.space == null) { log("XR Space: open it first (no $what)"); return@withLock }
+                if ((_state.value as? State.Active)?.space == null) { log("XR Space: open it first (no $what)"); skipped(); return@withLock }
                 action(space.windows)
             }
         }
