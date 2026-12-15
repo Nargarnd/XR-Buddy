@@ -387,6 +387,9 @@ class SpaceWindows(
         return true
     }
 
+    /** How many app windows the store keeps for these glasses: the last space ("Resume"). */
+    fun storedCount(): Int = store.load(glassesKey()).size
+
     /** The newest window's id, or null. */
     fun newest(): Int? = wins.keys.lastOrNull()
 

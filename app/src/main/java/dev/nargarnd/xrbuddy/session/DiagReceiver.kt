@@ -250,6 +250,11 @@ class DiagReceiver : BroadcastReceiver() {
                         if (pip.isNotEmpty()) app.log.log("space:layout: picture-in-picture off for ${pip.sorted().joinToString()}")
                     }
                     "resume" -> app.session.spaceResume()
+                    // What Glasses Home's XR Space entry shows; entry:tap does what its tap does.
+                    "entry" -> {
+                        if (value == "tap") app.session.spaceEntryTapped()
+                        app.log.log("space:entry: ${app.session.spaceEntry()}")
+                    }
                     "exit" -> app.session.exitSpace()
                     "state" -> kotlin.concurrent.thread(name = "diag-space-state", isDaemon = true) {
                         val open = (app.session.state.value as? SessionManager.State.Active)?.space
@@ -349,7 +354,7 @@ class DiagReceiver : BroadcastReceiver() {
                     }
                     else -> app.log.log("diag: space needs vd|pose[:<seconds>]|drift|calib[:forget]|latency|filter:<fusion|gyro>|open|exit|state|" +
                         "open:<package[/activity]>|open:home|close:<id|all|newest>[:app|phone]|layout|resume|text[:<scale>]|scale:<s>|fov:<deg>|fov:off|perf[:<seconds>]|mtp|lead:<ms>|snap:<on|off>|hold:<px>|chrome:<on|off>|dock:<deg below>|sharpen:<k>|offset:<pitch>:<roll>|" +
-                        "where|move:<x>,<y>|click:<x>,<y>|click:newest|drag:<x>,<y>:<x>,<y>|scroll:<ticks>|resize:<x>,<y>:<ticks>|key:<code>|type:<text>|grab:<id>:<yaw>,<pitch>|scale:<id>:<s>|rotate:<id>|open:bare|set:<key>:<value>|chip:<id>[:here]")
+                        "where|move:<x>,<y>|click:<x>,<y>|click:newest|drag:<x>,<y>:<x>,<y>|scroll:<ticks>|resize:<x>,<y>:<ticks>|key:<code>|type:<text>|grab:<id>:<yaw>,<pitch>|scale:<id>:<s>|rotate:<id>|open:bare|set:<key>:<value>|chip:<id>[:here]|entry[:tap]")
                 }
             }
             "canvas" -> when (arg) {

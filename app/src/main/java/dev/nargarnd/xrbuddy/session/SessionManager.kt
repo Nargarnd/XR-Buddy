@@ -267,6 +267,20 @@ class SessionManager(
         film = dev.nargarnd.xrbuddy.media.SbsPlayerActivity.current != null,
     )
 
+    /** What Glasses Home's XR Space entry shows now (and diag `space:entry`). Main thread. */
+    fun spaceEntry(): dev.nargarnd.xrbuddy.space.SpaceEntryState {
+        if ((_state.value as? State.Active)?.space != null) return dev.nargarnd.xrbuddy.space.SpaceEntryState.Running(space.windows.count)
+        spaceUnavailable()?.let { return dev.nargarnd.xrbuddy.space.SpaceEntryState.Unavailable(it) }
+        val last = if (space.settings.value.restoreLastSpace) space.windows.storedCount() else 0
+        return dev.nargarnd.xrbuddy.space.SpaceEntryState.Ready(last)
+    }
+
+    /** Glasses Home's XR Space entry: opens the space, or brings it back in front if it is open. */
+    fun spaceEntryTapped() {
+        if ((_state.value as? State.Active)?.space != null) { log("XR Space: back in front (Glasses Home)"); space.bringToFront() }
+        else { log("XR Space: opened from Glasses Home"); openSpace() }
+    }
+
     /**
      * Opens XR Space over what the session shows; the log says why when it can't. [restore]: with
      * Restore last space on, the windows it had come back (not for the smoke test's space).

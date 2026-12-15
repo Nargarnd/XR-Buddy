@@ -79,6 +79,8 @@ send camera:off; sleep 2
 [ "$hostimu" = "hostImu=true" ] && { step hostimu:3; expect "host IMU"            15 "Host IMU: [1-9][0-9]* samples"; }
 # XR Space over the session (it needs that stream), opened and closed.
 [ "$hostimu" = "hostImu=true" ] && {
+  # Glasses Home's XR Space entry says it can open.
+  step space:entry;             expect "XR Space entry: Ready" 10 "space:entry: Ready"
   # Bare: without the windows Restore last space would bring back, which the steps must not touch.
   step space:open:bare;         expect "XR Space"              15 "XR Space: open \("
   # An app in a window, a click at its centre through the space's pointer, closed again.
