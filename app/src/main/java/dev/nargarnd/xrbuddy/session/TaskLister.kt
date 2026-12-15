@@ -92,7 +92,7 @@ object TaskLister {
             windowingMode == "fullscreen" -> null
             windowingMode == "pinned" -> "It is in picture-in-picture"
             windowingMode == "freeform" -> "It is in a floating window"
-            else -> "It is in $windowingMode mode"
+            else -> "It is not full screen"
         }
     }
 

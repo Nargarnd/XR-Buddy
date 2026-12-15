@@ -83,17 +83,25 @@ object SpaceLaunch {
 
     /**
      * Moves [task] of [pkg] to [displayId], as it is: the same process, the same screens. Waits up
-     * to [MOVE_WAIT_MS] for the app to be on the display. Returns null when it is there, else why
+     * to about [MOVE_WAIT_MS] (plus the checks' own time) for the app to be on the display. Returns null when it is there, else why
      * not; it never starts the app another way.
      */
     fun move(shell: IShellService, pkg: String, task: TaskLister.AppTask, displayId: Int): String? {
         val out = shell.exec(moveCommand(task.rootTaskId, displayId))
+        // Android said no (it prints nothing when the move is done): waiting changes nothing.
+        moveRefusal(out)?.let { return it }
         val step = CHECK_MS / 2
-        for (waited in step..MOVE_WAIT_MS step step) {
+        repeat((MOVE_WAIT_MS / step).toInt()) {
             Thread.sleep(step)
             if (on(shell, pkg, displayId)) { TaskLister.changed(); return null }
         }
-        return out.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "it did not show up on its display"
+        return "it did not show up on its display"
+    }
+
+    /** The first line of `am display move-stack`'s output when it names an error, else null. */
+    fun moveRefusal(out: String): String? {
+        val first = out.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return null
+        return first.takeIf { "Exception" in out || "Error" in out || AppLauncher.refusal(out) != null }
     }
 
     /** [pkg] has a task on [displayId]. */

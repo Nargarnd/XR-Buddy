@@ -276,6 +276,7 @@ class SpaceWindows(
                 w.asking = false
                 SpaceAskActivity.finishOn(w.displayId)
                 publish()
+                save()
                 log("XR Space: window $id: ${component.packageName} on display ${w.displayId}" + (o.how?.let { " ($it)" } ?: ""))
                 startWatch()
             }
@@ -284,8 +285,9 @@ class SpaceWindows(
                 // picture-in-picture comes back with the display: it is no longer the question's.
                 log("XR Space: window $id: ${component.packageName} did not come in: ${o.why}")
                 onNotice?.invoke(if (arrival == Arrival.Fresh) "${label(w.content)} did not open" else "Could not move ${label(w.content)}")
+                SpaceAskActivity.finishOn(w.displayId)
                 w.asking = false
-                close(id, Close.Phone)
+                close(id, Close.Phone, result = if (arrival == Arrival.Fresh) null else "the app stays where it runs")
             }
             is Outcome.Ask -> Unit
         }
@@ -336,8 +338,8 @@ class SpaceWindows(
         return null
     }
 
-    /** Closes window [id] [how]; false if there is no such window. */
-    suspend fun close(id: Int, how: Close, emptied: Boolean = true): Boolean {
+    /** Closes window [id] [how]; false if there is no such window. [result] replaces what the log says happened to the app. */
+    suspend fun close(id: Int, how: Close, emptied: Boolean = true, result: String? = null): Boolean {
         val w = wins.remove(id) ?: return false
         if (w.state.focused) wins.values.maxByOrNull { it.state.order }?.let { it.state = it.state.copy(focused = true) }
         publish()
@@ -353,12 +355,12 @@ class SpaceWindows(
         }
         surfaces.release(w.entry.id)
         dev.nargarnd.xrbuddy.session.TaskLister.changed()
-        val result = when {
+        val what = result ?: when {
             pkg == null -> "closed"
             w.asking -> "the app stays where it runs"
             else -> how.label
         }
-        log("XR Space: window $id closed (${what(w.content)}, $result)")
+        log("XR Space: window $id closed (${what(w.content)}, $what)")
         if (wins.isEmpty() && emptied) onEmptied?.invoke()
         return true
     }

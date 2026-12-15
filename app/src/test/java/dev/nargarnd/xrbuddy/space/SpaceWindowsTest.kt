@@ -179,6 +179,10 @@ class SpaceWindowsTest {
 
     @Test fun `a move takes the root task to the window's display`() {
         assertEquals("am display move-stack 7246 1457", SpaceLaunch.moveCommand(7246, 1457))
+        assertNull(SpaceLaunch.moveRefusal(""))
+        val err = "\nException occurred while executing 'display':\njava.lang.IllegalArgumentException: Argument expected after \"1457\""
+        assertEquals("Exception occurred while executing 'display':", SpaceLaunch.moveRefusal(err))
+        assertEquals("It is not full screen", TaskLister.AppTask(1, 1, 0, 1, "undefined").notMovable)
     }
 
     @Test fun `space open's argument names the app and how it comes in`() {
