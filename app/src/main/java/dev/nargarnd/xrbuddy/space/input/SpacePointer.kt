@@ -304,8 +304,13 @@ class SpacePointer(
 
     override fun typeText(text: String) {
         if (released || text.isEmpty()) return
-        val d = windows.focused()?.let { windows.displayOf(it) }?.takeIf { it >= 0 } ?: run { log("XR Space: no window to type into"); return }
-        shellCall { it.exec("input -d $d text ${AppLauncher.shellQuote(text.replace(" ", "%s"))}") }
+        val id = windows.focused()
+        val d = id?.let { windows.displayOf(it) }?.takeIf { it >= 0 } ?: run { log("XR Space: no window to type into"); return }
+        shellCall {
+            // `input text` prints nothing when it worked, else the error.
+            val out = it.exec("input -d $d text ${AppLauncher.shellQuote(text.replace(" ", "%s"))}").trim()
+            log("XR Space: typed ${text.length} character(s) into window $id, display $d: ${if (out.isEmpty()) "delivered" else "refused (${out.take(120)})"}")
+        }
     }
 
     /** The trackpad is gone or the space closes: a drag in progress ends, the worker stops. */

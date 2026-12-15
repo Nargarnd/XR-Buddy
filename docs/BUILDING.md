@@ -127,6 +127,27 @@ Ultra (GPU):
 Diag `sbs:depthsame:0` runs the model on equal inputs too and checks that it gives the kept output
 again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's GPU).
 
+## XR Space: what it costs
+
+Measured with the Beast lying still, the debug build, `space:perf` (the renderer's own GPU time
+per frame, p50 / p95), kgsl `gpubusy` (the whole GPU), `space:mtp` (from the head-tracker sample
+to the display) and `power` (battery current, off the charger). The details are in
+[SDK-VERIFICATION.md](SDK-VERIFICATION.md).
+
+| | POCO F8 Ultra (Android 17, overlay host) | Galaxy Tab S8 (Android 15, activity host) |
+|---|---|---|
+| Frames per second | 118–120 | 60 (paced by the tablet's own screen) |
+| Renderer GPU time, 0 / 1 / 4 / 6 windows | 0.03 / 0.77 / 1.05 / 0.88 ms (p95 1.13 / 1.43 / 0.91) | 0.03 / 1.06 / 1.06 / 1.06 ms (p95 1.07–1.08) |
+| Whole GPU busy, plain session / 1 / 4 / 6 windows | 19 / 30 / 54 / 55 % (one window redraws all the time) | idle / 8 / 8 / 8 % (still pages) |
+| Battery current, plain session / 0 / 1 / 4 / 6 windows | 1099 / 1111 / 1135 / 1207 / 1225 mA: about +0.5 W for six | not measured (on USB power) |
+| Sample to display (`space:mtp`, p50) | 25.8 ms; the pose is predicted 25 ms ahead | 79 ms, with the prediction on or off; 54 ms of it uncorrected (#93) |
+| Heading drift | within 0.1° for 173 s with four windows | 0.0° in 10 min and in 30 min, four windows open |
+| Temperature, 30 min with four windows | — | battery 30.4 → 32.1 °C, skin 35.0 → 35.6 °C, SoC 37 °C (on USB power) |
+
+Windows outside the view cost the renderer nothing; most of the whole GPU's load is Android
+composing each window's display, and a window whose app redraws all the time (a video, a compass)
+costs most. The controls of mockup 2A add 0.06 ms per frame.
+
 ## How a session works
 
 1. Glasses plugged in → external display appears → `SessionManager` waits for the Shizuku service.
@@ -199,7 +220,7 @@ again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's 
    `adb shell 'kill $(pidof dev.nargarnd.xrbuddy.debug:shell)'`; the log shows
    `Shell service disconnected; binding it again`, `Shell service bound`, then
    `Shell service ready: <restart|autostart|nothing> (before: …, session: …)`.
-10. XR Space (`space/`, being built on the `xr-space` branch) is a layer on top of what the session
+10. XR Space (`space/`) is a layer on top of what the session
     shows, not a display mode. `SessionManager.openSpace` starts the app's own head tracking
     (`HeadTracking`, which turns the glasses' head tracking off) and shows a host on the glasses
     display: where apps run on a work display (Android 17), an overlay window (`SpaceOverlay`) above

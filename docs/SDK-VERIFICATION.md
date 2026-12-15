@@ -245,6 +245,15 @@ timestamps is more than a period and a half, and no sample stamped out of order 
   - The dock's "+" opens the picker; Recenter recenters.
   - The handle under the cursor is drawn round and larger; a corner under it shows the resize
     marker. The display's own cursor is hidden while the space is open and back after.
+- **XR Space cost and steadiness**, Galaxy Tab S8 (Android 15, build without the SDK, activity host,
+  on USB power), the Beast lying still:
+  - Renderer GPU time per frame: 0.03 ms with no window, 1.06 / 1.07 ms (p50 / p95) with 1, 4 and
+    6 windows; whole GPU busy 8 % with windows (still pages), idle in a plain session.
+  - Sample to the display (`space:mtp`, six runs): p50 79.0–79.9 ms, p95 about 97 ms, with the
+    prediction (25 ms) on or off: the prediction changes what is drawn, not the delay. #93 follows it.
+  - 30 minutes with four windows open: the heading stayed at 0.0° (yaw read at 0, 10 and 30 min),
+    the renderer's time was the same at the end (1.07 / 1.08 ms), the battery went from 30.4 to
+    32.1 °C, the skin from 35.0 to 35.6 °C, the SoC stayed at 37 °C.
 - **XR Space entry in Glasses Home** (mockup 1C), POCO F8 Ultra (Android 17) with the Beast: on
   the glasses the entry shows "Ready", "Ready · last space: 1 window", and "Turn off HUD first"
   (greyed) with HUD on; a tap on it opens the space with the last space's window in its place.
@@ -263,10 +272,11 @@ timestamps is more than a period and a half, and no sample stamped out of order 
     back to 200), Restore last space (the space opened with its two windows, one moved to the next
     free place); Advanced: Ring height +10° moved the windows up the picture.
 - **Not checked:** the glasses' sound while the stream runs (it needs ears).
-- `tools/regression/smoke.sh` passes on the POCO (14/14, before the XR Space window steps) and on
-  the Tab S8 (17/17, build without the SDK), with its host IMU and XR Space steps: the space opened,
-  Settings in a window, a click in it through the space's pointer, that window closed. It opens the
-  space bare (`space:open:bare`): a stored space of two windows came back whole after it.
+- `tools/regression/smoke.sh` passes on the Tab S8 (19/19, build without the SDK) and passed on the
+  POCO (18/18, SDK build, before the type step), with its host IMU and XR Space steps: Glasses
+  Home's entry reads Ready, the space opened bare (`space:open:bare`, so a stored space is left
+  whole), Settings in a window, a click and typed text through the space's pointer, that window
+  closed, the space closed.
 
 ### Display re-plugs on Android 17 (2026-12-03)
 
