@@ -144,6 +144,57 @@ class SpaceWindowsTest {
         assertEquals(emptySet<Int>(), TaskLister.displaysOf(out, "com.none"))
     }
 
+    @Test fun `an app's tasks come with their root task and whether it can move`() {
+        val out = """
+            RootTask id=7246 bounds=[0,0][1200,2608] displayId=0 userId=0
+             configuration={1.0 winConfig={ mBounds=Rect(0, 0 - 1200, 2608) mWindowingMode=fullscreen mActivityType=standard} display=0}
+              taskId=7246: com.example/.Main bounds=[0,0][1200,2608] userId=0 visible=true topActivity=ComponentInfo{com.example/.Main}
+
+            RootTask id=7300 bounds=[0,0][1200,2608] displayId=0 userId=0
+             configuration={1.0 winConfig={ mWindowingMode=multi-window mActivityType=standard}}
+              taskId=7301: com.split/.Main bounds=[0,0][1200,1300] userId=0 visible=true topActivity=ComponentInfo{x}
+              taskId=7302: com.other/.Main bounds=[0,1300][1200,2608] userId=0 visible=true topActivity=ComponentInfo{x}
+
+            RootTask id=7400 bounds=[700,1800][1150,2500] displayId=0 userId=0
+             configuration={1.0 winConfig={ mWindowingMode=pinned mActivityType=standard}}
+              taskId=7400: com.pip/.Player bounds=[700,1800][1150,2500] userId=0 visible=true topActivity=ComponentInfo{x}
+
+            RootTask id=7500 bounds=[0,0][1600,900] displayId=201 userId=0
+             configuration={1.0 winConfig={ mWindowingMode=fullscreen mActivityType=standard}}
+              taskId=7500: com.example/.Second bounds=[0,0][1600,900] userId=0 visible=true topActivity=ComponentInfo{x}
+        """.trimIndent()
+        val example = TaskLister.tasksOf(out, "com.example")
+        assertEquals(listOf(TaskLister.AppTask(7246, 7246, 0, 1, "fullscreen"), TaskLister.AppTask(7500, 7500, 201, 1, "fullscreen")), example)
+        assertTrue(example.all { it.movable })
+        val split = TaskLister.tasksOf(out, "com.split").single()
+        assertEquals(7300, split.rootTaskId)
+        assertEquals(false, split.movable)
+        assertEquals("multi-window", split.windowingMode)
+        assertEquals("It is in split screen", split.notMovable)
+        val pip = TaskLister.tasksOf(out, "com.pip").single()
+        assertEquals(false, pip.movable)
+        assertEquals("It is in picture-in-picture", pip.notMovable)
+        assertEquals(emptyList<TaskLister.AppTask>(), TaskLister.tasksOf(out, "com.none"))
+    }
+
+    @Test fun `a move takes the root task to the window's display`() {
+        assertEquals("am display move-stack 7246 1457", SpaceLaunch.moveCommand(7246, 1457))
+        assertNull(SpaceLaunch.moveRefusal(""))
+        val err = "\nException occurred while executing 'display':\njava.lang.IllegalArgumentException: Argument expected after \"1457\""
+        assertEquals("Exception occurred while executing 'display':", SpaceLaunch.moveRefusal(err))
+        assertEquals("It is not full screen", TaskLister.AppTask(1, 1, 0, 1, "undefined").notMovable)
+    }
+
+    @Test fun `space open's argument names the app and how it comes in`() {
+        val ask = dev.nargarnd.xrbuddy.space.windows.SpaceWindows.Arrival.Ask
+        val move = dev.nargarnd.xrbuddy.space.windows.SpaceWindows.Arrival.Move
+        val fresh = dev.nargarnd.xrbuddy.space.windows.SpaceWindows.Arrival.Fresh
+        assertEquals("com.example" to ask, dev.nargarnd.xrbuddy.session.DiagReceiver.openTarget("com.example"))
+        assertEquals("com.example" to move, dev.nargarnd.xrbuddy.session.DiagReceiver.openTarget("com.example:move"))
+        assertEquals("com.example/.Main" to fresh, dev.nargarnd.xrbuddy.session.DiagReceiver.openTarget("com.example/.Main:fresh"))
+        assertEquals("com.example" to ask, dev.nargarnd.xrbuddy.session.DiagReceiver.openTarget("com.example:ask"))
+    }
+
     @Test fun `the bar of a window whose app left is its own part of the atlas`() {
         assertEquals(SpaceChromeAtlas.BAR_LEFT, SpaceChromeAtlas.barFor(1600, 900, left = true))
         assertEquals(SpaceChromeAtlas.BAR, SpaceChromeAtlas.barFor(1600, 900))

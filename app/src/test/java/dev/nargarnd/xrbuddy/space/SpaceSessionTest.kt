@@ -301,5 +301,8 @@ class SpaceSessionTest {
         assertEquals(SpaceEntryState.Ready(3), e(stored = 3))
         // Restore last space off: nothing comes back with it.
         assertEquals(SpaceEntryState.Ready(0), e(restore = false, stored = 3))
+        // Windows kept since an Exit come back whatever Restore last space says.
+        assertEquals(SpaceEntryState.Ready(2), SpaceRules.entry(false, false, 2, false, null, restore = false, stored = 5, kept = 2))
+        assertEquals(SpaceEntryState.Unavailable("Turn off HUD first"), SpaceRules.entry(false, false, 2, false, "Turn off HUD first", true, 0, kept = 2))
     }
 }

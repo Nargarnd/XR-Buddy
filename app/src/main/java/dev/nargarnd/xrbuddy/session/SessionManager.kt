@@ -249,9 +249,10 @@ class SessionManager(
         onGone = { onSpaceHostGone() }
         windows.textDensityDpi = { _settings.value.display.density }
         windows.locked = { block -> sessionMutex.withLock { block() } }
-        act = { what, block -> spaceWindows(what, block) }
-        onTrackingLost = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked("head tracking stopped: $why") } } }
-        onRendererFailed = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked(why) } } }
+        act = { what, block -> spaceWindows(what, action = block) }
+        // The session goes on: the windows are kept for the next open (the plan, 3b.2).
+        onTrackingLost = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked("head tracking stopped: $why", keepWindows = true) } } }
+        onRendererFailed = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked(why, keepWindows = true) } } }
     }
 
     /**
@@ -274,13 +275,15 @@ class SessionManager(
     fun spaceEntry(): dev.nargarnd.xrbuddy.space.SpaceEntryState {
         val s = _state.value
         val open = (s as? State.Active)?.space != null
+        val parked = space.windows.parked
         val restore = space.settings.value.restoreLastSpace
         val unavailable = if (open) null else spaceUnavailable()
         return SpaceRules.entry(
             open = open, hostShown = space.hostShown, windows = space.windows.count,
             starting = s is State.Starting, unavailable = unavailable, restore = restore,
+            kept = if (parked) space.windows.count else 0,
             // Only read when it shows: the store and the installed apps.
-            stored = if (!open && unavailable == null && restore) space.windows.storedCount() else 0,
+            stored = if (!open && unavailable == null && restore && !parked) space.windows.storedCount() else 0,
         )
     }
 
@@ -299,15 +302,18 @@ class SessionManager(
      */
     fun openSpace(restore: Boolean = true) { scope.launch { sessionMutex.withLock { openSpaceLocked(resume = false, restore = restore) } } }
 
-    /** Closes XR Space: the session's own picture is back at once. */
-    fun exitSpace() { scope.launch { sessionMutex.withLock { closeSpaceLocked("closed") } } }
+    /**
+     * Closes XR Space: the session's own picture is back at once. Its windows stay with their apps,
+     * displays off, until it opens again or the session stops (the plan, 3b.2).
+     */
+    fun exitSpace() { scope.launch { sessionMutex.withLock { closeSpaceLocked("closed", keepWindows = true) } } }
 
     /** With [sessionMutex] held. [resume]: a session start brings back the space a restart closed. */
     private suspend fun openSpaceLocked(resume: Boolean, restore: Boolean = true) {
         val s = _state.value as? State.Active
         if (s?.space != null) { log("XR Space: already open"); return }
         spaceUnavailable()?.let { why ->
-            if (resume) closeSpaceLocked("it can't come back: $why") else log("XR Space: not opened ($why)")
+            if (resume) closeSpaceLocked("it can't come back: $why", keepWindows = true) else log("XR Space: not opened ($why)")
             return
         }
         s ?: return
@@ -316,8 +322,8 @@ class SessionManager(
             ?: if (space.awaitHost(HOST_WAIT_MS)) null else "its ${kind.label} did not come up"
         if (error != null) {
             // Also lets go of the mirror's hold that a restart kept for the space.
-            if (resume) closeSpaceLocked("it can't come back: $error")
-            else { log("XR Space: not opened ($error)"); closeSpaceLocked(error, report = false) }
+            if (resume) closeSpaceLocked("it can't come back: $error", keepWindows = true)
+            else { log("XR Space: not opened ($error)"); closeSpaceLocked(error, report = false, keepWindows = true) }
             return
         }
         spaceWanted = true
@@ -331,25 +337,31 @@ class SessionManager(
         // The activity host is paced by the phone's screen: held at its fastest rate meanwhile (#93).
         // A restart that brought the space back on the overlay host lets it go.
         if (kind == XrSpace.Host.Activity) holdPeakRefresh() else releasePeakRefresh()
-        if (resume) space.windows.resume()
+        // Back from a restart, or windows kept since the last Exit: their displays get their surfaces back.
+        if (resume || space.windows.parked) space.windows.resume()
         // Settings › XR Space › Restore last space: the windows these glasses had last time.
         else if (restore && space.settings.value.restoreLastSpace && space.windows.count == 0) space.windows.resumeStored()
     }
 
     /**
-     * Closes a space kept for a restart that will not come: a stop asked for while the session
-     * waits for its display (Idle), the other build taking the glasses, an unplug.
+     * Closes a space kept for a restart that will not come, and releases windows kept since an Exit:
+     * a stop asked for while the session waits for its display (Idle), the other build taking the
+     * glasses, an unplug.
      */
     private suspend fun closeKeptSpace(why: String) {
-        if (spaceWanted || space.isOpen) sessionMutex.withLock { closeSpaceLocked(why) }
+        if (spaceWanted || space.isOpen || space.windows.count > 0) sessionMutex.withLock { closeSpaceLocked(why) }
     }
 
-    /** With [sessionMutex] held. Closes the space and the head tracking it ran; [why] is for the log ([report]). */
-    private suspend fun closeSpaceLocked(why: String, report: Boolean = true) {
+    /**
+     * With [sessionMutex] held. Closes the space and the head tracking it ran; [why] is for the log
+     * ([report]). [keepWindows]: the session goes on, and the windows wait with their apps for the
+     * next open ([SpaceWindows.park]); otherwise they are released and their apps move to the phone.
+     */
+    private suspend fun closeSpaceLocked(why: String, report: Boolean = true, keepWindows: Boolean = false) {
         val was = spaceWanted || space.isOpen
         spaceWanted = false
         space.close()
-        space.windows.closeAll()
+        if (keepWindows) space.windows.park() else space.windows.closeAll()
         val active = _state.value as? State.Active
         active?.takeIf { it.space != null }?.let { _state.value = it.copy(space = null) }
         if (active != null && playerDisplayId == null) runCatching { overlay?.show() }
@@ -387,8 +399,8 @@ class SessionManager(
     }
 
     /** Opens a window showing [content] in the open space (an app, the app picker, the diag's text page). */
-    fun spaceOpen(content: SpaceWindows.Content, scale: Float = 1f) = spaceWindows("open") { w ->
-        w.open(content, scale = scale)?.let { log("XR Space: window $it open (${w.count} in all)") }
+    fun spaceOpen(content: SpaceWindows.Content, scale: Float = 1f, arrival: SpaceWindows.Arrival = SpaceWindows.Arrival.Ask) = spaceWindows("open") { w ->
+        w.open(content, scale = scale, arrival = arrival)?.let { log("XR Space: window $it open (${w.count} in all)") }
     }
 
     /** Closes window [id] [how]; [id] null closes them all that way. */
@@ -405,11 +417,21 @@ class SessionManager(
     /** The picker on [pickerDisplayId] picked [component]: it opens in the picker's place. */
     fun spacePicked(pickerDisplayId: Int, component: android.content.ComponentName) = spaceWindows("pick") { it.picked(pickerDisplayId, component) }
 
+    /** The question in the window on [askDisplayId] was answered: its app comes in as [arrival] says. */
+    fun spaceAnswered(askDisplayId: Int, arrival: SpaceWindows.Arrival) =
+        spaceWindows("answer", skipped = { dev.nargarnd.xrbuddy.space.windows.SpaceAskActivity.rearm(askDisplayId) }) { it.answered(askDisplayId, arrival) }
+
+    /** Diag: answers the question of window [id] (null: the focused one). */
+    fun spaceAnswer(id: Int?, arrival: SpaceWindows.Arrival) = spaceWindows("answer") { w ->
+        val target = id ?: w.focused()
+        if (target == null || !w.answer(target, arrival)) log("XR Space: window ${target ?: "-"} asks nothing")
+    }
+
     /** Runs [action] on the windows of the open space, with the session's lock held. */
-    private fun spaceWindows(what: String, action: suspend (SpaceWindows) -> Unit) {
+    private fun spaceWindows(what: String, skipped: () -> Unit = {}, action: suspend (SpaceWindows) -> Unit) {
         scope.launch {
             sessionMutex.withLock {
-                if ((_state.value as? State.Active)?.space == null) { log("XR Space: open it first (no $what)"); return@withLock }
+                if ((_state.value as? State.Active)?.space == null) { log("XR Space: open it first (no $what)"); skipped(); return@withLock }
                 action(space.windows)
             }
         }
@@ -427,7 +449,7 @@ class SessionManager(
         sessionMutex.withLock {
             val s = _state.value as? State.Active ?: return@withLock // stopped: a start brings it back, or an unplug closes it
             if (s.space == null || space.hostShown) return@withLock
-            closeSpaceLocked("its host went away")
+            closeSpaceLocked("its host went away", keepWindows = true)
         }
     }
 
@@ -1910,8 +1932,10 @@ class SessionManager(
         runningOverlay = null
         camera.stop()
         teardownPointer()
-        if (spaceWanted || space.isOpen) {
+        if (spaceWanted || space.isOpen || space.windows.count > 0) {
             if (SpaceRules.closesOnStop(userRequested, glasses.usbPresent.value)) closeSpaceLocked("the session stopped")
+            // Kept since an Exit: they wait on, displays already off, through the restart.
+            else if (!spaceWanted && !space.isOpen) log("XR Space: ${space.windows.count} kept window(s) wait through the restart")
             else {
                 space.hideHost()
                 space.windows.suspend()

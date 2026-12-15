@@ -12,6 +12,8 @@ import dev.nargarnd.xrbuddy.shell.IShellService
 object SpaceLaunch {
     /** (ref) How long the app gets to show up on its display before the start is tried again. */
     const val CHECK_MS = 500L
+    /** (ref) How long a moved app gets to show up on its new display, checked every [CHECK_MS] / 2. */
+    const val MOVE_WAIT_MS = 2_000L
 
     /**
      * The app's launcher activity, from `cmd package resolve-activity --brief`: the last line is
@@ -44,9 +46,9 @@ object SpaceLaunch {
             "-a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p ${AppLauncher.shellQuote(pkg)}"
 
     /**
-     * Starts [component] on [displayId]. A task of the app on another display is force-stopped
-     * first, or Android would reuse it where it is; never for [ownPackage] (that would end the
-     * session). Checks after [CHECK_MS] that the app is on the display and tries once more if not.
+     * Starts [component] on [displayId], fresh. A task of the app on another display is
+     * force-stopped first, or Android would reuse it where it is; never for [ownPackage] (that would
+     * end the session). To keep the app as it is, [move] its task instead. Checks after [CHECK_MS] that the app is on the display and tries once more if not.
      * Returns null when it is there, else why not.
      */
     fun start(shell: IShellService, component: ComponentName, displayId: Int, ownPackage: String, log: (String) -> Unit): String? {
@@ -70,6 +72,36 @@ object SpaceLaunch {
             if (attempt == 1) log("XR Space: $pkg did not show up on display $displayId; starting it again")
         }
         return why
+    }
+
+    /** The tasks of [pkg] on displays other than [displayId]; none for [ownPackage] (XR Buddy itself). */
+    fun elsewhere(shell: IShellService, pkg: String, displayId: Int, ownPackage: String): List<TaskLister.AppTask> =
+        if (pkg == ownPackage) emptyList() else TaskLister.tasksOf(shell, pkg).filter { it.displayId != displayId }
+
+    /** Moves a root task, with its tasks, their activities and their state, to another display. */
+    fun moveCommand(rootTaskId: Int, displayId: Int): String = "am display move-stack $rootTaskId $displayId"
+
+    /**
+     * Moves [task] of [pkg] to [displayId], as it is: the same process, the same screens. Waits up
+     * to about [MOVE_WAIT_MS] (plus the checks' own time) for the app to be on the display. Returns null when it is there, else why
+     * not; it never starts the app another way.
+     */
+    fun move(shell: IShellService, pkg: String, task: TaskLister.AppTask, displayId: Int): String? {
+        val out = shell.exec(moveCommand(task.rootTaskId, displayId))
+        // Android said no (it prints nothing when the move is done): waiting changes nothing.
+        moveRefusal(out)?.let { return it }
+        val step = CHECK_MS / 2
+        repeat((MOVE_WAIT_MS / step).toInt()) {
+            Thread.sleep(step)
+            if (on(shell, pkg, displayId)) { TaskLister.changed(); return null }
+        }
+        return "it did not show up on its display"
+    }
+
+    /** The first line of `am display move-stack`'s output when it names an error, else null. */
+    fun moveRefusal(out: String): String? {
+        val first = out.lines().map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: return null
+        return first.takeIf { "Exception" in out || "Error" in out || AppLauncher.refusal(out) != null }
     }
 
     /** [pkg] has a task on [displayId]. */

@@ -13,6 +13,7 @@ import dev.nargarnd.xrbuddy.space.render.SpaceSurfaces
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -51,6 +52,28 @@ class SpaceWindows(
         App("app closed"),
     }
 
+    /**
+     * How an app that runs outside the space (on the phone, or on the glasses' own display) comes
+     * into its window. An app that runs nowhere else just starts.
+     */
+    enum class Arrival(val label: String) {
+        /** The window asks the user first ([SpaceAskActivity]): the dock, the app picker, the trackpad. */
+        Ask("ask"),
+        /** Its task moves into the window as it is: Restore last space, and an app that left its window. */
+        Move("move it here"),
+        /** It is stopped where it runs, and starts new in the window. */
+        Fresh("start fresh"),
+    }
+
+    /** How [startApp] ended. */
+    private sealed interface Outcome {
+        /** The app is on the display; [how] says how it came there. */
+        data class There(val how: String? = null) : Outcome
+        /** It runs on [fromDisplay]: the user is asked first. [cantMove] says why its task can't move, if it can't. */
+        data class Ask(val fromDisplay: Int, val cantMove: String?) : Outcome
+        data class Failed(val why: String) : Outcome
+    }
+
     /** Where a window is: its yaw and pitch on the ring, its scale, and whether it is turned upright (Rotate). */
     data class Place(val yawDeg: Float, val pitchDeg: Float = 0f, val scale: Float = 1f, val portrait: Boolean = false)
 
@@ -59,6 +82,8 @@ class SpaceWindows(
         var checkedFrameNs = -1L
         /** The app left once and was started in the window again. */
         var restarted = false
+        /** The window asks how its app comes in ([Arrival.Ask]); the app is not in it yet. */
+        var asking = false
     }
 
     private val wins = LinkedHashMap<Int, Win>()
@@ -106,9 +131,11 @@ class SpaceWindows(
     /**
      * Opens a window showing [content], at [at] or else at the next place of the ring. An app that
      * has a window already gets the focus instead of a second one (and is started there again if it
-     * left it). Returns the window's id; null when it could not be made (the log says why).
+     * left it). An app that runs outside the space comes in as [arrival] says. Returns the window's
+     * id; null when it could not be made (the log says why).
      */
-    suspend fun open(content: Content, at: Place? = null, scale: Float = 1f): Int? {
+    suspend fun open(content: Content, at: Place? = null, scale: Float = 1f, arrival: Arrival = Arrival.Ask): Int? {
+        var asking = false
         if (content is Content.App) idOfPackage(content.component.packageName)?.let { id ->
             focus(id)
             val w = wins[id]
@@ -117,7 +144,7 @@ class SpaceWindows(
                 return id
             }
             val service = shell() ?: return id
-            val why = withContext(Dispatchers.IO) { startApp(service, content.component, w.displayId) }
+            val why = (withContext(Dispatchers.IO) { startApp(service, content.component, w.displayId, Arrival.Move) } as? Outcome.Failed)?.why
             if (wins[id] === w && why == null) {
                 w.restarted = false
                 w.checkedFrameNs = -1L
@@ -142,22 +169,31 @@ class SpaceWindows(
                 val service = shell() ?: return fail(id, "no shell service")
                 displayId = withContext(Dispatchers.IO) { createDisplay(service, id, entry, width, height) }
                 if (displayId < 0) return fail(id, "the system refused its display (see logcat XrBuddyShell)")
+                var how: String? = null
                 val why = when (content) {
-                    is Content.App -> withContext(Dispatchers.IO) { startApp(service, content.component, displayId) }
-                    else -> startPicker(service, displayId)
+                    is Content.App -> when (val o = withContext(Dispatchers.IO) { startApp(service, content.component, displayId, arrival) }) {
+                        is Outcome.There -> { how = o.how; null }
+                        is Outcome.Ask -> startOwn(
+                            service, displayId, SpaceAskActivity::class.java,
+                            SpaceAskActivity.extras(content.component.packageName, whereIs(o.fromDisplay), o.cantMove),
+                        ).also { if (it == null) { asking = true; how = "it runs on display ${o.fromDisplay}" + (o.cantMove?.let { c -> "; it can't move: $c" } ?: "") } }
+                        is Outcome.Failed -> o.why
+                    }
+                    else -> startOwn(service, displayId, SpaceHomeActivity::class.java)
                 }
                 if (why != null) {
                     withContext(Dispatchers.IO) { releaseDisplay(service, displayId, (content as? Content.App)?.component?.packageName) }
                     return fail(id, "${what(content)} did not start: $why")
                 }
-                log("XR Space: window $id: ${what(content)} on display $displayId")
+                log(if (asking) "XR Space: window $id asks how ${what(content)} comes in, on display $displayId ($how)"
+                    else "XR Space: window $id: ${what(content)} on display $displayId" + (how?.let { " ($it)" } ?: ""))
             }
         }
         val order = (wins.values.maxOfOrNull { it.state.order } ?: 0) + 1
         wins.values.forEach { it.state = it.state.copy(focused = false) }
         wins[id] = Win(content, entry, displayId, SpaceScene.Window(
             id, width, height, SpacePlacement.wrap(place.yawDeg), place.pitchDeg, SpaceScene.clampScale(place.scale), order, focused = true,
-        ), densityDpi())
+        ), densityDpi()).also { it.asking = asking }
         publish()
         save()
         if (content is Content.App) startWatch()
@@ -188,27 +224,101 @@ class SpaceWindows(
         return displayId
     }
 
-    /** IO: picture-in-picture off, then the app on its display. Null when it is there, else why not. */
-    private fun startApp(service: IShellService, component: ComponentName, displayId: Int): String? {
+    /**
+     * IO: picture-in-picture off, then [component] on [displayId] as [arrival] says. An app that
+     * runs nowhere else just starts. A task of the app elsewhere: [Arrival.Ask] touches nothing and
+     * returns [Outcome.Ask]; [Arrival.Move] moves it in as it is, and fails (the app stays where it
+     * runs) when it can't move (split screen, picture-in-picture, a floating window) or does not
+     * arrive; only [Arrival.Fresh] stops it and starts the app new.
+     */
+    private fun startApp(service: IShellService, component: ComponentName, displayId: Int, arrival: Arrival): Outcome {
         val pkg = component.packageName
+        val there = runCatching { SpaceLaunch.elsewhere(service, pkg, displayId, context.packageName) }.getOrDefault(emptyList())
+        val movable = there.firstOrNull { it.movable }
+        if (there.isNotEmpty() && arrival == Arrival.Ask) {
+            return Outcome.Ask((movable ?: there.first()).displayId, if (movable == null) there.first().notMovable else null)
+        }
+        if (there.isNotEmpty() && arrival == Arrival.Move && movable == null) {
+            return Outcome.Failed("it runs on display(s) ${there.map { it.displayId }.distinct().joinToString()} and can't move (${there.first().notMovable})")
+        }
         runCatching { pip.block(service, pkg) }.onFailure { log("XR Space: picture-in-picture of $pkg not turned off ($it)") }
-        return runCatching { SpaceLaunch.start(service, component, displayId, context.packageName, log) }.getOrElse { "the shell service is gone ($it)" }
+        if (arrival == Arrival.Move && movable != null) {
+            val why = runCatching { SpaceLaunch.move(service, pkg, movable, displayId) }.getOrElse { "the shell service is gone ($it)" }
+            return if (why == null) Outcome.There("moved from display ${movable.displayId} as it was, root task ${movable.rootTaskId}")
+            else Outcome.Failed("it did not move from display ${movable.displayId}: $why")
+        }
+        val why = runCatching { SpaceLaunch.start(service, component, displayId, context.packageName, log) }.getOrElse { "the shell service is gone ($it)" }
+        return if (why != null) Outcome.Failed(why) else Outcome.There(if (there.isNotEmpty()) "started fresh" else null)
     }
 
-    /** XR Buddy's own picker, a task of its own on [displayId]; through the shell if Android refuses the app. */
-    private suspend fun startPicker(service: IShellService, displayId: Int): String? {
+    /** Where an app on [displayId] is, in the question's words. */
+    private fun whereIs(displayId: Int): String = when {
+        displayId == android.view.Display.DEFAULT_DISPLAY -> "on the phone"
+        wins.values.any { it.displayId == displayId } -> "in another window"
+        else -> "on the glasses"
+    }
+
+    /**
+     * The window on [askDisplayId] asked how its app comes in, and the user answered [arrival]
+     * ([SpaceAskActivity]): the app moves in as it is, or starts fresh. Then the question closes.
+     */
+    suspend fun answered(askDisplayId: Int, arrival: Arrival) {
+        val w = wins.values.firstOrNull { it.asking && it.displayId == askDisplayId }
+            ?: run { log("XR Space: an answer from display $askDisplayId, where no window asks"); return }
+        val id = w.state.id
+        val component = (w.content as Content.App).component
+        val service = shell() ?: run { log("XR Space: no shell service for window $id's answer"); SpaceAskActivity.rearm(askDisplayId); return }
+        log("XR Space: window $id: ${arrival.label} (${component.packageName})")
+        val o = withContext(Dispatchers.IO) { startApp(service, component, w.displayId, if (arrival == Arrival.Ask) Arrival.Move else arrival) }
+        if (wins[id] !== w) return
+        when (o) {
+            is Outcome.There -> {
+                w.asking = false
+                SpaceAskActivity.finishOn(w.displayId)
+                publish()
+                save()
+                log("XR Space: window $id: ${component.packageName} on display ${w.displayId}" + (o.how?.let { " ($it)" } ?: ""))
+                startWatch()
+            }
+            is Outcome.Failed -> {
+                // The window closes; its app is where it was (a failed move), or on the phone. Its
+                // picture-in-picture comes back with the display: it is no longer the question's.
+                log("XR Space: window $id: ${component.packageName} did not come in: ${o.why}")
+                onNotice?.invoke(if (arrival == Arrival.Fresh) "${label(w.content)} did not open" else "Could not move ${label(w.content)}")
+                SpaceAskActivity.finishOn(w.displayId)
+                w.asking = false
+                close(id, Close.Phone, result = if (arrival == Arrival.Fresh) null else "the app stays where it runs")
+            }
+            is Outcome.Ask -> Unit
+        }
+    }
+
+    /** Diag: answers the question of window [id]; false if it asks none. */
+    suspend fun answer(id: Int, arrival: Arrival): Boolean {
+        val w = wins[id]?.takeIf { it.asking } ?: return false
+        answered(w.displayId, arrival)
+        return true
+    }
+
+    /**
+     * One of XR Buddy's own activities (the picker, the question), a task of its own on [displayId],
+     * with [extras]; through the shell if Android refuses the app. Null when it started, else why not.
+     */
+    private suspend fun startOwn(service: IShellService, displayId: Int, cls: Class<*>, extras: Map<String, String> = emptyMap()): String? {
         val flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
         val direct = runCatching {
             context.startActivity(
-                Intent(context, SpaceHomeActivity::class.java).addFlags(flags),
+                Intent(context, cls).addFlags(flags).apply { extras.forEach { (k, v) -> putExtra(k, v) } },
                 ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle(),
             )
         }.exceptionOrNull() ?: return null
-        log("XR Space: the picker could not start directly ($direct); through the shell")
+        log("XR Space: ${cls.simpleName} could not start directly ($direct); through the shell")
+        val q = dev.nargarnd.xrbuddy.session.AppLauncher::shellQuote
         val out = withContext(Dispatchers.IO) {
             runCatching {
-                service.exec("am start --display $displayId -f 0x${Integer.toHexString(flags)} -n " +
-                    dev.nargarnd.xrbuddy.session.AppLauncher.shellQuote(ComponentName(context, SpaceHomeActivity::class.java).flattenToShortString()))
+                service.exec("am start --display $displayId -f 0x${Integer.toHexString(flags)} " +
+                    extras.entries.joinToString("") { (k, v) -> "--es ${q(k)} ${q(v)} " } +
+                    "-n " + q(ComponentName(context, cls).flattenToShortString()))
             }.getOrElse { "Error: $it" }
         }
         return dev.nargarnd.xrbuddy.session.AppLauncher.refusal(out)
@@ -228,22 +338,29 @@ class SpaceWindows(
         return null
     }
 
-    /** Closes window [id] [how]; false if there is no such window. */
-    suspend fun close(id: Int, how: Close, emptied: Boolean = true): Boolean {
+    /** Closes window [id] [how]; false if there is no such window. [result] replaces what the log says happened to the app. */
+    suspend fun close(id: Int, how: Close, emptied: Boolean = true, result: String? = null): Boolean {
         val w = wins.remove(id) ?: return false
         if (w.state.focused) wins.values.maxByOrNull { it.state.order }?.let { it.state = it.state.copy(focused = true) }
         publish()
         if (w.content == Content.Home) SpaceHomeActivity.finishOn(w.displayId)
+        // A window that still asks has no app in it: the app stays where it runs, as it is.
+        if (w.asking) SpaceAskActivity.finishOn(w.displayId)
         val pkg = (w.content as? Content.App)?.component?.packageName
         if (pkg != null) save(dropped = pkg)
         if (w.displayId >= 0) withContext(Dispatchers.IO) {
             val service = shell()
-            if (how == Close.App && pkg != null) runCatching { service?.exec("am force-stop ${dev.nargarnd.xrbuddy.session.AppLauncher.shellQuote(pkg)}") }
-            releaseDisplay(service, w.displayId, pkg)
+            if (how == Close.App && pkg != null && !w.asking) runCatching { service?.exec("am force-stop ${dev.nargarnd.xrbuddy.session.AppLauncher.shellQuote(pkg)}") }
+            releaseDisplay(service, w.displayId, pkg.takeUnless { w.asking })
         }
         surfaces.release(w.entry.id)
         dev.nargarnd.xrbuddy.session.TaskLister.changed()
-        log("XR Space: window $id closed (${what(w.content)}, ${if (pkg != null) how.label else "closed"})")
+        val what = result ?: when {
+            pkg == null -> "closed"
+            w.asking -> "the app stays where it runs"
+            else -> how.label
+        }
+        log("XR Space: window $id closed (${what(w.content)}, $what)")
         if (wins.isEmpty() && emptied) onEmptied?.invoke()
         return true
     }
@@ -254,18 +371,22 @@ class SpaceWindows(
     }
 
     /**
-     * Closes every window as the space closes: their displays go and their apps move to the phone.
-     * The store keeps them for "Resume".
+     * Releases every window, as a session stop, an unplug or the other build taking the glasses
+     * close the space: their displays go and their apps move to the phone. The store keeps them for
+     * "Resume". (Exit keeps them instead: [park].)
      */
     suspend fun closeAll() {
         val all = wins.values.toList()
         wins.clear()
+        parked = false
+        suspended = false
         watch?.cancel(); watch = null
         publish()
         all.filter { it.content == Content.Home }.forEach { SpaceHomeActivity.finishOn(it.displayId) }
+        all.filter { it.asking }.forEach { SpaceAskActivity.finishOn(it.displayId) }
         withContext(Dispatchers.IO) {
             val service = shell()
-            all.forEach { w -> if (w.displayId >= 0) releaseDisplay(service, w.displayId, (w.content as? Content.App)?.component?.packageName) }
+            all.forEach { w -> if (w.displayId >= 0) releaseDisplay(service, w.displayId, (w.content as? Content.App)?.component?.packageName?.takeUnless { w.asking }) }
         }
         all.forEach { surfaces.release(it.entry.id) }
         if (all.isNotEmpty()) { dev.nargarnd.xrbuddy.session.TaskLister.changed(); log("XR Space: ${all.size} window(s) closed") }
@@ -284,7 +405,8 @@ class SpaceWindows(
             val component = ComponentName.unflattenFromString(r.component) ?: continue
             if (!installed(component.packageName)) { gone++; continue }
             if (idOfPackage(component.packageName) != null) continue
-            if (open(Content.App(component), freePlace(Place(r.yawDeg, r.pitchDeg, r.scale, r.portrait))) != null) opened++
+            // Not asked: the user did not pick these apps one by one, and keeping their state is safer.
+            if (open(Content.App(component), freePlace(Place(r.yawDeg, r.pitchDeg, r.scale, r.portrait)), arrival = Arrival.Move) != null) opened++
         }
         log("XR Space: resumed $opened of ${records.size} window(s)" + if (gone > 0) " ($gone app(s) no longer installed)" else "")
         return opened
@@ -410,6 +532,7 @@ class SpaceWindows(
      * surfaces back.
      */
     suspend fun suspend() {
+        if (wins.isEmpty()) return
         suspended = true
         withContext(Dispatchers.IO) {
             val service = shell() ?: return@withContext
@@ -418,12 +541,58 @@ class SpaceWindows(
     }
 
     /**
+     * The space closes and the session goes on (Exit, or a failure that closes the space): the
+     * windows stay, as on a session restart (the plan, 3b.2). Each display turns off (no surface)
+     * and lets its wake lock go; its app stays in it, as it was, until [resume] gives the surface
+     * back. A session stop or an unplug releases them ([closeAll]).
+     */
+    suspend fun park() {
+        if (wins.isEmpty()) return
+        suspended = true
+        parked = true
+        // Nothing to watch while the displays are off; resume starts it again.
+        watch?.cancel(); watch = null
+        withContext(Dispatchers.IO) {
+            val service = shell() ?: return@withContext
+            wins.values.forEach { w ->
+                if (w.displayId < 0) return@forEach
+                runCatching { service.setVirtualDisplaySurface(w.displayId, null) }
+                runCatching { service.keepDisplayAwake(w.displayId, false) }
+            }
+        }
+        log("XR Space: ${wins.size} window(s) kept with their apps, their displays off")
+    }
+
+    /** The windows wait, displays off, for the space to open again ([park]). */
+    var parked = false
+        private set
+
+    /**
      * After [suspend]: each display gets its surface back. A display that is gone (the shell
      * service's process died, and its displays with it) is made again, with its app, in the same
      * place (the plan, 3b.2).
      */
     suspend fun resume() {
-        try { resumeDisplays() } finally { suspended = false }
+        val wasParked = parked
+        try { resumeDisplays() } finally {
+            suspended = false
+            parked = false
+            if (wasParked) {
+                // A parked display let its wake lock go, so its display group may have gone to sleep
+                // (the phone's screen off meanwhile): wake it as a new window's is, then hold it
+                // awake again. The shell holds one lock a display, so asking again is safe.
+                withContext(NonCancellable + Dispatchers.IO) {
+                    val service = shell() ?: return@withContext
+                    wins.values.forEach { w ->
+                        if (w.displayId < 0) return@forEach
+                        runCatching { service.requestDisplayPower(w.displayId, true) }
+                        runCatching { service.keepDisplayAwake(w.displayId, true) }
+                    }
+                }
+                log("XR Space: ${wins.size} kept window(s) back")
+            }
+            if (wins.values.any { it.content is Content.App }) startWatch()
+        }
     }
 
     private suspend fun resumeDisplays() {
@@ -441,7 +610,10 @@ class SpaceWindows(
         var back = 0
         for (w in lost.sortedBy { it.state.order }) {
             if (w.content == Content.Home) SpaceHomeActivity.finishOn(w.displayId)
-            if (open(w.content, Place(w.state.yawDeg, w.state.pitchDeg, w.state.scale, w.state.height > w.state.width)) != null) back++
+            if (w.asking) SpaceAskActivity.finishOn(w.displayId)
+            // Each comes back as it was: an app from where Android put it, a question as a question.
+            val arrival = if (w.asking) Arrival.Ask else Arrival.Move
+            if (open(w.content, Place(w.state.yawDeg, w.state.pitchDeg, w.state.scale, w.state.height > w.state.width), arrival = arrival) != null) back++
         }
         log("XR Space: $back of ${lost.size} window(s) back")
         applyDensity()
@@ -466,6 +638,7 @@ class SpaceWindows(
     }
 
     private suspend fun check(w: Win) {
+        if (w.asking) return
         val last = w.entry.lastFrameNs
         if (System.nanoTime() - last < QUIET_NS || last == w.checkedFrameNs) return
         w.checkedFrameNs = last
@@ -477,7 +650,8 @@ class SpaceWindows(
         if (!w.restarted) {
             w.restarted = true
             log("XR Space: ${component.packageName} left window ${w.state.id}; starting it there again")
-            val why = withContext(Dispatchers.IO) { runCatching { SpaceLaunch.start(service, component, w.displayId, context.packageName, log) }.getOrElse { "$it" } }
+            // Where it went (the phone, mostly), it comes back from as it is.
+            val why = (withContext(Dispatchers.IO) { startApp(service, component, w.displayId, Arrival.Move) } as? Outcome.Failed)?.why
             if (why == null || wins[w.state.id] !== w) return
         }
         if (!w.state.left) {
@@ -497,8 +671,10 @@ class SpaceWindows(
      * last one), unless the user closed that app's window ([dropped]). At most [MAX_WINDOWS].
      */
     private fun save(dropped: String? = null) {
+        // A window that still asks is not kept: Restore would move its app without an answer.
         val open = wins.values.mapNotNull { w ->
             val c = w.content as? Content.App ?: return@mapNotNull null
+            if (w.asking) return@mapNotNull null
             SpaceStore.Record(c.component.flattenToString(), w.state.yawDeg, w.state.pitchDeg, w.state.scale, w.state.order, w.state.height > w.state.width)
         }
         store.save(glassesKey(), SpaceStore.merge(open, store.load(glassesKey()), dropped, MAX_WINDOWS))
@@ -518,16 +694,17 @@ class SpaceWindows(
     @Volatile private var summary = "no windows"
 
     private fun summarize(): String = if (wins.isEmpty()) "no windows" else wins.values.joinToString { w ->
-        "${w.state.id}: ${what(w.content)} ${w.state.width}x${w.state.height} at %.0f° x%.2f%s%s".format(
+        "${w.state.id}: ${what(w.content)} ${w.state.width}x${w.state.height} at %.0f° x%.2f%s%s%s".format(
             w.state.yawDeg, w.state.scale, if (w.state.focused) " (focused)" else "", if (w.state.left) " (app left)" else "",
+            if (w.asking) " (asks how it comes in)" else "",
         )
     }
 
     /** For diag `space:layout`: one line for each window, in drawing order. */
     fun layout(): List<String> = wins.values.sortedBy { it.state.order }.map { w ->
-        "window ${w.state.id}: ${what(w.content)}, display ${w.displayId}, yaw %.1f pitch %.1f scale %.2f order %d%s%s".format(
+        "window ${w.state.id}: ${what(w.content)}, display ${w.displayId}, yaw %.1f pitch %.1f scale %.2f order %d%s%s%s".format(
             w.state.yawDeg, w.state.pitchDeg, w.state.scale, w.state.order,
-            if (w.state.focused) ", focused" else "", if (w.state.left) ", app left" else "",
+            if (w.state.focused) ", focused" else "", if (w.state.left) ", app left" else "", if (w.asking) ", asks" else "",
         )
     }
 

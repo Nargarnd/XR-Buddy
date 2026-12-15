@@ -266,9 +266,21 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
     - Windows (`space/windows/`): `SpaceWindows` opens an app in a window: a display at 200 dpi,
       no soft keyboard there, kept awake; the app's picture-in-picture off (`PipGuard`: the value it
       had goes to a journal first and comes back when the window closes, or at the next start after a
-      process died); a task of the app on another display force-stopped, then
-      `am start --activity-clear-task` on the window's display, checked after 500 ms and tried once
-      more (`SpaceLaunch`). A new window goes to the next free place of a ring at the horizon
+      process died); the app started with `am start --activity-clear-task` on the window's
+      display, checked after 500 ms and tried once more (`SpaceLaunch`). An app that runs already on
+      another display (the phone, the glasses' own, another window) comes in as `SpaceWindows.Arrival` says. From
+      the dock, the picker or the trackpad the window asks first (`SpaceAskActivity`, a task of its
+      own on the window's display): "Move it here" moves the app's root task to the window's display
+      with `am display move-stack`, as it is (the same process and screens; the app is laid out
+      again for the new size and keeps what it keeps through a configuration change); "Start fresh"
+      force-stops it and starts it new. A task that shares its root task (split screen) or is not
+      full screen (picture-in-picture, a floating window) can't move: the question greys "Move it
+      here" and says why. Restore last space, an app that left its window and the app windows made
+      again after the shell service died move without asking (a window that still asked asks
+      again). A move that can't be done or does not arrive within about 2 s never falls back to a
+      fresh start: the app stays where it was. The answered window closes; Restore and a window
+      made again leave that window out; a window whose app left says "App left the window". A
+      window that still asks is not kept for Restore. A new window goes to the next free place of a ring at the horizon
       (`SpacePlacement`: 3.5° apart, to the right of the window looked at). At most 6. A window
       closes with its app moved to the phone, or with the app stopped. An app window that draws
       nothing for 2 s is checked: an app that left is started there once more, then its handle bar
@@ -303,8 +315,11 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
 
     While it is open the other display modes are greyed out ("Exit XR Space first"); the
     120 Hz switch stays. A session restart (a re-plug, the shell service started again) closes only
-    the host and brings it back, with the tracker still running; a stop or an unplug closes the
-    space and gives the glasses their own head tracking back. It can't open without head tracking
+    the host and brings it back, with the tracker still running. Exit (and a failure that closes the
+    space while the session goes on) stops the tracker and keeps the windows: each display turns off
+    and lets its wake lock go, and its app stays in it as it was until the space opens again
+    (`SpaceWindows.park`). A stop or an unplug closes the space, releases the windows (their apps
+    move to the phone) and gives the glasses their own head tracking back. It can't open without head tracking
     (no motion sensor the app can read, the Wide canvas, no USB control link), or while HUD, the 3D
     desktop or a film runs. Diag `space:open`, `space:exit`, `space:state`; for the windows
     `space:entry[:tap]`, `space:open:<app>`, `space:open:home`, `space:close`, `space:layout`, `space:resume`; for the
