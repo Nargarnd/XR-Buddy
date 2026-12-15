@@ -40,6 +40,20 @@
       A launcher on the glasses with favourites, folders and running apps.
     </td>
   </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="docs/images/glasses_space.jpg" alt="XR Space: app windows around the wearer, with their handle bars and the status line"><br>
+      <b>XR Space</b><br>
+      Each app in a window of its own, placed around you and fixed in the room: turn your head to
+      look from one to the next. The phone tracks the head through the glasses' own motion sensor.
+    </td>
+    <td width="50%" align="center">
+      <img src="docs/images/phone_space.png" width="240" alt="The trackpad in XR Space: window chips, the trackpad, Back, Recenter and Apps"><br>
+      <b>Windows from the trackpad</b><br>
+      Click and scroll in a window, hold its bar to move it, pull a corner to resize it, and switch
+      windows from the chips on the phone.
+    </td>
+  </tr>
 </table>
 
 ## Two depth models, one for watching and one for playing

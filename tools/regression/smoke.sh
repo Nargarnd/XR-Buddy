@@ -10,8 +10,8 @@
 # (brightness, dimming...), it only reads them; on glasses whose IMU the app can read, it turns
 # their head tracking off for 3 s and puts it back, then checks Glasses Home's XR Space entry,
 # opens XR Space without the stored windows it would restore, starts Settings on the phone and opens
-# it in a window (the window asks, the test answers "Move it here", Settings moves in), clicks in
-# it, exits (the window is kept) and opens the space again (it comes back), closes Settings' window
+# it in a window (the window asks, the test answers "Move it here", Settings moves in), clicks and
+# types in it, exits (the window is kept) and opens the space again (it comes back), closes Settings' window
 # (Settings is stopped), and closes the space. When the space is open or holds windows kept since
 # an Exit, those windows are someone's: the XR Space steps are skipped, and the run says so.
 #
@@ -105,6 +105,7 @@ fi
   step space:answer:focused:move
                                 expect "  app moved in"        15 "XR Space: window [0-9]+: com.android.settings on display [0-9]+ \(moved from display"
   step space:click:focused;     expect "  click in the window" 10 "XR Space: click on window [0-9]+ at .*: delivered"
+  step space:type:xr;           expect "  text typed"          10 "XR Space: typed 2 character\(s\) into window [0-9]+, display [0-9]+: delivered"
   # Exit keeps the window with its app; opening again brings it back.
   step space:exit;              expect "  window kept on exit" 10 "XR Space: [0-9]+ window\(s\) kept with their apps"
   step space:open:bare;         expect "  window back"         15 "XR Space: [0-9]+ kept window\(s\) back"
