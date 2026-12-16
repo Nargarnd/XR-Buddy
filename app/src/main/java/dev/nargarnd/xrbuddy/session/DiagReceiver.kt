@@ -347,7 +347,7 @@ class DiagReceiver : BroadcastReceiver() {
                     }
                     "lead" -> {
                         app.session.space.scene.predictMs = value?.toFloatOrNull()?.coerceIn(0f, 50f)
-                        app.log.log("space:lead: ${app.session.space.scene.predictMs?.let { "$it ms" } ?: "the view's own (three frames)"}")
+                        app.log.log("space:lead: ${app.session.space.scene.predictMs?.let { "$it ms" } ?: "the view's own (by the display's rate)"}")
                     }
                     "snap" -> { app.session.space.scene.pixelSnap = value != "off"; app.log.log("space:snap: ${if (app.session.space.scene.pixelSnap) "on" else "off"}") }
                     "hold" -> {

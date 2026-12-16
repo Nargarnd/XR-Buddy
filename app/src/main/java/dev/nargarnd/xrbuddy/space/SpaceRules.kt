@@ -29,6 +29,18 @@ object SpaceRules {
         if (glassesHostApps) XrSpace.Host.Activity else XrSpace.Host.Overlay
 
     /**
+     * How far ahead of the draw XR Space predicts the head pose: what a frame takes from its drawing
+     * to the glasses at [refreshHz] (diag `space:mtp`, #100): [LEAD_FRAMES] frames of the rate plus
+     * [LEAD_FIXED_MS] that do not depend on it.
+     */
+    fun leadNs(refreshHz: Float): Long =
+        ((LEAD_FRAMES * 1000f / refreshHz.coerceIn(30f, 240f) + LEAD_FIXED_MS) * 1_000_000f).toLong()
+
+    /** (ref) The frames and the fixed part of [leadNs], fitted to space:mtp at 60 and 120 Hz (Galaxy Tab S8). */
+    const val LEAD_FRAMES = 1.8f
+    const val LEAD_FIXED_MS = 10f
+
+    /**
      * On a session stop: true when XR Space closes with it (a stop asked for, or the glasses off
      * USB); false when only its host goes and it comes back with the session (a restart, a re-plug).
      */
