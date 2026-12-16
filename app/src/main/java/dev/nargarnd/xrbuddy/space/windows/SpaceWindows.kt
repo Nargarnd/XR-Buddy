@@ -510,6 +510,11 @@ class SpaceWindows(
     }
 
     /** How many windows "Resume" would open from the store for these glasses: the kept apps still installed. */
+    /** The space kept under [from] (the model's name) becomes [to]'s (the serial), once (#103). */
+    fun adoptStore(from: String, to: String) {
+        if (store.adopt(from, to)) log("XR Space: the space kept under \"$from\" now belongs to these glasses (serial ${to.take(8)}…)")
+    }
+
     fun storedCount(): Int = store.load(glassesKey()).count { r ->
         ComponentName.unflattenFromString(r.component)?.packageName?.let { installed(it) } == true
     }

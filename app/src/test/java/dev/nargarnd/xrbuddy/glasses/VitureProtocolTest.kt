@@ -148,4 +148,22 @@ class VitureProtocolTest {
             assertNotNull(other); assertTrue(other != code); assertEquals(c, Canvas.of(other!!))
         }
     }
+
+    /** #103: the SDK's serial hash, SHA-256 of the reply's printable bytes, as lower-case hex. */
+    @Test fun serialHashIsTheSdks() {
+        val abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" // SHA-256("abc")
+        assertEquals(abc, HidLink.serialHash(byteArrayOf(0, 'a'.code.toByte(), 'b'.code.toByte(), 'c'.code.toByte(), 0, 0, 0)))
+        assertEquals(abc, HidLink.serialHash("abc".toByteArray()))
+        assertEquals("", HidLink.serialHash(byteArrayOf(0, 0, 0x7F, 0x1F)))
+        assertEquals(0x3002, VitureModel.of(0x1201)!!.ids.serial)
+        assertEquals(0x0010, VitureModel.of(0x1019)!!.ids.serial)
+    }
+
+    /** #103: the stores' key is the serial hash where there is one, else the model's name. */
+    @Test fun storesAreKeptPerSerial() {
+        assertEquals("ab12", dev.nargarnd.xrbuddy.space.GlassesKey.of("ab12", "Beast"))
+        assertEquals("Beast", dev.nargarnd.xrbuddy.space.GlassesKey.of("", "Beast"))
+        assertEquals("glasses", dev.nargarnd.xrbuddy.space.GlassesKey.of("", ""))
+        assertEquals("Beast", dev.nargarnd.xrbuddy.space.GlassesKey.legacy("Beast"))
+    }
 }

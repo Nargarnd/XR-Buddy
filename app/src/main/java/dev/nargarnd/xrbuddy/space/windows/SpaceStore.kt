@@ -17,6 +17,13 @@ class SpaceStore(context: Context) {
 
     fun load(glassesKey: String): List<Record> = decode(prefs.getString(KEY_PREFIX + glassesKey, null).orEmpty())
 
+    /** Moves the space kept under [from] to [to], where [to] has none; true if it moved (#103). */
+    fun adopt(from: String, to: String): Boolean {
+        if (from == to || !prefs.contains(KEY_PREFIX + from) || prefs.contains(KEY_PREFIX + to)) return false
+        prefs.edit().putString(KEY_PREFIX + to, prefs.getString(KEY_PREFIX + from, null)).remove(KEY_PREFIX + from).commit()
+        return true
+    }
+
     fun save(glassesKey: String, records: List<Record>) {
         prefs.edit().putString(KEY_PREFIX + glassesKey, encode(records)).apply()
     }

@@ -117,7 +117,6 @@ Payload of a raw report (offsets from the payload's first byte, little endian):
 - The raw IMU stream of the other models: the Pro 2 should send the Gen2 reports above; Gen1 models
   use other reports (`0x0307`, and `0x0309` in the V1 packet) on another interface. Neither is
   implemented for Gen1.
-- The board serial hash (the SDK's `get_sn_hash`), shown only in logs.
 - (Camera peek is not part of this protocol: the camera is a standard UVC device, 0C45:6368,
   isochronous MJPEG 1920x1080 @30. `UvcCapture` negotiates it over Android's USB API and moves the
   isochronous packets in `uvc_capture.cpp` over usbfs. usbfs refuses large iso URBs here with ENOMEM,
@@ -156,6 +155,7 @@ carry the request id (to be confirmed).
 | Display mode (bypass) | 0x0008 / 0x0007 | 0x0141 / 0x3141 | codes below |
 | Duty cycle | 0x000A / 0x0009 | 0x0125 / 0x3125 | |
 | Firmware version | 0x0001 | 0x3003 | |
+| Serial | 0x0010 | 0x3002 | get only, empty payload; the reply is the status, then the serial in ASCII. The SDK's serial hash (`get_sn_hash`) is SHA-256 of the reply's printable bytes (0x20 to 0x7E), in lower-case hex; `HidLink.snHash` gives the same |
 | Wear sensor | — | 0x3321 | Beast and Pro 2 |
 
 **Bypass display modes** (models without native mode switch the canvas with these):

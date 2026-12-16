@@ -276,9 +276,14 @@ timestamps is more than a period and a half, and no sample stamped out of order 
 - **XR Space checks on the POCO F8 Ultra without the SDK** (debug build, HID link, Android 17):
   `space:vd` 9 of 9; `hostimu` 2496 samples in 5 s (500 Hz) with the glasses' head tracking off;
   `space:drift` 0.13° in 60 s; sample to the display 25.1–25.9 ms p50 with the prediction on or
-  off (four runs); the smoke test 19 of 19. Over the HID link the glasses' serial is not read
-  (`sn=n/a`), so the stored bias and the stored space are kept under the model's name, not under
-  the serial as with the SDK link: switching between the two builds starts from another store.
+  off (four runs); the smoke test 19 of 19.
+- **Stores per pair of glasses** (#103), Galaxy Tab S8 with the Beast, build without the SDK: the
+  HID link reads the serial hash, and it is the same as the SDK's (the key that an SDK build wrote
+  on the same tablet). Thus both builds keep the stored bias and the stored space under one key,
+  and two pairs of one model keep their own. A bias and a space kept under the model's name
+  (`Beast`, by the builds before) move to the serial once: the space at the connect, with its window
+  (`space:entry` `Ready(lastWindows=1)`, `space:resume` put it back in its place), the bias when head
+  tracking starts. A key that the serial has already is not replaced.
 - **XR Space entry in Glasses Home** (mockup 1C), POCO F8 Ultra (Android 17) with the Beast: on
   the glasses the entry shows "Ready", "Ready · last space: 1 window", and "Turn off HUD first"
   (greyed) with HUD on; a tap on it opens the space with the last space's window in its place.

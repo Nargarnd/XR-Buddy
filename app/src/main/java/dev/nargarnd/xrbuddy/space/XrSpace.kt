@@ -120,7 +120,14 @@ class XrSpace(
         windows.gazeYawDeg = ::gazeYawDeg
         windows.pxPerRad = { pxPerRad }
         windows.refreshHz = { context.getSystemService(DisplayManager::class.java).getDisplay(displayId)?.refreshRate ?: 60f }
-        windows.glassesKey = { glasses.state.value.let { s -> s.snHash.ifEmpty { s.marketName.ifEmpty { "glasses" } } } }
+        windows.glassesKey = {
+            glasses.state.value.let { s ->
+                GlassesKey.of(s.snHash, s.marketName).also { key ->
+                    // A space kept under the model's name, from before the serial was read (#103).
+                    if (s.snHash.isNotEmpty() && adopted.add(key)) windows.adoptStore(GlassesKey.legacy(s.marketName), key)
+                }
+            }
+        }
         // The last window closed: the next space starts straight ahead (the plan, 5.3).
         windows.onEmptied = { tracking.tracker?.let { it.recenter(); log("XR Space: the last window closed; straight ahead is where the head looks now") } }
         tracking.onStopped = { reason ->
@@ -135,6 +142,8 @@ class XrSpace(
         private set
     @Volatile private var displayId = Display.INVALID_DISPLAY
     private var overlay: SpaceOverlay? = null
+    /** The serial keys whose space kept under the model's name was looked for, in this process. */
+    private val adopted = java.util.Collections.synchronizedSet(HashSet<String>())
     private var activity: XrSpaceActivity? = null
     @Volatile private var view: SpaceView? = null
     private var tracked = false
