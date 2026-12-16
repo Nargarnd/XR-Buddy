@@ -106,6 +106,9 @@ class HeadTracking(
     /** Diag `space:check`: a fault the next tracker's start check sees (#101). Debug builds only. */
     @Volatile var checkFault: StartCheck.Fault? = null
 
+    /** The running tracker's start check from the next sample, with [checkFault] (#101). */
+    fun restartCheck() { tracker?.startCheck?.restart(checkFault) }
+
     /** The running tracker's start check (#101); Pending while there is none. */
     fun startVerdict(): StartCheck.Verdict = tracker?.startCheck?.verdict() ?: StartCheck.Verdict.Pending
 

@@ -52,4 +52,33 @@ class StartCheckTest {
         assertTrue(run(0f, g, 0f, fault = StartCheck.Fault.Axes) is StartCheck.Verdict.Failed)
         assertTrue(run(0f, g, 0f, fault = StartCheck.Fault.Clock) is StartCheck.Verdict.Failed)
     }
+
+    @Test fun `the tilt limit is 100 degrees from up`() {
+        fun at(deg: Double) = Math.toRadians(deg).let { run(0f, (g * cos(it)).toFloat(), (g * sin(it)).toFloat()) }
+        // Lying on one side and looking a little down, as on a sofa.
+        assertTrue(at(95.0) is StartCheck.Verdict.Passed)
+        assertTrue(at(105.0) is StartCheck.Verdict.Failed)
+    }
+
+    @Test fun `a restart judges only what comes after it`() {
+        val c = StartCheck()
+        var t = 5_000_000_000L; var phone = 1_000_000_000L
+        fun feed(ay: Float, samples: Int) = repeat(samples) { c.add(t, 0f, ay, 0f, phone); t += 2_000_000L; phone += 2_000_000L }
+        feed(-g, 600) // upside down on a table while calibration had the tracker
+        assertTrue(c.verdict() is StartCheck.Verdict.Failed)
+        c.restart(null)
+        assertEquals(StartCheck.Verdict.Pending, c.verdict())
+        feed(g, 600) // worn
+        assertTrue(c.verdict() is StartCheck.Verdict.Passed)
+    }
+
+    @Test fun `a clock that restarts in the window starts the window again`() {
+        val c = StartCheck()
+        var phone = 1_000_000_000L
+        repeat(300) { i -> c.add(9_000_000_000L + i * 2_000_000L, 0f, g, 0f, phone); phone += 2_000_000L }
+        // The glasses' clock starts from 0 again; a ratio over the jump would be negative.
+        repeat(600) { i -> c.add(i * 2_000_000L, 0f, g, 0f, phone); phone += 2_000_000L }
+        val v = c.verdict()
+        assertTrue("$v", v is StartCheck.Verdict.Passed)
+    }
 }

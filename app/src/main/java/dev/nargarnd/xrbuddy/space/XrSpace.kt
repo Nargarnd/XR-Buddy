@@ -159,6 +159,9 @@ class XrSpace(
         // A tracker that stopped by itself dropped its users: ask for it again.
         if (!tracked || tracking.tracker == null) {
             if (!tracking.acquire()) return tracking.unavailable ?: "Head tracking did not start"
+            // The tracker can run already for another user (calibration, a diag): its first second
+            // was judged then, maybe with the glasses elsewhere. This open gets a check of its own.
+            tracking.restartCheck()
             tracked = true
             openedAtMs = SystemClock.uptimeMillis()
         }
@@ -192,7 +195,6 @@ class XrSpace(
         return error
     }
 
-    /** Waits up to [ms] for the host to be on the glasses; false if it did not come. */
     /**
      * The head tracker's start check (#101), waited for up to [ms]: Failed when XR Buddy reads these
      * glasses' motion sensor wrong; Pending when it has no verdict in time (the space opens then).
@@ -210,6 +212,7 @@ class XrSpace(
         return v
     }
 
+    /** Waits up to [ms] for the host to be on the glasses; false if it did not come. */
     suspend fun awaitHost(ms: Long): Boolean = withTimeoutOrNull(ms) {
         while (!hostShown) { if (host == null) return@withTimeoutOrNull false; delay(50) }
         true

@@ -1949,6 +1949,8 @@ class SessionManager(
         runningOverlay = null
         camera.stop()
         teardownPointer()
+        // Why the space did not open was about this session's glasses: the next may be others.
+        spaceRefused = null
         if (spaceWanted || space.isOpen || space.windows.count > 0) {
             if (SpaceRules.closesOnStop(userRequested, glasses.usbPresent.value)) closeSpaceLocked("the session stopped")
             // Kept since an Exit: they wait on, displays already off, through the restart.
