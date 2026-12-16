@@ -32,6 +32,13 @@ class SpaceCalibrationStore(context: Context) {
 
     fun forget(glasses: String) = prefs.edit().remove(KEY + glasses).apply()
 
+    /** Moves the bias kept under [from] to [to], where [to] has none; true if it moved (#103). */
+    fun adopt(from: String, to: String): Boolean {
+        if (from == to || !prefs.contains(KEY + from) || prefs.contains(KEY + to)) return false
+        prefs.edit().putString(KEY + to, prefs.getString(KEY + from, null)).remove(KEY + from).commit()
+        return true
+    }
+
     private companion object {
         const val KEY = "bias_"
     }

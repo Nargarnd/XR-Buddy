@@ -574,7 +574,7 @@ class GlassesController(
                 val fw = link.glassesVersion()
                 val type = link.deviceType()
                 val sn = link.snHash()
-                log("Glasses connected (${link.kind}): $name pid=0x${pid.toString(16)} fw=$fw sdk=${link.sdkVersion} type=$type nativeDof=$supportsNative sn=${sn.take(12).ifEmpty { "n/a" }}")
+                log("Glasses connected (${link.kind}): $name pid=0x${pid.toString(16)} fw=$fw sdk=${link.sdkVersion} type=$type nativeDof=$supportsNative sn=${if (sn.isEmpty()) "n/a" else "read"}")
                 _state.update {
                     it.copy(
                         phase = Phase.Connected, marketName = name, firmware = fw,
@@ -974,8 +974,8 @@ class GlassesController(
         if (hostImuOpen === want) return
         val pid = _state.value.device?.productId ?: -1
         val axes = VitureModel.of(pid)?.imuAxes
-        val code = Viture.imuRateCode(want.hz) { link.supportsImuFrequency(pid, Viture.IMU_MODE_RAW, it) }
-        if (axes == null || code < 0) return giveUpHostImuLocked(want, XrGlasses.NO_HOST_IMU)
+        val codes = Viture.imuRateCodes(want.hz) { link.supportsImuFrequency(pid, Viture.IMU_MODE_RAW, it) }
+        if (axes == null || codes.isEmpty()) return giveUpHostImuLocked(want, XrGlasses.NO_HOST_IMU)
         if (imuOpenMode >= 0) closeImuLocked() // a diag's stream, or an earlier request's
         // The DoF to put back afterwards. Without it there is nothing to restore, so no start. Kept
         // from the first open: a reopen after a reconnect finds the DoF already off.
@@ -988,9 +988,29 @@ class GlassesController(
             // Confirmed, or the picture would be corrected for head motion twice.
             if (!dofReached(Viture.DOF_OFF)) return giveUpHostImuLocked(want, "The glasses did not turn their own head tracking off")
         }
+        startHostImuStreamLocked(want, axes, codes, emptyList(), dofLabel(dofJournal().takeIf { it >= 0 } ?: before))
+    }
+
+    /**
+     * Worker thread only. Starts the raw stream for [want] at the first of [codes] (fastest first)
+     * the glasses keep (#105). VITURE's SDK lists rates a model's firmware refuses (the Beast's
+     * 1000 Hz): a refused start, or a stream that brings less than half its samples in its first
+     * [RATE_CHECK_MS], moves down to the next code. [failed] says what each code before did.
+     */
+    private fun startHostImuStreamLocked(want: HostImu, axes: ImuAxes, codes: List<Int>, failed: List<String>, dofWas: String) {
+        val code = codes.firstOrNull()
+            ?: return giveUpHostImuLocked(want, "The glasses did not stream their motion sensor (${failed.joinToString("; ")})")
+        val hz = Viture.imuHz(code)
+        val next = codes.getOrNull(1)?.let { "trying ${Viture.imuHz(it)} Hz" } ?: "no slower rate left"
         val sink = want.sink
         var sinkFailed = false
-        link.rawListener = RawImuListener { d, ts, vs ->
+        val samples = java.util.concurrent.atomic.AtomicLong()
+        val silent = imuFault?.let { it.silent && hz > it.aboveHz } == true
+        // This stream's own listener: a check of an earlier stream of the same request (a reconnect,
+        // a diag's stream in between) finds another one on the link and does nothing.
+        val listener = RawImuListener { d, ts, vs ->
+            if (silent) return@RawImuListener
+            samples.incrementAndGet()
             // The sink is the caller's code on the link's thread: its exception must not end that thread.
             try {
                 axes.deliver(d, ts, vs, SystemClock.elapsedRealtimeNanos(), sink)
@@ -1002,16 +1022,37 @@ class GlassesController(
                 }
             }
         }
-        val open = link.openRawStream(code)
+        link.rawListener = listener
+        val open = if (imuFault?.let { !it.silent && hz > it.aboveHz } == true) Viture.ERROR_NOT_SUPPORTED else link.openRawStream(code)
         if (open != Viture.SUCCESS) {
             link.rawListener = null
-            return giveUpHostImuLocked(want, "The glasses did not start their motion sensor's stream (${Viture.describe(open)})")
+            val why = "$hz Hz refused (${Viture.describe(open)})"
+            log("Host IMU: $why; $next")
+            return startHostImuStreamLocked(want, axes, codes.drop(1), failed + why, dofWas)
         }
         imuOpenMode = Viture.IMU_MODE_RAW
         hostImuOpen = want
-        log("Host IMU: on at ${Viture.imuHz(code)} Hz (${link.kind}); the glasses' head tracking is off (it was ${dofLabel(dofJournal().takeIf { it >= 0 } ?: before)})")
+        log("Host IMU: on at $hz Hz (${link.kind}); the glasses' head tracking is off (it was $dofWas)")
         refreshAll()
+        worker.postDelayed({
+            // Closed, replaced, asked again or reopened meanwhile: not this stream's check any more.
+            if (hostImuOpen !== want || hostImuRef.get() !== want || link.rawListener !== listener) return@postDelayed
+            val got = samples.get()
+            if (Viture.imuRateOk(got, hz, RATE_CHECK_MS)) { log("Host IMU: rate kept at $hz Hz ($got samples in the first ${RATE_CHECK_MS / 1000} s)"); return@postDelayed }
+            val why = "$hz Hz brought $got samples in ${RATE_CHECK_MS / 1000} s"
+            log("Host IMU: $why; $next")
+            closeImuLocked()
+            startHostImuStreamLocked(want, axes, codes.drop(1), failed + why, dofWas)
+        }, RATE_CHECK_MS)
     }
+
+    /**
+     * Diag `imu_fault`: rates above [aboveHz] are refused, or ([silent]) start and send nothing.
+     * Only `DiagReceiver` sets [imuFault], and it runs in debug builds only.
+     */
+    class ImuFault(val aboveHz: Int, val silent: Boolean)
+
+    @Volatile var imuFault: ImuFault? = null
 
     /** Worker thread only. The request [want] can't be met: head tracking back as it was, and its owner told why. */
     private fun giveUpHostImuLocked(want: HostImu, reason: String) {
@@ -1098,7 +1139,7 @@ class GlassesController(
         }
         log(
             "Glasses info: ${s.marketName} pid=0x${pid.toString(16)} fw=${s.firmware} sdk=${s.sdkVersion} type=${Viture.deviceTypeName(s.deviceType)} " +
-                "sn=${s.snHash.take(12).ifEmpty { "n/a" }} nativeMode=${s.nativeMode} display=${Viture.nativeDisplayModeName(s.displayMode)} " +
+                "sn=${if (s.snHash.isEmpty()) "n/a" else "read"} nativeMode=${s.nativeMode} display=${Viture.nativeDisplayModeName(s.displayMode)} " +
                 "dof=${s.dof} size=${s.displaySize} distance=${s.displayDistance} side=${s.sideMode} brightness=${s.brightness} volume=${s.volume} " +
                 "film=${s.film} wear=${if (wear >= 0) wear else Viture.describe(wear)} duty=${describeDuty(duty)} imuSupport[Hz:raw/pose]=$imu " +
                 "hostImu=${_capabilities.value.hostImu}"
@@ -1301,6 +1342,8 @@ class GlassesController(
         private const val KEY_DOF_PID = "dofBeforePid"
         /** The highest rate asked of the glasses for head tracking; the Beast refuses more. */
         const val HOST_IMU_MAX_HZ = 500
+        /** How long a new head-tracking stream has to bring half its samples before a slower rate is tried. */
+        const val RATE_CHECK_MS = 2_000L
         /** A head-tracking switch takes a moment on the glasses before other values are safe to send. */
         private const val DOF_SETTLE_MS = 600L
         /** Before reading back a batch. */
