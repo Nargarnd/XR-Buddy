@@ -82,6 +82,7 @@ class HeadTracking(
         if (tracker != null) return true
         generation++
         val t = HeadTracker(if (gyroOnly) GyroOnly() else FusionAhrs())
+        t.startCheck.fault = checkFault
         // The glasses' own id where the link gives one, else their model: one bias for each pair.
         key = glasses.state.value.let { s -> GlassesKey.of(s.snHash, s.marketName) }
         // A bias kept under the model's name, from before the serial was read: it is this pair's now (#103).
@@ -106,6 +107,18 @@ class HeadTracking(
         log("Head tracking: on" + (stored?.let { " (stored bias ${fmt(floatArrayOf(it.x, it.y, it.z))} rad/s${if (it.manual) ", measured by hand" else ""})" } ?: " (no stored bias)"))
         return true
     }
+
+    /** Diag `space:check`: a fault the next tracker's start check sees (#101). Debug builds only. */
+    @Volatile var checkFault: StartCheck.Fault? = null
+
+    /** The running tracker's start check from the next sample, with [checkFault] (#101). */
+    fun restartCheck() { tracker?.startCheck?.restart(checkFault) }
+
+    /** The running tracker's start check (#101); Pending while there is none. */
+    fun startVerdict(): StartCheck.Verdict = tracker?.startCheck?.verdict() ?: StartCheck.Verdict.Pending
+
+    /** The last start check's result and figures, for the device report. */
+    @Volatile var lastCheck: String = "not run yet"
 
     @Synchronized fun stop() {
         val t = tracker ?: return

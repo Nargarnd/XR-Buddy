@@ -218,6 +218,16 @@ class DiagReceiver : BroadcastReceiver() {
                     }
                     "pose" -> diag.pose(app.headTracking, value?.toIntOrNull() ?: 10, app.log::log)
                     "drift" -> diag.drift(app.headTracking, app.log::log)
+                    // The head tracking check when the space opens (#101): a fault forced on it, for the next start.
+                    "check" -> {
+                        app.headTracking.checkFault = when (value) {
+                            "scale" -> dev.nargarnd.xrbuddy.space.tracking.StartCheck.Fault.Scale
+                            "axes" -> dev.nargarnd.xrbuddy.space.tracking.StartCheck.Fault.Axes
+                            "clock" -> dev.nargarnd.xrbuddy.space.tracking.StartCheck.Fault.Clock
+                            else -> null
+                        }
+                        app.log.log("space:check: ${app.headTracking.checkFault?.name?.lowercase() ?: "no fault"}; last: ${app.headTracking.lastCheck}")
+                    }
                     "calib" -> if (value == "forget") app.headTracking.forget() else diag.calib(app.headTracking, app.log::log)
                     "latency" -> diag.latency(app.headTracking, app.log::log)
                     "filter" -> {

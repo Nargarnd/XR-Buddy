@@ -304,6 +304,9 @@ class SpaceSessionTest {
         // Windows kept since an Exit come back whatever Restore last space says.
         assertEquals(SpaceEntryState.Ready(2), SpaceRules.entry(false, false, 2, false, null, restore = false, stored = 5, kept = 2))
         assertEquals(SpaceEntryState.Unavailable("Turn off HUD first"), SpaceRules.entry(false, false, 2, false, "Turn off HUD first", true, 0, kept = 2))
+        // Why the last open was refused (#101) goes with Ready; a reason the space is unavailable wins.
+        assertEquals(SpaceEntryState.Ready(3, "Didn't open: x"), SpaceRules.entry(false, false, 0, false, null, true, 3, refused = "Didn't open: x"))
+        assertEquals(SpaceEntryState.Unavailable("Turn off HUD first"), SpaceRules.entry(false, false, 0, false, "Turn off HUD first", true, 3, refused = "Didn't open: x"))
     }
 
     @Test fun `the lead follows the display's rate`() {
