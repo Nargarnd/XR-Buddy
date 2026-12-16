@@ -412,8 +412,8 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
 
         /**
          * A packet from Gen1 glasses: header FF FC or FF FD, as VITURE's library reads them (#107).
-         * FF FE is the header of a request, which the glasses do not send. The library only logs a
-         * checksum that does not match, and so does not drop the packet; neither does this.
+         * FF FE is the header of a request, which the glasses do not send. The library keeps a packet
+         * whose checksum does not match (it only logs it); HidLink does not check the checksum.
          */
         fun parseV1(b: ByteArray, n: Int): Packet? {
             if (n < 18 || b[0] != 0xFF.toByte() || (b[1].toInt() and 0xFE) != 0xFC) return null
