@@ -294,7 +294,13 @@ timestamps is more than a period and a half, and no sample stamped out of order 
   head tracking about 3.5 s after the switch, at 120 frames/s. An open of the space with the glasses
   in 3D SBS switches them to 2D first, then opens with the kept window, or with the stored one
   (Restore last space). Before this, the space came back on the 3D display and drew one 3840-wide
-  picture, so each eye saw another half of it. A real press of the button is not tested yet. After
+  picture, so each eye saw another half of it. A real switch through the glasses' menu, POCO
+  F8 Ultra (Android 17, overlay host) with three windows: the first switch after a connect came
+  back through the session's return to the preferred mode (2D @60, then @120), the space back in
+  4.7 s; the second switch on the same connection was not taken back by the session, and XR
+  Space's request 3 s after it gave one re-plug to 2D @120, the space back with its windows in
+  4.7 s. A request 0.1 s after the switch was ignored by the glasses (the space then closed after
+  20 s and kept its windows), so the request waits 3 s. After
   the switch from 3D SBS the Beast reads back UltraWide for a moment on a display 1920 wide; the
   head tracking start now uses the mode checked against the display.
 - **XR Space on the phone**, Galaxy Tab S8 (the tablet is the phone here), with the Beast:

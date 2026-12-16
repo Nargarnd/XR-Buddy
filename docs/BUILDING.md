@@ -247,12 +247,16 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
     ready (until then the screen stays fast). At 60 Hz each frame waits about four times as long (the
     Galaxy Tab S8: 64–80 ms instead of 23–31 ms, #93).
     - The space draws one picture for both eyes, so it needs a 2D canvas. When the glasses are in
-      3D SBS that the app did not ask for (their display-mode button, which can not be turned off on
-      the Beast; #102) and the space opens or comes back with the session, the session switches
-      them back to Standard first (`SpaceRules.on3D`). After that re-plug the space comes back with
-      its windows (an open goes on as it was asked, with Restore last space), and its status line
-      says "XR Space needs 2D: the glasses are back in 2D". When the session starts on 3D SBS again
-      within 20 s of that switch, or no re-plug comes in 20 s, the space closes and keeps its
+      3D SBS that the app did not ask for (their display-mode button or menu, which can not be
+      turned off on the Beast; #102) and the space opens or comes back with the session, it asks
+      the glasses for Standard first (`SpaceRules.on3D`). The glasses take no mode while their own
+      switch settles, and the app does not know when it began, so the request goes out 3 s later,
+      and again 6 s after that when the display is still 3D SBS. On the first such switch after a
+      connect, the session's own return to the preferred mode (through 60 Hz on the Beast) gets
+      there first. After that re-plug the space comes back with its windows (an open goes on as it
+      was asked, with Restore last space), and its status line says "XR Space needs 2D: the
+      glasses are back in 2D" at each return in the next 15 s. When the session starts on 3D SBS
+      again within 20 s of that switch, or no re-plug comes in 20 s, the space closes and keeps its
       windows: no loop of re-plugs, and no space left half open. The space decides by the display's
       width, because the mode that the glasses read back lags the re-plug.
     - Each window is an app on a shell-owned display of its own (`SpaceDisplay`, 1600x900), drawn
