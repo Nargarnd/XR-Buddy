@@ -182,8 +182,8 @@ timestamps is more than a period and a half, and no sample stamped out of order 
   - The whole phone's GPU busy (kgsl `gpubusy`, 10 s): 19 % in a plain session, 18 % with the space
     and no window, 30 % with one app window, 54 % with four, 55 % with six (one of them, Compass,
     redraws all the time). The rest is Android composing each window's display.
-  - From the IMU sample to the display (`space:mtp`): 25.8 ms p50, 27.6 ms p95, about three frames;
-    the pose is predicted that far ahead. The glasses' panel delay comes on top.
+  - From the IMU sample to the display (`space:mtp`): 25.8 ms p50, 27.6 ms p95; the pose is
+    predicted 25 ms ahead (`SpaceRules.leadNs` at 120 Hz). The glasses' panel delay comes on top.
   - No drift under load: the heading stayed within 0.1° for 173 s with four app windows.
   - Battery current (`power`, the phone off its charger, median): 1099 mA in a plain session,
     1111 mA with the space and no window, 1135 mA with one app window, 1207 mA with four, 1225 mA
@@ -205,7 +205,7 @@ timestamps is more than a period and a half, and no sample stamped out of order 
     the picture is held 78 % of the time with the head held still (54 % at 3 px), the stripes are
     steadier, and slow turns stay smooth. A version that let go at once and jumped to the head was
     held about as often but showed a small jump at the start of a slow turn.
-  - The prediction (three frames): the picture stops with the head, no overshoot, and stays fixed
+  - The prediction (25 ms at 120 Hz): the picture stops with the head, no overshoot, and stays fixed
     in the room on slow turns.
   - The status line is readable; the dock at 17° below the horizon is a short look down (20° was
     a little far); the handle bar's icons are clear.
@@ -270,6 +270,11 @@ timestamps is more than a period and a half, and no sample stamped out of order 
     back 64–80 ms. `min_refresh_rate` was unset before, 120.0 while the space was open, unset again
     after Exit; after a force-stop with the space open it was put back at the next start (from the
     journal, once the shell service was ready).
+  - The delay by the glasses' rate (`space:mtp`, #100): p50 22.9–34.3 ms at 120 Hz (20 runs, most
+    of them at 23, 27 or 31 ms by the queue's phase), 34.0–41.5 ms at 60 Hz (10 runs). The
+    prediction (`SpaceRules.leadNs`) is 1.8 frames plus 10 ms: 25 ms at 120 Hz, 40 ms at 60 Hz,
+    30 ms at 90 Hz. The Beast refuses 1920x1200 @90 Hz (`mode:35`, `device rejected`), so 90 Hz is
+    not measured.
   - 30 minutes with four windows open: the heading stayed at 0.0° (yaw read at 0, 10 and 30 min),
     the renderer's time was the same at the end (1.07 / 1.08 ms), the battery went from 30.4 to
     32.1 °C, the skin from 35.0 to 35.6 °C, the SoC stayed at 37 °C.
