@@ -6,6 +6,7 @@ import android.content.Intent
 import dev.nargarnd.xrbuddy.BuildConfig
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.glasses.Canvas
+import dev.nargarnd.xrbuddy.glasses.GlassesController
 import dev.nargarnd.xrbuddy.glasses.Viture
 import dev.nargarnd.xrbuddy.media.SbsSession
 import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
@@ -62,6 +63,17 @@ class DiagReceiver : BroadcastReceiver() {
                 "on" -> app.hostImuDiag.start()
                 "off" -> app.hostImuDiag.stop()
                 else -> app.hostImuDiag.run(arg?.toLongOrNull() ?: 5)
+            }
+            // The head-tracking stream's rate fallback (#105): rates above <hz> refused, or started and silent.
+            "imu_fault" -> {
+                val a = arg.orEmpty().split(':')
+                val hz = a.getOrNull(1)?.toIntOrNull()
+                app.viture?.imuFault = when {
+                    a[0] == "off" -> null
+                    hz != null && (a[0] == "refuse" || a[0] == "silent") -> GlassesController.ImuFault(hz, silent = a[0] == "silent")
+                    else -> { app.log.log("diag: imu_fault needs refuse:<hz>, silent:<hz> or off"); app.viture?.imuFault }
+                }
+                app.log.log("imu_fault: ${app.viture?.imuFault?.let { "${if (it.silent) "silent" else "refused"} above ${it.aboveHz} Hz" } ?: "off"}")
             }
             "duty" -> arg?.toIntOrNull()?.let { app.viture?.setDutyCycle(it) } ?: app.log.log("diag: duty needs a value")
             "mode" -> arg?.toIntOrNull(16)?.let { app.viture?.tryDisplayMode(it) } ?: app.log.log("diag: mode needs a hex code, e.g. mode:36")
@@ -347,7 +359,7 @@ class DiagReceiver : BroadcastReceiver() {
                     }
                     "lead" -> {
                         app.session.space.scene.predictMs = value?.toFloatOrNull()?.coerceIn(0f, 50f)
-                        app.log.log("space:lead: ${app.session.space.scene.predictMs?.let { "$it ms" } ?: "the view's own (three frames)"}")
+                        app.log.log("space:lead: ${app.session.space.scene.predictMs?.let { "$it ms" } ?: "the view's own (by the display's rate)"}")
                     }
                     "snap" -> { app.session.space.scene.pixelSnap = value != "off"; app.log.log("space:snap: ${if (app.session.space.scene.pixelSnap) "on" else "off"}") }
                     "hold" -> {
