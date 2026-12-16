@@ -1006,7 +1006,9 @@ class GlassesController(
         var sinkFailed = false
         val samples = java.util.concurrent.atomic.AtomicLong()
         val silent = imuFault?.let { it.silent && hz > it.aboveHz } == true
-        link.rawListener = RawImuListener { d, ts, vs ->
+        // This stream's own listener: a check of an earlier stream of the same request (a reconnect,
+        // a diag's stream in between) finds another one on the link and does nothing.
+        val listener = RawImuListener { d, ts, vs ->
             if (silent) return@RawImuListener
             samples.incrementAndGet()
             // The sink is the caller's code on the link's thread: its exception must not end that thread.
@@ -1020,6 +1022,7 @@ class GlassesController(
                 }
             }
         }
+        link.rawListener = listener
         val open = if (imuFault?.let { !it.silent && hz > it.aboveHz } == true) Viture.ERROR_NOT_SUPPORTED else link.openRawStream(code)
         if (open != Viture.SUCCESS) {
             link.rawListener = null
@@ -1032,10 +1035,10 @@ class GlassesController(
         log("Host IMU: on at $hz Hz (${link.kind}); the glasses' head tracking is off (it was $dofWas)")
         refreshAll()
         worker.postDelayed({
-            // Closed, replaced or asked again meanwhile: not this stream's check any more.
-            if (hostImuOpen !== want || hostImuRef.get() !== want) return@postDelayed
+            // Closed, replaced, asked again or reopened meanwhile: not this stream's check any more.
+            if (hostImuOpen !== want || hostImuRef.get() !== want || link.rawListener !== listener) return@postDelayed
             val got = samples.get()
-            if (Viture.imuRateOk(got, hz, RATE_CHECK_MS)) { log("Host IMU: $got samples in the first ${RATE_CHECK_MS / 1000} s at $hz Hz"); return@postDelayed }
+            if (Viture.imuRateOk(got, hz, RATE_CHECK_MS)) { log("Host IMU: rate kept at $hz Hz ($got samples in the first ${RATE_CHECK_MS / 1000} s)"); return@postDelayed }
             val why = "$hz Hz brought $got samples in ${RATE_CHECK_MS / 1000} s"
             log("Host IMU: $why; $next")
             closeImuLocked()
@@ -1043,7 +1046,10 @@ class GlassesController(
         }, RATE_CHECK_MS)
     }
 
-    /** Diag `imu_fault`: rates above [aboveHz] are refused, or ([silent]) start and send nothing. Debug builds only. */
+    /**
+     * Diag `imu_fault`: rates above [aboveHz] are refused, or ([silent]) start and send nothing.
+     * Only `DiagReceiver` sets [imuFault], and it runs in debug builds only.
+     */
     class ImuFault(val aboveHz: Int, val silent: Boolean)
 
     @Volatile var imuFault: ImuFault? = null

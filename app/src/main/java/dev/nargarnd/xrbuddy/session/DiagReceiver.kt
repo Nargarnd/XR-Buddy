@@ -6,6 +6,7 @@ import android.content.Intent
 import dev.nargarnd.xrbuddy.BuildConfig
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.glasses.Canvas
+import dev.nargarnd.xrbuddy.glasses.GlassesController
 import dev.nargarnd.xrbuddy.glasses.Viture
 import dev.nargarnd.xrbuddy.media.SbsSession
 import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
@@ -69,7 +70,7 @@ class DiagReceiver : BroadcastReceiver() {
                 val hz = a.getOrNull(1)?.toIntOrNull()
                 app.viture?.imuFault = when {
                     a[0] == "off" -> null
-                    hz != null && (a[0] == "refuse" || a[0] == "silent") -> dev.nargarnd.xrbuddy.glasses.GlassesController.ImuFault(hz, silent = a[0] == "silent")
+                    hz != null && (a[0] == "refuse" || a[0] == "silent") -> GlassesController.ImuFault(hz, silent = a[0] == "silent")
                     else -> { app.log.log("diag: imu_fault needs refuse:<hz>, silent:<hz> or off"); app.viture?.imuFault }
                 }
                 app.log.log("imu_fault: ${app.viture?.imuFault?.let { "${if (it.silent) "silent" else "refused"} above ${it.aboveHz} Hz" } ?: "off"}")
