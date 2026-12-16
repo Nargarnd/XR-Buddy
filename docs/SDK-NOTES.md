@@ -81,8 +81,7 @@ viture.com/developer.
   unit's firmware actually takes is recorded in [SDK-VERIFICATION.md](SDK-VERIFICATION.md)
   (Diagnostics › Glasses SDK checks › Try display mode).
 - Unused SDK surface worth knowing about: raw IMU stream up to 1000 Hz, duty-cycle brightness
-  (`get/set_duty_cycle`), pass-through camera (UVC 0C45:6368, 1080p30 MJPEG), SDK log hook,
-  `get_sn_hash`. Not in the SDK at all: colour profiles, auto-brightness, auto-shutdown, spatial
+  (`get/set_duty_cycle`), pass-through camera (UVC 0C45:6368, 1080p30 MJPEG), SDK log hook. Not in the SDK at all: colour profiles, auto-brightness, auto-shutdown, spatial
   audio, button remap, firmware update, battery, follow speed.
 
 ## Implications for XR Buddy

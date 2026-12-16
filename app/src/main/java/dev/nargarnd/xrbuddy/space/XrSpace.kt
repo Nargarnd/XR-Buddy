@@ -26,8 +26,11 @@ data class SpaceState(val host: XrSpace.Host)
 
 /** What Glasses Home's XR Space entry shows (mockup 1C, the plan's phase 8). */
 sealed interface SpaceEntryState {
-    /** It can open; [lastWindows] windows come back with it: kept since an Exit, or stored (Restore last space). */
-    data class Ready(val lastWindows: Int) : SpaceEntryState
+    /**
+     * It can open; [lastWindows] windows come back with it: kept since an Exit, or stored (Restore
+     * last space). [refused]: why the last try did not open (the head tracking check, #101).
+     */
+    data class Ready(val lastWindows: Int, val refused: String? = null) : SpaceEntryState
     /** It can't open now, and why (`SessionManager.spaceUnavailable`). */
     data class Unavailable(val reason: String) : SpaceEntryState
     /** It is open with [windows] windows: a tap brings it back in front. */
@@ -120,7 +123,18 @@ class XrSpace(
         windows.gazeYawDeg = ::gazeYawDeg
         windows.pxPerRad = { pxPerRad }
         windows.refreshHz = { context.getSystemService(DisplayManager::class.java).getDisplay(displayId)?.refreshRate ?: 60f }
-        windows.glassesKey = { glasses.state.value.let { s -> s.snHash.ifEmpty { s.marketName.ifEmpty { "glasses" } } } }
+        windows.glassesKey = {
+            glasses.state.value.let { s ->
+                GlassesKey.of(s.snHash, s.marketName).also { key ->
+                    // A space kept under the model's name, from before the serial was read (#103).
+                    // Under the lock, before the key is returned: no save or load on another thread
+                    // uses the key while the space moves to it.
+                    if (s.snHash.isNotEmpty()) synchronized(adopted) {
+                        if (key !in adopted) { windows.adoptStore(GlassesKey.legacy(s.marketName), key); adopted.add(key) }
+                    }
+                }
+            }
+        }
         // The last window closed: the next space starts straight ahead (the plan, 5.3).
         windows.onEmptied = { tracking.tracker?.let { it.recenter(); log("XR Space: the last window closed; straight ahead is where the head looks now") } }
         tracking.onStopped = { reason ->
@@ -135,6 +149,8 @@ class XrSpace(
         private set
     @Volatile private var displayId = Display.INVALID_DISPLAY
     private var overlay: SpaceOverlay? = null
+    /** The serial keys whose space kept under the model's name was looked for, in this process. */
+    private val adopted = HashSet<String>()
     private var activity: XrSpaceActivity? = null
     @Volatile private var view: SpaceView? = null
     private var tracked = false
@@ -156,6 +172,9 @@ class XrSpace(
         // A tracker that stopped by itself dropped its users: ask for it again.
         if (!tracked || tracking.tracker == null) {
             if (!tracking.acquire()) return tracking.unavailable ?: "Head tracking did not start"
+            // The tracker can run already for another user (calibration, a diag): its first second
+            // was judged then, maybe with the glasses elsewhere. This open gets a check of its own.
+            tracking.restartCheck()
             tracked = true
             openedAtMs = SystemClock.uptimeMillis()
         }
@@ -187,6 +206,23 @@ class XrSpace(
             chrome.update(windows.count, tracking.tracker != null)
         }
         return error
+    }
+
+    /**
+     * The head tracker's start check (#101), waited for up to [ms]: Failed when XR Buddy reads these
+     * glasses' motion sensor wrong; Pending when it has no verdict in time (the space opens then).
+     */
+    suspend fun awaitStartCheck(ms: Long): dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict {
+        val v = withTimeoutOrNull(ms) {
+            while (tracking.startVerdict() == dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Pending) kotlinx.coroutines.delay(50)
+            tracking.startVerdict()
+        } ?: tracking.startVerdict()
+        tracking.lastCheck = when (v) {
+            is dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Passed -> "passed: ${v.figures}"
+            is dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Failed -> "failed: ${v.reason} (${v.figures})"
+            else -> "no verdict within ${ms / 1000} s"
+        }
+        return v
     }
 
     /** Waits up to [ms] for the host to be on the glasses; false if it did not come. */

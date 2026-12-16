@@ -43,6 +43,24 @@ object SpaceRules {
         if (glassesHostApps) XrSpace.Host.Activity else XrSpace.Host.Overlay
 
     /**
+     * How far ahead of the draw XR Space predicts the head pose: what a frame takes from its drawing
+     * to the glasses at [refreshHz] (diag `space:mtp`, #100): [LEAD_FRAMES] frames of the rate plus
+     * [LEAD_FIXED_MS] that do not depend on it.
+     */
+    fun leadNs(refreshHz: Float): Long =
+        ((LEAD_FRAMES * 1000f / refreshHz.coerceIn(30f, 240f) + LEAD_FIXED_MS) * 1_000_000f).toLong()
+
+    /*
+     * (ref) The frames and the fixed part of [leadNs], fitted to space:mtp at 60 and 120 Hz on the
+     * Galaxy Tab S8 (activity host, the tablet's screen held at its fastest rate by PeakRefresh).
+     * The overlay host on the POCO F8 Ultra at 120 Hz has the same delay; 60 Hz is not measured there.
+     */
+    /** (ref) Frames of the display's rate in [leadNs]. */
+    const val LEAD_FRAMES = 1.8f
+    /** (ref) Milliseconds of [leadNs] that do not depend on the rate. */
+    const val LEAD_FIXED_MS = 10f
+
+    /**
      * On a session stop: true when XR Space closes with it (a stop asked for, or the glasses off
      * USB); false when only its host goes and it comes back with the session (a restart, a re-plug).
      */
@@ -53,14 +71,15 @@ object SpaceRules {
      * with its host on the glasses ([open], [hostShown]): Running; open with its host gone for a
      * moment (a restart): coming back; a session starting ([starting]); why it can't open
      * ([unavailable]); else Ready, with the windows that come back: the [kept] ones since an Exit
-     * (always), else the [stored] ones Restore last space reopens ([restore]).
+     * (always), else the [stored] ones Restore last space reopens ([restore]). [refused]: why the
+     * last try did not open, shown on a Ready entry (#101).
      */
-    fun entry(open: Boolean, hostShown: Boolean, windows: Int, starting: Boolean, unavailable: String?, restore: Boolean, stored: Int, kept: Int = 0): SpaceEntryState = when {
+    fun entry(open: Boolean, hostShown: Boolean, windows: Int, starting: Boolean, unavailable: String?, restore: Boolean, stored: Int, kept: Int = 0, refused: String? = null): SpaceEntryState = when {
         open && hostShown -> SpaceEntryState.Running(windows)
         open -> SpaceEntryState.Unavailable("XR Space is coming back")
         starting -> SpaceEntryState.Unavailable("The session is starting")
         unavailable != null -> SpaceEntryState.Unavailable(unavailable)
-        kept > 0 -> SpaceEntryState.Ready(kept)
-        else -> SpaceEntryState.Ready(if (restore) stored else 0)
+        kept > 0 -> SpaceEntryState.Ready(kept, refused)
+        else -> SpaceEntryState.Ready(if (restore) stored else 0, refused)
     }
 }

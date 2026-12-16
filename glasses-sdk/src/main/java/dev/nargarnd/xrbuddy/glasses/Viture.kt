@@ -91,6 +91,16 @@ object Viture {
     const val IMU_1000HZ = 5
     fun imuHz(freq: Int): Int = listOf(60, 90, 120, 240, 500, 1000).getOrElse(freq) { -1 }
 
+    /** Every rate code at most [hz] that [supported] allows, the fastest first: the ones to try, in order (#105). */
+    fun imuRateCodes(hz: Int, supported: (code: Int) -> Boolean): List<Int> =
+        (IMU_1000HZ downTo IMU_60HZ).filter { imuHz(it) <= hz && supported(it) }
+
+    /**
+     * Whether a stream asked for at [hz] brought enough in its first [ms]: at least half of what
+     * it should. VITURE's SDK lists rates a model's firmware refuses or does not keep (#105).
+     */
+    fun imuRateOk(samples: Long, hz: Int, ms: Long): Boolean = samples * 2 * 1000 >= hz.toLong() * ms
+
     /** The highest IMU rate code not above [hz] that [supported] accepts; -1 for none. */
     fun imuRateCode(hz: Int, supported: (code: Int) -> Boolean): Int =
         (IMU_1000HZ downTo IMU_60HZ).firstOrNull { imuHz(it) <= hz && supported(it) } ?: -1

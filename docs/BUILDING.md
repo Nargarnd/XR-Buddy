@@ -236,9 +236,11 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
     display keeps running unseen with its mirror held off. Where apps run on the glasses display
     (Android 15 and 16, and Android 17 phones with desktop mode), it is a black activity there
     (`XrSpaceActivity`) above Glasses Home. Both hold a `SpaceView`, which draws the scene turned by
-    the head pose predicted three frames of the display's refresh rate ahead, which covers what a
-    frame takes to reach the glasses. SurfaceFlinger paces the activity host by the phone's own
-    screen, so while it is open `PeakRefresh` holds that screen at its fastest rate through the
+    the head pose predicted as far ahead as a frame takes to reach the glasses at the display's
+    rate: 1.8 frames plus 10 ms (`SpaceRules.leadNs`), 25 ms at 120 Hz and 40 ms at 60 Hz. The
+    values are fitted on the activity host with the phone's screen held at its fastest rate; the
+    overlay host at 120 Hz has the same delay. SurfaceFlinger paces the activity host by the phone's
+    own screen, so while it is open `PeakRefresh` holds that screen at its fastest rate through the
     shell (`min_refresh_rate`, the setting of Developer options › Force peak refresh rate; One UI
     ignores a window's or a surface's frame rate while an external display is on); this overrides a
     60 Hz choice of the user's while the space is open. The value it had goes to a journal first (the

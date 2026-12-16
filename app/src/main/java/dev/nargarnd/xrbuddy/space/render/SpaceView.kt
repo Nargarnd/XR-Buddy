@@ -6,6 +6,7 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.os.SystemClock
+import dev.nargarnd.xrbuddy.space.SpaceRules
 import dev.nargarnd.xrbuddy.space.tracking.HeadTracker
 import dev.nargarnd.xrbuddy.space.tracking.Quat
 import dev.nargarnd.xrbuddy.ui.theme.Xr
@@ -50,10 +51,9 @@ class SpaceView(
 
     /**
      * How far ahead of the draw the pose is predicted, unless diag `space:lead` sets it: what a
-     * frame takes from its drawing to the display (diag `space:mtp`: about three frames on the
-     * POCO F8 Ultra at 120 Hz).
+     * frame takes from its drawing to the display at this rate ([SpaceRules.leadNs]).
      */
-    private val defaultLeadNs = (PREDICT_FRAMES * 1e9f / refreshHz.coerceAtLeast(30f)).toLong()
+    private val defaultLeadNs = SpaceRules.leadNs(refreshHz)
     private val leadNs: Long get() = scene.predictMs?.let { (it * 1e6f).toLong() } ?: defaultLeadNs
 
     private val renderer = Renderer()
@@ -555,8 +555,6 @@ class SpaceView(
 
     private companion object {
         const val EGL_CONTEXT_CLIENT_VERSION = 0x3098
-        /** (ref) Measured with diag space:mtp: 25.8 ms from the sample to the display at 120 Hz. */
-        const val PREDICT_FRAMES = 3f
         /** (ref) Corner radius of a window, in its own pixels. */
         const val CORNER_PX = 16f
         /** The focused window's border, in pixels of the glasses. */

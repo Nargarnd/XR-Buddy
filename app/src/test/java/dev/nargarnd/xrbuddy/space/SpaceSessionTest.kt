@@ -304,6 +304,19 @@ class SpaceSessionTest {
         // Windows kept since an Exit come back whatever Restore last space says.
         assertEquals(SpaceEntryState.Ready(2), SpaceRules.entry(false, false, 2, false, null, restore = false, stored = 5, kept = 2))
         assertEquals(SpaceEntryState.Unavailable("Turn off HUD first"), SpaceRules.entry(false, false, 2, false, "Turn off HUD first", true, 0, kept = 2))
+        // Why the last open was refused (#101) goes with Ready; a reason the space is unavailable wins.
+        assertEquals(SpaceEntryState.Ready(3, "Didn't open: x"), SpaceRules.entry(false, false, 0, false, null, true, 3, refused = "Didn't open: x"))
+        assertEquals(SpaceEntryState.Unavailable("Turn off HUD first"), SpaceRules.entry(false, false, 0, false, "Turn off HUD first", true, 3, refused = "Didn't open: x"))
+    }
+
+    @Test fun `the lead follows the display's rate`() {
+        // Galaxy Tab S8 with the Beast (#100): space:mtp p50 about 25 ms at 120 Hz, 40 ms at 60 Hz.
+        assertEquals(25.0, SpaceRules.leadNs(120f) / 1e6, 0.1)
+        assertEquals(40.0, SpaceRules.leadNs(60f) / 1e6, 0.1)
+        assertEquals(30.0, SpaceRules.leadNs(90f) / 1e6, 0.1)
+        // A rate the display does not give: held to 30..240 Hz, not a lead of seconds or of none.
+        assertEquals(SpaceRules.leadNs(30f), SpaceRules.leadNs(0f))
+        assertEquals(SpaceRules.leadNs(240f), SpaceRules.leadNs(1000f))
     }
 
     /** #102: the glasses' button puts them in 3D SBS under the space. */

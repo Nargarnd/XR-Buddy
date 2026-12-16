@@ -67,6 +67,11 @@ The glasses send their raw IMU over the same HID interface, one sample in each 6
   Beast rejects code 5 (1000 Hz). The reply is `0x2301` with status 0. **Stop:** `0x0301` with
   `[0, 0]`. (Mode 1 instead of 2 asks for the fused pose, reports `0x7308`; through VITURE's SDK
   the Beast's firmware refuses it.)
+- **Rate:** the SDK's list of rates for a model is not reliable: it gives 1000 Hz for the Beast. The
+  app's head tracking (`GlassesController.openHostImuLocked`) starts at the fastest rate the list
+  gives, up to 500 Hz. When the glasses refuse the start, it tries the next slower rate on the
+  list. When the stream brings less than half of its samples in the first 2 s, it stops the stream
+  and tries the next slower rate.
 - **Reports:** id `0x7309`, payload 56 bytes. The checksum in the header is correct on them.
   (VITURE's library also takes `0x6309`; HidLink does the same.)
 - A stream stays open when the process that opened it dies. HidLink stops a stream it did not open.
@@ -122,7 +127,6 @@ Payload of a raw report (offsets from the payload's first byte, little endian):
   SDK sends it only to the Luma models (0x1121, 0x1131, 0x1141, 0x1151) and gives NOT_SUPPORTED for
   all other models. There is no Gen2 message, so the button of the Beast and the Pro 2 can not be
   turned off. The SDK's header says the setting is not persistent.
-- The board serial hash (the SDK's `get_sn_hash`), shown only in logs.
 - (Camera peek is not part of this protocol: the camera is a standard UVC device, 0C45:6368,
   isochronous MJPEG 1920x1080 @30. `UvcCapture` negotiates it over Android's USB API and moves the
   isochronous packets in `uvc_capture.cpp` over usbfs. usbfs refuses large iso URBs here with ENOMEM,
@@ -161,6 +165,7 @@ carry the request id (to be confirmed).
 | Display mode (bypass) | 0x0008 / 0x0007 | 0x0141 / 0x3141 | codes below |
 | Duty cycle | 0x000A / 0x0009 | 0x0125 / 0x3125 | |
 | Firmware version | 0x0001 | 0x3003 | |
+| Serial | 0x0010 | 0x3002 | get only, empty payload; the reply is the status, then the serial in ASCII. The SDK's serial hash (`get_sn_hash`) is SHA-256 of the reply's printable bytes (0x20 to 0x7E), in lower-case hex; `HidLink.snHash` gives the same (verified on the Beast; the Gen1 id is from the library only) |
 | Wear sensor | — | 0x3321 | Beast and Pro 2 |
 
 **Bypass display modes** (models without native mode switch the canvas with these):

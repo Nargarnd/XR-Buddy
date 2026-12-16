@@ -497,7 +497,8 @@ private fun SpaceEntryRow(app: XrBuddyApp) {
         }
     }
     val (status, color) = when (val e = entry) {
-        is SpaceEntryState.Ready -> (if (e.lastWindows > 0) "Ready · last space: ${windows(e.lastWindows)}" else "Ready") to Xr.Good
+        is SpaceEntryState.Ready -> if (e.refused != null) e.refused to Xr.Warn
+            else (if (e.lastWindows > 0) "Ready · last space: ${windows(e.lastWindows)}" else "Ready") to Xr.Good
         is SpaceEntryState.Unavailable -> e.reason to Xr.TextDim
         is SpaceEntryState.Running -> "Running · ${windows(e.windows)}" to Xr.Accent
     }

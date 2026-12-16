@@ -297,6 +297,7 @@ class SessionManager(
             open = open, hostShown = space.hostShown, windows = space.windows.count,
             starting = s is State.Starting, unavailable = unavailable, restore = restore,
             kept = if (parked) space.windows.count else 0,
+            refused = spaceRefused,
             // Only read when it shows: the store and the installed apps.
             stored = if (!open && unavailable == null && restore && !parked) space.windows.storedCount() else 0,
         )
@@ -418,6 +419,19 @@ class SessionManager(
             else { log("XR Space: not opened ($error)"); closeSpaceLocked(error, report = false, keepWindows = true) }
             return
         }
+        // The head tracking check (#101): a model whose motion sensor XR Buddy reads wrong would show a
+        // space that turns the wrong way. A restart keeps the tracker and its earlier verdict.
+        when (val v = space.awaitStartCheck(START_CHECK_MS)) {
+            is dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Failed -> {
+                log("XR Space: not opened (head tracking check: ${v.reason} ${v.figures})")
+                spaceRefused = "Didn't open: ${v.reason}"
+                closeSpaceLocked(v.reason, report = false, keepWindows = true)
+                return
+            }
+            is dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Passed -> log("XR Space: head tracking check passed (${v.figures})")
+            else -> log("XR Space: head tracking check had no verdict within ${START_CHECK_MS / 1000} s; the space opens")
+        }
+        spaceRefused = null
         spaceWanted = true
         // The work display's mirror composes layers nobody sees while the space covers it. After a
         // restart the hold is still on: the work display started without the mirror.
@@ -498,6 +512,9 @@ class SessionManager(
         // A phone whose screen does not go above 60 Hz has nothing to hold.
         return modes.first { it.id == id }.hz.takeIf { it > 61f }
     }
+
+    /** Why the last try to open the space did not (the head tracking check, #101); shown on Glasses Home's entry. */
+    @Volatile private var spaceRefused: String? = null
 
     /** Opens a window showing [content] in the open space (an app, the app picker, the diag's text page). */
     fun spaceOpen(content: SpaceWindows.Content, scale: Float = 1f, arrival: SpaceWindows.Arrival = SpaceWindows.Arrival.Ask) = spaceWindows("open") { w ->
@@ -2033,6 +2050,8 @@ class SessionManager(
         runningOverlay = null
         camera.stop()
         teardownPointer()
+        // Why the space did not open was about this session's glasses: the next may be others.
+        spaceRefused = null
         if (spaceWanted || space.isOpen || space.windows.count > 0) {
             if (SpaceRules.closesOnStop(userRequested, glasses.usbPresent.value)) closeSpaceLocked("the session stopped")
             // Kept since an Exit: they wait on, displays already off, through the restart.
@@ -2112,6 +2131,8 @@ class SessionManager(
         const val RESTART_WAIT_MS = 20_000L
         /** How long XR Space waits for its host to be on the glasses. */
         const val HOST_WAIT_MS = 3_000L
+        /** (ref) How long the space waits for the head tracking check's verdict (it needs about 1 s of samples). */
+        const val START_CHECK_MS = 3_000L
         /** How long a switch back to 2D for XR Space may take before the space gives up (#102). */
         const val TWO_D_GRACE_MS = 20_000L
         /** When XR Space asks the glasses for 2D after they went to 3D SBS (#102): the waits before each request. */
