@@ -1241,7 +1241,7 @@ class SessionManager(
     /**
      * Whether apps may be launched on the glasses display itself. Android 17 lets an external display
      * host apps only on phones that support desktop mode; elsewhere it mirrors the phone (HyperOS 4
-     * forces `mirror_built_in_display` on) and refuses launches there. Settings › Glasses picture
+     * forces `mirror_built_in_display` on) and refuses launches there. Settings › Advanced › Glasses picture
      * ([PicturePath]) can choose the work display everywhere. Diag `workdisplay:on|off|auto`.
      */
     fun glassesHostApps(): Boolean = forceWorkDisplay?.not() ?: _settings.value.picturePath.hostsApps(
@@ -1250,7 +1250,7 @@ class SessionManager(
     )
 
     /**
-     * Settings › Glasses picture. Between the work display and its mirror the change is live; between
+     * Settings › Advanced › Glasses picture. Between the work display and its mirror the change is live; between
      * apps on the glasses display and the work display the session restarts, its apps reopened.
      */
     fun setPicturePath(path: PicturePath) {

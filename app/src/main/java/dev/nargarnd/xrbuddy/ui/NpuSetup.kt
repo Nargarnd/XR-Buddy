@@ -36,7 +36,7 @@ import dev.nargarnd.xrbuddy.ui.theme.Xr
 private const val TITLE = "Faster AI 3D on the NPU"
 
 /**
- * Settings › 3D and HUD: the Snapdragon NPU for AI 3D. The user supplies Qualcomm's
+ * Settings › 3D: the Snapdragon NPU for AI 3D. The user supplies Qualcomm's
  * runtime once: one tap downloads it, or they pick a file they already have; [NpuRuntime] does the rest.
  */
 @Composable

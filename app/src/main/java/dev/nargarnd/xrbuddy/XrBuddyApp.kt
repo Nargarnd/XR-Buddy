@@ -100,7 +100,7 @@ class XrBuddyApp : Application() {
         ready.countDown()
     }
 
-    /** One 3D depth for the 3D desktop and AI 3D video alike (Settings › 3D and HUD). */
+    /** One 3D depth for the 3D desktop and AI 3D video alike (Settings › 3D). */
     fun setDepthStrength(strength: dev.nargarnd.xrbuddy.media.SbsSession.Strength) {
         session.setDesktopStrength(strength)
         sbs.setStrength(strength)

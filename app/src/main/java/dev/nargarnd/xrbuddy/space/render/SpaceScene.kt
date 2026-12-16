@@ -67,7 +67,7 @@ class SpaceScene {
     /** Diag `space:fov`: the grid with this diagonal field of view instead of the model's; null for the model's. */
     @Volatile var fovOverrideDeg: Float? = null
 
-    /** Head offsets in degrees (Settings › XR Space › Advanced, later): the ring higher or lower, and glasses that sit tilted. */
+    /** Head offsets in degrees (Settings › XR Space, Advanced): the ring higher or lower, and glasses that sit tilted. */
     @Volatile var pitchOffsetDeg = 0f
     @Volatile var rollOffsetDeg = 0f
 

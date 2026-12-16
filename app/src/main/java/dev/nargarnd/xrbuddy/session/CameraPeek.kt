@@ -391,7 +391,7 @@ class CameraPeek(
     }
 
     /**
-     * Settings › Smoother camera: the camera keeps 30 fps and its gain makes up for the shorter
+     * Settings › Camera › Smoother camera: the camera keeps 30 fps and its gain makes up for the shorter
      * exposure, instead of lowering the frame rate in room light ([UvcInfo.applySmooth]). Applied
      * when the stream starts and when the setting changes; the gain then follows the picture's
      * brightness ([followBrightness]).

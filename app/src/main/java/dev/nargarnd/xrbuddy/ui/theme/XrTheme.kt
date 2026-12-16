@@ -47,6 +47,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -200,7 +202,10 @@ fun QuietButton(text: String, modifier: Modifier = Modifier, color: Color = Xr.T
     }
 }
 
-/** 56 dp row with a chevron, used for the Setup / Settings / Diagnostics list. */
+/**
+ * 56 dp row with a chevron, used for the Setup / Settings / Diagnostics list. The title always shows
+ * whole; [trailing] takes the room left and ends with "…" when it does not fit.
+ */
 @Composable
 fun ChevronRow(title: String, trailing: String? = null, trailingColor: Color = Xr.TextDim, divider: Boolean = true, onClick: () -> Unit) {
     Column {
@@ -208,8 +213,17 @@ fun ChevronRow(title: String, trailing: String? = null, trailingColor: Color = X
             Modifier.fillMaxWidth().height(56.dp).clickable(onClick = onClick).padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(title, Modifier.weight(1f), color = Xr.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            if (trailing != null) { Text(trailing, color = trailingColor, fontSize = 13.sp, fontWeight = FontWeight.Bold); Spacer(Modifier.width(8.dp)) }
+            Text(title, color = Xr.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+            Spacer(Modifier.width(16.dp))
+            if (trailing != null) {
+                Text(
+                    trailing, Modifier.weight(1f), color = trailingColor, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.width(8.dp))
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp), tint = Xr.TextDim)
         }
         if (divider) Divider()

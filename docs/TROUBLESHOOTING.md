@@ -111,7 +111,7 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
   their USB audio and DisplayPort audio over the display link. On the POCO F8 Ultra the Beast's USB
   audio crackles, with or without XR Buddy; its DisplayPort audio is clean. Android plays on the
   one that connected last, which after plugging in is the USB audio. During a session XR Buddy
-  asks Android for the DisplayPort audio (Settings › Glasses display › Sound through the display
+  asks Android for the DisplayPort audio (Settings › Sound › Sound through the display
   link, on by default). Bluetooth or wired headphones you connect during a session still take the
   sound. A short crackle while the glasses switch mode is expected: the DisplayPort
   audio goes away with the display for about a second. Without a session, switching the glasses'

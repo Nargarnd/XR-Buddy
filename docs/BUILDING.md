@@ -76,8 +76,8 @@ only answers in debug builds.
 
 The APK carries Google's two LiteRT libraries for Qualcomm NPUs (`libLiteRtDispatch_Qualcomm.so`,
 `libLiteRtCompilerPlugin_Qualcomm.so`, Apache-2.0), but never Qualcomm's own QNN runtime: its
-licence doesn't fit GPL-3.0. Users who want AI 3D on the NPU supply it themselves (Settings › 3D and
-HUD › Faster AI 3D on the NPU), and every build fails if a `libQnn*.so` reaches its native
+licence doesn't fit GPL-3.0. Users who want AI 3D on the NPU supply it themselves (Settings › 3D ›
+Faster AI 3D on the NPU), and every build fails if a `libQnn*.so` reaches its native
 libraries.
 
 ## AI 3D on the Snapdragon NPU
@@ -175,7 +175,7 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
 5. Where apps can't run on the glasses display (Android 17 without desktop mode), they run on a
    virtual work display that an overlay window (`RendererOverlay`) shows on the glasses. That costs a
    second composition: the virtual display composes its apps, then the glasses compose the overlay.
-   Settings › Glasses picture (`PicturePath`) chooses how the picture gets there:
+   Settings › Advanced › Glasses picture (`PicturePath`) chooses how the picture gets there:
    - **Auto** (default): apps on the glasses display where the phone allows it, else the work display
      shown as a mirror.
    - **Mirror**: always the work display, shown as a mirror of its windows. The shell service asks the
@@ -183,7 +183,7 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
      `READ_FRAME_BUFFER`); the overlay puts it on top of its view, over an opaque black backdrop, so
      the glasses compose the apps' own buffers in one pass. Where the phone refuses the mirror, the
      composed picture stays, and later starts don't ask again until the app starts again (each
-     refusal holds the start for up to 1 s). Settings › Glasses picture is for Android 17 and later.
+     refusal holds the start for up to 1 s). Settings › Advanced › Glasses picture is for Android 17 and later.
    - **Work display**: always the composed work display, two compositions.
 
    Between the work display and its mirror the switch is live; to or from apps on the glasses display
@@ -327,8 +327,8 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
       `SpaceSettings` under `space_*` keys): Calibrate sensor (a three-step screen: the sensor's
       rate, 5 s of resting drift with a progress ring, then look ahead), Pause tracking (while the
       space is open; not kept), Text size (the windows' density, applied at once), Restore last
-      space (on: the space opens with the windows it had), and Advanced: ring height, tilt, pointer
-      speed in the space.
+      space (on: the space opens with the windows it had), and, under Advanced on the same screen: ring
+      height, tilt, pointer speed in the space.
 
     While it is open the other display modes are greyed out ("Exit XR Space first"); the
     120 Hz switch stays. A session restart (a re-plug, the shell service started again) closes only
@@ -362,8 +362,9 @@ hardware are checked are in [TESTING-OTHER-DEVICES.md](TESTING-OTHER-DEVICES.md)
 
 ## UI
 
-"Calm cockpit": one hero card with the primary action on the phone, Setup / Settings / Diagnostics
-behind rows, three big navigation circles on the trackpad, clock and running list on the left of
+"Calm cockpit": one hero card with the primary action on the phone, Setup and Settings behind rows
+(Settings is a list of subsections: 3D, Camera, Diagnostics & logs, Display, HUD, Session, Sound,
+Trackpad, XR Space, then Advanced; `ui/SettingsNav.kt`), three big navigation circles on the trackpad, clock and running list on the left of
 Glasses Home. Mockups in `docs/design/`; palette and shared controls in
 `app/src/main/java/dev/nargarnd/xrbuddy/ui/theme/XrTheme.kt`.
 

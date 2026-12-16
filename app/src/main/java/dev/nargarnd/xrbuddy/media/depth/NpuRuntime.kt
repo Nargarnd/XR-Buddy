@@ -27,7 +27,7 @@ import kotlin.math.sqrt
  * The Snapdragon NPU for the depth model, with Qualcomm's QNN runtime supplied by the
  * user. Qualcomm's licence doesn't fit GPL-3.0, so the APK carries only Google's two LiteRT
  * libraries for Qualcomm NPUs (Apache-2.0); the user downloads Qualcomm's `qnn-runtime` AAR once
- * (Settings › 3D and HUD), and this class checks it against [RELEASES] before anything in it is
+ * (Settings › 3D), and this class checks it against [RELEASES] before anything in it is
  * loaded (native code in this process could use the Shizuku shell connection), keeps the libraries
  * this chip needs in [dir], compiles both depth models once and keeps them in LiteRT's compile
  * cache. The GPU stays the default until all of that has worked, and is the fallback for any error.
