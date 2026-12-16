@@ -63,6 +63,17 @@ class DiagReceiver : BroadcastReceiver() {
                 "off" -> app.hostImuDiag.stop()
                 else -> app.hostImuDiag.run(arg?.toLongOrNull() ?: 5)
             }
+            // The head-tracking stream's rate fallback (#105): rates above <hz> refused, or started and silent.
+            "imu_fault" -> {
+                val a = arg.orEmpty().split(':')
+                val hz = a.getOrNull(1)?.toIntOrNull()
+                app.viture?.imuFault = when {
+                    a[0] == "off" -> null
+                    hz != null && (a[0] == "refuse" || a[0] == "silent") -> dev.nargarnd.xrbuddy.glasses.GlassesController.ImuFault(hz, silent = a[0] == "silent")
+                    else -> { app.log.log("diag: imu_fault needs refuse:<hz>, silent:<hz> or off"); app.viture?.imuFault }
+                }
+                app.log.log("imu_fault: ${app.viture?.imuFault?.let { "${if (it.silent) "silent" else "refused"} above ${it.aboveHz} Hz" } ?: "off"}")
+            }
             "duty" -> arg?.toIntOrNull()?.let { app.viture?.setDutyCycle(it) } ?: app.log.log("diag: duty needs a value")
             "mode" -> arg?.toIntOrNull(16)?.let { app.viture?.tryDisplayMode(it) } ?: app.log.log("diag: mode needs a hex code, e.g. mode:36")
             "keep" -> app.viture?.keepProbedMode()

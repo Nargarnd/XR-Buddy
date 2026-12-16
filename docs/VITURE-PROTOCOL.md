@@ -67,6 +67,10 @@ The glasses send their raw IMU over the same HID interface, one sample in each 6
   Beast rejects code 5 (1000 Hz). The reply is `0x2301` with status 0. **Stop:** `0x0301` with
   `[0, 0]`. (Mode 1 instead of 2 asks for the fused pose, reports `0x7308`; through VITURE's SDK
   the Beast's firmware refuses it.)
+- **Rate:** the SDK's list of rates for a model is not reliable: it gives 1000 Hz for the Beast. The
+  app's head tracking (`GlassesController.openHostImuLocked`) starts at the fastest rate the list
+  gives, up to 500 Hz. When the glasses refuse the start, or the stream brings less than half of
+  its samples in the first 2 s, it stops the stream and tries the next slower rate on the list.
 - **Reports:** id `0x7309`, payload 56 bytes. The checksum in the header is correct on them.
   (VITURE's library also takes `0x6309`; HidLink does the same.)
 - A stream stays open when the process that opened it dies. HidLink stops a stream it did not open.
