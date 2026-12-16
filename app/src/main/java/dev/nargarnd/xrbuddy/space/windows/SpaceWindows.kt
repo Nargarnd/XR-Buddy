@@ -509,6 +509,15 @@ class SpaceWindows(
         return true
     }
 
+    /** The space kept under [from] (the model's name) becomes [to]'s (the serial), once (#103). */
+    fun adoptStore(from: String, to: String) {
+        when (store.adopt(from, to)) {
+            SpaceStore.Adoption.Moved -> log("XR Space: the space kept under \"$from\" now belongs to these glasses (by their serial)")
+            SpaceStore.Adoption.Kept -> log("XR Space: a space is kept under \"$from\" and under these glasses' serial; the serial's is used")
+            SpaceStore.Adoption.Dropped, SpaceStore.Adoption.None -> Unit
+        }
+    }
+
     /** How many windows "Resume" would open from the store for these glasses: the kept apps still installed. */
     fun storedCount(): Int = store.load(glassesKey()).count { r ->
         ComponentName.unflattenFromString(r.component)?.packageName?.let { installed(it) } == true

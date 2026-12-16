@@ -224,7 +224,15 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
         if (r.payload.isEmpty() || r.payload[0].toInt() != 0) return ""
         return String(r.payload, 1, r.payload.size - 1, Charsets.US_ASCII).trimEnd('\u0000')
     }
-    override fun snHash() = ""
+    /**
+     * The serial hash VITURE's SDK gives (`get_sn_hash`), so that both links key a pair's stored
+     * values alike (#103): the board serial read with [VitureModel.Ids.serial], then [serialHash].
+     */
+    override fun snHash(): String {
+        val r = request(model.ids.serial) ?: return "".also { log("hid: no reply to the serial request 0x%04X".format(model.ids.serial)) }
+        if (r.payload.isEmpty() || r.payload[0].toInt() != 0) return "".also { log("hid: the serial request 0x%04X failed".format(model.ids.serial)) }
+        return serialHash(r.payload)
+    }
 
     override fun getBrightness() = get(model.ids.brightnessGet)
     override fun setBrightness(level: Int) =
@@ -309,6 +317,17 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
     }
 
     companion object {
+        /**
+         * The SDK's serial hash of a serial reply's payload (libglasses 2.4.0): SHA-256 over its
+         * printable ASCII bytes (0x20-0x7E) in order, which leaves out the status byte and the
+         * padding; as 64 lower-case hex digits, as the SDK link gives it. Empty with no such byte.
+         */
+        fun serialHash(payload: ByteArray): String {
+            val ascii = payload.filter { it in 0x20..0x7E }.toByteArray()
+            if (ascii.isEmpty()) return ""
+            return java.security.MessageDigest.getInstance("SHA-256").digest(ascii).joinToString("") { "%02x".format(it) }
+        }
+
         const val REPORT = 64
         private const val REPLY = 0x2000
         private const val FILM_STEPS = 8f

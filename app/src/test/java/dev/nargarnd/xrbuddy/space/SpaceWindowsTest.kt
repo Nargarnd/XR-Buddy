@@ -201,4 +201,18 @@ class SpaceWindowsTest {
         assertEquals(SpaceChromeAtlas.BAR.width, SpaceChromeAtlas.BAR_LEFT.width)
         assertEquals(SpaceChromeAtlas.BAR.height, SpaceChromeAtlas.BAR_LEFT.height)
     }
+
+    /** #103: what happens to a space kept under the model's name when the serial is read. */
+    @Test fun `a space kept under the model's name moves to the serial once`() {
+        val one = SpaceStore.encode(listOf(SpaceStore.Record("com.example/.Main", 0f, 0f, 1f, 1)))
+        val empty = SpaceStore.encode(emptyList())
+        assertEquals(SpaceStore.Adoption.None, SpaceStore.adoption(null, one))
+        assertEquals(SpaceStore.Adoption.Moved, SpaceStore.adoption(one, null))
+        // An SDK build stores an empty space under the serial: it does not block the move.
+        assertEquals(SpaceStore.Adoption.Moved, SpaceStore.adoption(one, empty))
+        assertEquals(SpaceStore.Adoption.Dropped, SpaceStore.adoption(empty, null))
+        assertEquals(SpaceStore.Adoption.Dropped, SpaceStore.adoption(empty, one))
+        // Both with windows: none is lost.
+        assertEquals(SpaceStore.Adoption.Kept, SpaceStore.adoption(one, one))
+    }
 }
