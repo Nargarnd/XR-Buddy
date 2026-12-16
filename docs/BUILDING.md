@@ -249,11 +249,12 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
     - The space draws one picture for both eyes, so it needs a 2D canvas. When the glasses are in
       3D SBS that the app did not ask for (their display-mode button, which can not be turned off on
       the Beast; #102) and the space opens or comes back with the session, the session switches
-      them back to Standard first (`SpaceRules.on3D`). The space comes back with its windows after
-      that re-plug, and its status line says "XR Space needs 2D". When the session starts on 3D SBS
-      again within 20 s of that switch, the space closes and keeps its windows: no loop of
-      re-plugs. The space decides by the display's width, because the mode that the glasses read
-      back lags the re-plug.
+      them back to Standard first (`SpaceRules.on3D`). After that re-plug the space comes back with
+      its windows (an open goes on as it was asked, with Restore last space), and its status line
+      says "XR Space needs 2D: the glasses are back in 2D". When the session starts on 3D SBS again
+      within 20 s of that switch, or no re-plug comes in 20 s, the space closes and keeps its
+      windows: no loop of re-plugs, and no space left half open. The space decides by the display's
+      width, because the mode that the glasses read back lags the re-plug.
     - Each window is an app on a shell-owned display of its own (`SpaceDisplay`, 1600x900), drawn
       into a `SurfaceTexture` that the space owns (`SpaceSurfaces`), not the view: the textures are
       attached to each new view's GL context and detached before it goes, so the displays keep their
