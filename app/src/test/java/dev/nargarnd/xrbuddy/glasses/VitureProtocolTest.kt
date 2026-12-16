@@ -48,7 +48,10 @@ class VitureProtocolTest {
         assertEquals(pids.size, pids.toSet().size)
     }
 
-    /** Each product id has the market name VITURE's SDK (libglasses 2.4.0) gives it (diag sdk_models). */
+    /**
+     * The ids XR Buddy drives, with the market name VITURE's SDK (libglasses 2.4.0) gives each (asked
+     * for every id 0x1000-0x13FF). A new id in the table needs its SDK name added here.
+     */
     @Test fun modelNamesAreTheSdks() {
         val sdk = mapOf(
             0x1011 to "One", 0x1013 to "One", 0x1017 to "One", 0x1015 to "Lite", 0x101B to "Lite",
@@ -56,7 +59,7 @@ class VitureProtocolTest {
             0x1151 to "Luma Cyber", 0x1201 to "Beast", 0x1211 to "Beast", 0x1301 to "Pro 2",
         )
         sdk.forEach { (pid, name) -> assertEquals("0x${pid.toString(16)}", name, VitureModel.of(pid)?.name) }
-        assertEquals("every id in the table is one the SDK names", sdk.keys, VitureModel.ALL.flatMap { it.pids }.toSet())
+        assertEquals("every id in the table has its SDK name here", sdk.keys, VitureModel.ALL.flatMap { it.pids }.toSet())
     }
 
     @Test fun bypassDisplayModes() {
