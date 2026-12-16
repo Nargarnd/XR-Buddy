@@ -318,4 +318,13 @@ class SpaceSessionTest {
         assertEquals(SpaceRules.leadNs(30f), SpaceRules.leadNs(0f))
         assertEquals(SpaceRules.leadNs(240f), SpaceRules.leadNs(1000f))
     }
+
+    /** #102: the glasses' button puts them in 3D SBS under the space. */
+    @Test fun `an open on 3D SBS goes back to 2D once`() {
+        assertEquals(SpaceRules.On3D.Open, SpaceRules.on3D(sbs = false, askedAlready = false))
+        assertEquals(SpaceRules.On3D.Open, SpaceRules.on3D(sbs = false, askedAlready = true))
+        assertEquals(SpaceRules.On3D.BackTo2D, SpaceRules.on3D(sbs = true, askedAlready = false))
+        // Still in 3D after the switch was asked: no loop of re-plugs.
+        assertEquals(SpaceRules.On3D.GiveUp, SpaceRules.on3D(sbs = true, askedAlready = true))
+    }
 }

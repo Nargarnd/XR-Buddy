@@ -242,6 +242,9 @@ class XrSpace(
         activity?.let { activity = null; it.finishAndRemoveTask() }
     }
 
+    /** A short line on the space's status line, as the windows' notices. */
+    fun notice(text: String) = chrome.notice(text)
+
     /** Straight ahead is where the head looks now (the dock's Recenter, the notification's). */
     fun recenter() {
         tracking.tracker?.recenter()

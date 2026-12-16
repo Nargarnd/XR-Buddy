@@ -310,6 +310,23 @@ timestamps is more than a period and a half, and no sample stamped out of order 
   `axes`, `clock`) the space does not open: head tracking stops, the glasses' DoF comes back, the
   Glasses Home entry shows "Didn't open: " and the reason in the warning colour, and the device
   report has the line "XR Space head tracking check: failed: …" with the figures.
+- **XR Space and the glasses' display-mode button** (#102), Galaxy Tab S8 (Android 15, build
+  without the SDK) with the Beast, the switch sent over HID with the diag's probe (`mode:3a`, 3D SBS
+  3840x1200 @60; the probe holds the app's own return to the preferred mode, which a real press
+  does not): with the space open and one window, the session restarts on the 3D display and
+  switches the glasses back to 1920x1200 @120 at once; the space is back with its window and its
+  head tracking about 3.5 s after the switch, at 120 frames/s. An open of the space with the glasses
+  in 3D SBS switches them to 2D first, then opens with the kept window, or with the stored one
+  (Restore last space). Before this, the space came back on the 3D display and drew one 3840-wide
+  picture, so each eye saw another half of it. A real switch through the glasses' menu, POCO
+  F8 Ultra (Android 17, overlay host) with three windows: the first switch after a connect came
+  back through the session's return to the preferred mode (2D @60, then @120), the space back in
+  4.7 s; the second switch on the same connection was not taken back by the session, and XR
+  Space's request 3 s after it gave one re-plug to 2D @120, the space back with its windows in
+  4.7 s. A request 0.1 s after the switch was ignored by the glasses (the space then closed after
+  20 s and kept its windows), so the request waits 3 s. After
+  the switch from 3D SBS the Beast reads back UltraWide for a moment on a display 1920 wide; the
+  head tracking start now uses the mode checked against the display.
 - **XR Space on the phone**, Galaxy Tab S8 (the tablet is the phone here), with the Beast:
   - The trackpad in the space shows the layout of mockup 3A; a tap on a window's chip focuses it,
     a double tap brings it to where the head looks.
