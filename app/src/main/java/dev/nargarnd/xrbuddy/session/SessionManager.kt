@@ -267,6 +267,9 @@ class SessionManager(
     /** What the space's status line says once it is back, after a switch it made (#102). */
     private var spaceNotice: String? = null
 
+    /** Until when (uptime ms) [spaceNotice] shows again at each return of the space. */
+    private var spaceNoticeUntil = 0L
+
     /** An open (not a resume) that waits for the switch to 2D (#102): its Restore last space; null when none. */
     private var twoDRestore: Boolean? = null
 
@@ -359,6 +362,7 @@ class SessionManager(
                 if (!fromRestart) twoDRestore = restoreAsked
                 spaceWanted = true
                 spaceNotice = "XR Space needs 2D: the glasses are back in 2D"
+                spaceNoticeUntil = now + NOTICE_AFTER_2D_MS
                 log("XR Space: the glasses are in 3D SBS; back to 2D, the space ${if (fromRestart) "comes back" else "opens"} with the session")
                 canvasTo(Canvas.Standard)
                 // A switch refused, or no re-plug: the space does not stay half open.
@@ -394,7 +398,9 @@ class SessionManager(
         log("XR Space: ${if (resume) "back" else "open"} (${kind.label} on display ${s.displayId})")
         twoDAskedUntil = 0L
         twoDRestore = null
-        spaceNotice?.let { space.notice(it); spaceNotice = null }
+        // Each time the space is back while the switch to 2D settles: the Beast comes back through
+        // 60 Hz, so a first return is followed by another re-plug, and the line must outlast the last.
+        spaceNotice?.let { if (android.os.SystemClock.uptimeMillis() < spaceNoticeUntil) space.notice(it) else spaceNotice = null }
         // The activity host is paced by the phone's screen: held at its fastest rate meanwhile (#93).
         // A restart that brought the space back on the overlay host lets it go.
         if (kind == XrSpace.Host.Activity) holdPeakRefresh() else releasePeakRefresh()
@@ -2079,6 +2085,8 @@ class SessionManager(
         const val TWO_D_GRACE_MS = 20_000L
         /** How long a space back from its switch to 2D waits for the glasses' mode to read right (#102). */
         const val MODE_CATCH_UP_MS = 3_000L
+        /** How long after its switch to 2D the space shows why at each return (#102): the re-plugs take about 5 s. */
+        const val NOTICE_AFTER_2D_MS = 10_000L
         /** A window's display (the plan, 4.2): 5/6 of the Beast's view wide at scale 1. */
 
         /** HUD colours offered in the UI, ARGB; mint first (the default, as in the agreed mock-up). */
