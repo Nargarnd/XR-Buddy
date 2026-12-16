@@ -267,6 +267,9 @@ class SessionManager(
     /** What the space's status line says once it is back, after a switch it made (#102). */
     private var spaceNotice: String? = null
 
+    /** Whether the space's request for 2D went out (#102): only then does a new 3D re-plug give up. */
+    private var twoDSent = false
+
     /** Until when (uptime ms) [spaceNotice] shows again at each return of the space. */
     private var spaceNoticeUntil = 0L
 
@@ -348,7 +351,8 @@ class SessionManager(
         val now = android.os.SystemClock.uptimeMillis()
         // By the display's width: the mode read back from the glasses lags the re-plug a button makes.
         val sbs = canvasShown(Canvas.Sbs3D, displays.display.value?.width, glasses.currentCanvas, glasses.wideCanvas)
-        when (SpaceRules.on3D(sbs = sbs, askedAlready = now < twoDAskedUntil)) {
+        // Given up only once a request went out: a re-plug while the request still waits asks anew.
+        when (SpaceRules.on3D(sbs = sbs, askedAlready = twoDSent && now < twoDAskedUntil)) {
             SpaceRules.On3D.Open -> Unit
             SpaceRules.On3D.GiveUp -> {
                 // Asked already, and the glasses are still in 3D: no loop of re-plugs.
@@ -359,10 +363,11 @@ class SessionManager(
             SpaceRules.On3D.BackTo2D -> {
                 val until = now + TWO_D_GRACE_MS
                 twoDAskedUntil = until
+                twoDSent = false
                 if (!fromRestart) twoDRestore = restoreAsked
                 spaceWanted = true
                 spaceNotice = "XR Space needs 2D: the glasses are back in 2D"
-                spaceNoticeUntil = now + NOTICE_AFTER_2D_MS
+                spaceNoticeUntil = until
                 log("XR Space: the glasses are in 3D SBS; back to 2D, the space ${if (fromRestart) "comes back" else "opens"} with the session")
                 scope.launch {
                     // The glasses take no mode while their own switch settles, and the app does not know
@@ -372,10 +377,24 @@ class SessionManager(
                     var waited = 0L
                     for (wait in TWO_D_ASK_AFTER_MS) {
                         delay(wait); waited += wait
-                        if (twoDAskedUntil != until) return@launch // back already, or closed
-                        if (!canvasShown(Canvas.Sbs3D, displays.display.value?.width, glasses.currentCanvas, glasses.wideCanvas)) continue
-                        log("XR Space: asking the glasses for 2D (${waited / 1000} s after they went to 3D SBS)")
-                        canvasTo(Canvas.Standard)
+                        val stop = sessionMutex.withLock {
+                            if (twoDAskedUntil != until || !spaceWanted) return@withLock true // back already, or closed
+                            // A film or the 3D desktop started meanwhile: their 3D stays, and the space does not open.
+                            spaceUnavailable()?.let { why ->
+                                log("XR Space: not opened ($why)")
+                                closeSpaceLocked(why, report = false, keepWindows = true)
+                                return@withLock true
+                            }
+                            if (canvasShown(Canvas.Sbs3D, displays.display.value?.width, glasses.currentCanvas, glasses.wideCanvas)) {
+                                log("XR Space: asking the glasses for 2D (${waited / 1000} s after they went to 3D SBS)")
+                                twoDSent = true
+                                // The line outlasts the return this request starts (up to two re-plugs).
+                                spaceNoticeUntil = maxOf(spaceNoticeUntil, android.os.SystemClock.uptimeMillis() + NOTICE_AFTER_2D_MS)
+                                canvasTo(Canvas.Standard)
+                            }
+                            false
+                        }
+                        if (stop) return@launch
                     }
                     // A switch refused, or no re-plug: the space does not stay half open.
                     delay((TWO_D_GRACE_MS - waited).coerceAtLeast(0L))
@@ -439,6 +458,7 @@ class SessionManager(
         val was = spaceWanted || space.isOpen
         spaceWanted = false
         twoDAskedUntil = 0L
+        twoDSent = false
         twoDRestore = null
         spaceNotice = null
         space.close()
@@ -2098,8 +2118,8 @@ class SessionManager(
         val TWO_D_ASK_AFTER_MS = longArrayOf(3_000L, 6_000L)
         /** How long a space back from its switch to 2D waits for the glasses' mode to read right (#102). */
         const val MODE_CATCH_UP_MS = 3_000L
-        /** How long after its switch to 2D the space shows why at each return (#102): the request waits 3 s, a second one 9 s, and the re-plugs take about 2 s more. */
-        const val NOTICE_AFTER_2D_MS = 15_000L
+        /** How long after each request for 2D the space shows why at each return (#102): up to two re-plugs and the space's own start. */
+        const val NOTICE_AFTER_2D_MS = 10_000L
         /** A window's display (the plan, 4.2): 5/6 of the Beast's view wide at scale 1. */
 
         /** HUD colours offered in the UI, ARGB; mint first (the default, as in the agreed mock-up). */

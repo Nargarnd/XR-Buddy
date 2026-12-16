@@ -251,11 +251,13 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
       turned off on the Beast; #102) and the space opens or comes back with the session, it asks
       the glasses for Standard first (`SpaceRules.on3D`). The glasses take no mode while their own
       switch settles, and the app does not know when it began, so the request goes out 3 s later,
-      and again 6 s after that when the display is still 3D SBS. On the first such switch after a
-      connect, the session's own return to the preferred mode (through 60 Hz on the Beast) gets
-      there first. After that re-plug the space comes back with its windows (an open goes on as it
-      was asked, with Restore last space), and its status line says "XR Space needs 2D: the
-      glasses are back in 2D" at each return in the next 15 s. When the session starts on 3D SBS
+      and again 6 s after that when the display is still 3D SBS. A film or the 3D desktop started
+      in that time keeps its 3D: the space does not open then. The session start can get there
+      first: when the mode that the Beast reads back does not fit the display, it sends the
+      preferred mode through 60 Hz, once for each connection (`GlassesController`'s stale read-back
+      check). After the re-plug the space comes back with its windows (an open goes on as it was
+      asked, with Restore last space), and its status line says "XR Space needs 2D: the glasses
+      are back in 2D" at each return until 10 s after the last request (20 s at least). When the session starts on 3D SBS
       again within 20 s of that switch, or no re-plug comes in 20 s, the space closes and keeps its
       windows: no loop of re-plugs, and no space left half open. The space decides by the display's
       width, because the mode that the glasses read back lags the re-plug.
