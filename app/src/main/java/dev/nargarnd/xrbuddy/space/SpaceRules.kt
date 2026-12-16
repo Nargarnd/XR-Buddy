@@ -39,14 +39,15 @@ object SpaceRules {
      * with its host on the glasses ([open], [hostShown]): Running; open with its host gone for a
      * moment (a restart): coming back; a session starting ([starting]); why it can't open
      * ([unavailable]); else Ready, with the windows that come back: the [kept] ones since an Exit
-     * (always), else the [stored] ones Restore last space reopens ([restore]).
+     * (always), else the [stored] ones Restore last space reopens ([restore]). [refused]: why the
+     * last try did not open, shown on a Ready entry (#101).
      */
-    fun entry(open: Boolean, hostShown: Boolean, windows: Int, starting: Boolean, unavailable: String?, restore: Boolean, stored: Int, kept: Int = 0): SpaceEntryState = when {
+    fun entry(open: Boolean, hostShown: Boolean, windows: Int, starting: Boolean, unavailable: String?, restore: Boolean, stored: Int, kept: Int = 0, refused: String? = null): SpaceEntryState = when {
         open && hostShown -> SpaceEntryState.Running(windows)
         open -> SpaceEntryState.Unavailable("XR Space is coming back")
         starting -> SpaceEntryState.Unavailable("The session is starting")
         unavailable != null -> SpaceEntryState.Unavailable(unavailable)
-        kept > 0 -> SpaceEntryState.Ready(kept)
-        else -> SpaceEntryState.Ready(if (restore) stored else 0)
+        kept > 0 -> SpaceEntryState.Ready(kept, refused)
+        else -> SpaceEntryState.Ready(if (restore) stored else 0, refused)
     }
 }

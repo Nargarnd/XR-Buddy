@@ -54,6 +54,9 @@ class HeadTracker(
     /** A manual bias capture in progress; null otherwise. Set one to start it. */
     @Volatile var capture: BiasCapture? = null
 
+    /** The first second's check (#101), fed with the samples until it has a verdict. */
+    val startCheck = StartCheck()
+
     /** Called on the link's thread when [capture] is complete and its bias is in use. */
     @Volatile var onCaptured: ((BiasCapture) -> Unit)? = null
 
@@ -101,6 +104,7 @@ class HeadTracker(
         samples++
         this.tempC = tempC
         clock.add(tNs, arrivedNs)
+        startCheck.add(tNs, ax, ay, az, arrivedNs)
 
         capture?.let { c ->
             if (c.add(dt, gx, gy, gz, ax, ay, az)) {

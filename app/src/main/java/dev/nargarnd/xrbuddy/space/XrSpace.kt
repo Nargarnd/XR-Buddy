@@ -26,8 +26,11 @@ data class SpaceState(val host: XrSpace.Host)
 
 /** What Glasses Home's XR Space entry shows (mockup 1C, the plan's phase 8). */
 sealed interface SpaceEntryState {
-    /** It can open; [lastWindows] windows come back with it: kept since an Exit, or stored (Restore last space). */
-    data class Ready(val lastWindows: Int) : SpaceEntryState
+    /**
+     * It can open; [lastWindows] windows come back with it: kept since an Exit, or stored (Restore
+     * last space). [refused]: why the last try did not open (the head tracking check, #101).
+     */
+    data class Ready(val lastWindows: Int, val refused: String? = null) : SpaceEntryState
     /** It can't open now, and why (`SessionManager.spaceUnavailable`). */
     data class Unavailable(val reason: String) : SpaceEntryState
     /** It is open with [windows] windows: a tap brings it back in front. */
@@ -190,6 +193,23 @@ class XrSpace(
     }
 
     /** Waits up to [ms] for the host to be on the glasses; false if it did not come. */
+    /**
+     * The head tracker's start check (#101), waited for up to [ms]: Failed when XR Buddy reads these
+     * glasses' motion sensor wrong; Pending when it has no verdict in time (the space opens then).
+     */
+    suspend fun awaitStartCheck(ms: Long): dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict {
+        val v = withTimeoutOrNull(ms) {
+            while (tracking.startVerdict() == dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Pending) kotlinx.coroutines.delay(50)
+            tracking.startVerdict()
+        } ?: tracking.startVerdict()
+        tracking.lastCheck = when (v) {
+            is dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Passed -> "passed: ${v.figures}"
+            is dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Failed -> "failed: ${v.reason} (${v.figures})"
+            else -> "no verdict within ${ms / 1000} s"
+        }
+        return v
+    }
+
     suspend fun awaitHost(ms: Long): Boolean = withTimeoutOrNull(ms) {
         while (!hostShown) { if (host == null) return@withTimeoutOrNull false; delay(50) }
         true
