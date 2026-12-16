@@ -128,8 +128,8 @@ data class VitureModel(
             VitureModel("One", setOf(0x1011, 0x1013, 0x1017), VitureFamily.Gen1, 1, native = false, brightnessMax = 6, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
             VitureModel("Lite", setOf(0x1015, 0x101B), VitureFamily.Gen1, 1, native = false, brightnessMax = 6, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
             VitureModel("Pro", setOf(0x1019, 0x101D), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
-            VitureModel("Luma", setOf(0x1121, 0x1131), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
-            VitureModel("Luma Pro", setOf(0x1141), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
+            VitureModel("Luma", setOf(0x1131), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
+            VitureModel("Luma Pro", setOf(0x1121, 0x1141), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
             VitureModel("Luma Cyber", setOf(0x1151), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
         )
 

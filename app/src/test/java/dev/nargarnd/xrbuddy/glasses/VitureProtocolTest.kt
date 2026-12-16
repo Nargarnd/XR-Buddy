@@ -48,6 +48,20 @@ class VitureProtocolTest {
         assertEquals(pids.size, pids.toSet().size)
     }
 
+    /**
+     * The ids XR Buddy drives, with the market name VITURE's SDK (libglasses 2.4.0) gives each (asked
+     * for every id 0x1000-0x13FF). A new id in the table needs its SDK name added here.
+     */
+    @Test fun modelNamesAreTheSdks() {
+        val sdk = mapOf(
+            0x1011 to "One", 0x1013 to "One", 0x1017 to "One", 0x1015 to "Lite", 0x101B to "Lite",
+            0x1019 to "Pro", 0x101D to "Pro", 0x1121 to "Luma Pro", 0x1131 to "Luma", 0x1141 to "Luma Pro",
+            0x1151 to "Luma Cyber", 0x1201 to "Beast", 0x1211 to "Beast", 0x1301 to "Pro 2",
+        )
+        sdk.forEach { (pid, name) -> assertEquals("0x${pid.toString(16)}", name, VitureModel.of(pid)?.name) }
+        assertEquals("every id in the table has its SDK name here", sdk.keys, VitureModel.ALL.flatMap { it.pids }.toSet())
+    }
+
     @Test fun bypassDisplayModes() {
         assertEquals(0x41, VitureModel.nativeToBypass(Viture.NATIVE_DISPLAY_1920_1200_60, 1200))
         assertEquals(0x31, VitureModel.nativeToBypass(Viture.NATIVE_DISPLAY_1920_1200_60, 1080))
