@@ -283,7 +283,8 @@ timestamps is more than a period and a half, and no sample stamped out of order 
   and two pairs of one model keep their own. A bias and a space kept under the model's name
   (`Beast`, by the builds before) move to the serial once: the space at the connect, with its window
   (`space:entry` `Ready(lastWindows=1)`, `space:resume` put it back in its place), the bias when head
-  tracking starts. A key that the serial has already is not replaced.
+  tracking starts. A space with no windows under the serial (an SDK build stores one) counts as
+  none; when both keys have windows, both are kept and the serial's is used.
 - **XR Space entry in Glasses Home** (mockup 1C), POCO F8 Ultra (Android 17) with the Beast: on
   the glasses the entry shows "Ready", "Ready · last space: 1 window", and "Turn off HUD first"
   (greyed) with HUD on; a tap on it opens the space with the last space's window in its place.

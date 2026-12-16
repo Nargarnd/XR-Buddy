@@ -574,7 +574,7 @@ class GlassesController(
                 val fw = link.glassesVersion()
                 val type = link.deviceType()
                 val sn = link.snHash()
-                log("Glasses connected (${link.kind}): $name pid=0x${pid.toString(16)} fw=$fw sdk=${link.sdkVersion} type=$type nativeDof=$supportsNative sn=${sn.take(12).ifEmpty { "n/a" }}")
+                log("Glasses connected (${link.kind}): $name pid=0x${pid.toString(16)} fw=$fw sdk=${link.sdkVersion} type=$type nativeDof=$supportsNative sn=${if (sn.isEmpty()) "n/a" else "read"}")
                 _state.update {
                     it.copy(
                         phase = Phase.Connected, marketName = name, firmware = fw,
@@ -1098,7 +1098,7 @@ class GlassesController(
         }
         log(
             "Glasses info: ${s.marketName} pid=0x${pid.toString(16)} fw=${s.firmware} sdk=${s.sdkVersion} type=${Viture.deviceTypeName(s.deviceType)} " +
-                "sn=${s.snHash.take(12).ifEmpty { "n/a" }} nativeMode=${s.nativeMode} display=${Viture.nativeDisplayModeName(s.displayMode)} " +
+                "sn=${if (s.snHash.isEmpty()) "n/a" else "read"} nativeMode=${s.nativeMode} display=${Viture.nativeDisplayModeName(s.displayMode)} " +
                 "dof=${s.dof} size=${s.displaySize} distance=${s.displayDistance} side=${s.sideMode} brightness=${s.brightness} volume=${s.volume} " +
                 "film=${s.film} wear=${if (wear >= 0) wear else Viture.describe(wear)} duty=${describeDuty(duty)} imuSupport[Hz:raw/pose]=$imu " +
                 "hostImu=${_capabilities.value.hostImu}"

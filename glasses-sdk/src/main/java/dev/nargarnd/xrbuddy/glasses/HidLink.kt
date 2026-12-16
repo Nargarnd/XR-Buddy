@@ -229,8 +229,8 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
      * values alike (#103): the board serial read with [VitureModel.Ids.serial], then [serialHash].
      */
     override fun snHash(): String {
-        val r = request(model.ids.serial) ?: return ""
-        if (r.payload.isEmpty() || r.payload[0].toInt() != 0) return ""
+        val r = request(model.ids.serial) ?: return "".also { log("hid: no reply to the serial request 0x%04X".format(model.ids.serial)) }
+        if (r.payload.isEmpty() || r.payload[0].toInt() != 0) return "".also { log("hid: the serial request 0x%04X failed".format(model.ids.serial)) }
         return serialHash(r.payload)
     }
 

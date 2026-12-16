@@ -2,6 +2,7 @@ package dev.nargarnd.xrbuddy.space.tracking
 
 import dev.nargarnd.xrbuddy.glasses.GlassesController
 import dev.nargarnd.xrbuddy.glasses.XrGlasses
+import dev.nargarnd.xrbuddy.space.GlassesKey
 import kotlin.math.abs
 
 /**
@@ -82,10 +83,10 @@ class HeadTracking(
         generation++
         val t = HeadTracker(if (gyroOnly) GyroOnly() else FusionAhrs())
         // The glasses' own id where the link gives one, else their model: one bias for each pair.
-        key = glasses.state.value.let { s -> dev.nargarnd.xrbuddy.space.GlassesKey.of(s.snHash, s.marketName) }
+        key = glasses.state.value.let { s -> GlassesKey.of(s.snHash, s.marketName) }
         // A bias kept under the model's name, from before the serial was read: it is this pair's now (#103).
         glasses.state.value.takeIf { it.snHash.isNotEmpty() }?.let { s ->
-            if (store.adopt(dev.nargarnd.xrbuddy.space.GlassesKey.legacy(s.marketName), key)) log("Head tracking: the bias kept under \"${s.marketName}\" now belongs to these glasses (serial ${key.take(8)}…)")
+            if (store.adopt(GlassesKey.legacy(s.marketName), key)) log("Head tracking: the bias kept under \"${s.marketName}\" now belongs to these glasses (by their serial)")
         }
         stored = store.load(key)
         stored?.let { t.bias.set(it.x, it.y, it.z) }
@@ -155,11 +156,11 @@ class HeadTracking(
     /** The samples the running tracker has had (0 while it does not run): the calibration screen measures the rate from it. */
     fun samplesNow(): Long = tracker?.samples ?: 0L
 
-    private fun glassesKey(): String = glasses.state.value.let { s -> dev.nargarnd.xrbuddy.space.GlassesKey.of(s.snHash, s.marketName) }
+    private fun glassesKey(): String = glasses.state.value.let { s -> GlassesKey.of(s.snHash, s.marketName) }
 
     /** Diag: drops the stored bias of the glasses in use, so that the next start learns it from nothing. */
     @Synchronized fun forget() {
-        val k = glasses.state.value.let { s -> dev.nargarnd.xrbuddy.space.GlassesKey.of(s.snHash, s.marketName) }
+        val k = glasses.state.value.let { s -> GlassesKey.of(s.snHash, s.marketName) }
         store.forget(k)
         stored = null
         log("Head tracking: stored bias forgotten")

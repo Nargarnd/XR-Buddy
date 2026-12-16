@@ -17,12 +17,21 @@ class SpaceStore(context: Context) {
 
     fun load(glassesKey: String): List<Record> = decode(prefs.getString(KEY_PREFIX + glassesKey, null).orEmpty())
 
-    /** Moves the space kept under [from] to [to], where [to] has none; true if it moved (#103). */
-    fun adopt(from: String, to: String): Boolean {
-        if (from == to || !prefs.contains(KEY_PREFIX + from) || prefs.contains(KEY_PREFIX + to)) return false
-        prefs.edit().putString(KEY_PREFIX + to, prefs.getString(KEY_PREFIX + from, null)).remove(KEY_PREFIX + from).commit()
-        return true
+    /** Moves the space kept under [from] to [to] once, as [adoption] says (#103). */
+    fun adopt(from: String, to: String): Adoption {
+        if (from == to) return Adoption.None
+        val old = prefs.getString(KEY_PREFIX + from, null)
+        val result = adoption(old, prefs.getString(KEY_PREFIX + to, null))
+        when (result) {
+            Adoption.Moved -> prefs.edit().putString(KEY_PREFIX + to, old).remove(KEY_PREFIX + from).commit()
+            Adoption.Dropped -> prefs.edit().remove(KEY_PREFIX + from).commit()
+            Adoption.Kept, Adoption.None -> Unit
+        }
+        return result
     }
+
+    /** What [adopt] did with the space kept under the old key. */
+    enum class Adoption { None, Moved, Dropped, Kept }
 
     fun save(glassesKey: String, records: List<Record>) {
         prefs.edit().putString(KEY_PREFIX + glassesKey, encode(records)).apply()
@@ -31,6 +40,19 @@ class SpaceStore(context: Context) {
     companion object {
         private const val KEY_PREFIX = "space:"
         private const val VERSION = "v1"
+
+        /**
+         * What a space kept under the old key ([old], encoded) does where the new key holds [new]:
+         * it moves when it has windows and the new key has none (an empty space counts as none: an
+         * SDK build stores one at its first close); it is dropped when it has no windows; both are
+         * kept when each has windows, so that none is lost.
+         */
+        fun adoption(old: String?, new: String?): Adoption = when {
+            old == null -> Adoption.None
+            decode(old).isEmpty() -> Adoption.Dropped
+            new == null || decode(new).isEmpty() -> Adoption.Moved
+            else -> Adoption.Kept
+        }
 
         /**
          * What the store holds after a change: the app windows [open] now, then those of [stored]

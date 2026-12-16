@@ -124,7 +124,11 @@ class XrSpace(
             glasses.state.value.let { s ->
                 GlassesKey.of(s.snHash, s.marketName).also { key ->
                     // A space kept under the model's name, from before the serial was read (#103).
-                    if (s.snHash.isNotEmpty() && adopted.add(key)) windows.adoptStore(GlassesKey.legacy(s.marketName), key)
+                    // Under the lock, before the key is returned: no save or load on another thread
+                    // uses the key while the space moves to it.
+                    if (s.snHash.isNotEmpty()) synchronized(adopted) {
+                        if (key !in adopted) { windows.adoptStore(GlassesKey.legacy(s.marketName), key); adopted.add(key) }
+                    }
                 }
             }
         }
@@ -143,7 +147,7 @@ class XrSpace(
     @Volatile private var displayId = Display.INVALID_DISPLAY
     private var overlay: SpaceOverlay? = null
     /** The serial keys whose space kept under the model's name was looked for, in this process. */
-    private val adopted = java.util.Collections.synchronizedSet(HashSet<String>())
+    private val adopted = HashSet<String>()
     private var activity: XrSpaceActivity? = null
     @Volatile private var view: SpaceView? = null
     private var tracked = false

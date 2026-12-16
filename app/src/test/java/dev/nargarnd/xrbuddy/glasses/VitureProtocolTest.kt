@@ -1,5 +1,6 @@
 package dev.nargarnd.xrbuddy.glasses
 
+import dev.nargarnd.xrbuddy.space.GlassesKey
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -161,9 +162,9 @@ class VitureProtocolTest {
 
     /** #103: the stores' key is the serial hash where there is one, else the model's name. */
     @Test fun storesAreKeptPerSerial() {
-        assertEquals("ab12", dev.nargarnd.xrbuddy.space.GlassesKey.of("ab12", "Beast"))
-        assertEquals("Beast", dev.nargarnd.xrbuddy.space.GlassesKey.of("", "Beast"))
-        assertEquals("glasses", dev.nargarnd.xrbuddy.space.GlassesKey.of("", ""))
-        assertEquals("Beast", dev.nargarnd.xrbuddy.space.GlassesKey.legacy("Beast"))
+        assertEquals("ab12", GlassesKey.of("ab12", "Beast"))
+        assertEquals("Beast", GlassesKey.of("", "Beast"))
+        assertEquals("glasses", GlassesKey.of("", ""))
+        assertEquals("Beast", GlassesKey.legacy("Beast"))
     }
 }
