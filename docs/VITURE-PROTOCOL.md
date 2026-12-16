@@ -152,8 +152,11 @@ these has been tried on real glasses yet.
 
 **V1 packet** (Gen1, 64-byte report, little endian): `[0..1]` FF FE · `[2..3]` CRC-16/XMODEM
 (polynomial 0x1021, initial 0) over bytes 4 to 17 + payload · `[4..5]` payload length + 12 ·
-`[6..13]` zero · `[14..15]` message id · `[16..17]` zero · `[18..]` payload. Replies are assumed to
-carry the request id (to be confirmed).
+`[6..13]` zero · `[14..15]` message id · `[16..17]` zero · `[18..]` payload. FF FE is the header of
+a request only. What the glasses send has the same layout with the header FF FC or FF FD: VITURE's
+library accepts a packet whose first byte is FF and whose second byte is FC or FD. The library only
+logs a checksum that does not match, and it matches a reply to its request by the exact message id
+(Gen2: by the low 12 bits). From static analysis of libglasses 2.4.0; not checked on Gen1 glasses.
 
 **Message ids** (get replies: status byte, then the value):
 
