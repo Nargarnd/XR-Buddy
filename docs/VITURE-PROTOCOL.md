@@ -136,8 +136,8 @@ these has been tried on real glasses yet.
 | One | 0x1011, 0x1013, 0x1017 | Gen1 (V1) | 1 | no |
 | Lite | 0x1015, 0x101B | Gen1 (V1) | 1 | no |
 | Pro | 0x1019, 0x101D | Gen1 (V1) | 1 | no |
-| Luma | 0x1121, 0x1131 | Gen1 (V1) | 1 | no |
-| Luma Pro | 0x1141 | Gen1 (V1) | 1 | no |
+| Luma | 0x1131 | Gen1 (V1) | 1 | no |
+| Luma Pro | 0x1121, 0x1141 | Gen1 (V1) | 1 | no |
 | Luma Cyber | 0x1151 | Gen1 (V1) | 1 | no |
 | Luma Ultra | 0x1101, 0x1104 | Carina | — | not implemented: the SDK drives it through `libcarina_vio` |
 
