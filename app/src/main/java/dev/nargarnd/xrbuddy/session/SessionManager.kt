@@ -261,6 +261,12 @@ class SessionManager(
      */
     private var spaceWanted = false
 
+    /** Until when (uptime ms) a switch back to 2D for the space is on its way (#102); 0 when none. */
+    private var twoDAskedUntil = 0L
+
+    /** What the space's status line says once it is back, after a switch it made (#102). */
+    private var spaceNotice: String? = null
+
     /** Why XR Space can't open now ([SpaceRules.unavailable]); null when it can. */
     fun spaceUnavailable(): String? = SpaceRules.unavailable(
         active = _state.value is State.Active,
@@ -312,9 +318,37 @@ class SessionManager(
     private suspend fun openSpaceLocked(resume: Boolean, restore: Boolean = true) {
         val s = _state.value as? State.Active
         if (s?.space != null) { log("XR Space: already open"); return }
+        // Back from the switch to 2D the space asked for (#102): the glasses' mode read back catches up
+        // a moment after the session starts (it can still say the wide canvas).
+        if (resume && android.os.SystemClock.uptimeMillis() < twoDAskedUntil && spaceUnavailable() != null) {
+            kotlinx.coroutines.withTimeoutOrNull(MODE_CATCH_UP_MS) { while (spaceUnavailable() != null) kotlinx.coroutines.delay(100) }
+        }
         spaceUnavailable()?.let { why ->
             if (resume) closeSpaceLocked("it can't come back: $why", keepWindows = true) else log("XR Space: not opened ($why)")
             return
+        }
+        // 3D SBS that the app did not ask for (the glasses' display-mode button, #102; the 3D desktop
+        // and a film make the space unavailable above): the space would draw one picture across both
+        // eyes. The glasses go back to 2D, and the space opens with the session on that canvas.
+        val now = android.os.SystemClock.uptimeMillis()
+        // By the display's width: the mode read back from the glasses lags the re-plug a button makes.
+        val sbs = canvasShown(Canvas.Sbs3D, displays.display.value?.width, glasses.currentCanvas, glasses.wideCanvas)
+        when (SpaceRules.on3D(sbs = sbs, askedAlready = now < twoDAskedUntil)) {
+            SpaceRules.On3D.Open -> Unit
+            SpaceRules.On3D.GiveUp -> {
+                // Asked already, and the glasses are still in 3D: no loop of re-plugs.
+                twoDAskedUntil = 0L
+                if (resume) closeSpaceLocked("the glasses stay in 3D SBS", keepWindows = true) else log("XR Space: not opened (the glasses stay in 3D SBS)")
+                return
+            }
+            SpaceRules.On3D.BackTo2D -> {
+                twoDAskedUntil = now + TWO_D_GRACE_MS
+                spaceWanted = true
+                spaceNotice = "XR Space needs 2D: the glasses are back in 2D"
+                log("XR Space: the glasses are in 3D SBS; back to 2D, the space ${if (resume) "comes back" else "opens"} with the session")
+                canvasTo(Canvas.Standard)
+                return
+            }
         }
         s ?: return
         val kind = SpaceRules.host(glassesHostApps = sessionHostApps)
@@ -334,6 +368,8 @@ class SessionManager(
         // The space draws its own cursor: the display's would show over it (activity host).
         runCatching { overlay?.hide() }
         log("XR Space: ${if (resume) "back" else "open"} (${kind.label} on display ${s.displayId})")
+        twoDAskedUntil = 0L
+        spaceNotice?.let { space.notice(it); spaceNotice = null }
         // The activity host is paced by the phone's screen: held at its fastest rate meanwhile (#93).
         // A restart that brought the space back on the overlay host lets it go.
         if (kind == XrSpace.Host.Activity) holdPeakRefresh() else releasePeakRefresh()
@@ -2011,6 +2047,10 @@ class SessionManager(
         const val RESTART_WAIT_MS = 20_000L
         /** How long XR Space waits for its host to be on the glasses. */
         const val HOST_WAIT_MS = 3_000L
+        /** How long a switch back to 2D for XR Space may take before the space gives up (#102). */
+        const val TWO_D_GRACE_MS = 20_000L
+        /** How long a space back from its switch to 2D waits for the glasses' mode to read right (#102). */
+        const val MODE_CATCH_UP_MS = 3_000L
         /** A window's display (the plan, 4.2): 5/6 of the Beast's view wide at scale 1. */
 
         /** HUD colours offered in the UI, ARGB; mint first (the default, as in the agreed mock-up). */

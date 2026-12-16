@@ -246,6 +246,14 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
     closes or its host closes for a restart; after a process died, when the shell service is next
     ready (until then the screen stays fast). At 60 Hz each frame waits about four times as long (the
     Galaxy Tab S8: 64–80 ms instead of 23–31 ms, #93).
+    - The space draws one picture for both eyes, so it needs a 2D canvas. When the glasses are in
+      3D SBS that the app did not ask for (their display-mode button, which can not be turned off on
+      the Beast; #102) and the space opens or comes back with the session, the session switches
+      them back to Standard first (`SpaceRules.on3D`). The space comes back with its windows after
+      that re-plug, and its status line says "XR Space needs 2D". When the session starts on 3D SBS
+      again within 20 s of that switch, the space closes and keeps its windows: no loop of
+      re-plugs. The space decides by the display's width, because the mode that the glasses read
+      back lags the re-plug.
     - Each window is an app on a shell-owned display of its own (`SpaceDisplay`, 1600x900), drawn
       into a `SurfaceTexture` that the space owns (`SpaceSurfaces`), not the view: the textures are
       attached to each new view's GL context and detached before it goes, so the displays keep their

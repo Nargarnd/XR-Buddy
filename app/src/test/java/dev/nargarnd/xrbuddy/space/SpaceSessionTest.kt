@@ -305,4 +305,13 @@ class SpaceSessionTest {
         assertEquals(SpaceEntryState.Ready(2), SpaceRules.entry(false, false, 2, false, null, restore = false, stored = 5, kept = 2))
         assertEquals(SpaceEntryState.Unavailable("Turn off HUD first"), SpaceRules.entry(false, false, 2, false, "Turn off HUD first", true, 0, kept = 2))
     }
+
+    /** #102: the glasses' button puts them in 3D SBS under the space. */
+    @Test fun `an open on 3D SBS goes back to 2D once`() {
+        assertEquals(SpaceRules.On3D.Open, SpaceRules.on3D(sbs = false, askedAlready = false))
+        assertEquals(SpaceRules.On3D.Open, SpaceRules.on3D(sbs = false, askedAlready = true))
+        assertEquals(SpaceRules.On3D.BackTo2D, SpaceRules.on3D(sbs = true, askedAlready = false))
+        // Still in 3D after the switch was asked: no loop of re-plugs.
+        assertEquals(SpaceRules.On3D.GiveUp, SpaceRules.on3D(sbs = true, askedAlready = true))
+    }
 }

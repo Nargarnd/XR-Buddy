@@ -117,6 +117,11 @@ Payload of a raw report (offsets from the payload's first byte, little endian):
 - The raw IMU stream of the other models: the Pro 2 should send the Gen2 reports above; Gen1 models
   use other reports (`0x0307`, and `0x0309` in the V1 packet) on another interface. Neither is
   implemented for Gen1.
+- The display-mode button lock (the SDK's `set_display_mode_button_enabled`): V1 message 0x2016,
+  payload `[0]` (the button works) or `[1]` (the button does nothing); the glasses send an ACK. The
+  SDK sends it only to the Luma models (0x1121, 0x1131, 0x1141, 0x1151) and gives NOT_SUPPORTED for
+  all other models. There is no Gen2 message, so the button of the Beast and the Pro 2 can not be
+  turned off. The SDK's header says the setting is not persistent.
 - The board serial hash (the SDK's `get_sn_hash`), shown only in logs.
 - (Camera peek is not part of this protocol: the camera is a standard UVC device, 0C45:6368,
   isochronous MJPEG 1920x1080 @30. `UvcCapture` negotiates it over Android's USB API and moves the

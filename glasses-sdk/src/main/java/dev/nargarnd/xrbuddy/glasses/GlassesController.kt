@@ -855,7 +855,9 @@ class GlassesController(
 
     /** Worker thread only. Returns false when the request was refused. */
     private fun setDofLocked(dof: Int): Boolean {
-        if (dof != Viture.DOF_3 && Canvas.of(link.nativeGetDisplayMode()) == Canvas.UltraWide) {
+        // The checked mode: after leaving 3D SBS the Beast reads back UltraWide for a while on a display
+        // 1920 wide (#102), and the raw value would refuse DoF off there.
+        if (dof != Viture.DOF_3 && Canvas.of(readDisplayMode()) == Canvas.UltraWide) {
             log("UltraWide is Anchor-only; switch to the Standard canvas to use Follow or Off")
             _state.update { it.copy(lastError = "UltraWide is Anchor-only") }
             return false

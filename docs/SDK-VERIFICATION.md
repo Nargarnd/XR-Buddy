@@ -286,6 +286,15 @@ timestamps is more than a period and a half, and no sample stamped out of order 
   Galaxy Tab S8 (Android 15, activity host): "Ready", "Turn off HUD first", a tap that opens the
   space, a tap that resumes the last space's window, and, with Glasses Home brought in front of the
   open space, "Running · 1 window", whose tap brings the space back in front.
+- **XR Space and the glasses' display-mode button** (#102), Galaxy Tab S8 (Android 15, build
+  without the SDK) with the Beast, the switch sent over HID (`mode:3a`, 3D SBS 3840x1200 @60) as
+  the button would: with the space open and one window, the session restarts on the 3D display and
+  switches the glasses back to 1920x1200 @120 at once; the space is back with its window and its
+  head tracking about 3.5 s after the switch, at 120 frames/s. An open of the space with the glasses
+  in 3D SBS switches them to 2D first, then opens with the kept window. Before this, the space came
+  back on the 3D display and drew one 3840-wide picture, so each eye saw another half of it. After
+  the switch from 3D SBS the Beast reads back UltraWide for a moment on a display 1920 wide; the
+  head tracking start now uses the mode checked against the display.
 - **XR Space on the phone**, Galaxy Tab S8 (the tablet is the phone here), with the Beast:
   - The trackpad in the space shows the layout of mockup 3A; a tap on a window's chip focuses it,
     a double tap brings it to where the head looks.
