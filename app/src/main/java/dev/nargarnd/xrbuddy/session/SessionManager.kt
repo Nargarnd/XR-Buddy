@@ -364,10 +364,21 @@ class SessionManager(
                 spaceNotice = "XR Space needs 2D: the glasses are back in 2D"
                 spaceNoticeUntil = now + NOTICE_AFTER_2D_MS
                 log("XR Space: the glasses are in 3D SBS; back to 2D, the space ${if (fromRestart) "comes back" else "opens"} with the session")
-                canvasTo(Canvas.Standard)
-                // A switch refused, or no re-plug: the space does not stay half open.
                 scope.launch {
-                    delay(TWO_D_GRACE_MS)
+                    // The glasses take no mode while their own switch settles, and the app does not know
+                    // when a press of their button or menu began: 2D is asked once they settled, and
+                    // again when the display is still 3D SBS later (POCO F8 Ultra: a request 0.1 s
+                    // after the re-plug was ignored; the same one later worked).
+                    var waited = 0L
+                    for (wait in TWO_D_ASK_AFTER_MS) {
+                        delay(wait); waited += wait
+                        if (twoDAskedUntil != until) return@launch // back already, or closed
+                        if (!canvasShown(Canvas.Sbs3D, displays.display.value?.width, glasses.currentCanvas, glasses.wideCanvas)) continue
+                        log("XR Space: asking the glasses for 2D (${waited / 1000} s after they went to 3D SBS)")
+                        canvasTo(Canvas.Standard)
+                    }
+                    // A switch refused, or no re-plug: the space does not stay half open.
+                    delay((TWO_D_GRACE_MS - waited).coerceAtLeast(0L))
                     sessionMutex.withLock {
                         if (twoDAskedUntil == until && spaceWanted && (_state.value as? State.Active)?.space == null) {
                             log("XR Space: not opened (the glasses did not go back to 2D)")
@@ -2083,10 +2094,12 @@ class SessionManager(
         const val HOST_WAIT_MS = 3_000L
         /** How long a switch back to 2D for XR Space may take before the space gives up (#102). */
         const val TWO_D_GRACE_MS = 20_000L
+        /** When XR Space asks the glasses for 2D after they went to 3D SBS (#102): the waits before each request. */
+        val TWO_D_ASK_AFTER_MS = longArrayOf(3_000L, 6_000L)
         /** How long a space back from its switch to 2D waits for the glasses' mode to read right (#102). */
         const val MODE_CATCH_UP_MS = 3_000L
-        /** How long after its switch to 2D the space shows why at each return (#102): the re-plugs take about 5 s. */
-        const val NOTICE_AFTER_2D_MS = 10_000L
+        /** How long after its switch to 2D the space shows why at each return (#102): the request waits 3 s, a second one 9 s, and the re-plugs take about 2 s more. */
+        const val NOTICE_AFTER_2D_MS = 15_000L
         /** A window's display (the plan, 4.2): 5/6 of the Beast's view wide at scale 1. */
 
         /** HUD colours offered in the UI, ARGB; mint first (the default, as in the agreed mock-up). */
