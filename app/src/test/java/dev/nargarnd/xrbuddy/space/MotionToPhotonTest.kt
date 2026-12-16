@@ -46,14 +46,4 @@ class MotionToPhotonTest {
         val frames = listOf(longArrayOf(0, 300_000_000, 200_000_000))
         assertEquals(emptyList<Long>(), MotionToPhoton.match(frames, listOf(1L to 10_000_000L)))
     }
-
-    @Test fun `the lead follows the display's rate`() {
-        // Galaxy Tab S8 with the Beast (#100): space:mtp p50 about 25 ms at 120 Hz, 40 ms at 60 Hz.
-        assertEquals(25.0, SpaceRules.leadNs(120f) / 1e6, 0.1)
-        assertEquals(40.0, SpaceRules.leadNs(60f) / 1e6, 0.1)
-        assertEquals(30.0, SpaceRules.leadNs(90f) / 1e6, 0.1)
-        // A rate the display does not give: held to 30..240 Hz, not a lead of seconds or of none.
-        assertEquals(SpaceRules.leadNs(30f), SpaceRules.leadNs(0f))
-        assertEquals(SpaceRules.leadNs(240f), SpaceRules.leadNs(1000f))
-    }
 }

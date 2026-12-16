@@ -6,6 +6,7 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.os.SystemClock
+import dev.nargarnd.xrbuddy.space.SpaceRules
 import dev.nargarnd.xrbuddy.space.tracking.HeadTracker
 import dev.nargarnd.xrbuddy.space.tracking.Quat
 import dev.nargarnd.xrbuddy.ui.theme.Xr
@@ -52,7 +53,7 @@ class SpaceView(
      * How far ahead of the draw the pose is predicted, unless diag `space:lead` sets it: what a
      * frame takes from its drawing to the display at this rate ([SpaceRules.leadNs]).
      */
-    private val defaultLeadNs = dev.nargarnd.xrbuddy.space.SpaceRules.leadNs(refreshHz)
+    private val defaultLeadNs = SpaceRules.leadNs(refreshHz)
     private val leadNs: Long get() = scene.predictMs?.let { (it * 1e6f).toLong() } ?: defaultLeadNs
 
     private val renderer = Renderer()
