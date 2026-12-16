@@ -47,7 +47,7 @@ Source: `VITURE_XR_Glasses_SDK_for_Android/` (headers, Doxygen docs, Kotlin+JNI 
 
 ## Beast hardware facts that matter for us (web research, Sept 2026)
 
-- Panel: 1920x1200 per eye micro-OLED, up to 120 Hz, 58° FOV. Shipped at 1080p; the April 2026
+- Panel: 1920x1200 per eye micro-OLED, up to 120 Hz, 58° FOV (VITURE's figure; XR Space measured about 50°). Shipped at 1080p; the April 2026
   firmware unlocked 1200p.
 - Stock EDID exposes exactly three modes to the host: 1920x1080@60 (default), 1920x1080@120 and
   3840x1080@60 (32:9 "UltraWide"). The active mode is chosen on the glasses' OSD (long-press L+) or
@@ -81,8 +81,7 @@ viture.com/developer.
   unit's firmware actually takes is recorded in [SDK-VERIFICATION.md](SDK-VERIFICATION.md)
   (Diagnostics › Glasses SDK checks › Try display mode).
 - Unused SDK surface worth knowing about: raw IMU stream up to 1000 Hz, duty-cycle brightness
-  (`get/set_duty_cycle`), pass-through camera (UVC 0C45:6368, 1080p30 MJPEG), SDK log hook,
-  `get_sn_hash`. Not in the SDK at all: colour profiles, auto-brightness, auto-shutdown, spatial
+  (`get/set_duty_cycle`), pass-through camera (UVC 0C45:6368, 1080p30 MJPEG), SDK log hook. Not in the SDK at all: colour profiles, auto-brightness, auto-shutdown, spatial
   audio, button remap, firmware update, battery, follow speed.
 
 ## Implications for XR Buddy
@@ -90,11 +89,11 @@ viture.com/developer.
 1. **Spatial modes are a solved problem.** "Pin in place (3DoF)" and "Ambient/follow" map 1:1 to
    `native_set_dof`. No rendering code required, and it applies to *any* app shown on the
    glasses, so it does not fight the "full compatibility" goal.
-2. **Multi-screen workspace is the only feature that would need our own renderer.** Three virtual
-   monitors means rendering three Android displays into textures and compositing them with head
-   pose in bypass mode. That collides with Android's restrictions on launching third-party apps
-   into app-owned virtual displays (see [DESIGN.md](DESIGN.md)). Parked.
-3. **Immersive 3D (AI 2D→3D)** is a media pipeline unrelated to the SDK; out of scope. Local SBS
+2. **Multi-screen workspace needs a renderer of its own.** XR Space renders one
+   Android display per app into a texture and composes them with the head pose from the host IMU.
+   The shell owns those displays, so third-party apps can be launched into them (see
+   [DESIGN.md](DESIGN.md)).
+3. **Immersive 3D (AI 2D→3D)** is a media pipeline unrelated to the SDK: AI 3D runs on the phone. Local SBS
    video is covered by the app's own player and the 3D SBS canvas (`native_set_display_mode(0x3A)`).
 4. Everything else in the wish list (trackpad, screen off, launching any app, landscape
    resolution) is an **Android platform** problem, not a glasses problem.

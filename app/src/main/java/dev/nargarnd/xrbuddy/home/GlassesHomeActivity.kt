@@ -76,6 +76,10 @@ import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.lifecycleScope
 import dev.nargarnd.xrbuddy.XrBuddyApp
+import androidx.compose.material.icons.filled.ViewInAr
+import dev.nargarnd.xrbuddy.space.SpaceEntryState
+import dev.nargarnd.xrbuddy.ui.theme.LaunchRow
+import dev.nargarnd.xrbuddy.ui.theme.LaunchStack
 import dev.nargarnd.xrbuddy.glasses.Canvas
 import dev.nargarnd.xrbuddy.session.AppLauncher
 import dev.nargarnd.xrbuddy.session.SessionManager
@@ -205,20 +209,26 @@ private data class RunningEntry(val task: TaskLister.RunningTask, val label: Str
  */
 private val LocalHudLook = compositionLocalOf { false }
 
+/**
+ * Glasses Home's screen. As XR Space's app picker ([picker], `SpaceHomeActivity`), a tap on an app
+ * goes to [onLaunch] the same way, and the parts that act on the display (Moonlight, running apps)
+ * are left out.
+ */
 @Composable
-private fun HomeScreen(
+internal fun HomeScreen(
     displayId: Int,
     showRunningPanel: MutableState<Boolean>,
     onLaunch: (ComponentName, String) -> Unit,
     onMoonlight: () -> Unit,
     onClose: (String) -> Unit,
+    picker: Boolean = false,
 ) {
     val app = XrBuddyApp.from(LocalContext.current)
     val session by app.session.state.collectAsState()
     val settings by app.session.settings.collectAsState()
     val hud = settings.hud && (session as? SessionManager.State.Active)?.let { it.desktop3d && it.workDisplayId == displayId } == true
     CompositionLocalProvider(LocalHudLook provides hud) {
-        HomeContent(displayId, showRunningPanel, onLaunch, onMoonlight, onClose)
+        HomeContent(displayId, showRunningPanel, onLaunch, onMoonlight, onClose, picker)
     }
 }
 
@@ -229,6 +239,7 @@ private fun HomeContent(
     onLaunch: (ComponentName, String) -> Unit,
     onMoonlight: () -> Unit,
     onClose: (String) -> Unit,
+    picker: Boolean,
 ) {
     val context = LocalContext.current
     val app = XrBuddyApp.from(context)
@@ -276,7 +287,7 @@ private fun HomeContent(
             withTimeoutOrNull(RUNNING_SAFETY_TICK_MS) { kicks.receive() }
             val shell = app.shell.service
             val resumed = lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)
-            if (shell != null && apps.isNotEmpty() && resumed) {
+            if (shell != null && apps.isNotEmpty() && resumed && !picker) {
                 value = withContext(Dispatchers.IO) {
                     runCatching {
                         TaskLister.runningOnDisplay(shell, displayId, exclude).map { t ->
@@ -342,10 +353,17 @@ private fun HomeContent(
                         size,
                         runCatching { context.display.refreshRate.toInt() }.getOrNull()?.let { "$it Hz" },
                     ).joinToString(" · ")
-                    if (readout.isNotEmpty()) Text(readout, color = Xr.TextFaint, fontSize = 15.sp, fontFamily = Xr.Mono, modifier = Modifier.padding(top = 8.dp))
+                    // In a window of XR Space the glasses' display is not this screen's.
+                    if (readout.isNotEmpty() && !picker) Text(readout, color = Xr.TextFaint, fontSize = 15.sp, fontFamily = Xr.Mono, modifier = Modifier.padding(top = 8.dp))
                 }
-                PrimaryButton("Moonlight stream", icon = Icons.Filled.SportsEsports, onClick = onMoonlight)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (picker) {
+                    Text("Pick an app to open it in a window.", color = Xr.TextDim, fontSize = 20.sp)
+                } else LaunchStack {
+                    // Mockup 1C: Moonlight over the XR Space entry.
+                    LaunchRow("Moonlight stream", Icons.Filled.SportsEsports, primary = true, onClick = onMoonlight)
+                    SpaceEntryRow(app)
+                }
+                if (!picker) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionLabel("Running")
                     if (running.isEmpty()) {
                         Text("Nothing running yet", color = Xr.TextFaint, fontSize = 17.sp, modifier = Modifier.padding(top = 6.dp))
@@ -459,6 +477,41 @@ private fun HomeContent(
         }
     }
 }
+
+/**
+ * Glasses Home's XR Space entry (mockup 1C): Ready (with the windows the last space had), why it
+ * can't open (greyed), or Running (a tap brings the space back in front). The state is read again
+ * every couple of seconds while Home shows, and at once when the session changes.
+ */
+@Composable
+private fun SpaceEntryRow(app: XrBuddyApp) {
+    val session by app.session.state.collectAsState()
+    val settings by app.session.space.settings.collectAsState()
+    var entry by remember { mutableStateOf(app.session.spaceEntry()) }
+    // Only while Home is on screen, as the running apps are read.
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(session, settings) {
+        lifecycle.currentStateFlow.collectLatest { state ->
+            if (!state.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) return@collectLatest
+            while (true) { entry = app.session.spaceEntry(); delay(SPACE_ENTRY_POLL_MS) }
+        }
+    }
+    val (status, color) = when (val e = entry) {
+        is SpaceEntryState.Ready -> if (e.refused != null) e.refused to Xr.Warn
+            else (if (e.lastWindows > 0) "Ready · last space: ${windows(e.lastWindows)}" else "Ready") to Xr.Good
+        is SpaceEntryState.Unavailable -> e.reason to Xr.TextDim
+        is SpaceEntryState.Running -> "Running · ${windows(e.windows)}" to Xr.Accent
+    }
+    LaunchRow(
+        "XR Space", Icons.Filled.ViewInAr, status = status, statusColor = color,
+        enabled = entry !is SpaceEntryState.Unavailable,
+    ) { app.session.spaceEntryTapped() }
+}
+
+private fun windows(n: Int) = if (n == 1) "1 window" else "$n windows"
+
+/** How often the XR Space entry reads its state while Home shows: some of its reasons have no event. */
+private const val SPACE_ENTRY_POLL_MS = 2_000L
 
 private val AppEntry.key: String get() = component.flattenToString()
 

@@ -29,7 +29,7 @@ class XrBuddyApp : Application() {
     /** Closes the phone maker's DisplayPort error tip on plug-in. */
     lateinit var vendorTip: dev.nargarnd.xrbuddy.session.VendorTip
     lateinit var session: SessionManager
-    /** The head tracker on the glasses in use (XR Space; today its diag checks). */
+    /** The head tracker on the glasses in use (XR Space, and its diag checks). */
     val headTracking by lazy {
         dev.nargarnd.xrbuddy.space.tracking.HeadTracking(glasses, dev.nargarnd.xrbuddy.space.tracking.SpaceCalibrationStore(this), log::log)
     }
@@ -85,7 +85,7 @@ class XrBuddyApp : Application() {
             displays.display.value?.takeIf { it.viture }?.let { GlassesController.Shown(it.width, it.refreshRate) }
         }
         glasses = GlassesSelector(vitureGlasses, displays, glassesStore, appScope, log::log)
-        session = SessionManager(this, shell, displays, glasses, vitureGlasses, sibling, log::log).also { it.start() }
+        session = SessionManager(this, shell, displays, glasses, vitureGlasses, sibling, headTracking, log::log).also { it.start() }
         sbs = dev.nargarnd.xrbuddy.media.SbsSession(this)
         homeLayout = dev.nargarnd.xrbuddy.home.HomeLayoutStore(this)
         // Moonlight's stream profiles (its own Application class did this).

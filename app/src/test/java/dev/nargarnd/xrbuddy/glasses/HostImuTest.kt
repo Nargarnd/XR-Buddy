@@ -83,4 +83,22 @@ class HostImuTest {
         assertEquals(XrGlasses.NO_HOST_IMU, g.hostImuUnavailable)
         assertFalse(g.openImu(500, { _, _, _, _, _, _, _, _, _, _ -> }))
     }
+
+    /** #105: the rates to try, fastest first, within what was asked and what the SDK lists. */
+    @Test fun `the rates to try go down from the one asked for`() {
+        val beast = { code: Int -> code <= Viture.IMU_1000HZ } // the SDK lists 1000 Hz for the Beast
+        assertEquals(listOf(Viture.IMU_500HZ, Viture.IMU_240HZ, Viture.IMU_120HZ, Viture.IMU_90HZ, Viture.IMU_60HZ), Viture.imuRateCodes(500, beast))
+        val proOnly240 = { code: Int -> code <= Viture.IMU_240HZ }
+        assertEquals(listOf(Viture.IMU_240HZ, Viture.IMU_120HZ, Viture.IMU_90HZ, Viture.IMU_60HZ), Viture.imuRateCodes(500, proOnly240))
+        assertEquals(emptyList<Int>(), Viture.imuRateCodes(500) { false })
+        assertEquals(Viture.imuRateCodes(500, beast).first(), Viture.imuRateCode(500, beast))
+    }
+
+    /** #105: a stream keeps its rate when it brings at least half its samples. */
+    @Test fun `a stream that brings half its samples keeps its rate`() {
+        assertEquals(true, Viture.imuRateOk(1000, 500, 2_000))
+        assertEquals(true, Viture.imuRateOk(500, 500, 2_000))
+        assertEquals(false, Viture.imuRateOk(499, 500, 2_000))
+        assertEquals(false, Viture.imuRateOk(0, 60, 2_000))
+    }
 }

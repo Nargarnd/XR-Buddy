@@ -2,6 +2,8 @@ package dev.nargarnd.xrbuddy.ui.theme
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -426,6 +428,131 @@ fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
 fun IconSquare(icon: ImageVector, description: String, size: Dp = 48.dp, shape: Shape = RoundedCornerShape(14.dp), tint: Color = Xr.Text, background: Color = Xr.SurfaceHi, onClick: () -> Unit) {
     Box(Modifier.size(size).clip(shape).background(background).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
         Icon(icon, description, Modifier.size(22.dp), tint = tint)
+    }
+}
+
+/**
+ * A progress ring (mockups 4A and 4B): [fraction] of it in the accent, the rest on the background,
+ * [text] in its middle.
+ */
+@Composable
+fun ProgressRing(fraction: Float, text: String, size: Dp = 76.dp, modifier: Modifier = Modifier) {
+    Box(modifier.size(size), contentAlignment = Alignment.Center) {
+        androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+            val stroke = this.size.minDimension * 0.08f
+            val inset = stroke / 2f
+            val arc = androidx.compose.ui.geometry.Size(this.size.width - stroke, this.size.height - stroke)
+            val at = androidx.compose.ui.geometry.Offset(inset, inset)
+            drawArc(Xr.Bg, 0f, 360f, false, at, arc, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+            drawArc(
+                Xr.Accent, -90f, 360f * fraction.coerceIn(0f, 1f), false, at, arc,
+                style = androidx.compose.ui.graphics.drawscope.Stroke(stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round),
+            )
+        }
+        Text(text, color = Xr.Text, fontSize = (size.value * 0.22f).sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+/**
+ * One step of a short checklist (mockup 4B): a numbered circle (ticked when [done]), its title and
+ * text, and what the step needs now ([extra]). The [current] step is raised and ringed in the accent;
+ * steps not reached yet are faded.
+ */
+@Composable
+fun StepCard(n: Int, title: String, text: String, done: Boolean, current: Boolean, extra: @Composable () -> Unit = {}) {
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        Modifier.fillMaxWidth().alpha(if (done || current) 1f else 0.7f).clip(shape)
+            .background(if (current) Xr.SurfaceHi else Xr.Surface)
+            .then(if (current) Modifier.border(1.5.dp, Xr.Accent, shape) else Modifier)
+            .padding(16.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(
+            Modifier.size(32.dp).clip(CircleShape).background(when { done -> Xr.Good; current -> Xr.Accent; else -> Xr.SurfaceHi }),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (done) Icon(Icons.Filled.Check, null, Modifier.size(18.dp), tint = Xr.OnAccent)
+            else Text("$n", color = if (current) Xr.OnAccent else Xr.TextDim, fontWeight = FontWeight.ExtraBold)
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, color = Xr.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+            Text(text, color = Xr.TextDim, fontSize = 14.sp, lineHeight = 20.sp, modifier = Modifier.padding(top = 3.dp))
+            extra()
+        }
+    }
+}
+
+/**
+ * An app's chip (mockup 3A's window strip): its icon (or a grid glyph without one) and name, 54 dp
+ * tall; [selected] rings it in the accent. A tap is [onClick], a double tap [onDoubleClick].
+ */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun AppChip(
+    label: String,
+    icon: androidx.compose.ui.graphics.ImageBitmap?,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onDoubleClick: (() -> Unit)? = null,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier.height(54.dp).clip(shape).background(Xr.SurfaceHi).border(1.5.dp, if (selected) Xr.Accent else Xr.Line, shape)
+            .combinedClickable(onClickLabel = label, onDoubleClick = onDoubleClick, onClick = onClick)
+            .padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) androidx.compose.foundation.Image(icon, null, Modifier.size(20.dp).clip(RoundedCornerShape(6.dp)))
+        else Icon(Icons.Filled.Apps, null, Modifier.size(20.dp), tint = Xr.TextMuted)
+        Text(label, color = Xr.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * Launch rows stacked in one rounded container (mockup 1C, Glasses Home: Moonlight over XR Space),
+ * on the surface with a line around it.
+ */
+@Composable
+fun LaunchStack(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(17.dp)
+    Column(modifier.fillMaxWidth().clip(shape).background(Xr.Surface).border(1.dp, Xr.Line, shape), content = content)
+}
+
+/**
+ * One row of a [LaunchStack]: an icon, a title and a chevron, with an optional [status] line under
+ * the title (a dot of [statusColor] and the text in it). [primary] fills it with the accent (69 dp);
+ * the others are raised (83 dp with a status line). A row that can't be used ([enabled] false) is
+ * faded and its status says why.
+ */
+@Composable
+fun LaunchRow(
+    title: String,
+    icon: ImageVector,
+    primary: Boolean = false,
+    status: String? = null,
+    statusColor: Color = Xr.TextDim,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) {
+    val fg = if (primary) Xr.OnAccent else Xr.Text
+    Row(
+        Modifier.fillMaxWidth().height(if (status != null) 83.dp else 69.dp)
+            .background(if (primary) Xr.Accent else Xr.SurfaceHi)
+            .clickable(enabled = enabled, onClickLabel = title, onClick = onClick)
+            .padding(horizontal = 19.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(icon, null, Modifier.size(25.dp), tint = if (primary) Xr.OnAccent else if (enabled) Xr.Accent else Xr.TextFaint)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(title, color = if (enabled) fg else Xr.TextDim, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            if (status != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                StatusDot(statusColor, 7.dp)
+                Text(status, color = statusColor, fontSize = 13.sp, maxLines = 2, lineHeight = 16.sp, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(19.dp), tint = if (primary) Xr.OnAccent else Xr.TextMuted)
     }
 }
 

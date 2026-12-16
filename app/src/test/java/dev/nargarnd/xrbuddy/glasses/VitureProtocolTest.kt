@@ -1,5 +1,6 @@
 package dev.nargarnd.xrbuddy.glasses
 
+import dev.nargarnd.xrbuddy.space.GlassesKey
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -46,6 +47,20 @@ class VitureProtocolTest {
         assertNull("Luma Ultra needs libcarina_vio", VitureModel.of(0x1101))
         val pids = VitureModel.ALL.flatMap { it.pids }
         assertEquals(pids.size, pids.toSet().size)
+    }
+
+    /**
+     * The ids XR Buddy drives, with the market name VITURE's SDK (libglasses 2.4.0) gives each (asked
+     * for every id 0x1000-0x13FF). A new id in the table needs its SDK name added here.
+     */
+    @Test fun modelNamesAreTheSdks() {
+        val sdk = mapOf(
+            0x1011 to "One", 0x1013 to "One", 0x1017 to "One", 0x1015 to "Lite", 0x101B to "Lite",
+            0x1019 to "Pro", 0x101D to "Pro", 0x1121 to "Luma Pro", 0x1131 to "Luma", 0x1141 to "Luma Pro",
+            0x1151 to "Luma Cyber", 0x1201 to "Beast", 0x1211 to "Beast", 0x1301 to "Pro 2",
+        )
+        sdk.forEach { (pid, name) -> assertEquals("0x${pid.toString(16)}", name, VitureModel.of(pid)?.name) }
+        assertEquals("every id in the table has its SDK name here", sdk.keys, VitureModel.ALL.flatMap { it.pids }.toSet())
     }
 
     @Test fun bypassDisplayModes() {
@@ -133,5 +148,23 @@ class VitureProtocolTest {
             val other = c.sibling(code)
             assertNotNull(other); assertTrue(other != code); assertEquals(c, Canvas.of(other!!))
         }
+    }
+
+    /** #103: the SDK's serial hash, SHA-256 of the reply's printable bytes, as lower-case hex. */
+    @Test fun serialHashIsTheSdks() {
+        val abc = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad" // SHA-256("abc")
+        assertEquals(abc, HidLink.serialHash(byteArrayOf(0, 'a'.code.toByte(), 'b'.code.toByte(), 'c'.code.toByte(), 0, 0, 0)))
+        assertEquals(abc, HidLink.serialHash("abc".toByteArray()))
+        assertEquals("", HidLink.serialHash(byteArrayOf(0, 0, 0x7F, 0x1F)))
+        assertEquals(0x3002, VitureModel.of(0x1201)!!.ids.serial)
+        assertEquals(0x0010, VitureModel.of(0x1019)!!.ids.serial)
+    }
+
+    /** #103: the stores' key is the serial hash where there is one, else the model's name. */
+    @Test fun storesAreKeptPerSerial() {
+        assertEquals("ab12", GlassesKey.of("ab12", "Beast"))
+        assertEquals("Beast", GlassesKey.of("", "Beast"))
+        assertEquals("glasses", GlassesKey.of("", ""))
+        assertEquals("Beast", GlassesKey.legacy("Beast"))
     }
 }

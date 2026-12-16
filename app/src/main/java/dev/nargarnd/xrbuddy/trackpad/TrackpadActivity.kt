@@ -117,6 +117,11 @@ class TrackpadActivity : ComponentActivity() {
                 if (film.isFilm) FilmRemote(app)
                 else TrackpadScreen(app, onOpenSettings = {
                     startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }, onCalibrate = {
+                    startActivity(
+                        Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            .putExtra(MainActivity.EXTRA_SCREEN, MainActivity.SCREEN_SPACE_CALIBRATE),
+                    )
                 })
             }
         }
@@ -158,7 +163,7 @@ private val dev.nargarnd.xrbuddy.media.SbsSession.State.isFilm: Boolean
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit) {
+private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibrate: () -> Unit) {
     val session by app.session.state.collectAsStateWithLifecycle()
     val settings by app.session.settings.collectAsStateWithLifecycle()
     val glasses by app.glasses.state.collectAsStateWithLifecycle()
@@ -175,7 +180,10 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit) {
             Brush.radialGradient(listOf(Color(0xFF0F161E), Xr.BgDeep), center = Offset.Unspecified, radius = 1400f),
         ),
     ) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        // XR Space open: its own layout (mockup 3A), with the space's pointer.
+        if ((session as? SessionManager.State.Active)?.space != null) Box(Modifier.fillMaxSize().safeDrawingPadding()) {
+            SpaceTrackpad(app, pointer, onType = { showTyping = true }, onCalibrate = onCalibrate)
+        } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
             // ---- gesture surface with the status pill and lock on top
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 if (active) {
@@ -238,7 +246,7 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit) {
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             SessionManager.DisplayMode.entries.forEach { m ->
                                 val selected = m == mode
-                                val reason = remember(caps, glassesDisplay, *link) { app.session.unavailableReason(m) }
+                                val reason = remember(caps, glassesDisplay, session, *link) { app.session.unavailableReason(m) }
                                 Box(
                                     Modifier.weight(1f).height(48.dp).alpha(if (reason != null && !selected) 0.38f else 1f).clip(RoundedCornerShape(12.dp))
                                         .background(if (selected) Xr.Accent else Xr.Surface)

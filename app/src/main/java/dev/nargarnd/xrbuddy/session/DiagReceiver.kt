@@ -6,8 +6,10 @@ import android.content.Intent
 import dev.nargarnd.xrbuddy.BuildConfig
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.glasses.Canvas
+import dev.nargarnd.xrbuddy.glasses.GlassesController
 import dev.nargarnd.xrbuddy.glasses.Viture
 import dev.nargarnd.xrbuddy.media.SbsSession
+import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
 import dev.nargarnd.xrbuddy.ui.applyPreset
 
 /**
@@ -27,7 +29,8 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *         desktop3d:<on|off|weak|medium|strong> |
  *         hud:<on|off|color:<name|#RRGGBB>|fill:<x>|glow:<x>|stroke:<x>|debug:<0|1>> |
  *         vd:<create:<flags> | shell:<flags> | shot | close> |
- *         space:<vd | pose[:<seconds>] | drift | calib[:forget] | latency | filter:<fusion|gyro>> |
+ *         space:<vd | pose[:<seconds>] | drift | calib[:forget] | latency | filter:<fusion|gyro> | open[:<package[/activity]>|home] |
+ *               close:<id|all>[:app|phone] | layout | resume | ...> (the full list: the `space` branch below) |
  *         camera:<on | small | full | next | off | dump | uvc | sdk | auto> |
  *         depthmodels[:reset] | sibling | audio |
  *         npu[:<on | off | download | install:<path> | failtest:<0|1> | recompile | remove>] | power[:<seconds>]
@@ -60,6 +63,17 @@ class DiagReceiver : BroadcastReceiver() {
                 "on" -> app.hostImuDiag.start()
                 "off" -> app.hostImuDiag.stop()
                 else -> app.hostImuDiag.run(arg?.toLongOrNull() ?: 5)
+            }
+            // The head-tracking stream's rate fallback (#105): rates above <hz> refused, or started and silent.
+            "imu_fault" -> {
+                val a = arg.orEmpty().split(':')
+                val hz = a.getOrNull(1)?.toIntOrNull()
+                app.viture?.imuFault = when {
+                    a[0] == "off" -> null
+                    hz != null && (a[0] == "refuse" || a[0] == "silent") -> GlassesController.ImuFault(hz, silent = a[0] == "silent")
+                    else -> { app.log.log("diag: imu_fault needs refuse:<hz>, silent:<hz> or off"); app.viture?.imuFault }
+                }
+                app.log.log("imu_fault: ${app.viture?.imuFault?.let { "${if (it.silent) "silent" else "refused"} above ${it.aboveHz} Hz" } ?: "off"}")
             }
             "duty" -> arg?.toIntOrNull()?.let { app.viture?.setDutyCycle(it) } ?: app.log.log("diag: duty needs a value")
             "mode" -> arg?.toIntOrNull(16)?.let { app.viture?.tryDisplayMode(it) } ?: app.log.log("diag: mode needs a hex code, e.g. mode:36")
@@ -192,6 +206,8 @@ class DiagReceiver : BroadcastReceiver() {
             }
             // XR Space. vd: every shell call a space window needs, on a display made for the check.
             // pose, drift, calib, latency, filter: the head tracker (HeadTrackingDiag).
+            // open, exit, state: XR Space over the session (the grid until a window opens).
+            // open:<app>|home, close, layout, resume: its windows.
             "space" -> {
                 val (op, value) = arg.orEmpty().split(':', limit = 2).let { it[0] to it.getOrNull(1) }
                 val diag = dev.nargarnd.xrbuddy.space.tracking.HeadTrackingDiag
@@ -202,13 +218,182 @@ class DiagReceiver : BroadcastReceiver() {
                     }
                     "pose" -> diag.pose(app.headTracking, value?.toIntOrNull() ?: 10, app.log::log)
                     "drift" -> diag.drift(app.headTracking, app.log::log)
+                    // The head tracking check when the space opens (#101): a fault forced on it, for the next start.
+                    "check" -> {
+                        app.headTracking.checkFault = when (value) {
+                            "scale" -> dev.nargarnd.xrbuddy.space.tracking.StartCheck.Fault.Scale
+                            "axes" -> dev.nargarnd.xrbuddy.space.tracking.StartCheck.Fault.Axes
+                            "clock" -> dev.nargarnd.xrbuddy.space.tracking.StartCheck.Fault.Clock
+                            else -> null
+                        }
+                        app.log.log("space:check: ${app.headTracking.checkFault?.name?.lowercase() ?: "no fault"}; last: ${app.headTracking.lastCheck}")
+                    }
                     "calib" -> if (value == "forget") app.headTracking.forget() else diag.calib(app.headTracking, app.log::log)
                     "latency" -> diag.latency(app.headTracking, app.log::log)
                     "filter" -> {
                         app.headTracking.gyroOnly = value == "gyro"
                         app.log.log("space:filter: ${if (app.headTracking.gyroOnly) "the gyroscope alone" else "fusion"} from the next start of the tracker")
                     }
-                    else -> app.log.log("diag: space needs vd|pose[:<seconds>]|drift|calib[:forget]|latency|filter:<fusion|gyro>")
+                    "open" -> when (value) {
+                        null, "" -> app.session.openSpace()
+                        // The space without the stored windows Restore last space would reopen (the smoke test); windows kept since an Exit come back.
+                        "bare" -> app.session.openSpace(restore = false)
+                        "home" -> app.session.spaceOpen(SpaceWindows.Content.Home)
+                        // A package, or package/activity; class names keep their case: the raw argument.
+                        // :move or :fresh brings an app that runs already in that way, without the question.
+                        else -> {
+                            val (target, arrival) = openTarget(rawArg.orEmpty().substringAfter(':'))
+                            if ('/' in target) {
+                                android.content.ComponentName.unflattenFromString(target)?.let { app.session.spaceOpen(SpaceWindows.Content.App(it), arrival = arrival) }
+                                    ?: app.log.log("space:open: not a component: $target")
+                            } else kotlin.concurrent.thread(name = "diag-space-open", isDaemon = true) {
+                                // A package: its launcher activity (the plan, 5.2 step 6).
+                                val service = app.shell.service ?: run { app.log.log("space:open: no shell service"); return@thread }
+                                val c = runCatching { dev.nargarnd.xrbuddy.space.windows.SpaceLaunch.resolve(service, target) }.getOrNull()
+                                if (c == null) app.log.log("space:open: $target has no launcher activity")
+                                else android.os.Handler(android.os.Looper.getMainLooper()).post { app.session.spaceOpen(SpaceWindows.Content.App(c), arrival = arrival) }
+                            }
+                        }
+                    }
+                    "close" -> {
+                        val parts = value.orEmpty().split(':')
+                        val how = if (parts.getOrNull(1) == "app") SpaceWindows.Close.App else SpaceWindows.Close.Phone
+                        when (val id = parts[0]) {
+                            "all" -> app.session.spaceClose(null, how)
+                            // The window a check opened last, leaving the others (the smoke test).
+                            "newest" -> app.session.space.windows.newest()?.let { app.session.spaceClose(it, how) } ?: app.log.log("space:close: no window")
+                            // The window that has the focus: the one a check just opened, or found open and focused.
+                            "focused" -> app.session.space.windows.focused()?.let { app.session.spaceClose(it, how) } ?: app.log.log("space:close: no window")
+                            else -> id.toIntOrNull()?.let { app.session.spaceClose(it, how) } ?: app.log.log("diag: space:close needs <id|all>[:app|phone]")
+                        }
+                    }
+                    // The phone's screen held at its fastest rate while the space is an activity on the glasses (#93); from the next open.
+                    "peak" -> {
+                        if (value == "on" || value == "off") app.session.spacePeakRefresh = value == "on"
+                        app.log.log("space:peak: ${if (app.session.spacePeakRefresh) "on" else "off"}")
+                    }
+                    // The question of a new window whose app runs already: what its buttons do.
+                    "answer" -> {
+                        val parts = value.orEmpty().split(':')
+                        val arrival = when (parts.getOrNull(1)) { "move" -> SpaceWindows.Arrival.Move; "fresh" -> SpaceWindows.Arrival.Fresh; else -> null }
+                        val id = parts[0].toIntOrNull()
+                        if (arrival == null || (id == null && parts[0] != "focused")) app.log.log("diag: space:answer needs <id|focused>:<move|fresh>")
+                        else app.session.spaceAnswer(id, arrival)
+                    }
+                    "layout" -> {
+                        val lines = app.session.space.windows.layout()
+                        app.log.log("space:layout: ${lines.size} window(s)")
+                        lines.forEach { app.log.log("space:layout: $it") }
+                        val pip = app.session.space.windows.pip.journaled()
+                        if (pip.isNotEmpty()) app.log.log("space:layout: picture-in-picture off for ${pip.sorted().joinToString()}")
+                    }
+                    "resume" -> app.session.spaceResume()
+                    // What Glasses Home's XR Space entry shows; entry:tap does what its tap does.
+                    // The state is logged before the tap: what a tap acts on (the open finishes later).
+                    "entry" -> {
+                        app.log.log("space:entry: ${app.session.spaceEntry()}" + if (value == "tap") "; tapped" else "")
+                        if (value == "tap") app.session.spaceEntryTapped()
+                    }
+                    "exit" -> app.session.exitSpace()
+                    "state" -> kotlin.concurrent.thread(name = "diag-space-state", isDaemon = true) {
+                        val open = (app.session.state.value as? SessionManager.State.Active)?.space
+                        app.log.log("space:state: ${app.session.space.report()}; session ${if (open != null) "has it open" else "has it closed"}" +
+                            (app.session.spaceUnavailable()?.let { "; can't open: $it" } ?: ""))
+                    }
+                    // The renderer: the text page, the field of view, sampling, cost.
+                    "text" -> {
+                        val scale = value?.toFloatOrNull() ?: 1f
+                        val w = app.session.space.windows
+                        val text = w.idOf(SpaceWindows.Content.TextPage)
+                        if (text != null && w.setScale(text, scale)) app.log.log("space:text: window $text at scale $scale")
+                        else app.session.spaceOpen(SpaceWindows.Content.TextPage, scale)
+                    }
+                    // scale:<s> for the newest window, scale:<id>:<s> for one.
+                    "scale" -> {
+                        val w = app.session.space.windows
+                        val parts = value.orEmpty().split(':')
+                        val id = if (parts.size == 2) parts[0].toIntOrNull() else w.newest()
+                        val s = parts.last().toFloatOrNull() ?: 1f
+                        if (id == null || !w.setScale(id, s)) app.log.log("space:scale: no window") else app.log.log("space:scale: window $id at $s")
+                    }
+                    // The pointer (the trackpad's, in the space): the cursor in view pixels.
+                    "move", "click", "drag", "scroll", "key", "type", "resize" -> spacePointer(app, op, value, rawArg)
+                    "where" -> app.session.space.pointer?.where()?.let { app.log.log("space:where: ${it.joinToString("; ")}") } ?: app.log.log("space:where: XR Space is not open")
+                    "grab" -> {
+                        // grab:<id>:<yaw>,<pitch>
+                        val parts = value.orEmpty().split(':')
+                        val angles = parts.getOrNull(1)?.split(',')?.mapNotNull { it.toFloatOrNull() }
+                        val id = parts[0].toIntOrNull()
+                        if (id == null || angles?.size != 2 || !app.session.space.windows.moveTo(id, angles[0], angles[1])) app.log.log("diag: space:grab needs <id>:<yaw>,<pitch> of a window")
+                        else app.log.log("space:grab: window $id at yaw ${angles[0]}, pitch ${angles[1]}")
+                    }
+                    "rotate" -> value?.toIntOrNull()?.let { id -> app.session.spaceRotate(id) } ?: app.log.log("diag: space:rotate needs <id>")
+                    // Settings › XR Space, as the phone's screen sets them: set:<density|pause|restore|ring|tilt|speed>:<value>.
+                    "set" -> {
+                        val (key, v) = value.orEmpty().split(':', limit = 2).let { it[0] to it.getOrNull(1) }
+                        val f = v?.toFloatOrNull()
+                        val on = v == "on" || v == "1" || v == "true"
+                        val change: ((dev.nargarnd.xrbuddy.space.SpaceSettings) -> dev.nargarnd.xrbuddy.space.SpaceSettings)? = when (key) {
+                            "density" -> f?.let { d -> { s -> s.copy(densityDpi = d.toInt().coerceIn(dev.nargarnd.xrbuddy.space.SpaceSettings.DENSITY_RANGE)) } }
+                            "pause" -> { s -> s.copy(paused = on) }
+                            "restore" -> { s -> s.copy(restoreLastSpace = on) }
+                            "ring" -> f?.let { r -> { s -> s.copy(pitchOffsetDeg = 0f - r.coerceIn(-30f, 30f)) } }
+                            "tilt" -> f?.let { t -> { s -> s.copy(rollOffsetDeg = t.coerceIn(-10f, 10f)) } }
+                            "speed" -> f?.let { k -> { s -> s.copy(pointerSpeed = k.coerceIn(dev.nargarnd.xrbuddy.space.SpaceSettings.POINTER_SPEED_RANGE)) } }
+                            else -> null
+                        }
+                        if (change == null) app.log.log("diag: space:set needs density:<dpi>|pause:<on|off>|restore:<on|off>|ring:<deg>|tilt:<deg>|speed:<k>")
+                        else app.session.space.updateSettings(change)
+                    }
+                    // The trackpad's window chips: chip:<id> focuses, chip:<id>:here brings it to where the head looks.
+                    "chip" -> {
+                        val parts = value.orEmpty().split(':')
+                        val id = parts[0].toIntOrNull()
+                        val w = app.session.space.windows
+                        val ok = id != null && if (parts.getOrNull(1) == "here") w.bringHere(id) else w.focus(id)
+                        app.log.log(if (ok) "space:chip: window $id ${if (parts.getOrNull(1) == "here") "brought here" else "focused"}" else "diag: space:chip needs <id>[:here] of a window")
+                    }
+                    "fov" -> {
+                        app.session.space.scene.fovOverrideDeg = value?.toFloatOrNull()
+                        app.log.log("space:fov: ${app.session.space.scene.fovOverrideDeg?.let { "the grid at $it degrees diagonal" } ?: "the model's field of view"}")
+                    }
+                    "perf" -> kotlin.concurrent.thread(name = "diag-space-perf", isDaemon = true) {
+                        app.session.space.perf.reset()
+                        Thread.sleep((value?.toLongOrNull() ?: 5L) * 1000)
+                        app.log.log("space:perf: ${app.session.space.perf.report()}")
+                    }
+                    "mtp" -> kotlin.concurrent.thread(name = "diag-space-mtp", isDaemon = true) {
+                        Thread.sleep(1_500) // a full ring of frames
+                        val service = app.shell.service ?: run { app.log.log("space:mtp: no shell service"); return@thread }
+                        app.log.log("space:mtp: " + runCatching { dev.nargarnd.xrbuddy.space.render.MotionToPhoton.run(service, app.session.space.perf) }.getOrElse { "failed ($it)" })
+                    }
+                    "lead" -> {
+                        app.session.space.scene.predictMs = value?.toFloatOrNull()?.coerceIn(0f, 50f)
+                        app.log.log("space:lead: ${app.session.space.scene.predictMs?.let { "$it ms" } ?: "the view's own (by the display's rate)"}")
+                    }
+                    "snap" -> { app.session.space.scene.pixelSnap = value != "off"; app.log.log("space:snap: ${if (app.session.space.scene.pixelSnap) "on" else "off"}") }
+                    "hold" -> {
+                        app.session.space.scene.holdPx = value?.toFloatOrNull()?.coerceIn(0f, 20f) ?: dev.nargarnd.xrbuddy.space.render.SpaceScene.DEFAULT_HOLD_PX
+                        app.log.log("space:hold: ${app.session.space.scene.holdPx.let { if (it == 0f) "off" else "$it px" }}")
+                    }
+                    "dock" -> {
+                        app.session.space.scene.dockPitchDeg = value?.toFloatOrNull()?.let { -kotlin.math.abs(it).coerceIn(0f, 45f) } ?: dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas.DOCK_PITCH_DEG
+                        app.log.log("space:dock: ${-app.session.space.scene.dockPitchDeg} degrees below the horizon")
+                    }
+                    "chrome" -> { app.session.space.scene.chrome = value != "off"; app.log.log("space:chrome: ${if (app.session.space.scene.chrome) "on" else "off"}") }
+                    "sharpen" -> {
+                        app.session.space.scene.sharpen = value?.toFloatOrNull()?.coerceIn(0f, 2f) ?: dev.nargarnd.xrbuddy.space.render.SpaceScene.DEFAULT_SHARPEN
+                        app.log.log("space:sharpen: ${app.session.space.scene.sharpen}")
+                    }
+                    "offset" -> {
+                        val (p, r) = value.orEmpty().split(':').let { (it.getOrNull(0)?.toFloatOrNull() ?: 0f) to (it.getOrNull(1)?.toFloatOrNull() ?: 0f) }
+                        app.session.space.scene.pitchOffsetDeg = p.coerceIn(-30f, 30f)
+                        app.session.space.scene.rollOffsetDeg = r.coerceIn(-10f, 10f)
+                        app.log.log("space:offset: pitch ${app.session.space.scene.pitchOffsetDeg}, roll ${app.session.space.scene.rollOffsetDeg}")
+                    }
+                    else -> app.log.log("diag: space needs vd|pose[:<seconds>]|drift|calib[:forget]|latency|filter:<fusion|gyro>|open|exit|state|" +
+                        "open:<package[/activity]>|open:home|close:<id|all|newest|focused>[:app|phone]|layout|resume|text[:<scale>]|scale:<s>|fov:<deg>|fov:off|perf[:<seconds>]|mtp|lead:<ms>|snap:<on|off>|hold:<px>|chrome:<on|off>|dock:<deg below>|sharpen:<k>|offset:<pitch>:<roll>|" +
+                        "where|move:<x>,<y>|click:<x>,<y>|click:newest|click:focused|drag:<x>,<y>:<x>,<y>|scroll:<ticks>|resize:<x>,<y>:<ticks>|key:<code>|type:<text>|grab:<id>:<yaw>,<pitch>|scale:<id>:<s>|rotate:<id>|open:bare|set:<key>:<value>|chip:<id>[:here]|entry[:tap]")
                 }
             }
             "canvas" -> when (arg) {
@@ -420,5 +605,65 @@ class DiagReceiver : BroadcastReceiver() {
         }
     }
 
-    companion object { const val ACTION = "dev.nargarnd.xrbuddy.DIAG" }
+    /**
+     * The space's pointer driven over adb: move:<x>,<y> and click:<x>,<y> (view pixels),
+     * drag:<x>,<y>:<x>,<y> (a long press at the first point, moved to the second in steps, let go),
+     * scroll:<ticks>, key:<code>, type:<text>.
+     */
+    private fun spacePointer(app: XrBuddyApp, op: String, value: String?, rawArg: String?) {
+        val p = app.session.space.pointer ?: run { app.log.log("space:$op: XR Space is not open"); return }
+        fun point(s: String?): Pair<Float, Float>? = s?.split(',')?.mapNotNull { it.trim().toFloatOrNull() }?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
+        when (op) {
+            "move" -> point(value)?.let { (x, y) -> p.moveTo(x, y); app.log.log("space:move: ${p.hit()}") } ?: app.log.log("diag: space:move needs <x>,<y>")
+            // click:newest brings the newest window to where the head looks and clicks its centre (the smoke test).
+            "click" -> if (value == "newest" || value == "focused") {
+                val w = app.session.space.windows
+                val id = (if (value == "newest") w.newest() else w.focused())?.also { w.bringHere(it) }
+                val at = id?.let { n -> p.where().firstOrNull { it.startsWith("w$n ") } }?.substringAfter(' ')?.let { point(it) }
+                if (at == null) app.log.log("space:click: no window in view") else { p.moveTo(at.first, at.second); p.click() }
+            } else point(value)?.let { (x, y) -> p.moveTo(x, y); p.click() } ?: app.log.log("diag: space:click needs <x>,<y>|newest")
+            "drag" -> {
+                val ends = value.orEmpty().split(':').map { point(it) }
+                val a = ends.getOrNull(0); val b = ends.getOrNull(1)
+                if (a == null || b == null) { app.log.log("diag: space:drag needs <x>,<y>:<x>,<y>"); return }
+                p.moveTo(a.first, a.second)
+                p.dragStart()
+                val h = android.os.Handler(android.os.Looper.getMainLooper())
+                val steps = 20
+                for (i in 1..steps) h.postDelayed({
+                    p.moveTo(a.first + (b.first - a.first) * i / steps, a.second + (b.second - a.second) * i / steps)
+                    if (i == steps) { p.dragEnd(); app.log.log("space:drag: done at ${b.first},${b.second}") }
+                }, i * 30L)
+            }
+            "scroll" -> p.scroll(value?.toFloatOrNull() ?: 1f, 0f)
+            // resize:<x>,<y>:<ticks>: holds the window there and scrolls with two fingers.
+            "resize" -> {
+                val parts = value.orEmpty().split(':')
+                val a = point(parts.getOrNull(0)); val ticks = parts.getOrNull(1)?.toFloatOrNull()
+                if (a == null || ticks == null) { app.log.log("diag: space:resize needs <x>,<y>:<ticks>"); return }
+                p.moveTo(a.first, a.second); p.dragStart(); p.scroll(ticks, 0f); p.dragEnd()
+            }
+            "key" -> value?.toIntOrNull()?.let { p.key(it) } ?: app.log.log("diag: space:key needs a key code")
+            // The text keeps its case: the raw argument.
+            "type" -> p.typeText(rawArg.orEmpty().substringAfter(':'))
+        }
+    }
+
+    companion object {
+        const val ACTION = "dev.nargarnd.xrbuddy.DIAG"
+
+        /**
+         * `space:open`'s app and how it comes in when it runs already: `<package[/activity]>[:ask|move|fresh]`,
+         * asked when nothing is said (as from the dock).
+         */
+        fun openTarget(arg: String): Pair<String, SpaceWindows.Arrival> {
+            val arrival = when (arg.substringAfterLast(':', "")) {
+                "ask" -> SpaceWindows.Arrival.Ask
+                "move" -> SpaceWindows.Arrival.Move
+                "fresh" -> SpaceWindows.Arrival.Fresh
+                else -> return arg to SpaceWindows.Arrival.Ask
+            }
+            return arg.substringBeforeLast(':') to arrival
+        }
+    }
 }

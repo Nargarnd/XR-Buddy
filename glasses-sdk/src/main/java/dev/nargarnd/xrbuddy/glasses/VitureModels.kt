@@ -94,6 +94,7 @@ data class VitureModel(
         brightness = true, volume = true, volumeMax = volumeMax, dimming = film != FilmKind.None,
         displaySize = native, displayDistance = native, sideMode = native,
         wearSensor = wearSensor, camera = camera, hostImu = imuStream && imuAxes != null,
+        fovDiagonalDeg = fovDiagonalDeg,
     )
 
     /** Message ids, per family. */
@@ -108,26 +109,29 @@ data class VitureModel(
         val dutySet: Int, val dutyGet: Int,
         val version: Int,
         val wear: Int?,
+        /** The board serial (ASCII after the status), which [HidLink.serialHash] turns into the SDK's serial hash. */
+        val serial: Int,
     )
 
     companion object {
-        private val GEN1_IDS = Ids(0x0006, 0x0005, 0x0033, 0x0032, 0x000E, 0x002F, 0x0008, 0x0007, 0x000A, 0x0009, 0x0001, null)
-        private val GEN2_IDS = Ids(0x0122, 0x3122, 0x0201, 0x3201, 0x0330, 0x3330, 0x0141, 0x3141, 0x0125, 0x3125, 0x3003, 0x3321)
+        private val GEN1_IDS = Ids(0x0006, 0x0005, 0x0033, 0x0032, 0x000E, 0x002F, 0x0008, 0x0007, 0x000A, 0x0009, 0x0001, null, 0x0010)
+        private val GEN2_IDS = Ids(0x0122, 0x3122, 0x0201, 0x3201, 0x0330, 0x3330, 0x0141, 0x3141, 0x0125, 0x3125, 0x3003, 0x3321, 0x3002)
 
         val ALL = listOf(
             VitureModel(
                 "Beast", setOf(0x1201, 0x1211), VitureFamily.Gen2, 5, native = true, brightnessMax = 8, volumeMax = 15, film = FilmKind.Steps, wearSensor = true, verified = true,
                 // The sensor's x is to the right, its y down and its z forward (docs/VITURE-PROTOCOL.md).
                 imuAxes = ImuAxes(1, -2, -3),
-                // VITURE's figure; not measured yet.
-                fovDiagonalDeg = 58f,
+                // (ref) Measured on a worn Beast with diag space:fov (a grid line held on a door edge
+                // while the head turns): 52 still moved with the head, 48 against it. VITURE says 58.
+                fovDiagonalDeg = 50f,
             ),
             VitureModel("Pro 2", setOf(0x1301), VitureFamily.Gen2, 0, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.None, wearSensor = true, verified = false),
             VitureModel("One", setOf(0x1011, 0x1013, 0x1017), VitureFamily.Gen1, 1, native = false, brightnessMax = 6, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
             VitureModel("Lite", setOf(0x1015, 0x101B), VitureFamily.Gen1, 1, native = false, brightnessMax = 6, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
             VitureModel("Pro", setOf(0x1019, 0x101D), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
-            VitureModel("Luma", setOf(0x1121, 0x1131), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
-            VitureModel("Luma Pro", setOf(0x1141), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
+            VitureModel("Luma", setOf(0x1131), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
+            VitureModel("Luma Pro", setOf(0x1121, 0x1141), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
             VitureModel("Luma Cyber", setOf(0x1151), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
         )
 

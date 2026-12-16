@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<title>Glasses Home: launch stack with status</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+body{margin:0;background:#0B0F14}
+a{color:#7CC7FF}a:hover{color:#A9DBFF}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 1920px; height: 1200px; background: #0B0F14; color: #E6EDF3; font-family: Manrope, 'Segoe UI', system-ui, sans-serif; display: flex; gap: 96px; padding: 84px 96px; box-sizing: border-box">
+  <div style="width: 520px; display: flex; flex-direction: column; gap: 36px">
+    <div>
+      <div style="font-size: 132px; font-weight: 800; letter-spacing: -0.04em; line-height: 1">14:32</div>
+      <div style="font-size: 30px; color: #8A97A6; margin-top: 8px">Friday 11 December</div>
+      <div style="font-family: 'IBM Plex Mono', Consolas, monospace; font-size: 22px; color: #55636F; margin-top: 12px">Anchor · 1920 × 1200 · 120 Hz</div>
+    </div>
+    <div style="border-radius: 26px; background: #111820; border: 1px solid #1F2B38; overflow: hidden">
+      <button style="width: 100%; height: 104px; border: 0; background: #7CC7FF; color: #06131F; display: flex; align-items: center; gap: 18px; padding: 0 28px; box-sizing: border-box; text-align: left">
+        <svg aria-hidden="true" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#06131F" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="11" rx="5"></rect><path d="M7 11v3M5.5 12.5h3"></path><circle cx="16" cy="11.5" r="0.8"></circle><circle cx="18" cy="13.8" r="0.8"></circle></svg>
+        <span style="flex: 1; font-size: 30px; font-weight: 700">Moonlight stream</span>
+        <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#06131F" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+      </button>
+      <button style="width: 100%; height: 124px; border: 0; background: #16202B; color: #E6EDF3; display: flex; align-items: center; gap: 18px; padding: 0 28px; box-sizing: border-box; text-align: left">
+        <svg aria-hidden="true" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#7CC7FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="12" rx="10" ry="4.5"></ellipse><rect x="8.5" y="7.5" width="7" height="5.5" rx="1.2"></rect><path d="M12 13v3"></path></svg>
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 6px">
+          <span style="font-size: 30px; font-weight: 700">XR Space</span>
+          <span style="display: flex; align-items: center; gap: 10px; font-size: 19px; color: #6FD3A3">
+            <span style="width: 10px; height: 10px; border-radius: 5px; background: #6FD3A3"></span>
+            Ready · last space: 3 windows
+          </span>
+        </span>
+        <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#B3BEC9" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+      </button>
+    </div>
+    <div style="display: flex; flex-direction: column; gap: 12px">
+      <div style="font-size: 18px; font-weight: 700; letter-spacing: 0.12em; color: #8A97A6">RUNNING</div>
+        <div style="display: flex; align-items: center; gap: 20px; height: 84px; padding: 0 20px; border-radius: 22px; background: #16202B">
+          <div style="width: 52px; height: 52px; border-radius: 16px; background: #C0392B"></div>
+          <div style="flex: 1; font-size: 26px; font-weight: 600">YouTube</div>
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#B3BEC9" stroke-width="1.8" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"></path></svg>
+        </div>
+        <div style="display: flex; align-items: center; gap: 20px; height: 84px; padding: 0 20px; border-radius: 22px; background: #16202B">
+          <div style="width: 52px; height: 52px; border-radius: 16px; background: #E67E22"></div>
+          <div style="flex: 1; font-size: 26px; font-weight: 600">VLC</div>
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#B3BEC9" stroke-width="1.8" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"></path></svg>
+        </div>
+        <div style="display: flex; align-items: center; gap: 20px; height: 84px; padding: 0 20px; border-radius: 22px; background: #16202B">
+          <div style="width: 52px; height: 52px; border-radius: 16px; background: #2E86C1"></div>
+          <div style="flex: 1; font-size: 26px; font-weight: 600">Chrome</div>
+          <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#B3BEC9" stroke-width="1.8" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"></path></svg>
+        </div>
+    </div>
+  </div>
+  <div style="flex: 1; display: flex; flex-direction: column; gap: 36px">
+    <div style="display: flex; justify-content: flex-end">
+      <div style="width: 560px; height: 76px; border-radius: 38px; background: #111820; border: 1px solid #2A3A4C; display: flex; align-items: center; gap: 16px; padding: 0 28px; box-sizing: border-box; font-size: 24px; color: #8A97A6">
+        <svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#8A97A6" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+        Search apps
+      </div>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 18px">
+        <div style="height: 196px; border-radius: 26px; background: #111820; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+          <div style="width: 96px; height: 96px; border-radius: 26px; background: #C0392B"></div>
+          <div style="font-size: 22px; font-weight: 600; color: #B3BEC9">YouTube</div>
+        </div>
+        <div style="height: 196px; border-radius: 26px; background: #111820; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+          <div style="width: 96px; height: 96px; border-radius: 26px; background: #E67E22"></div>
+          <div style="font-size: 22px; font-weight: 600; color: #B3BEC9">VLC</div>
+        </div>
+        <div style="height: 196px; border-radius: 26px; background: #111820; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+          <div style="width: 96px; height: 96px; border-radius: 26px; background: #2E86C1"></div>
+          <div style="font-size: 22px; font-weight: 600; color: #B3BEC9">Chrome</div>
+        </div>
+        <div style="height: 196px; border-radius: 26px; background: #111820; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+          <div style="width: 96px; height: 96px; border-radius: 26px; background: #27AE60"></div>
+          <div style="font-size: 22px; font-weight: 600; color: #B3BEC9">Maps</div>
+        </div>
+        <div style="height: 196px; border-radius: 26px; background: #111820; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+          <div style="width: 96px; height: 96px; border-radius: 26px; background: #8E44AD"></div>
+          <div style="font-size: 22px; font-weight: 600; color: #B3BEC9">Notion</div>
+        </div>
+        <div style="height: 196px; border-radius: 26px; background: #111820; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+          <div style="width: 96px; height: 96px; border-radius: 26px; background: #D35400"></div>
+          <div style="font-size: 22px; font-weight: 600; color: #B3BEC9">Files</div>
+        </div>
+        <div style="height: 196px; border-radius: 26px; background: #111820; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+          <div style="width: 96px; height: 96px; border-radius: 26px; background: #16A085"></div>
+          <div style="font-size: 22px; font-weight: 600; color: #B3BEC9">Slack</div>
+        </div>
+        <div style="height: 196px; border-radius: 26px; background: #111820; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+          <div style="width: 96px; height: 96px; border-radius: 26px; background: #B33771"></div>
+          <div style="font-size: 22px; font-weight: 600; color: #B3BEC9">Netflix</div>
+        </div>
+        <div style="height: 196px; border-radius: 26px; background: #111820; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+          <div style="width: 96px; height: 96px; border-radius: 26px; background: #2C3E50"></div>
+          <div style="font-size: 22px; font-weight: 600; color: #B3BEC9">Docs</div>
+        </div>
+        <div style="height: 196px; border-radius: 26px; background: #111820; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+          <div style="width: 96px; height: 96px; border-radius: 26px; background: #F1C40F"></div>
+          <div style="font-size: 22px; font-weight: 600; color: #B3BEC9">Keep</div>
+        </div>
+        <div style="height: 196px; border-radius: 26px; background: #111820; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+          <div style="width: 96px; height: 96px; border-radius: 26px; background: #1ABC9C"></div>
+          <div style="font-size: 22px; font-weight: 600; color: #B3BEC9">Spotify</div>
+        </div>
+        <div style="height: 196px; border-radius: 26px; background: #111820; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+          <div style="width: 96px; height: 96px; border-radius: 26px; background: #7F8C8D"></div>
+          <div style="font-size: 22px; font-weight: 600; color: #B3BEC9">Settings</div>
+        </div>
+        <div style="height: 196px; border-radius: 26px; background: #111820; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+          <div style="width: 96px; height: 96px; border-radius: 26px; background: #E74C3C"></div>
+          <div style="font-size: 22px; font-weight: 600; color: #B3BEC9">Gmail</div>
+        </div>
+        <div style="height: 196px; border-radius: 26px; background: #111820; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+          <div style="width: 96px; height: 96px; border-radius: 26px; background: #3498DB"></div>
+          <div style="font-size: 22px; font-weight: 600; color: #B3BEC9">Calendar</div>
+        </div>
+        <div style="height: 196px; border-radius: 26px; background: #111820; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+          <div style="width: 96px; height: 96px; border-radius: 26px; background: #9B59B6"></div>
+          <div style="font-size: 22px; font-weight: 600; color: #B3BEC9">Photos</div>
+        </div>
+        <div style="height: 196px; border-radius: 26px; background: #111820; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+          <div style="width: 96px; height: 96px; border-radius: 26px; background: #34495E"></div>
+          <div style="font-size: 22px; font-weight: 600; color: #B3BEC9">Play Store</div>
+        </div>
+        <div style="height: 196px; border-radius: 26px; background: #111820; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+          <div style="width: 96px; height: 96px; border-radius: 26px; background: #E67E22"></div>
+          <div style="font-size: 22px; font-weight: 600; color: #B3BEC9">Twitch</div>
+        </div>
+        <div style="height: 196px; border-radius: 26px; background: #111820; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px">
+          <div style="width: 96px; height: 96px; border-radius: 26px; background: #2ECC71"></div>
+          <div style="font-size: 22px; font-weight: 600; color: #B3BEC9">Camera</div>
+        </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+</body></html>

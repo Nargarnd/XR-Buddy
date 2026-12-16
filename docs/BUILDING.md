@@ -127,6 +127,35 @@ Ultra (GPU):
 Diag `sbs:depthsame:0` runs the model on equal inputs too and checks that it gives the kept output
 again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's GPU).
 
+## XR Space: what it costs
+
+Measured with the Beast lying still and debug builds. The tools: `space:perf` (the renderer's
+own GPU time per frame, p50 / p95), kgsl `gpubusy` (the whole GPU), `space:mtp` (from the
+head-tracker sample to the display) and `power` (battery current, off the charger). The details
+are in [SDK-VERIFICATION.md](SDK-VERIFICATION.md).
+
+| | POCO F8 Ultra (Android 17, overlay host) | Galaxy Tab S8 (Android 15, activity host) |
+|---|---|---|
+| Build, head-tracking link | With VITURE's SDK (SDK link) | Without the SDK (HID) |
+| Frames per second | 120 | 120 (the tablet's screen held at 120 Hz while the space is open; 60 without) |
+| Renderer GPU time, 0 / 1 / 4 / 6 windows, p50 | 0.03 / 0.77 / 1.05 / 0.88 ms | At 120 frames/s: 0.56 ms with 1. At 60: 0.03 / 1.06 / 1.06 / 1.06 ms |
+| Renderer GPU time, 1 / 4 / 6 windows, p95 | 1.13 / 1.43 / 0.91 ms | At 120 frames/s: 0.57 ms with 1. At 60: 1.07 / 1.07 / 1.07 ms |
+| Whole GPU busy, plain session / 1 / 4 / 6 windows | 19 / 30 / 54 / 55 % (one window redraws all the time) | 0 / 8 / 8 / 8 % (still pages) |
+| Battery current, plain session / 0 / 1 / 4 / 6 windows | 1099 / 1111 / 1135 / 1207 / 1225 mA: about +0.5 W for six | Not measured (on USB power) |
+| Sample to display (`space:mtp`, p50), prediction on | 25.8 ms; the pose is predicted 25 ms ahead | 23–31 ms, p95 47–55 ms; the 25 ms prediction covers it (64–80 ms with the tablet's screen at 60 Hz, #93) |
+| Sample to display, prediction off | 25.3–25.8 ms (build without the SDK) | Not measured at 120 frames/s (at 60: 79 ms; the prediction changes what is drawn, not the delay) |
+| Heading drift, glasses lying still | Within 0.1° in 173 s with four windows | 0.0° in 10 min and in 30 min with four windows |
+| Heading drift, 10 min of use (worn) | Not measured | Not measured |
+| Temperature, 30 min with four windows | Not measured | Battery 30.4 → 32.1 °C, skin 35.0 → 35.6 °C, SoC 37 °C (on USB power) |
+
+The cells marked "Not measured" are in the manual test of #78. A head that lies still lets the head tracker learn
+the gyroscope's bias, so the drift of glasses lying still is the best case.
+
+Windows outside the view cost the renderer nothing. On the POCO with four or six windows, most of
+the whole GPU's load is Android composing each window's display. A window whose app redraws all the
+time (a video, a compass) costs most. On the Tab S8 with still pages, the renderer is most of it.
+The controls of mockup 2A add 0.06 ms per frame (POCO).
+
 ## How a session works
 
 1. Glasses plugged in → external display appears → `SessionManager` waits for the Shizuku service.
@@ -199,6 +228,121 @@ again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's 
    `adb shell 'kill $(pidof dev.nargarnd.xrbuddy.debug:shell)'`; the log shows
    `Shell service disconnected; binding it again`, `Shell service bound`, then
    `Shell service ready: <restart|autostart|nothing> (before: …, session: …)`.
+10. XR Space (`space/`) is a layer on top of what the session
+    shows, not a display mode. `SessionManager.openSpace` starts the app's own head tracking
+    (`HeadTracking`, which turns the glasses' head tracking off) and shows a host on the glasses
+    display (`SpaceRules.host`). Where apps run on a work display (Android 17 phones without
+    desktop mode), it is an overlay window (`SpaceOverlay`) above the work display's; the work
+    display keeps running unseen with its mirror held off. Where apps run on the glasses display
+    (Android 15 and 16, and Android 17 phones with desktop mode), it is a black activity there
+    (`XrSpaceActivity`) above Glasses Home. Both hold a `SpaceView`, which draws the scene turned by
+    the head pose predicted as far ahead as a frame takes to reach the glasses at the display's
+    rate: 1.8 frames plus 10 ms (`SpaceRules.leadNs`), 25 ms at 120 Hz and 40 ms at 60 Hz. The
+    values are fitted on the activity host with the phone's screen held at its fastest rate; the
+    overlay host at 120 Hz has the same delay. SurfaceFlinger paces the activity host by the phone's
+    own screen, so while it is open `PeakRefresh` holds that screen at its fastest rate through the
+    shell (`min_refresh_rate`, the setting of Developer options › Force peak refresh rate; One UI
+    ignores a window's or a surface's frame rate while an external display is on); this overrides a
+    60 Hz choice of the user's while the space is open. The value it had goes to a journal first (the
+    global setting `xr_buddy_min_refresh_was`, which both builds see) and comes back when the space
+    closes or its host closes for a restart; after a process died, when the shell service is next
+    ready (until then the screen stays fast). At 60 Hz each frame waits about four times as long (the
+    Galaxy Tab S8: 64–80 ms instead of 23–31 ms, #93).
+    - The space draws one picture for both eyes, so it needs a 2D canvas. When the glasses are in
+      3D SBS that the app did not ask for (their display-mode button or menu, which can not be
+      turned off on the Beast; #102) and the space opens or comes back with the session, it asks
+      the glasses for Standard first (`SpaceRules.on3D`). The glasses take no mode while their own
+      switch settles, and the app does not know when it began, so the request goes out 3 s later,
+      and again 6 s after that when the display is still 3D SBS. A film or the 3D desktop started
+      in that time keeps its 3D: the space does not open then. The session start can get there
+      first: when the mode that the Beast reads back does not fit the display, it sends the
+      preferred mode through 60 Hz, once for each connection (`GlassesController`'s stale read-back
+      check). After the re-plug the space comes back with its windows (an open goes on as it was
+      asked, with Restore last space), and its status line says "XR Space needs 2D: the glasses
+      are back in 2D" at each return until 10 s after the last request (20 s at least). When the session starts on 3D SBS
+      again within 20 s of that switch, or no re-plug comes in 20 s, the space closes and keeps its
+      windows: no loop of re-plugs, and no space left half open. The space decides by the display's
+      width, because the mode that the glasses read back lags the re-plug.
+    - Each window is an app on a shell-owned display of its own (`SpaceDisplay`, 1600x900), drawn
+      into a `SurfaceTexture` that the space owns (`SpaceSurfaces`), not the view: the textures are
+      attached to each new view's GL context and detached before it goes, so the displays keep their
+      surfaces across a host that closes and comes back. Only windows with a new frame are latched.
+    - A window is a flat rectangle facing the wearer at its direction, sized so that at scale 1 one
+      pixel of the app is one pixel of the glasses at its centre (`SpaceCamera`, the field of view
+      from the model table). Below scale 0.8 it is drawn through a mipmapped copy, or minified text
+      shimmers; at 1 and above with a light sharpen. A dead zone holds the picture while the head only
+      trembles (within 6 px) and pulls it along beyond; while the head is still, the focused window
+      at scale 1 is shifted onto whole pixels. The shader (`SpaceShaders`) adds rounded corners, the
+      focus border and 80 % for windows without focus, and leaves the app's colours as they are.
+      `tools/space-sim` runs it on a PC.
+    - The controls of mockup 2A (`SpaceChrome`): Compose draws the status line, the handle bars and
+      the dock, with `XrTheme`, on a small virtual display of the app's own; its texture holds the
+      parts (`SpaceChromeAtlas`), drawn with the texture's alpha. A handle bar lies in its
+      window's plane, under it; the dock is world-anchored 17° below the horizon straight ahead and
+      shows Glasses Home's favourites; the status line is fixed on the picture.
+    - Windows (`space/windows/`): `SpaceWindows` opens an app in a window: a display at 200 dpi,
+      no soft keyboard there, kept awake; the app's picture-in-picture off (`PipGuard`: the value it
+      had goes to a journal first and comes back when the window closes, or at the next start after a
+      process died); the app started with `am start --activity-clear-task` on the window's
+      display, checked after 500 ms and tried once more (`SpaceLaunch`). An app that runs already on
+      another display (the phone, the glasses' own, another window) comes in as `SpaceWindows.Arrival` says. From
+      the dock, the picker or the trackpad the window asks first (`SpaceAskActivity`, a task of its
+      own on the window's display): "Move it here" moves the app's root task to the window's display
+      with `am display move-stack`, as it is (the same process and screens; the app is laid out
+      again for the new size and keeps what it keeps through a configuration change); "Start fresh"
+      force-stops it and starts it new. A task that shares its root task (split screen) or is not
+      full screen (picture-in-picture, a floating window) can't move: the question greys "Move it
+      here" and says why. Restore last space, an app that left its window and the app windows made
+      again after the shell service died move without asking (a window that still asked asks
+      again). A move that can't be done or does not arrive within about 2 s never falls back to a
+      fresh start: the app stays where it was. The answered window closes; Restore and a window
+      made again leave that window out; a window whose app left says "App left the window". A
+      window that still asks is not kept for Restore. A new window goes to the next free place of a ring at the horizon
+      (`SpacePlacement`: 3.5° apart, to the right of the window looked at). At most 6. A window
+      closes with its app moved to the phone, or with the app stopped. An app window that draws
+      nothing for 2 s is checked: an app that left is started there once more, then its handle bar
+      says "App left the window". The app windows of each pair of glasses are kept (`SpaceStore`)
+      for "Resume"; if the shell service's process dies, the windows are made again in their places.
+      The dock's "+" opens the app picker in a window (`SpaceHomeActivity`: Glasses Home's screen,
+      a task of its own), and a pick opens the app in its place.
+    - The pointer (`space/input/SpacePointer`): while the space is open the trackpad drives it
+      instead of the display's `PointerController` (both are a `PointerSink`), and the display's
+      own cursor is hidden. The cursor is a point on the picture; each event turns it into a ray
+      from the pose the view drew last (`SpaceCamera.ray`) and finds what it meets
+      (`SpaceCamera.hitPlane`): the close menu, then each window from the top (its handles, its
+      handle bar, its corners, its content), then the dock. Content gets mouse events on its
+      window's display (hover, click, scroll, a drag after a long press); keys and typed text go to
+      the focused window's display. A long press on the handle bar grabs the window (two fingers
+      resize it meanwhile); on a corner, it resizes the window; Rotate turns its display between
+      1600x900 and 900x1600; Close opens a menu: "Move to phone" or "Close app". The dock's apps
+      open in windows, "+" opens the picker, Recenter recenters (also the notification's Recenter).
+    - The way in (mockup 1C): Glasses Home shows Moonlight and XR Space as two rows of one stack
+      (`LaunchStack`, `LaunchRow`). The XR Space row says "Ready" (with the windows the last space
+      had), why it can't open (greyed), or "Running" (a tap brings the space back in front); a tap
+      opens it (`SessionManager.spaceEntry`, `spaceEntryTapped`).
+    - On the phone (mockups 3A, 4B, 5A): while the space is open the trackpad shows its own layout
+      (`trackpad/SpaceTrackpad`): the tracking state, a chip per window (tap: focus; double tap:
+      bring it to where the head looks), the trackpad, Back / Recenter / Apps, and Keyboard / Lock
+      phone / Exit space; three fingers recenter. Settings › XR Space (`ui/SpaceSettingsScreen`,
+      `SpaceSettings` under `space_*` keys): Calibrate sensor (a three-step screen: the sensor's
+      rate, 5 s of resting drift with a progress ring, then look ahead), Pause tracking (while the
+      space is open; not kept), Text size (the windows' density, applied at once), Restore last
+      space (on: the space opens with the windows it had), and Advanced: ring height, tilt, pointer
+      speed in the space.
+
+    While it is open the other display modes are greyed out ("Exit XR Space first"); the
+    120 Hz switch stays. A session restart (a re-plug, the shell service started again) closes only
+    the host and brings it back, with the tracker still running. Exit (and a failure that closes the
+    space while the session goes on) stops the tracker and keeps the windows: each display turns off
+    and lets its wake lock go, and its app stays in it as it was until the space opens again
+    (`SpaceWindows.park`). A stop or an unplug closes the space, releases the windows (their apps
+    move to the phone) and gives the glasses their own head tracking back. It can't open without head tracking
+    (no motion sensor the app can read, the Wide canvas, no USB control link), or while HUD, the 3D
+    desktop or a film runs. Diag `space:open`, `space:exit`, `space:state`; for the windows
+    `space:entry[:tap]`, `space:open:<app>`, `space:open:home`, `space:close`, `space:layout`, `space:resume`; for the
+    pointer `space:where`, `space:move`, `space:click`, `space:drag`, `space:scroll`, `space:resize`,
+    `space:key`, `space:type`, `space:grab`, `space:scale`, `space:rotate`; for the
+    renderer `space:text`, `space:fov`, `space:perf`, `space:mtp`, `space:chrome`, `space:dock` ([SDK-VERIFICATION.md](SDK-VERIFICATION.md)).
 
 ## Debugging over adb (debug builds)
 

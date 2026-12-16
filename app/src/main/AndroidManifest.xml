@@ -79,6 +79,25 @@
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden"
             android:theme="@style/Theme.XrBuddy.Home" />
 
+        <!-- XR Space's app picker: Glasses Home's screen in a window of the space, one task per window. -->
+        <activity
+            android:name=".home.SpaceHomeActivity"
+            android:exported="false"
+            android:taskAffinity="${applicationId}.spacehome"
+            android:excludeFromRecents="true"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden"
+            android:theme="@style/Theme.XrBuddy.Home" />
+        <!-- XR Space: in a new window whose app runs already, "Move it here" or "Start fresh". -->
+        <activity
+            android:name=".space.windows.SpaceAskActivity"
+            android:exported="false"
+            android:taskAffinity="${applicationId}.spaceask"
+            android:excludeFromRecents="true"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden"
+            android:theme="@style/Theme.XrBuddy.Home" />
+
         <!-- SBS video surface on the glasses display (state and controls live in SbsSession). -->
         <activity
             android:name=".desktop.Desktop3DActivity"
@@ -88,6 +107,17 @@
             android:excludeFromRecents="true"
             android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden"
+            android:theme="@style/Theme.XrBuddy.Home" />
+
+        <!-- XR Space on the glasses display where it hosts activities (Android 15 and 16). -->
+        <activity
+            android:name=".space.XrSpaceActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:taskAffinity="${applicationId}.space"
+            android:excludeFromRecents="true"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboardHidden|keyboard|navigation|uiMode|fontScale|locale|layoutDirection|colorMode"
             android:theme="@style/Theme.XrBuddy.Home" />
 
         <activity

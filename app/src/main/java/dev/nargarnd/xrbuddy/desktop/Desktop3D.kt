@@ -164,6 +164,22 @@ class Desktop3D(
      */
     @Volatile private var mirrorRefused = false
 
+    /**
+     * The mirror is held off while XR Space covers the work display: it would compose layers nobody
+     * sees. Kept across restarts of the desktop until XR Space lets it go.
+     */
+    @Volatile var mirrorHeld = false
+        private set
+
+    /**
+     * Holds the mirror off ([mirrorHeld]) or lets it come back as [mirrorWanted] says; returns what
+     * happened. [apply] false changes only the hold, for a desktop that is about to stop.
+     */
+    suspend fun holdMirror(hold: Boolean, apply: Boolean = true): String {
+        mirrorHeld = hold
+        return if (apply) applyMirror() else mirrorState
+    }
+
     /** Turns the mirror on or off now (and for later starts); returns what happened. */
     suspend fun setMirror(on: Boolean): String {
         mirrorWanted = on
@@ -180,9 +196,13 @@ class Desktop3D(
     private suspend fun mirrorOutcome(): String {
         val o = overlay ?: return "off (no overlay renderer)"
         val id = displayId
-        if (!mirrorWanted || look !is Look.Plain || id < 0) {
+        if (!mirrorWanted || mirrorHeld || look !is Look.Plain || id < 0) {
             withContext(Dispatchers.Main) { o.setMirror(null, size) }
-            return if (mirrorWanted) "off (only the plain work display)" else "off"
+            return when {
+                !mirrorWanted -> "off"
+                mirrorHeld -> "off (held while XR Space is open)"
+                else -> "off (only the plain work display)"
+            }
         }
         if (mirrorRefused) return "refused before, composed picture kept (choose a glasses picture again to retry)"
         val service = shell.service ?: return "no shell service, composed picture kept"

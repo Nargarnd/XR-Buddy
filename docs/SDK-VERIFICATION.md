@@ -43,7 +43,7 @@ adb shell am broadcast -n dev.nargarnd.xrbuddy.debug/dev.nargarnd.xrbuddy.sessio
 adb logcat --pid=$(adb shell pidof dev.nargarnd.xrbuddy.debug) -s XrBuddy XrBuddyGlasses libglasses
 ```
 
-Checks: `info`, `imu_pose`, `imu_raw[:<rate code 0..5>[:<seconds>]]` (logs the rate that arrived, the spread of the intervals, lost samples, each axis' mean and spread, and the gyroscope's integral), `imu_stream:<rate code|off>` (leaves the raw stream open beside other commands; `off` logs what arrived), `imu_tap[:<reports>]` (HID link: logs the next reports byte for byte), `space:pose[:<seconds>]` (the head tracker's yaw, pitch and roll twice a second: turn left, look up and tilt toward the left shoulder are positive), `space:drift` (30 s of rest, then how far the heading moves in 60 s; the glasses must lie still), `space:calib` (the manual bias capture: 5 s lying still; `space:calib:forget` drops the stored bias), `space:latency` (how old the newest pose is when read, and the samples' arrival jitter), `space:filter:<fusion|gyro>` (the gyroscope alone, to compare), `hostimu[:<seconds>|on|off]` (the app's own head tracking stream, `XrGlasses.openImu`: samples in the app's frame and in m/s², with the glasses' head tracking off while it runs; logs `Host IMU: <n> samples` and the same figures as `imu_raw`), `imu_bypass`, `duty:<n>`, `mode:<hex>`, `keep`, `standard`,
+Checks: `info`, `imu_pose`, `imu_raw[:<rate code 0..5>[:<seconds>]]` (logs the rate that arrived, the spread of the intervals, lost samples, each axis' mean and spread, and the gyroscope's integral), `imu_stream:<rate code|off>` (leaves the raw stream open beside other commands; `off` logs what arrived), `imu_tap[:<reports>]` (HID link: logs the next reports byte for byte), `space:pose[:<seconds>]` (the head tracker's yaw, pitch and roll twice a second: turn left, look up and tilt toward the left shoulder are positive), `space:drift` (30 s of rest, then how far the heading moves in 60 s; the glasses must lie still), `space:calib` (the manual bias capture: 5 s lying still; `space:calib:forget` drops the stored bias), `space:check:<scale|axes|clock|off>` (from the next open, also on a tracker that runs already: the head tracking check before XR Space opens fails as with a sensor that reads a wrong scale, axes the wrong way, or a clock at the wrong rate; `off` ends it), `space:latency` (how old the newest pose is when read, and the samples' arrival jitter), `space:filter:<fusion|gyro>` (the gyroscope alone, to compare), `space:open` / `space:exit` (XR Space over the session: a world-locked grid while it has no window, a line every 10°, straight ahead and the horizon brighter; the controls of mockup 2A), `space:state` (its host, frames per second and pose, or why it can't open; closed with windows kept since an Exit, it lists them), `space:open:<package[/activity]>[:ask|move|fresh]` (an app in a window of its own, at the next free place of the ring at the horizon; an app that has a window gets the focus instead; the seventh window is refused with "Close a window first" on the status line; an app that runs already on another display makes the window ask, as from the dock, unless `move` or `fresh` says how it comes in), `space:answer:<id|focused>:<move|fresh>` (what the question's buttons do: the app's task moves in as it is, or the app starts fresh), `space:open:home` (the app picker in a window: a tap on an app opens it in the picker's place), `space:close:<id|all|newest|focused>[:app|phone]` (a window closes with its app moved to the phone, or stopped; `all` closes each window that way; `newest` the window opened last; `focused` the one with the focus), `space:layout` (every window: its display, place, scale, order, and the apps whose picture-in-picture is off), `space:entry[:tap]` (what Glasses Home's XR Space entry shows: `Ready(lastWindows=n)` (with `refused=…` after a refused open), `Unavailable(reason=…)` or `Running(windows=n)`; `tap` does what a tap on it does), `space:open:bare` (the space without the stored windows Restore last space would reopen; windows kept since an Exit come back; the smoke test runs its XR Space steps only from a closed space with no windows), `space:set:<density|pause|restore|ring|tilt|speed>:<value>` (Settings › XR Space, as the phone sets them; logs the settings), `space:chip:<id>[:here]` (the trackpad's window chip: focus the window, or bring it to where the head looks), `space:resume` (the app windows the space of these glasses had, in their places; they stay kept until their window is closed, also when other windows open first), `space:text[:<scale>]` (a synthetic text page in a window, at a scale from 0.5 to 2.2), `space:scale:<s>` (the newest window's scale), `space:fov:<deg>` (the grid at that diagonal field of view: with the film clear, put a line on a door frame and turn the head; the line stays on the edge only at the true value; `space:fov:off` goes back to the model's), `space:perf[:<seconds>]` (GPU and GL thread time per frame, time between frames, windows with a new frame), `space:mtp` (from the IMU sample to the display, from SurfaceFlinger's frame times), `space:lead:<ms>` (how far ahead the pose is predicted), `space:peak:<on|off>` (from the next open: whether the phone's screen is held at its fastest rate while the space is an activity on the glasses), `space:snap:<on|off>`, `space:hold:<px>` (the dead zone; 0 turns it off), `space:chrome:<on|off>` (the status line, handle bars and dock of mockup 2A; `space:state` says whether they are drawn and how many apps the dock has), `space:dock:<degrees below>` (the dock's place below the horizon, to tune), `space:sharpen:<k>`, `space:offset:<pitch>:<roll>`, `space:where` (where each window's centre, grab bar, handles and bottom-right corner, the open close menu's two buttons and the dock's buttons are on the picture now, in view pixels: the targets for the next checks), `space:move:<x>,<y>` (the space's pointer to that point of the picture; logs what it points at), `space:click:<x>,<y>` (logs whether the shell delivered it; `space:click:newest` or `space:click:focused` brings that window to where the head looks and clicks its centre), `space:drag:<x>,<y>:<x>,<y>` (a long press at the first point, moved to the second, let go: a drag in an app, a grab on a handle bar, a resize on a corner), `space:scroll:<ticks>`, `space:resize:<x>,<y>:<ticks>` (a window held there and scrolled with two fingers), `space:key:<code>`, `space:type:<text>` (to the focused window), `space:grab:<id>:<yaw>,<pitch>` (a window to a place), `space:scale:<id>:<s>`, `space:rotate:<id>`, `hostimu[:<seconds>|on|off]` (the app's own head tracking stream, `XrGlasses.openImu`: samples in the app's frame and in m/s², with the glasses' head tracking off while it runs; logs `Host IMU: <n> samples` and the same figures as `imu_raw`), `imu_fault:<refuse|silent>:<hz>` (from the next start of the app's head tracking: the rates above `<hz>` are refused, or start and send no samples, as with glasses whose firmware does not keep a rate the SDK lists; `imu_fault:off` ends it), `imu_bypass`, `duty:<n>`, `mode:<hex>`, `keep`, `standard`,
 `usb`, `vendortip` (closes the phone maker's DisplayPort error tip, Honor's "Easy Projection" dialog, when it has the focus), `usbgrant` (grants the glasses' USB permission through the shell, then logs whether the app holds it), `sdklog:<0..3>`, `link:<ondemand|session|always>`, `connect`, `wear`, `hz120:<0|1>`,
 `canvas:<standard|wide|sbs>`, `dof:<0|1|2>`, `side:<0|1>`, `brightness:<n>`, `size:<n>`,
 `distance:<n>`, `film:<n>`, `preset:<name>`, `sbs:<play|file:<path>|pause|seek:<ms>|stop|tracks|audio:<key>|text:<key|off>|subfile:<path>|format:<auto|full|half>|gpuprep:<0|1>|depthredraw:<0|1>|depthoverlap:<0|1>|depthsame:<0|1>|depth>` (depth: the depth curve and the black bars of the AI 3D that runs, a film's or the 3D desktop's, how many inputs were equal to one of the last two, the model runs skipped for them, and the time spent comparing (far longer in a debuggable build, see BUILDING.md); gpuprep: the depth input prepared on the GPU or the CPU; depthredraw:1: a full redraw for every depth map, as before 0.4.0; depthoverlap:0: each map normalised before the model takes the next input, as before 0.4.0; depthsame:0: the model runs on an input equal to one of the last two too, as before (still counted); tracks: the film's audio and subtitle tracks as the film remote lists them, `<group>:<track>` keys, `*` on the ones playing; audio/text pick one by key, text:off hides subtitles; subfile: loads a subtitle file the app can read),
@@ -146,6 +146,12 @@ timestamps is more than a period and a half, and no sample stamped out of order 
     back to Anchor, from the value kept on disk (both devices).
   - Not seen, so not checked: a stream that can't start after `openImu` answered true (its
     `onStopped`), and a DoF that the glasses do not confirm.
+  - The rate fallback (#105), Galaxy Tab S8 with the Beast, forced with diag `imu_fault`: with no
+    fault the stream starts at 500 Hz (996 samples in the first 2 s). With 500 Hz refused
+    (`imu_fault:refuse:240`) it starts at 240 Hz (477 samples in 2 s). With no samples above 240 Hz
+    (`imu_fault:silent:240`) it stops the 500 Hz stream after 2 s and goes on at 240 Hz; XR Space
+    opens over it. With no samples at any rate (`imu_fault:silent:30`) it tries each rate down to
+    60 Hz and gives up after 10 s with each rate's result, and the DoF is back at Anchor.
 - **Head tracker** (XR Space, `space:*` diag checks), Galaxy Tab S8 (Android 15) with the Beast, build
   without the SDK:
   - **Angles by hand**, three quarter turns from the worn pose (`space:pose`): turn left yaw +98°,
@@ -157,8 +163,188 @@ timestamps is more than a period and a half, and no sample stamped out of order 
   - **Manual capture** (`space:calib`): the same bias, from 2511 samples in 5 s.
   - **Timing** (`space:latency`): 2515 samples in 5 s; the newest pose is 1.6 ms old on average
     when read, 3.7 ms at most; a sample arrives 0.45 ms later than the fastest on average.
+  - POCO F8 Ultra (Android 17) with the SDK link: drift 0.12° in 60 s with no stored bias, −0.04°
+    from the bias the first run stored; the same bias as on the tablet. About 0.1 % of the samples
+    come out of order on the SDK link (counted and dropped; none on HID). A USB re-plug by
+    `svc usb enableUsbDataSignal` keeps the glasses powered: the stream comes back with the link and
+    the glasses' clock does not restart.
+- **XR Space over the session** (`space:open`, `space:exit`, `space:state`), POCO F8 Ultra (Android
+  17) with the Beast: the overlay host draws the grid at the display's rate (120 frames/s at 120 Hz,
+  60 at 60 Hz). Lines 10° apart lie as far apart as the model's field of view gives at the picture's centre
+  (358 px for 58° across the diagonal, 428 px for 50°). The other modes refuse with "Exit XR Space first". It comes back by itself after
+  each 120 Hz switch (both directions) and after the shell service is killed, with the tracker
+  running throughout; a stop closes it and the glasses' head tracking is back to Anchor. Galaxy Tab
+  S8 (Android 15, build without the SDK): the activity host does the same, also across the 120 Hz
+  switches where One UI gives the glasses display a new id. SurfaceFlinger paces the app by the
+  tablet's own screen (its pacesetter): at that screen's idle 60 Hz it draws 60 frames/s on the
+  120 Hz glasses display. A frame rate asked for on the space's surface, the trackpad window's
+  preferred mode (120 Hz) and a one-pixel surface on the tablet's screen voting 120 Hz with a new
+  frame each vsync all change nothing while the glasses are on (SurfaceFlinger's policy shows
+  `HRR=false`); only the screen's minimum rate (`min_refresh_rate`) does: 120 frames/s
+  (`PeakRefresh`, below).
+- **XR Space renderer**, POCO F8 Ultra (Android 17) with the Beast at 120 Hz, the glasses lying still:
+  - Renderer GPU time per frame (`space:perf`, p50 / p95): 0.03 ms with no window, 0.77 / 1.13 ms
+    with one, 1.05 / 1.43 ms with four, 0.88 / 0.91 ms with six. Windows outside the view cost nothing.
+  - The whole phone's GPU busy (kgsl `gpubusy`, 10 s): 19 % in a plain session, 18 % with the space
+    and no window, 30 % with one app window, 54 % with four, 55 % with six (one of them, Compass,
+    redraws all the time). The rest is Android composing each window's display.
+  - From the IMU sample to the display (`space:mtp`): 25.8 ms p50, 27.6 ms p95; the pose is
+    predicted 25 ms ahead (`SpaceRules.leadNs` at 120 Hz). The glasses' panel delay comes on top.
+  - No drift under load: the heading stayed within 0.1° for 173 s with four app windows.
+  - Battery current (`power`, the phone off its charger, median): 1099 mA in a plain session,
+    1111 mA with the space and no window, 1135 mA with one app window, 1207 mA with four, 1225 mA
+    with six: about +0.5 W for six windows.
+  - The controls of mockup 2A (status line, handle bars, dock) add 0.06 ms of GPU time per frame
+    (`space:chrome:off` to compare).
+  - Galaxy Tab S8 (Android 15, build without the SDK, activity host): the same picture with the
+    controls, 60 frames/s (see the 3b result), renderer GPU 1.16 ms per frame with the text page;
+    the dead zone holds the picture 85 % of the time with the glasses lying still.
+  - On a PC (`tools/space-sim`), the mipmapped copy halves the shimmer of text at scale 0.5.
+- **XR Space on the head** (Beast worn, POCO F8 Ultra):
+  - Field of view (`space:fov`, a grid line held on a door edge while the head turns): at 52° the
+    line still moves with the head, at 48° against it; 50° is stored for the Beast. VITURE gives 58°.
+  - The synthetic text page (`space:text`): comfortable from 16–20 sp at scale 1 (12 sp readable),
+    16 sp at 0.8, 20 sp at 0.5, all of it at 1.5; no shimmer in the text at any scale. The 1-pixel
+    stripes flickered while the head was held still: the head's tremor moves the picture. The pixel
+    snap alone makes it less (worse with `space:snap:off`). A dead zone (`space:hold:<px>`) now holds
+    the picture while the head is within 6 px of it and pulls it along beyond, so it never jumps:
+    the picture is held 78 % of the time with the head held still (54 % at 3 px), the stripes are
+    steadier, and slow turns stay smooth. A version that let go at once and jumped to the head was
+    held about as often but showed a small jump at the start of a slow turn.
+  - The prediction (25 ms at 120 Hz): the picture stops with the head, no overshoot, and stays fixed
+    in the room on slow turns.
+  - The status line is readable; the dock at 17° below the horizon is a short look down (20° was
+    a little far); the handle bar's icons are clear.
+  - With `highp` sampling in the window shader the stripes look about the same: the precision was
+    not what made them flicker.
+- **XR Space windows**, Galaxy Tab S8 (Android 15, build without the SDK, activity host), driven
+  over adb (`space:open:<app>`, `space:close`, `space:layout`, `space:resume`):
+  - Three apps open side by side, 40° apart (a 1600-pixel window is 36.5° on the Beast, plus the
+    3.5° gap), each to the right of the last; six windows fill the ring and a seventh is refused
+    with "Close a window first" on the status line. An app that has a window gets the focus instead
+    of a second one.
+  - Picture-in-picture: off (`ignore`) while the window is open, then back to what it was: `allow`
+    for an app set so by hand, `default` for the others. After a force-stop of XR Buddy with two
+    windows open it stays `ignore` until the next start, which puts both back as soon as the shell
+    service is ready.
+  - "Move to phone" puts the app on the phone's screen; "Close app" stops it. "Resume" after the
+    space was closed opens the kept app windows in their places (an app moved to the phone is
+    stopped there first, then started in its window). Opening the picker or another app first
+    keeps them; a kept place that a window took since goes to the next free place beside it.
+  - The shell service's process killed with two windows open: the session restarts on the new
+    service and both windows are back in their places 3.4 s later.
+  - The app picker (`space:open:home`): Glasses Home's screen in a window; a tap on an app closes
+    the picker and opens the app in its place.
+  - An app that leaves its window (Back): started there once more; when it leaves again, its handle
+    bar says "App left the window" and its last picture is drawn faint. Opening that app again
+    starts it in the same window.
+  - The last window closed by the user recenters the head pose. Renderer GPU time per frame is
+    unchanged (1.06 ms with one window).
+- **XR Space pointer**, Galaxy Tab S8 (Android 15, build without the SDK), driven over adb with
+  the targets placed by `space:where`:
+  - What the cursor points at matches what is drawn: the picture's centre is the window's content,
+    the bar's Close is its handle, empty space is empty; a click lands where the cursor's disc is
+    drawn, and typed digits reach the focused window (Calculator).
+  - A long press on the handle bar grabs the window: moved 300 px right and 100 up, it went 7.0° to
+    the right and 2.3° up. Two fingers while it is held resize it (2 ticks: 1.48). A long press on a
+    corner resizes it (150 px toward the centre: 0.81). Rotate turns it upright (900x1600 at 0.7)
+    and back. Back reaches the app (Calculator left, and was started in its window again).
+  - Close opens the menu under the bar; "Move to phone" moves the app to the phone. A click away
+    closes the menu.
+  - A scroll moves the picker's app grid; a drag inside it is a mouse drag in the app.
+  - The dock's "+" opens the picker; Recenter recenters.
+  - The handle under the cursor is drawn round and larger; a corner under it shows the resize
+    marker. The display's own cursor is hidden while the space is open and back after.
+- **XR Space Exit keeps the windows** (#95), POCO F8 Ultra (Android 17, build without the SDK):
+  with Calculator and Clock in windows, Exit logged "2 window(s) kept with their apps, their
+  displays off"; Calculator's process and its task on its own display stayed; the space displays'
+  wake locks went from 2 to 0. Opening the space again brought both windows back in their places,
+  Calculator showing the number typed before Exit, and the wake locks back to 2. A session stop
+  then released them.
+- **XR Space cost and steadiness**, Galaxy Tab S8 (Android 15, build without the SDK, activity host,
+  on USB power), the Beast lying still:
+  - Renderer GPU time per frame: 0.03 ms with no window, 1.06 / 1.07 ms (p50 / p95) with 1, 4 and
+    6 windows; whole GPU busy 8 % with windows (still pages), idle in a plain session.
+  - Sample to the display (`space:mtp`, six runs) with the tablet's screen at 60 Hz: p50
+    79.0–79.9 ms, p95 about 97 ms, with the prediction (25 ms) on or off: the prediction changes
+    what is drawn, not the delay. Of it, 55–62 ms is from the frame being ready to its present
+    (SurfaceFlinger's `--latency`): finished frames wait in the queue, and the GL thread waits
+    about 14 ms of each 16.7 ms frame for a free buffer.
+  - With the tablet's screen held at 120 Hz while the space is open (`PeakRefresh`, #93): p50
+    23.2 / 23.8 / 31.0 ms, p95 47–55 ms, 120 frames/s, the GL thread 3.3 ms per frame, ready to
+    present 23.9 ms: the 25 ms prediction covers it, as on the POCO. Diag `space:peak:off` gives
+    back 64–80 ms. `min_refresh_rate` was unset before, 120.0 while the space was open, unset again
+    after Exit; after a force-stop with the space open it was put back at the next start (from the
+    journal, once the shell service was ready).
+  - The delay by the glasses' rate (`space:mtp`, #100): p50 22.9–34.3 ms at 120 Hz (20 runs, most
+    of them at 23, 27 or 31 ms by the queue's phase), 34.0–41.5 ms at 60 Hz (10 runs). The
+    prediction (`SpaceRules.leadNs`) is 1.8 frames plus 10 ms: 25 ms at 120 Hz, 40 ms at 60 Hz,
+    30 ms at 90 Hz. The Beast refuses 1920x1200 @90 Hz (`mode:35`, `device rejected`), so 90 Hz is
+    not measured.
+  - 30 minutes with four windows open: the heading stayed at 0.0° (yaw read at 0, 10 and 30 min),
+    the renderer's time was the same at the end (1.07 / 1.08 ms), the battery went from 30.4 to
+    32.1 °C, the skin from 35.0 to 35.6 °C, the SoC stayed at 37 °C.
+- **XR Space checks on the POCO F8 Ultra without the SDK** (debug build, HID link, Android 17):
+  `space:vd` 9 of 9; `hostimu` 2496 samples in 5 s (500 Hz) with the glasses' head tracking off;
+  `space:drift` 0.13° in 60 s; sample to the display 25.1–25.9 ms p50 with the prediction on or
+  off (four runs); the smoke test 19 of 19.
+- **Stores per pair of glasses** (#103), Galaxy Tab S8 with the Beast, build without the SDK: the
+  HID link reads the serial hash, and it is the same as the SDK's (the key that an SDK build wrote
+  on the same tablet). Thus both builds keep the stored bias and the stored space under one key,
+  and two pairs of one model keep their own. A bias and a space kept under the model's name
+  (`Beast`, by the builds before) move to the serial once: the space at the connect, with its window
+  (`space:entry` `Ready(lastWindows=1)`, `space:resume` put it back in its place), the bias when head
+  tracking starts. A space with no windows under the serial (an SDK build stores one) counts as
+  none; when both keys have windows, both are kept and the serial's is used.
+- **XR Space entry in Glasses Home** (mockup 1C), POCO F8 Ultra (Android 17) with the Beast: on
+  the glasses the entry shows "Ready", "Ready · last space: 1 window", and "Turn off HUD first"
+  (greyed) with HUD on; a tap on it opens the space with the last space's window in its place.
+  "Running" can't be seen there (the space's overlay covers Glasses Home while it is open). On the
+  Galaxy Tab S8 (Android 15, activity host): "Ready", "Turn off HUD first", a tap that opens the
+  space, a tap that resumes the last space's window, and, with Glasses Home brought in front of the
+  open space, "Running · 1 window", whose tap brings the space back in front.
+- **Head tracking check before XR Space opens** (#101), Galaxy Tab S8 (Android 15, build without the
+  SDK) with the Beast lying still: the check passes on the first second of samples (about 490
+  samples, accelerometer 1.00 g, gravity 1° from up, the glasses' clock 1.00× the phone's), and the
+  space opens about 1 s after head tracking starts. With each fault forced (`space:check:scale`,
+  `axes`, `clock`) the space does not open: head tracking stops, the glasses' DoF comes back, the
+  Glasses Home entry shows "Didn't open: " and the reason in the warning colour, and the device
+  report has the line "XR Space head tracking check: failed: …" with the figures.
+- **XR Space and the glasses' display-mode button** (#102), Galaxy Tab S8 (Android 15, build
+  without the SDK) with the Beast, the switch sent over HID with the diag's probe (`mode:3a`, 3D SBS
+  3840x1200 @60; the probe holds the app's own return to the preferred mode, which a real press
+  does not): with the space open and one window, the session restarts on the 3D display and
+  switches the glasses back to 1920x1200 @120 at once; the space is back with its window and its
+  head tracking about 3.5 s after the switch, at 120 frames/s. An open of the space with the glasses
+  in 3D SBS switches them to 2D first, then opens with the kept window, or with the stored one
+  (Restore last space). Before this, the space came back on the 3D display and drew one 3840-wide
+  picture, so each eye saw another half of it. A real switch through the glasses' menu, POCO
+  F8 Ultra (Android 17, overlay host) with three windows: the first switch after a connect came
+  back through the session's return to the preferred mode (2D @60, then @120), the space back in
+  4.7 s; the second switch on the same connection was not taken back by the session, and XR
+  Space's request 3 s after it gave one re-plug to 2D @120, the space back with its windows in
+  4.7 s. A request 0.1 s after the switch was ignored by the glasses (the space then closed after
+  20 s and kept its windows), so the request waits 3 s. After
+  the switch from 3D SBS the Beast reads back UltraWide for a moment on a display 1920 wide; the
+  head tracking start now uses the mode checked against the display.
+- **XR Space on the phone**, Galaxy Tab S8 (the tablet is the phone here), with the Beast:
+  - The trackpad in the space shows the layout of mockup 3A; a tap on a window's chip focuses it,
+    a double tap brings it to where the head looks.
+  - Calibration (4B): step 1 reads the motion sensor at about 500 Hz; the 5 s measure shows the
+    ring and "Still · n s left"; the bias it measured is stored, and Done recenters the space. The
+    screen holds head tracking only while it is in front: Home gives the glasses their own head
+    tracking back, and coming back takes it again.
+  - Settings › XR Space (5A): Pause tracking, Text size (both windows' displays went to 240 dpi and
+    back to 200), Restore last space (the space opened with its two windows, one moved to the next
+    free place); Advanced: Ring height +10° moved the windows up the picture.
 - **Not checked:** the glasses' sound while the stream runs (it needs ears).
-- `tools/regression/smoke.sh` passes 12/12 on a build without VITURE's SDK, with its host IMU step.
+- `tools/regression/smoke.sh` passes on the Tab S8 (19/19, build without the SDK). It passed on the
+  POCO (18/18, SDK build) before the type step was added. Its XR Space steps:
+  - Glasses Home's entry reads Ready.
+  - The space opens bare (`space:open:bare`), so a stored space is left whole.
+  - Settings opens in a window; a click and typed text go to it. For both, the shell gave no
+    error; the step does not check that the app got the text.
+  - That window closes, then the space closes.
 
 ### Display re-plugs on Android 17 (2026-12-03)
 
