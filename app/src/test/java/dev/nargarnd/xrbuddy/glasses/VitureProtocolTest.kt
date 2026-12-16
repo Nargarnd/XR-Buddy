@@ -26,15 +26,39 @@ class VitureProtocolTest {
         assertEquals(0x06, p[14].toInt())
         val crc = (p[2].toInt() and 0xff) or ((p[3].toInt() and 0xff) shl 8)
         assertEquals(HidLink.crc16Xmodem(p, 4, 14 + 2), crc)
-        val back = HidLink.parseV1(p, p.size)
+        // The glasses answer with the same layout under FF FD (or FF FC), with the request's id.
+        val reply = p.copyOf().also { it[1] = 0xFD.toByte() }
+        val back = HidLink.parseV1(reply, reply.size)
         assertNotNull(back)
         assertEquals(0x0006, back!!.msgId)
         assertArrayEquals(payload, back.payload)
     }
 
+    /** #107: what Gen1 glasses send starts with FF FC or FF FD, as VITURE's library reads it. */
+    @Test fun v1ReadsTheGlassesHeaders() {
+        val status = byteArrayOf(0, 7) // status ok, then the value
+        for (second in listOf(0xFC, 0xFD)) {
+            val r = HidLink.buildV1(0x0005, status).also { it[1] = second.toByte() }
+            val back = HidLink.parseV1(r, r.size)
+            assertNotNull("FF %02X".format(second), back)
+            assertEquals(0x0005, back!!.msgId)
+            assertArrayEquals(status, back.payload)
+        }
+        // A request's own header, or another first byte, is not a packet from the glasses.
+        assertNull(HidLink.parseV1(HidLink.buildV1(0x0005, status), 64))
+        assertNull(HidLink.parseV1(HidLink.buildV1(0x0005, status).also { it[0] = 0x7F; it[1] = 0xFD.toByte() }, 64))
+        // A checksum that does not match is kept, as the library does.
+        val bad = HidLink.buildV1(0x0005, status).also { it[1] = 0xFD.toByte(); it[2] = (it[2] + 1).toByte() }
+        assertNotNull(HidLink.parseV1(bad, bad.size))
+    }
+
     @Test fun v1RejectsOtherFraming() {
         val v2 = ByteArray(64).also { it[0] = 0x10 }
         assertNull(HidLink.parseV1(v2, v2.size))
+        // Too short, or a length that runs past the report.
+        val r = HidLink.buildV1(0x0005, byteArrayOf(0, 7)).also { it[1] = 0xFD.toByte() }
+        assertNull(HidLink.parseV1(r, 17))
+        assertNull(HidLink.parseV1(r.copyOf().also { it[4] = 60 }, r.size))
     }
 
     @Test fun modelTable() {

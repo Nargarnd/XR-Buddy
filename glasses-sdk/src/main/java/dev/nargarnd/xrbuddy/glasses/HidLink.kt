@@ -16,7 +16,9 @@ import java.util.concurrent.TimeUnit
  * - V2 (Gen2): [0] 0x10 · [1] flag · [2..3] message id · [4..5] payload length · [6..7] 16-bit sum
  *   of the payload · [8..] payload. A reply carries the request id + 0x2000.
  * - V1 (Gen1): [0..1] FF FE · [2..3] CRC-16/XMODEM of bytes 4..(17 + payload) · [4..5] payload
- *   length + 12 · [6..13] zero · [14..15] message id · [16..17] zero · [18..] payload.
+ *   length + 12 · [6..13] zero · [14..15] message id · [16..17] zero · [18..] payload. What the
+ *   glasses send starts with FF FC or FF FD instead (FF FE is a request's header only); a reply
+ *   carries the request's own id.
  * A reply's payload starts with a status byte (0 = ok). The glasses also send unsolicited reports
  * (button presses, wear sensor) whose first payload byte is the value.
  *
@@ -408,8 +410,13 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
             return p
         }
 
+        /**
+         * A packet from Gen1 glasses: header FF FC or FF FD, as VITURE's library reads them (#107).
+         * FF FE is the header of a request, which the glasses do not send. The library only logs a
+         * checksum that does not match, and so does not drop the packet; neither does this.
+         */
         fun parseV1(b: ByteArray, n: Int): Packet? {
-            if (n < 18 || b[0] != 0xFF.toByte() || b[1] != 0xFE.toByte()) return null
+            if (n < 18 || b[0] != 0xFF.toByte() || (b[1].toInt() and 0xFE) != 0xFC) return null
             val len = (b[4].toInt() and 0xff) or ((b[5].toInt() and 0xff) shl 8)
             if (len < 12 || len - 12 > n - 18) return null
             val msgId = (b[14].toInt() and 0xff) or ((b[15].toInt() and 0xff) shl 8)
