@@ -466,9 +466,9 @@ class DiagReceiver : BroadcastReceiver() {
                 app.log.log("Letterbox setting: ${app.session.settings.value.display.ignoreOrientation}; glasses display: ${physical ?: "not checked"}; " +
                     "work display: ${work ?: "not checked"}; forced value where apps run: ${app.session.letterboxForced.value ?: "none"}")
             }
-            // Settings › Advanced › Glasses picture: "auto", "composed" or "mirror" sets it (live, or a session restart
-            // between the glasses display and the work display), and the "Glasses picture:" line that
-            // follows gives the result. With no argument, logs the path and the mirror's state.
+            // Settings › Advanced › Glasses picture: "auto", "composed" or "mirror" sets it (live, or a
+            // session restart between the glasses display and the work display), and the "Glasses
+            // picture:" line that follows gives the result. With no argument, logs the path and the mirror's state.
             "picture" -> {
                 if (arg in PicturePath.entries.map { it.key }) {
                     app.log.log("picture: path=$arg")

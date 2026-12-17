@@ -97,7 +97,7 @@ Home, raises the foreground service, builds the pointer and cursor overlay.
 
 ## Debugging
 
-- Diagnostics › Glasses SDK checks on the phone, or the debug-only `DiagReceiver` over adb
+- Settings › Diagnostics & logs › Glasses SDK checks on the phone, or the debug-only `DiagReceiver` over adb
   (commands listed in [SDK-VERIFICATION.md](SDK-VERIFICATION.md)); results in the debug build's log (`adb logcat -s XrBuddy`, see [BUILDING.md](BUILDING.md)).
 - Beast native-mode protocol ids seen in logs: 0x0140 set native mode, 0x3140 get native mode, 0x0142
   set native display mode, 0x0143 set native DoF, 0x0130 recenter, 0x3122 get brightness, 0x3201 get

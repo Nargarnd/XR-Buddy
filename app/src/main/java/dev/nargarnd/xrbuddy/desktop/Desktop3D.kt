@@ -144,8 +144,8 @@ class Desktop3D(
     /**
      * While [mirrorWanted], the plain overlay shows a mirror of the work display's windows over the
      * picture the virtual display composed: the glasses compose the apps' own layers, one composition
-     * less, for every app (Settings › Advanced › Glasses picture). Kept across restarts of the desktop. Where it
-     * is refused, the composed picture stays: nothing is lost.
+     * less, for every app (Settings › Advanced › Glasses picture). Kept across restarts of the
+     * desktop. Where it is refused, the composed picture stays: nothing is lost.
      */
     @Volatile var mirrorWanted = false
         private set

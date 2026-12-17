@@ -364,8 +364,8 @@ hardware are checked are in [TESTING-OTHER-DEVICES.md](TESTING-OTHER-DEVICES.md)
 
 "Calm cockpit": one hero card with the primary action on the phone, Setup and Settings behind rows
 (Settings is a list of subsections: 3D, Camera, Diagnostics & logs, Display, HUD, Session, Sound,
-Trackpad, XR Space, then Advanced; `ui/SettingsNav.kt`), three big navigation circles on the trackpad, clock and running list on the left of
-Glasses Home. Mockups in `docs/design/`; palette and shared controls in
+Trackpad, XR Space, then Advanced; `ui/SettingsNav.kt`), three big navigation circles on the
+trackpad, clock and running list on the left of Glasses Home. Mockups in `docs/design/`; palette and shared controls in
 `app/src/main/java/dev/nargarnd/xrbuddy/ui/theme/XrTheme.kt`.
 
 More: [DESIGN.md](DESIGN.md) · [SDK-NOTES.md](SDK-NOTES.md) · [SUPPORTED-DEVICES.md](SUPPORTED-DEVICES.md) · [Issues](https://github.com/Nargarnd/XR-Buddy/issues)

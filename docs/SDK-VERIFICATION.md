@@ -1,7 +1,7 @@
 # VITURE SDK verification on this Beast
 
 Which firmware-gated SDK features this unit actually supports. Fill the table from one session
-with the tools in **Diagnostics › Glasses SDK checks** (or over adb, below). Each green row unlocks
+with the tools in **Settings › Diagnostics & logs › Glasses SDK checks** (or over adb, below). Each green row unlocks
 the matching [issue](https://github.com/Nargarnd/XR-Buddy/issues).
 
 ## What the SDK offers that the app does not use
@@ -22,8 +22,8 @@ remap, firmware update, battery, follow speed, 6DoF (Luma Ultra only).
 
 ## Session script (about 20 minutes)
 
-Settings › Advanced: **Glasses USB link = Always**, **Glasses SDK log = Debug**. Keep Diagnostics
-open; tap **Copy** on the log at the end and paste it below the table.
+Settings › Advanced: **Glasses USB link = Always**, **Glasses SDK log = Debug**. Keep
+Settings › Diagnostics & logs open; tap **Copy** on the log at the end and paste it below the table.
 
 1. Plug in. Expect `Glasses connected … fw= type= sn=` and `Glasses display: … @60.0 Hz`.
 2. Press the glasses buttons: brightness, volume, film, long-press L+ for the OSD mode. Expect `glasses callback id=…` lines, including id 2 and the raw id 3 value.
@@ -336,7 +336,7 @@ timestamps is more than a period and a half, and no sample stamped out of order 
     tracking back, and coming back takes it again.
   - Settings › XR Space (5A): Pause tracking, Text size (both windows' displays went to 240 dpi and
     back to 200), Restore last space (the space opened with its two windows, one moved to the next
-    free place); Advanced (now on the XR Space screen): Ring height +10° moved the windows up the picture.
+    free place); Advanced: Ring height +10° moved the windows up the picture.
 - **Not checked:** the glasses' sound while the stream runs (it needs ears).
 - `tools/regression/smoke.sh` passes on the Tab S8 (19/19, build without the SDK). It passed on the
   POCO (18/18, SDK build) before the type step was added. Its XR Space steps:

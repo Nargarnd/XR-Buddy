@@ -62,7 +62,10 @@ import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
 import kotlinx.coroutines.delay
 
-/** Settings › XR Space (mockup 5A): tracking, windows, and the advanced choices under their own label. */
+/**
+ * Settings › XR Space (mockup 5A): tracking, windows, and the advanced choices. The mockup opens
+ * Advanced from a row; here it is a section of this screen (#120).
+ */
 @Composable
 internal fun SpaceSettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     val app = XrBuddyApp.from(LocalContext.current)

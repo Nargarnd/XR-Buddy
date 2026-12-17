@@ -47,8 +47,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -203,31 +204,55 @@ fun QuietButton(text: String, modifier: Modifier = Modifier, color: Color = Xr.T
 }
 
 /**
- * 56 dp row with a chevron, used for the Setup / Settings / Diagnostics list. The title always shows
- * whole; [trailing] takes the room left and ends with "…" when it does not fit.
+ * 56 dp row with a chevron, used for the Setup / Settings / Diagnostics list. The chevron always
+ * shows. The title and [trailing] show whole when they fit together; when they do not, the title
+ * keeps at least [CHEVRON_ROW_TITLE_SHARE] of the room and each one that is cut ends with "…".
  */
 @Composable
 fun ChevronRow(title: String, trailing: String? = null, trailingColor: Color = Xr.TextDim, divider: Boolean = true, onClick: () -> Unit) {
     Column {
-        Row(
-            Modifier.fillMaxWidth().height(56.dp).clickable(onClick = onClick).padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(title, color = Xr.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
-            Spacer(Modifier.width(16.dp))
-            if (trailing != null) {
-                Text(
-                    trailing, Modifier.weight(1f), color = trailingColor, fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.End, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(Modifier.width(8.dp))
-            } else {
-                Spacer(Modifier.weight(1f))
+        Layout(
+            content = {
+                Text(title, color = Xr.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp), tint = Xr.TextDim)
+                if (trailing != null) {
+                    Text(trailing, color = trailingColor, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(56.dp).clickable(onClick = onClick).padding(horizontal = 20.dp),
+        ) { parts, constraints ->
+            val w = constraints.maxWidth
+            val h = constraints.maxHeight
+            val icon = parts[1].measure(Constraints())
+            val gap = 16.dp.roundToPx()
+            val room = (w - icon.width - 8.dp.roundToPx()).coerceAtLeast(0)
+            val (titleW, trailingW) = chevronRowWidths(
+                room, gap, parts[0].maxIntrinsicWidth(h), parts.getOrNull(2)?.maxIntrinsicWidth(h),
+            )
+            val titleP = parts[0].measure(Constraints(maxWidth = titleW))
+            val trailingP = parts.getOrNull(2)?.measure(Constraints(maxWidth = trailingW))
+            layout(w, h) {
+                titleP.place(0, (h - titleP.height) / 2)
+                trailingP?.place(room - trailingP.width, (h - trailingP.height) / 2)
+                icon.place(w - icon.width, (h - icon.height) / 2)
             }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp), tint = Xr.TextDim)
         }
         if (divider) Divider()
     }
+}
+
+/** The least share of a [ChevronRow]'s room its title keeps when the title and the hint do not both fit. */
+internal const val CHEVRON_ROW_TITLE_SHARE = 0.6f
+
+/**
+ * The widths a [ChevronRow] gives its title and its hint, out of [room] (the row less its chevron),
+ * with [gap] between them. Both show whole when they fit; else the hint shrinks first, down to what
+ * the title leaves of its [CHEVRON_ROW_TITLE_SHARE], and a title longer than that shrinks too.
+ */
+internal fun chevronRowWidths(room: Int, gap: Int, title: Int, trailing: Int?): Pair<Int, Int> {
+    if (trailing == null) return minOf(title, room) to 0
+    val titleW = minOf(title, maxOf(room - gap - trailing, (room * CHEVRON_ROW_TITLE_SHARE).toInt()))
+    return titleW to (room - gap - titleW).coerceIn(0, trailing)
 }
 
 @Composable

@@ -3,7 +3,7 @@
 XR Buddy is built and verified on a **VITURE Beast** and a **POCO F8 Ultra** (Android 16 with HyperOS 3, and Android 17 with HyperOS 4).
 It is meant to work with other Android phones and other USB-C display glasses; what can't work on a
 given pair is greyed out in the app with the reason. Everything outside the reference devices is
-**untested** until someone reports back (Diagnostics › Copy device report). How changes for other
+**untested** until someone reports back (Settings › Diagnostics & logs › Copy device report). How changes for other
 hardware are checked: [TESTING-OTHER-DEVICES.md](TESTING-OTHER-DEVICES.md).
 
 ## Phones

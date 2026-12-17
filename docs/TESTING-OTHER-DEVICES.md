@@ -64,7 +64,7 @@ adb shell am broadcast ... --es check depthperf:reset
 
 ## 6. Learning from people with other hardware
 
-Diagnostics › This phone › **Copy device report** copies what is needed to support a phone or
+Settings › Diagnostics & logs › This phone › **Copy device report** copies what is needed to support a phone or
 glasses: the phone profile and SoC, every display's product name and modes, what is on USB, the
 glasses layer chosen and its capabilities, why modes are unavailable, and the depth model's speed.
 No serial numbers. With a report from new glasses:
