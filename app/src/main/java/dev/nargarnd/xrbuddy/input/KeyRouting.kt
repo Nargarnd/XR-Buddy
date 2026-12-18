@@ -25,6 +25,8 @@ internal class KeyRouting<T : Any> {
 
     /** Keys down on the glasses: key code to where they went down. */
     private val held = LinkedHashMap<Int, T>()
+    /** Keys that went down with nowhere to go: their repeats and release are swallowed too. */
+    private val swallowed = HashSet<Int>()
     /** The Esc of Ctrl+Alt+Esc is down: its repeats and its release are swallowed. */
     private var toggleEsc = false
 
@@ -47,18 +49,22 @@ internal class KeyRouting<T : Any> {
         }
         return when (action) {
             KeyEvent.ACTION_DOWN -> when {
-                repeat > 0 -> held[keyCode]?.let { Route.Send(it) } ?: Route.Phone
+                repeat > 0 -> held[keyCode]?.let { Route.Send(it) } ?: if (keyCode in swallowed) Route.Swallow else Route.Phone
                 !on -> Route.Phone
-                target == null -> Route.Swallow
-                else -> { held[keyCode] = target; Route.Send(target) }
+                target == null -> { swallowed += keyCode; Route.Swallow }
+                else -> { swallowed -= keyCode; held[keyCode] = target; Route.Send(target) }
             }
-            KeyEvent.ACTION_UP -> held.remove(keyCode)?.let { Route.Send(it) } ?: Route.Phone
+            KeyEvent.ACTION_UP -> held.remove(keyCode)?.let { Route.Send(it) }
+                ?: if (swallowed.remove(keyCode)) Route.Swallow else Route.Phone
             else -> Route.Phone
         }
     }
 
     /** The keys down on the glasses, which the caller lets go; afterwards none is. */
-    fun release(): Map<Int, T> = LinkedHashMap(held).also { held.clear() }
+    fun release(): Map<Int, T> = LinkedHashMap(held).also { held.clear(); swallowed.clear() }
+
+    /** The key went down through here and is not up yet: its release is ours, whatever its device says now. */
+    fun isDown(keyCode: Int): Boolean = keyCode in held || keyCode in swallowed
 
     companion object {
         /** Ctrl+Alt+Esc, the shortcut that gives the mouse and keyboard back to the phone and takes them again. */

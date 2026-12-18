@@ -119,6 +119,8 @@ class ExternalInput(
     private val downs = HashMap<Int, LayoutFix.Out>()
     /** Keys down on the stream, as they went down: their release is the same event, up. */
     private val streamDowns = HashMap<Int, KeyEvent>()
+    /** Keys the stream did not take (its input grab is off), sent to its display instead: key code to display. */
+    private val streamPassed = HashMap<Int, Int>()
     private val layouts = HashMap<Int, LayoutFix>()
 
     private val gestures = MouseGestures(object : MouseGestures.Out {
@@ -156,13 +158,23 @@ class ExternalInput(
     init {
         inputManager.registerInputDeviceListener(object : InputManager.InputDeviceListener {
             override fun onInputDeviceAdded(deviceId: Int) = countDevices()
-            override fun onInputDeviceRemoved(deviceId: Int) = countDevices()
-            override fun onInputDeviceChanged(deviceId: Int) = countDevices()
+            override fun onInputDeviceRemoved(deviceId: Int) {
+                layouts.remove(deviceId)
+                // A keyboard or mouse that goes away may not send the release of what it held:
+                // everything held on the glasses goes up, and no key repeats on.
+                if (_state.value.session) letGo()
+                countDevices()
+            }
+            override fun onInputDeviceChanged(deviceId: Int) {
+                layouts.remove(deviceId) // its layout may have changed in Settings
+                countDevices()
+            }
         }, main)
         countDevices()
         session.onEach { active ->
             if (active == _state.value.session) return@onEach
             if (!active) letGo()
+            if (active) systemRepeats = false
             _state.update { it.copy(session = active, on = true) }
             if (active) _state.value.let { log("External input: ${it.mice} mouse/mice, ${it.keyboards} keyboard(s); path ${it.path.label}") }
         }.launchIn(scope)
@@ -198,10 +210,20 @@ class ExternalInput(
         if (!s.session) return false
         // Our own injected keys come back through the key service: only real devices count.
         if (event.flags and KeyEvent.FLAG_FROM_SYSTEM == 0) return false
-        val device = event.device ?: return false
-        val side = event.isFromSource(InputDevice.SOURCE_MOUSE) && isExternalMouse(device) &&
-            (event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_FORWARD)
-        if (!side && !isExternalKeyboard(device)) return false
+        val fromMouse = event.isFromSource(InputDevice.SOURCE_MOUSE) || event.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)
+        val sideCode = event.keyCode == KeyEvent.KEYCODE_BACK || event.keyCode == KeyEvent.KEYCODE_FORWARD
+        val device = event.device
+        val side: Boolean
+        if (device == null) {
+            // The device went away (a keyboard disconnecting cancels its held keys): a release of
+            // a key that went down through here is still ours.
+            if (event.action != KeyEvent.ACTION_UP || !keys.isDown(event.keyCode)) return false
+            side = fromMouse && sideCode
+        } else {
+            // Mouse side buttons: SOURCE_MOUSE_RELATIVE while the trackpad screen captures the mouse.
+            side = fromMouse && sideCode && isExternalMouse(device)
+            if (!side && !isExternalKeyboard(device)) return false
+        }
         return when (val r = keys.route(event.action, event.keyCode, event.metaState, event.repeatCount, s.on, keyTarget())) {
             KeyRouting.Route.Phone -> { counts.toPhone++; false }
             KeyRouting.Route.Swallow -> true
@@ -265,13 +287,20 @@ class ExternalInput(
     private fun send(id: Int, code: Int, metaState: Int, out: LayoutFix.Out, repeatCount: Int) {
         when (out) {
             LayoutFix.Out.AsIs -> inject(id, KeyEvent.ACTION_DOWN, code, metaState, repeatCount)
-            is LayoutFix.Out.Keys -> out.keys.forEach { inject(id, it.action, it.keyCode, it.metaState, 0) }
-            LayoutFix.Out.Held -> Unit
-            is LayoutFix.Out.Untypeable -> if (repeatCount == 0) {
-                counts.untypeable++
-                if (counts.untypeable == 1) log("External input: a character that the US key map does not have can't be typed on the glasses")
+            is LayoutFix.Out.Keys -> {
+                out.keys.forEach { inject(id, it.action, it.keyCode, it.metaState, 0) }
+                if (repeatCount == 0) untypeable(out.dropped)
             }
+            LayoutFix.Out.Held -> Unit
+            is LayoutFix.Out.Untypeable -> if (repeatCount == 0) untypeable(out.text.length)
         }
+    }
+
+    private fun untypeable(n: Int) {
+        if (n == 0) return
+        val first = counts.untypeable == 0
+        counts.untypeable += n
+        if (first) log("External input: a character that the US key map does not have can't be typed on the glasses")
     }
 
     /** A held key repeats after the system's delays, as the phone's own keyboard would: the key service took the system's repeat away. */
@@ -295,10 +324,11 @@ class ExternalInput(
     }
 
     private fun inject(id: Int, action: Int, code: Int, metaState: Int, repeatCount: Int) {
-        if (executor.isShutdown) return
         executor.execute {
             try {
-                if (shell()?.injectKeyAction(id, action, code, metaState, InputDevice.SOURCE_KEYBOARD, repeatCount) != true && !goneLogged) {
+                val ok = shell()?.injectKeyAction(id, action, code, metaState, InputDevice.SOURCE_KEYBOARD, repeatCount) == true
+                if (ok) goneLogged = false
+                else if (!goneLogged) {
                     log("External input: key not injected on display $id (shell not bound?)")
                     goneLogged = true
                 }
@@ -313,16 +343,28 @@ class ExternalInput(
         val g = Game.instance?.takeIf { it.connected } ?: return
         val down = event.action == KeyEvent.ACTION_DOWN
         if (down && event.repeatCount == 0) { counts.streamKeys++; recent(if (side) "side button (stream)" else "key (stream)") }
+        // Kept events are copies: the framework recycles the ones it hands over.
         if (side) {
             if (event.repeatCount == 0) g.mouseButtonEvent(if (event.keyCode == KeyEvent.KEYCODE_BACK) EvdevListener.BUTTON_X1 else EvdevListener.BUTTON_X2, down)
-            if (down) streamDowns[event.keyCode] = event else streamDowns.remove(event.keyCode)
+            if (down) streamDowns[event.keyCode] = KeyEvent(event) else streamDowns.remove(event.keyCode)
             return
         }
+        val code = event.keyCode
         if (down) {
-            streamDowns[event.keyCode] = event
-            g.handleKeyDown(event)
+            if (code in streamPassed) { inject(streamPassed.getValue(code), KeyEvent.ACTION_DOWN, code, event.metaState, event.repeatCount); return }
+            if (event.repeatCount > 0 && code !in streamDowns) return
+            if (g.handleKeyDown(event)) {
+                streamDowns[code] = KeyEvent(event)
+            } else {
+                // The stream does not take keys now (Moonlight's input grab is off): they go to the
+                // apps on its display, as they would without XR Buddy.
+                val d = g.display?.displayId ?: return
+                streamPassed[code] = d
+                inject(d, KeyEvent.ACTION_DOWN, code, event.metaState, event.repeatCount)
+            }
         } else {
-            streamDowns.remove(event.keyCode)
+            streamPassed.remove(code)?.let { d -> inject(d, KeyEvent.ACTION_UP, code, event.metaState, 0); return }
+            streamDowns.remove(code)
             g.handleKeyUp(event)
         }
     }
@@ -338,7 +380,8 @@ class ExternalInput(
         if (!s.session || !s.on) return false
         val captured = event.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)
         if (!captured && !event.isFromSource(InputDevice.SOURCE_MOUSE)) return false
-        val stream = (pointer() as? PointerController)?.let { stream(it.displayId) }
+        val sink = pointer() ?: return false // the session's pointer is not ready yet (a start, a restart)
+        val stream = (sink as? PointerController)?.let { stream(it.displayId) }
         if ((stream != null) != mouseOnStream) {
             // From the pointer to the stream or back: what is held on the one let go.
             releaseMouse()
@@ -420,9 +463,9 @@ class ExternalInput(
         val g = Game.instance?.takeIf { it.connected }
         for ((code, target) in keys.release()) when (target) {
             is Target.Display -> if (downs[code] == null || downs[code] == LayoutFix.Out.AsIs) inject(target.id, KeyEvent.ACTION_UP, code, 0, 0)
-            Target.Stream -> streamDowns[code]?.let { down ->
+            Target.Stream -> streamPassed[code]?.let { d -> inject(d, KeyEvent.ACTION_UP, code, 0, 0) } ?: streamDowns[code]?.let { down ->
                 if (g == null) return@let
-                if (down.isFromSource(InputDevice.SOURCE_MOUSE)) {
+                if (down.isFromSource(InputDevice.SOURCE_MOUSE) || down.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)) {
                     g.mouseButtonEvent(if (code == KeyEvent.KEYCODE_BACK) EvdevListener.BUTTON_X1 else EvdevListener.BUTTON_X2, false)
                 } else {
                     g.handleKeyUp(KeyEvent.changeAction(down, KeyEvent.ACTION_UP))
@@ -431,6 +474,7 @@ class ExternalInput(
         }
         downs.clear()
         streamDowns.clear()
+        streamPassed.clear()
         layouts.clear()
         releaseMouse()
     }

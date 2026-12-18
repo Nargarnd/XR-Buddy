@@ -61,6 +61,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.glasses.Canvas
+import dev.nargarnd.xrbuddy.session.KeyAccessibilityService
 import dev.nargarnd.xrbuddy.session.SessionManager
 import dev.nargarnd.xrbuddy.ui.GlassesSheet
 import dev.nargarnd.xrbuddy.ui.MainActivity
@@ -188,7 +189,10 @@ class TrackpadActivity : ComponentActivity() {
      * An external keyboard's keys go to the glasses from here then (#123).
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        app.session.handleGlobalKey(event) || app.session.input.onKey(event) || super.dispatchKeyEvent(event)
+        app.session.handleGlobalKey(event) ||
+            // With the key service on, it has seen this key already and left it to the phone.
+            (!KeyAccessibilityService.connected.value && app.session.input.onKey(event)) ||
+            super.dispatchKeyEvent(event)
 
     private companion object { const val DIM_BRIGHTNESS = 0.1f }
 }

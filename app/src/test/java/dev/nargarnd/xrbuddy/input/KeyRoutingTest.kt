@@ -43,9 +43,21 @@ class KeyRoutingTest {
         }
     }
 
-    @Test fun `with nowhere to send it, a key is swallowed and its release too`() {
+    @Test fun `with nowhere to send it, a key is swallowed, and its repeats and release too`() {
         assertEquals(Route.Swallow, route(down, a, target = null))
-        assertEquals(Route.Phone, route(up, a, target = null)) // it never went down anywhere
+        assertEquals(true, r.isDown(a))
+        assertEquals(Route.Swallow, route(down, a, target = null, repeat = 1))
+        assertEquals(Route.Swallow, route(up, a, target = null))
+        assertEquals(false, r.isDown(a))
+        assertEquals(Route.Phone, route(up, a)) // a second release is not ours
+    }
+
+    @Test fun `isDown says which releases are ours, also after the device went away`() {
+        route(down, a)
+        assertEquals(true, r.isDown(a))
+        assertEquals(false, r.isDown(KeyEvent.KEYCODE_B))
+        assertEquals(Route.Send("glasses"), route(up, a, target = null))
+        assertEquals(false, r.isDown(a))
     }
 
     @Test fun `Ctrl+Alt+Esc toggles, in both states, and its repeats and release are swallowed`() {

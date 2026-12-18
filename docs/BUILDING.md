@@ -367,13 +367,16 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
       power keys on the phone (unlock, calls) and sends each key up where it went down. Android
       gives an injected key the virtual keyboard's US key map, so `LayoutFix` sends the US keys of
       the character that the keyboard's own layout types (a Spanish Shift+2 types `"`), and joins
-      dead keys to the next character. A character that the US map does not have (ñ, á, €) can't
-      be sent as keys and is dropped. Shortcuts (Ctrl, Meta or left Alt held) go as they are. The
+      dead keys to the next character; the dead ^, ` and ~ give their ASCII characters. A character
+      that the US map does not have (ñ, á, €) can't be sent as keys and is dropped; the characters
+      around it still go. Shortcuts (Ctrl, Meta or left Alt held) go as they are. The
       key service takes the system's key repeat away, so XR Buddy repeats a held key itself, after
       the system's delays; if the system repeats it anyway, XR Buddy stops its own repeat.
     - A Moonlight stream on the glasses' display gets the mouse and keys directly (Artemis runs
       in this process): relative moves, buttons and whole wheel notches through `Game`'s mouse
-      calls, and the keys through its own key handling, which keeps the PC's layout. In XR Space
+      calls, and the keys through its own key handling, which keeps the PC's layout. While
+      Moonlight's input grab is off, the keys it does not take go to the apps on its display. A
+      keyboard or mouse that goes away lets go of all that is held on the glasses. In XR Space
       the keys reach a stream in the focused window the same way; the mouse stays the space's
       pointer there.
 

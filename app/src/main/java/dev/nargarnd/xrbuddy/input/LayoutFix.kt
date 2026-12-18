@@ -11,8 +11,10 @@ import android.view.KeyEvent
  * for that character instead. A dead key (an accent) is held and joined to the next character.
  * Shortcuts (Ctrl, Meta or left Alt held) and keys that type nothing go as they are.
  *
- * A character the virtual map cannot type (ñ, á, €: not on a US layout) cannot go as keys at all:
- * [Out.Untypeable].
+ * The key maps give a dead key's accent as a spacing accent (ˆ, ˋ, ˜); those that have an ASCII
+ * form (^, `, ~) are sent as it. A character the virtual map cannot type (ñ, á, €: not on a US
+ * layout) cannot go as keys at all: it is dropped ([Out.Keys.dropped], [Out.Untypeable]), and the
+ * characters around it still go.
  */
 internal class LayoutFix(private val maps: Maps) {
 
@@ -32,11 +34,11 @@ internal class LayoutFix(private val maps: Maps) {
     sealed interface Out {
         /** Send the key as it is. */
         data object AsIs : Out
-        /** Send these keys in place of it. */
-        data class Keys(val keys: List<Key>) : Out
+        /** Send these keys in place of it; [dropped] characters had no virtual key. */
+        data class Keys(val keys: List<Key>, val dropped: Int = 0) : Out
         /** A dead key, held for the next one: send nothing. */
         data object Held : Out
-        /** Characters with no virtual key: send nothing. */
+        /** Characters with no virtual key, none of them: send nothing. */
         data class Untypeable(val text: String) : Out
     }
 
@@ -71,13 +73,20 @@ internal class LayoutFix(private val maps: Maps) {
 
     private fun type(text: String): Out {
         val keys = ArrayList<Key>()
-        for (c in text) keys += maps.virtualKeys(c) ?: return Out.Untypeable(text)
-        return Out.Keys(keys)
+        var dropped = 0
+        for (c in text) {
+            val k = maps.virtualKeys(ASCII_ACCENTS[c] ?: c)
+            if (k == null) dropped++ else keys += k
+        }
+        return if (keys.isEmpty()) Out.Untypeable(text) else Out.Keys(keys, dropped)
     }
 
     companion object {
         /** Held modifiers that make a key a shortcut. Right Alt (AltGr) types characters on many layouts. */
         const val SHORTCUT_META = KeyEvent.META_CTRL_ON or KeyEvent.META_META_ON or KeyEvent.META_ALT_LEFT_ON
+
+        /** Spacing accents (what a dead key gives) with an ASCII form: circumflex, grave, tilde. */
+        val ASCII_ACCENTS = mapOf('\u02C6' to '^', '\u02CB' to '`', '\u02DC' to '~')
 
         /** No key map: every key goes as it is. */
         val NONE: Maps = object : Maps {
