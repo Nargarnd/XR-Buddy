@@ -410,12 +410,13 @@ trackpad, clock and running list on the left of Glasses Home. Mockups in `docs/d
 
 The trackpad (`TrackpadActivity`) is in the main screen's task, above it, so Recents shows one
 XR Buddy card; the activities on the glasses have tasks of their own and are not in Recents. Back
-from the trackpad shows the main screen. The trackpad is `singleTask`: it opens once, and opening it
-closes the screens above it. `MainActivity` is `singleTop`, because a `singleTask` start would close
+from the trackpad shows the main screen, and the trackpad closes when the session ends. The
+trackpad is `singleTask`: it opens once, and opening it closes the screens above it. `MainActivity` is `singleTop`, because a `singleTask` start would close
 the trackpad above it (`ui/MainLaunch.kt`):
 - A screen that the trackpad opens (XR Buddy app, Calibrate, the SBS screen when a film stops) is
   a new `MainActivity` above the trackpad. Back from that screen closes it.
-- The launcher icon or a USB attach into the running task starts a `MainActivity` that closes at
-  once. The task shows what was in front.
+- The launcher icon or a USB attach into the running task brings the task to the front as it was.
+  When the task's first start was another intent (a USB attach, the tile), Android starts a
+  `MainActivity` for it, which closes at once: the task shows what was in front.
 
 More: [DESIGN.md](DESIGN.md) · [SDK-NOTES.md](SDK-NOTES.md) · [SUPPORTED-DEVICES.md](SUPPORTED-DEVICES.md) · [Issues](https://github.com/Nargarnd/XR-Buddy/issues)

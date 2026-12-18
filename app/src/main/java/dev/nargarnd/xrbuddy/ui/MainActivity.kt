@@ -95,7 +95,6 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         if (launch is MainLaunch.Above) {
-            above = true
             setContent { XrTheme { Root(start = launch.screen, onExit = ::finish) } }
             return
         }
@@ -104,13 +103,10 @@ class MainActivity : ComponentActivity() {
         setContent { XrTheme { Root() } }
     }
 
-    /** This instance shows one screen above the trackpad ([MainLaunch.Above]): screen requests are the main instance's. */
-    private var above = false
-
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleUsbIntent(intent)
-        if (!above) handleScreenIntent(intent)
+        handleScreenIntent(intent)
     }
 
     /** [EXTRA_SCREEN] "sbs": the SBS screen, as when a film stops on the film remote; "space_calibrate": XR Space's calibration (the trackpad's suggestion). */

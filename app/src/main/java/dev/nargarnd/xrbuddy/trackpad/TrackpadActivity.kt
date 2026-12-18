@@ -119,8 +119,33 @@ class TrackpadActivity : ComponentActivity() {
             app.log.log("Trackpad opened on display ${display.displayId}; moving to the phone")
             // It shares the main screen's task (#121): only a task of its own goes with it.
             if (isTaskRoot) finishAndRemoveTask() else finish()
-            app.session.openTrackpad()
+            // Reopened, it comes into the same task: if that task stays on the glasses, it would
+            // come back here again and again. One reopen, then it waits for the next open.
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - lastReopen < REOPEN_GUARD_MS) {
+                app.log.log("Trackpad: on the glasses again; not reopened (open it from the phone)")
+            } else {
+                lastReopen = now
+                app.session.openTrackpad()
+            }
             return
+        }
+        // The session ended (a stop, an unplug, an error): the main screen shows under it, not an
+        // idle trackpad. A restart's Restoring and Starting keep it.
+        lifecycleScope.launch {
+            var wasRunning = false
+            app.session.state.collect { s ->
+                val running = s !is SessionManager.State.Idle && s !is SessionManager.State.Error
+                if (wasRunning && !running && !app.sbs.state.value.isFilm) {
+                    app.log.log("Trackpad: the session ended; closed")
+                    // No main screen under it: open one, but only when the trackpad is in front.
+                    if (isTaskRoot && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                        startActivity(Intent(this@TrackpadActivity, MainActivity::class.java))
+                    }
+                    finish()
+                }
+                wasRunning = running
+            }
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // Back shows the main screen: it is under the trackpad, or, when the session opened the
@@ -197,7 +222,12 @@ class TrackpadActivity : ComponentActivity() {
             (!KeyAccessibilityService.connected.value && app.session.input.onKey(event)) ||
             super.dispatchKeyEvent(event)
 
-    private companion object { const val DIM_BRIGHTNESS = 0.1f }
+    private companion object {
+        const val DIM_BRIGHTNESS = 0.1f
+        /** A second open on the glasses within this time is not reopened ([onCreate]). */
+        const val REOPEN_GUARD_MS = 3_000L
+        var lastReopen = 0L
+    }
 }
 
 /** A film is starting or playing in the SBS player: the phone shows the film remote. */
