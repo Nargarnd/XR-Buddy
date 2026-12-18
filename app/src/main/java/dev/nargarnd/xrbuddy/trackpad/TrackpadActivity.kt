@@ -117,11 +117,45 @@ class TrackpadActivity : ComponentActivity() {
         if (display.displayId != android.view.Display.DEFAULT_DISPLAY) {
             // Never live on the glasses: close here and reopen on the phone.
             app.log.log("Trackpad opened on display ${display.displayId}; moving to the phone")
-            finishAndRemoveTask()
-            app.session.openTrackpad()
+            // It shares the main screen's task (#121): only a task of its own goes with it.
+            if (isTaskRoot) finishAndRemoveTask() else finish()
+            // Reopened, it comes into the same task: if that task stays on the glasses, it would
+            // come back here again and again. One reopen, then it waits for the next open.
+            val now = android.os.SystemClock.uptimeMillis()
+            if (now - lastReopen < REOPEN_GUARD_MS) {
+                app.log.log("Trackpad: on the glasses again; not reopened (open it from the phone)")
+            } else {
+                lastReopen = now
+                app.session.openTrackpad()
+            }
             return
         }
+        // The session ended (a stop, an unplug, an error): the main screen shows under it, not an
+        // idle trackpad. A restart's Restoring and Starting keep it.
+        lifecycleScope.launch {
+            var wasRunning = false
+            app.session.state.collect { s ->
+                val running = s !is SessionManager.State.Idle && s !is SessionManager.State.Error
+                if (wasRunning && !running && !app.sbs.state.value.isFilm) {
+                    app.log.log("Trackpad: the session ended; closed")
+                    // No main screen under it: open one, but only when the trackpad is in front.
+                    if (isTaskRoot && lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                        startActivity(Intent(this@TrackpadActivity, MainActivity::class.java))
+                    }
+                    finish()
+                }
+                wasRunning = running
+            }
+        }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Back shows the main screen: it is under the trackpad, or, when the session opened the
+        // trackpad with no main screen open, it is started first (#121).
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (isTaskRoot) startActivity(Intent(this@TrackpadActivity, MainActivity::class.java))
+                finish()
+            }
+        })
         // The phone is only a trackpad here: dim its panel while this activity is in front.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -142,13 +176,11 @@ class TrackpadActivity : ComponentActivity() {
                 // While a film plays the phone is its remote, not a trackpad (#36).
                 val film by app.sbs.state.collectAsStateWithLifecycle()
                 if (film.isFilm) FilmRemote(app)
+                // The main screen's pages open above the trackpad, in its task: Back returns here (#121).
                 else TrackpadScreen(app, onOpenSettings = {
-                    startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    startActivity(Intent(this, MainActivity::class.java))
                 }, onCalibrate = {
-                    startActivity(
-                        Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            .putExtra(MainActivity.EXTRA_SCREEN, MainActivity.SCREEN_SPACE_CALIBRATE),
-                    )
+                    startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_SCREEN, MainActivity.SCREEN_SPACE_CALIBRATE))
                 })
             }
         }
@@ -166,11 +198,7 @@ class TrackpadActivity : ComponentActivity() {
                 app.sbs.state.collect { s ->
                     if (wasFilm && !s.isFilm) {
                         app.log.log("Film remote: the film stopped; back to the SBS screen")
-                        startActivity(
-                            Intent(this@TrackpadActivity, MainActivity::class.java)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-                                .putExtra(MainActivity.EXTRA_SCREEN, MainActivity.SCREEN_SBS),
-                        )
+                        startActivity(Intent(this@TrackpadActivity, MainActivity::class.java).putExtra(MainActivity.EXTRA_SCREEN, MainActivity.SCREEN_SBS))
                     }
                     wasFilm = s.isFilm
                 }
@@ -194,7 +222,12 @@ class TrackpadActivity : ComponentActivity() {
             (!KeyAccessibilityService.connected.value && app.session.input.onKey(event)) ||
             super.dispatchKeyEvent(event)
 
-    private companion object { const val DIM_BRIGHTNESS = 0.1f }
+    private companion object {
+        const val DIM_BRIGHTNESS = 0.1f
+        /** A second open on the glasses within this time is not reopened ([onCreate]). */
+        const val REOPEN_GUARD_MS = 3_000L
+        var lastReopen = 0L
+    }
 }
 
 /** A film is starting or playing in the SBS player: the phone shows the film remote. */

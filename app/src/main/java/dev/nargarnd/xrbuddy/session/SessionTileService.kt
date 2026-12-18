@@ -43,10 +43,9 @@ class SessionTileService : TileService() {
             state is SessionManager.State.Starting || state is SessionManager.State.Restoring -> Unit
             app.displays.display.value != null -> app.session.requestStart()
             else -> {
-                val pi = PendingIntent.getActivity(
-                    this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    PendingIntent.FLAG_IMMUTABLE,
-                )
+                // The launcher's intent: the app's one task comes to the front as it was, the trackpad on top if it is open (#121).
+                val open = packageManager.getLaunchIntentForPackage(packageName) ?: Intent(this, MainActivity::class.java)
+                val pi = PendingIntent.getActivity(this, 0, open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
                 startActivityAndCollapse(pi)
             }
         }

@@ -42,11 +42,13 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.XrBuddy">
 
-        <!-- Phone-side control UI. Also the target of the USB attach intent for VITURE glasses. -->
+        <!-- Phone-side control UI. Also the target of the USB attach intent for VITURE glasses.
+             singleTop, not singleTask: the trackpad is in this task, above it, and a singleTask start
+             (the launcher icon, a screen opened from the trackpad) would close it (ui/MainLaunch.kt). -->
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"
-            android:launchMode="singleTask">
+            android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -59,12 +61,12 @@
                 android:resource="@xml/usb_device_filter" />
         </activity>
 
-        <!-- Phone-as-trackpad surface (phone display). -->
+        <!-- Phone-as-trackpad surface (phone display), in the main screen's task: Recents shows one
+             XR Buddy card. singleTask: one instance, and opening it closes the screens above it. -->
         <activity
             android:name=".trackpad.TrackpadActivity"
             android:exported="false"
             android:launchMode="singleTask"
-            android:taskAffinity="${applicationId}.trackpad"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:theme="@style/Theme.XrBuddy" />
 
