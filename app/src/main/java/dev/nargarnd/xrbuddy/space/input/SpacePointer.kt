@@ -123,7 +123,7 @@ class SpacePointer(
 
     // ---- PointerSink ----------------------------------------------------------------------------
 
-    /** Settings › XR Space › Advanced: on top of the trackpad's own speed. */
+    /** Settings › XR Space (Advanced): on top of the trackpad's own speed. */
     @Volatile var speed = 1f
 
     override fun move(dx: Float, dy: Float) = moveTo(x + dx * GAIN * speed, y + dy * GAIN * speed)

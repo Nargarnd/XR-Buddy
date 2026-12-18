@@ -423,7 +423,7 @@ class DiagReceiver : BroadcastReceiver() {
                 "info" -> app.session.camera.info()
                 // A frame that lost a packet on USB: show its rows above the loss, the rest from the frame before (1), or drop it (0).
                 "patch:1", "patch:0" -> { app.session.camera.patchLost = arg == "patch:1"; app.log.log("camera: damaged frames ${if (arg == "patch:1") "patched" else "dropped"}") }
-                // Settings › Smoother camera: the camera keeps 30 fps and its gain keeps the brightness (1),
+                // Settings › Camera › Smoother camera: the camera keeps 30 fps and its gain keeps the brightness (1),
                 // or the camera sets its own frame rate (0).
                 "smooth:1", "smooth:0" -> app.session.updateSettings { it.copy(cameraSmooth = arg == "smooth:1") }
                 else -> {
@@ -452,7 +452,7 @@ class DiagReceiver : BroadcastReceiver() {
             }
             // "Letterbox portrait-only apps": whether Android overrides it on this phone (the setting is
             // then greyed out); "reset" forgets that, so the next session tries the setting again.
-            // Settings › Density (applied at the next session start).
+            // Settings › Display › Density (applied at the next session start).
             "density" -> arg?.toIntOrNull()?.takeIf { it in 80..640 }?.let { d ->
                 app.session.updateSettings { it.copy(display = it.display.copy(density = d)) }
                 app.log.log("diag: density $d dpi at the next session start")
@@ -466,9 +466,9 @@ class DiagReceiver : BroadcastReceiver() {
                 app.log.log("Letterbox setting: ${app.session.settings.value.display.ignoreOrientation}; glasses display: ${physical ?: "not checked"}; " +
                     "work display: ${work ?: "not checked"}; forced value where apps run: ${app.session.letterboxForced.value ?: "none"}")
             }
-            // Settings › Glasses picture: "auto", "composed" or "mirror" sets it (live, or a session restart
-            // between the glasses display and the work display), and the "Glasses picture:" line that
-            // follows gives the result. With no argument, logs the path and the mirror's state.
+            // Settings › Advanced › Glasses picture: "auto", "composed" or "mirror" sets it (live, or a
+            // session restart between the glasses display and the work display), and the "Glasses
+            // picture:" line that follows gives the result. With no argument, logs the path and the mirror's state.
             "picture" -> {
                 if (arg in PicturePath.entries.map { it.key }) {
                     app.log.log("picture: path=$arg")
@@ -571,7 +571,7 @@ class DiagReceiver : BroadcastReceiver() {
             }
             "state" -> app.log.log("session state = ${app.session.state.value}; display mode = ${app.session.displayMode().name}; glasses = ${if (app.viture != null) "viture" else "display-only"}; glasses phase = ${app.glasses.state.value.phase}; control = ${app.glasses.controlUnavailable ?: "ok"}; link releaseWhenIdle = ${app.glasses.releaseWhenIdle}; 3D SBS left by an unplug = ${app.session.sbsLeft ?: "no"}")
             "start" -> app.session.requestStart()
-            // Settings › Start when the glasses connect, for tests that switch the canvas without a session.
+            // Settings › Session › Start when the glasses connect, for tests that switch the canvas without a session.
             "autostart" -> app.session.updateSettings { it.copy(autoStart = arg != "off") }
             // As the trackpad's Home button: Glasses Home to the front.
             "home" -> app.session.goHome()

@@ -153,11 +153,11 @@ fun GlassesSheet(app: XrBuddyApp, onDismiss: () -> Unit) {
 }
 
 /**
- * Settings › 3D and HUD: one 3D depth for the 3D desktop and AI 3D video, and the HUD's look. The
- * modes themselves are picked with the trackpad's Mode button.
+ * Settings › 3D: one 3D depth for the 3D desktop and AI 3D video. The modes themselves are picked
+ * with the trackpad's Mode button.
  */
 @Composable
-fun DepthAndHudControls(app: XrBuddyApp) {
+fun DepthControls(app: XrBuddyApp) {
     val settings by app.session.settings.collectAsStateWithLifecycle()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("3D depth", color = Xr.Text, fontSize = 15.sp)
@@ -165,7 +165,14 @@ fun DepthAndHudControls(app: XrBuddyApp) {
             app.setDepthStrength(SbsSession.Strength.entries[i])
         }
         Text("For the 3D desktop and AI 3D video alike.", color = Xr.TextDim, fontSize = 12.sp)
-        Divider()
+    }
+}
+
+/** Settings › HUD: the HUD's colour, fill, glow and strokes. */
+@Composable
+fun HudControls(app: XrBuddyApp) {
+    val settings by app.session.settings.collectAsStateWithLifecycle()
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("HUD colour", color = Xr.Text, fontSize = 15.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             SessionManager.HUD_COLORS.forEach { (name, argb) ->

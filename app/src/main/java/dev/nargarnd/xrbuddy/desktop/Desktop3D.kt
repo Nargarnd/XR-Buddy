@@ -78,7 +78,7 @@ class Desktop3D(
      * Opens the renderer on [physicalDisplayId] and creates the virtual display behind it. Returns its
      * id, or null. [useOverlay]: an overlay window instead of an activity (Android 17+). [plainSize]:
      * the virtual display's size for [Look.Plain] (the glasses display's own). [density]: the
-     * virtual display's, the user's choice for the glasses (Settings › Density).
+     * virtual display's, the user's choice for the glasses (Settings › Display › Density).
      */
     suspend fun start(physicalDisplayId: Int, look: Look, density: Int = DENSITY, useOverlay: Boolean = false, plainSize: Size? = null): Int? {
         stop()
@@ -144,8 +144,8 @@ class Desktop3D(
     /**
      * While [mirrorWanted], the plain overlay shows a mirror of the work display's windows over the
      * picture the virtual display composed: the glasses compose the apps' own layers, one composition
-     * less, for every app (Settings › Glasses picture). Kept across restarts of the desktop. Where it
-     * is refused, the composed picture stays: nothing is lost.
+     * less, for every app (Settings › Advanced › Glasses picture). Kept across restarts of the
+     * desktop. Where it is refused, the composed picture stays: nothing is lost.
      */
     @Volatile var mirrorWanted = false
         private set
@@ -160,7 +160,7 @@ class Desktop3D(
     /**
      * Set when the phone refused the mirror: later starts of the work display skip it until the app
      * starts again, as each refusal holds the start for up to 1 s (the shell retries a display that is
-     * new to the window manager). A choice in Settings › Glasses picture ([setMirror]) asks again.
+     * new to the window manager). A choice in Settings › Advanced › Glasses picture ([setMirror]) asks again.
      */
     @Volatile private var mirrorRefused = false
 

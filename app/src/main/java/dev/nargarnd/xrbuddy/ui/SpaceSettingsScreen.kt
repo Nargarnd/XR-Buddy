@@ -62,7 +62,10 @@ import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
 import kotlinx.coroutines.delay
 
-/** Settings › XR Space (mockup 5A): tracking, windows, and the advanced choices a row away. */
+/**
+ * Settings › XR Space (mockup 5A): tracking, windows, and the advanced choices. The mockup opens
+ * Advanced from a row; here it is a section of this screen (#120).
+ */
 @Composable
 internal fun SpaceSettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     val app = XrBuddyApp.from(LocalContext.current)
@@ -98,19 +101,8 @@ internal fun SpaceSettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
                 app.session.space.updateSettings { it.copy(restoreLastSpace = v) }
             }
         }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Xr.Surface)) {
-            ChevronRow("Advanced", trailing = "Ring height, tilt, pointer speed", divider = false) { onOpen(Screen.SpaceAdvanced) }
-        }
-    }
-}
-
-/** Settings › XR Space › Advanced: where the ring sits, glasses that sit tilted, the pointer's speed. */
-@Composable
-internal fun SpaceAdvancedScreen(onBack: () -> Unit) {
-    val app = XrBuddyApp.from(LocalContext.current)
-    val s by app.session.space.settings.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SubScreenHeader("Advanced", onBack)
+        // Where the ring sits, glasses that sit tilted, the pointer's speed.
+        SectionLabel("Advanced")
         XrCard {
             val p = SpaceSettings.MAX_PITCH_OFFSET_DEG
             // The ring goes up where the picture is drawn as if the head were lower: the opposite sign.

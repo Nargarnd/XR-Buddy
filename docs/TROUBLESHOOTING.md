@@ -30,7 +30,7 @@ Only the Beast has on-glasses head tracking, screen size and distance, side mode
 on the other models those stay greyed with either build. The untested rows follow VITURE's SDK
 command by command; if something misbehaves on yours, a build with the SDK is the fallback.
 
-To see what your build uses, go to Diagnostics › This phone › **Copy device report**. The line
+To see what your build uses, go to Settings › Diagnostics & logs › This phone › **Copy device report**. The line
 `Glasses layer:` reads `VITURE (hid, no SDK in this build)`, `VITURE (sdk, ...)` or `display-only`.
 If you have one of the untested models, please send that report together with a log taken with
 `glasses:link:hid`: it lets your model be verified and fine-tuned in XR Buddy's own protocol.
@@ -90,7 +90,7 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
   anything in it is used (the check is the file's content, not its name), and AI 3D stays on the GPU.
 - **"Faster AI 3D on the NPU" says XR Buddy couldn't prepare the NPU.** The model compiled for
   the NPU failed, or its test result didn't match the CPU's. AI 3D stays on the GPU. The line under
-  the message, and Diagnostics › Copy device report (`last setup failure`), say which step failed:
+  the message, and Settings › Diagnostics & logs › Copy device report (`last setup failure`), say which step failed:
   please add it to a bug report.
 - **AI 3D starts on the GPU after a system update.** The NPU model is compiled for one phone build;
   after an update it compiles again in the background (about 15 s) and AI 3D switches to the NPU by
@@ -111,7 +111,7 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
   their USB audio and DisplayPort audio over the display link. On the POCO F8 Ultra the Beast's USB
   audio crackles, with or without XR Buddy; its DisplayPort audio is clean. Android plays on the
   one that connected last, which after plugging in is the USB audio. During a session XR Buddy
-  asks Android for the DisplayPort audio (Settings › Glasses display › Sound through the display
+  asks Android for the DisplayPort audio (Settings › Sound › Sound through the display
   link, on by default). Bluetooth or wired headphones you connect during a session still take the
   sound. A short crackle while the glasses switch mode is expected: the DisplayPort
   audio goes away with the display for about a second. Without a session, switching the glasses'

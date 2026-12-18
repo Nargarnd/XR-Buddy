@@ -38,7 +38,6 @@ import dev.nargarnd.xrbuddy.home.AppCatalog
 import dev.nargarnd.xrbuddy.home.AppEntry
 import dev.nargarnd.xrbuddy.ui.theme.ChevronRow
 import dev.nargarnd.xrbuddy.ui.theme.Divider
-import dev.nargarnd.xrbuddy.ui.theme.SectionLabel
 import dev.nargarnd.xrbuddy.ui.theme.Segmented
 import dev.nargarnd.xrbuddy.ui.theme.SubScreenHeader
 import dev.nargarnd.xrbuddy.ui.theme.ToggleRow
@@ -52,77 +51,68 @@ import dev.nargarnd.xrbuddy.ui.theme.AvailableWhen
 /** Glasses display densities worth offering; 240 is the "Calm cockpit" design density. */
 private val DENSITIES = listOf(200, 240, 280, 320)
 
-/** Settings ("Calm cockpit" A): everyday choices first; setup, diagnostics and the technical knobs a row away. */
+/** Settings ("Calm cockpit" A): one row a subsection, A to Z, then Advanced ([SETTINGS_SECTIONS]). */
 @Composable
 internal fun SettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
-    val context = LocalContext.current
-    val app = XrBuddyApp.from(context)
-    val settings by app.session.settings.collectAsStateWithLifecycle()
-    val setup = rememberSetupStatus()
-    var pickApp by remember { mutableStateOf(false) }
-
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SubScreenHeader("Settings", onBack)
-        val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
-
-        XrCard {
-            SectionLabel("Session")
-            Spacer(Modifier.height(4.dp))
-            ToggleRow("Start when the glasses connect", settings.autoStart) { v -> app.session.updateSettings { it.copy(autoStart = v) } }
-            Divider()
-            ToggleRow("Open the trackpad on start", settings.openTrackpadOnStart) { v -> app.session.updateSettings { it.copy(openTrackpadOnStart = v) } }
-            Divider()
-            AvailableWhen(if (caps.dof) null else "Needs glasses XR Buddy can control (VITURE)") {
-                ToggleRow("Native 3DoF on start", settings.applyGlassesMode, caption = "Native mode, 1920 × 1200, Anchor, recentered") { v -> app.session.updateSettings { it.copy(applyGlassesMode = v) } }
+    SettingsPage("Settings", onBack) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Xr.Surface)) {
+            SETTINGS_SECTIONS.forEachIndexed { i, s ->
+                ChevronRow(s.title, trailing = s.inside, divider = i < SETTINGS_SECTIONS.lastIndex) { onOpen(s.screen) }
             }
-            Divider()
-            val launchLabel = remember(settings.launchOnConnect) {
-                settings.launchOnConnect?.let { flat ->
-                    ComponentName.unflattenFromString(flat)?.let { c -> runCatching { context.packageManager.getActivityInfo(c, 0).loadLabel(context.packageManager).toString() }.getOrNull() }
-                }
-            }
-            ValueRow("Open on connect", launchLabel ?: "Nothing", onClick = { pickApp = true })
         }
+    }
+}
 
+/** A Settings subsection: its header and a scrolling column of cards. */
+@Composable
+private fun SettingsPage(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        SubScreenHeader(title, onBack)
+        content()
+    }
+}
+
+/** Settings › 3D: the depth of the 3D desktop and AI 3D video, and AI 3D on the NPU. */
+@Composable
+internal fun Settings3DScreen(onBack: () -> Unit) {
+    val app = XrBuddyApp.from(LocalContext.current)
+    SettingsPage("3D", onBack) {
         XrCard {
-            SectionLabel("3D and HUD")
-            Spacer(Modifier.height(12.dp))
-            DepthAndHudControls(app)
+            DepthControls(app)
             Divider()
             NpuControls(app)
         }
+    }
+}
 
+/** Settings › Camera. */
+@Composable
+internal fun CameraSettingsScreen(onBack: () -> Unit) {
+    val app = XrBuddyApp.from(LocalContext.current)
+    val settings by app.session.settings.collectAsStateWithLifecycle()
+    val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
+    SettingsPage("Camera", onBack) {
         XrCard {
-            SectionLabel("Trackpad")
-            Spacer(Modifier.height(12.dp))
-            ValueSlider("Pointer speed", settings.pointerSpeed, 0.5f..2f, 14, { "%.1f×".format(it) }) { v -> app.session.updateSettings { it.copy(pointerSpeed = v) } }
-            Spacer(Modifier.height(8.dp))
-            ValueSlider("Scroll speed", settings.scrollSpeed, 0.5f..2f, 14, { "%.1f×".format(it) }) { v -> app.session.updateSettings { it.copy(scrollSpeed = v) } }
-            Spacer(Modifier.height(4.dp))
-            ToggleRow("Dim the phone screen", settings.dimTrackpad, caption = "Saves battery; the glasses are the screen") { v -> app.session.updateSettings { it.copy(dimTrackpad = v) } }
-        }
-
-        XrCard {
-            SectionLabel("Glasses display")
-            Spacer(Modifier.height(4.dp))
-            AvailableWhen(if (caps.refresh120) null else "The refresh rate is set on these glasses themselves") {
-                ToggleRow("120 Hz", settings.refresh120, caption = "Standard mode only; the glasses blink for a few seconds, the session resumes by itself") { v -> app.session.setRefresh120(v) }
-            }
-            Divider()
-            // The Beast's USB audio crackles on some phones, its DisplayPort audio doesn't.
-            val displayAudio by app.session.audio.displayAudio.collectAsStateWithLifecycle()
-            val glassesDisplay by app.displays.display.collectAsStateWithLifecycle()
-            AvailableWhen(if (displayAudio != null || glassesDisplay == null) null else "No sound over the display link with this phone and glasses") {
-                ToggleRow("Sound through the display link", settings.displayAudio, caption = "Media plays on the glasses' DisplayPort audio during a session, not their USB audio") { v ->
-                    app.session.updateSettings { it.copy(displayAudio = v) }
-                }
-            }
-            Divider()
             // The Beast's camera lowers its frame rate to expose longer, even in a lit room (#53).
             AvailableWhen(if (caps.camera) null else "These glasses have no camera XR Buddy can show") {
                 ToggleRow("Smoother camera", settings.cameraSmooth, caption = "30 frames a second in room light, not 17; the picture has a little more grain") { v ->
                     app.session.updateSettings { it.copy(cameraSmooth = v) }
                 }
+            }
+        }
+    }
+}
+
+/** Settings › Display: the glasses display, the phone's screen during a session, and the cursor. */
+@Composable
+internal fun DisplaySettingsScreen(onBack: () -> Unit) {
+    val app = XrBuddyApp.from(LocalContext.current)
+    val settings by app.session.settings.collectAsStateWithLifecycle()
+    val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
+    SettingsPage("Display", onBack) {
+        XrCard {
+            AvailableWhen(if (caps.refresh120) null else "The refresh rate is set on these glasses themselves") {
+                ToggleRow("120 Hz", settings.refresh120, caption = "Standard mode only; the glasses blink for a few seconds, the session resumes by itself") { v -> app.session.setRefresh120(v) }
             }
             Divider()
             // Android 17 keeps its own value whatever is set; the switch then shows that value.
@@ -138,17 +128,47 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
                 DENSITIES.map { it to "$it" }, selected = settings.display.density,
                 modifier = Modifier.padding(bottom = 10.dp),
             ) { d -> app.session.updateSettings { it.copy(display = it.display.copy(density = d)) } }
+            Divider()
+            ToggleRow("Dim the phone screen", settings.dimTrackpad, caption = "Saves battery; the glasses are the screen") { v -> app.session.updateSettings { it.copy(dimTrackpad = v) } }
+            Divider()
+            ToggleRow("Draw cursor on the glasses", settings.drawCursor, caption = "Needs a session restart") { v -> app.session.updateSettings { it.copy(drawCursor = v) } }
         }
+    }
+}
 
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Xr.Surface)) {
-            ChevronRow(
-                "Setup & permissions",
-                trailing = if (setup.missing == 0) "All good" else "${setup.missing} to fix",
-                trailingColor = if (setup.missing == 0) Xr.Good else Xr.Warn,
-            ) { onOpen(Screen.Setup) }
-            ChevronRow("XR Space", trailing = "Calibrate, text size, ring height") { onOpen(Screen.SpaceSettings) }
-            ChevronRow("Diagnostics & log") { onOpen(Screen.Diagnostics) }
-            ChevronRow("Advanced", trailing = "USB link, SDK log, cursor", divider = false) { onOpen(Screen.Advanced) }
+/** Settings › HUD: the HUD's look. */
+@Composable
+internal fun HudSettingsScreen(onBack: () -> Unit) {
+    val app = XrBuddyApp.from(LocalContext.current)
+    SettingsPage("HUD", onBack) {
+        XrCard { HudControls(app) }
+    }
+}
+
+/** Settings › Session: what a session does when it starts. */
+@Composable
+internal fun SessionSettingsScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val app = XrBuddyApp.from(context)
+    val settings by app.session.settings.collectAsStateWithLifecycle()
+    val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
+    var pickApp by remember { mutableStateOf(false) }
+    SettingsPage("Session", onBack) {
+        XrCard {
+            ToggleRow("Start when the glasses connect", settings.autoStart) { v -> app.session.updateSettings { it.copy(autoStart = v) } }
+            Divider()
+            ToggleRow("Open the trackpad on start", settings.openTrackpadOnStart) { v -> app.session.updateSettings { it.copy(openTrackpadOnStart = v) } }
+            Divider()
+            AvailableWhen(if (caps.dof) null else "Needs glasses XR Buddy can control (VITURE)") {
+                ToggleRow("Native 3DoF on start", settings.applyGlassesMode, caption = "Native mode, 1920 × 1200, Anchor, recentered") { v -> app.session.updateSettings { it.copy(applyGlassesMode = v) } }
+            }
+            Divider()
+            val launchLabel = remember(settings.launchOnConnect) {
+                settings.launchOnConnect?.let { flat ->
+                    ComponentName.unflattenFromString(flat)?.let { c -> runCatching { context.packageManager.getActivityInfo(c, 0).loadLabel(context.packageManager).toString() }.getOrNull() }
+                }
+            }
+            ValueRow("Open on connect", launchLabel ?: "Nothing", onClick = { pickApp = true })
         }
     }
 
@@ -176,13 +196,45 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     }
 }
 
+/** Settings › Sound. */
+@Composable
+internal fun SoundSettingsScreen(onBack: () -> Unit) {
+    val app = XrBuddyApp.from(LocalContext.current)
+    val settings by app.session.settings.collectAsStateWithLifecycle()
+    SettingsPage("Sound", onBack) {
+        XrCard {
+            // The Beast's USB audio crackles on some phones, its DisplayPort audio doesn't.
+            val displayAudio by app.session.audio.displayAudio.collectAsStateWithLifecycle()
+            val glassesDisplay by app.displays.display.collectAsStateWithLifecycle()
+            AvailableWhen(if (displayAudio != null || glassesDisplay == null) null else "No sound over the display link with this phone and glasses") {
+                ToggleRow("Sound through the display link", settings.displayAudio, caption = "Media plays on the glasses' DisplayPort audio during a session, not their USB audio") { v ->
+                    app.session.updateSettings { it.copy(displayAudio = v) }
+                }
+            }
+        }
+    }
+}
+
+/** Settings › Trackpad: the pointer's and the scroll's speed. */
+@Composable
+internal fun TrackpadSettingsScreen(onBack: () -> Unit) {
+    val app = XrBuddyApp.from(LocalContext.current)
+    val settings by app.session.settings.collectAsStateWithLifecycle()
+    SettingsPage("Trackpad", onBack) {
+        XrCard {
+            ValueSlider("Pointer speed", settings.pointerSpeed, 0.5f..2f, 14, { "%.1f×".format(it) }) { v -> app.session.updateSettings { it.copy(pointerSpeed = v) } }
+            Spacer(Modifier.height(8.dp))
+            ValueSlider("Scroll speed", settings.scrollSpeed, 0.5f..2f, 14, { "%.1f×".format(it) }) { v -> app.session.updateSettings { it.copy(scrollSpeed = v) } }
+        }
+    }
+}
+
 /** Settings › Advanced: link policy, SDK log level and experiments. */
 @Composable
 internal fun AdvancedSettingsScreen(onBack: () -> Unit) {
     val app = XrBuddyApp.from(LocalContext.current)
     val settings by app.session.settings.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SubScreenHeader("Advanced", onBack)
+    SettingsPage("Advanced", onBack) {
         XrCard {
             // The USB link and SDK log are VITURE's.
             val vitureOnly = if (app.viture != null) null else "VITURE glasses only"
@@ -211,8 +263,6 @@ internal fun AdvancedSettingsScreen(onBack: () -> Unit) {
                 modifier = Modifier.padding(bottom = 10.dp),
             ) { v -> app.session.updateSettings { it.copy(sdkLogLevel = v) } }
             } }
-            Divider()
-            ToggleRow("Draw cursor on the glasses", settings.drawCursor, caption = "Needs a session restart") { v -> app.session.updateSettings { it.copy(drawCursor = v) } }
             Divider()
             ValueRow("Glasses picture", pictureLabel(settings.picturePath))
             // Up to Android 16 apps run on the glasses display itself; the work display there was only

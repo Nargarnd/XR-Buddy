@@ -70,7 +70,7 @@ internal fun DiagnosticsScreen(onBack: () -> Unit) {
     }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { SubScreenHeader("Diagnostics & log", onBack) }
+        item { SubScreenHeader("Diagnostics & logs", onBack) }
         item {
             // Which phone-maker profile the app runs with (session/PhoneProfile).
             XrCard {

@@ -1,7 +1,7 @@
 package dev.nargarnd.xrbuddy.session
 
 /**
- * How apps outside the AI 3D desktop and the HUD reach the glasses (Settings › Glasses picture).
+ * How apps outside the AI 3D desktop and the HUD reach the glasses (Settings › Advanced › Glasses picture).
  * Kept as a choice, as which one works depends on the phone. The rules are free of Android, so they
  * run in unit tests.
  *

@@ -127,8 +127,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-internal enum class Screen { Home, Sbs, Setup, Settings, Advanced, Diagnostics, Wizard, SpaceSettings, SpaceAdvanced, SpaceCalibrate }
-
 @Composable
 private fun Root() {
     val context = LocalContext.current
@@ -145,25 +143,27 @@ private fun Root() {
     LaunchedEffect(screenRequest) { screenRequest?.let { screen = it; MainActivity.screenRequests.value = null } }
     val showRequest by SetupModel.showRequests.collectAsStateWithLifecycle()
     LaunchedEffect(showRequest) { if (showRequest > 0) screen = Screen.Wizard }
-    // Advanced, Diagnostics and XR Space are reached from Settings, so Back returns there; XR Space's own from it.
-    val parent = when (screen) {
-        Screen.Advanced, Screen.Diagnostics, Screen.SpaceSettings -> Screen.Settings
-        Screen.SpaceAdvanced, Screen.SpaceCalibrate -> Screen.SpaceSettings
-        else -> Screen.Home
-    }
-    BackHandler(enabled = screen != Screen.Home && screen != Screen.Wizard) { screen = parent }
+    // Settings' subsections return to Settings, the calibration to XR Space (parentOf).
+    val back = { screen = parentOf(screen) }
+    BackHandler(enabled = screen != Screen.Home && screen != Screen.Wizard) { back() }
     Column(Modifier.fillMaxSize().background(Xr.Bg).safeDrawingPadding()) {
         when (screen) {
             Screen.Wizard -> SetupWizard(onFinish = { screen = Screen.Home })
             Screen.Home -> HomeScreen(onOpen = { screen = it })
-            Screen.Sbs -> SbsScreen(onBack = { screen = Screen.Home })
-            Screen.Setup -> SetupScreen(onBack = { screen = Screen.Home }, onWizard = { screen = Screen.Wizard })
-            Screen.Settings -> SettingsScreen(onBack = { screen = Screen.Home }, onOpen = { screen = it })
-            Screen.Advanced -> AdvancedSettingsScreen(onBack = { screen = Screen.Settings })
-            Screen.Diagnostics -> DiagnosticsScreen(onBack = { screen = Screen.Settings })
-            Screen.SpaceSettings -> SpaceSettingsScreen(onBack = { screen = Screen.Settings }, onOpen = { screen = it })
-            Screen.SpaceAdvanced -> SpaceAdvancedScreen(onBack = { screen = Screen.SpaceSettings })
-            Screen.SpaceCalibrate -> SpaceCalibrationScreen(onDone = { screen = Screen.SpaceSettings })
+            Screen.Sbs -> SbsScreen(onBack = back)
+            Screen.Setup -> SetupScreen(onBack = back, onWizard = { screen = Screen.Wizard })
+            Screen.Settings -> SettingsScreen(onBack = back, onOpen = { screen = it })
+            Screen.Settings3D -> Settings3DScreen(onBack = back)
+            Screen.SettingsCamera -> CameraSettingsScreen(onBack = back)
+            Screen.Diagnostics -> DiagnosticsScreen(onBack = back)
+            Screen.SettingsDisplay -> DisplaySettingsScreen(onBack = back)
+            Screen.SettingsHud -> HudSettingsScreen(onBack = back)
+            Screen.SettingsSession -> SessionSettingsScreen(onBack = back)
+            Screen.SettingsSound -> SoundSettingsScreen(onBack = back)
+            Screen.SettingsTrackpad -> TrackpadSettingsScreen(onBack = back)
+            Screen.SpaceSettings -> SpaceSettingsScreen(onBack = back, onOpen = { screen = it })
+            Screen.SpaceCalibrate -> SpaceCalibrationScreen(onDone = back)
+            Screen.Advanced -> AdvancedSettingsScreen(onBack = back)
         }
     }
 }

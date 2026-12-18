@@ -79,7 +79,7 @@ viture.com/developer.
   generous than the 2.3 notes: it marks the Beast as supporting native 0x31 1080p60, 0x33 1080p120,
   0x34 1200p60, 0x36 1200p120, 0x37/0x3A 3D SBS and 0x3D/0x40 UltraWide. Which of these this
   unit's firmware actually takes is recorded in [SDK-VERIFICATION.md](SDK-VERIFICATION.md)
-  (Diagnostics › Glasses SDK checks › Try display mode).
+  (Settings › Diagnostics & logs › Glasses SDK checks › Try display mode).
 - Unused SDK surface worth knowing about: raw IMU stream up to 1000 Hz, duty-cycle brightness
   (`get/set_duty_cycle`), pass-through camera (UVC 0C45:6368, 1080p30 MJPEG), SDK log hook. Not in the SDK at all: colour profiles, auto-brightness, auto-shutdown, spatial
   audio, button remap, firmware update, battery, follow speed.
