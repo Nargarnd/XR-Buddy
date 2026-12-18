@@ -84,24 +84,38 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val launch = mainLaunch(
+            isTaskRoot, intent?.action, intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true,
+            screenOf(intent?.getStringExtra(EXTRA_SCREEN)),
+        )
+        if (launch == MainLaunch.Duplicate) {
+            handleUsbIntent(intent)
+            finish()
+            return
+        }
         enableEdgeToEdge()
+        if (launch is MainLaunch.Above) {
+            above = true
+            setContent { XrTheme { Root(start = launch.screen, onExit = ::finish) } }
+            return
+        }
         handleUsbIntent(intent)
         handleScreenIntent(intent)
         setContent { XrTheme { Root() } }
     }
 
+    /** This instance shows one screen above the trackpad ([MainLaunch.Above]): screen requests are the main instance's. */
+    private var above = false
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleUsbIntent(intent)
-        handleScreenIntent(intent)
+        if (!above) handleScreenIntent(intent)
     }
 
     /** [EXTRA_SCREEN] "sbs": the SBS screen, as when a film stops on the film remote; "space_calibrate": XR Space's calibration (the trackpad's suggestion). */
     private fun handleScreenIntent(intent: Intent?) {
-        when (intent?.getStringExtra(EXTRA_SCREEN)) {
-            SCREEN_SBS -> screenRequests.value = Screen.Sbs
-            SCREEN_SPACE_CALIBRATE -> screenRequests.value = Screen.SpaceCalibrate
-        }
+        screenOf(intent?.getStringExtra(EXTRA_SCREEN))?.let { screenRequests.value = it }
     }
 
     companion object {
@@ -127,24 +141,30 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * The main screen's pages from [start]. [onExit]: this instance shows one screen above the trackpad
+ * ([MainLaunch.Above]); Back past [start] calls it, and the first-run setup and the screen requests
+ * are the main instance's.
+ */
 @Composable
-private fun Root() {
+private fun Root(start: Screen = Screen.Home, onExit: (() -> Unit)? = null) {
     val context = LocalContext.current
     val app = XrBuddyApp.from(context)
-    var screen by rememberSaveable { mutableStateOf(Screen.Home) }
+    var screen by rememberSaveable { mutableStateOf(start) }
     // First run: the guided setup, unless this phone is already set up (an update from before it existed).
     LaunchedEffect(Unit) {
-        if (SetupModel.wizardDone(context)) return@LaunchedEffect
+        if (onExit != null || SetupModel.wizardDone(context)) return@LaunchedEffect
         withTimeoutOrNull(2_500) { app.shell.state.first { it is ShellClient.State.Ready } }
         if (SetupModel.essentialsOk(context, app.shell.state.value)) SetupModel.setWizardDone(context, true)
         else screen = Screen.Wizard
     }
     val screenRequest by MainActivity.screenRequests.collectAsStateWithLifecycle()
-    LaunchedEffect(screenRequest) { screenRequest?.let { screen = it; MainActivity.screenRequests.value = null } }
+    LaunchedEffect(screenRequest) { if (onExit == null) screenRequest?.let { screen = it; MainActivity.screenRequests.value = null } }
     val showRequest by SetupModel.showRequests.collectAsStateWithLifecycle()
     LaunchedEffect(showRequest) { if (showRequest > 0) screen = Screen.Wizard }
-    // Settings' subsections return to Settings, the calibration to XR Space (parentOf).
-    val back = { screen = parentOf(screen) }
+    // Settings' subsections return to Settings, the calibration to XR Space (parentOf); above the
+    // trackpad, Back from the first screen returns to the trackpad.
+    val back = { if (onExit != null && screen == start) onExit() else screen = parentOf(screen) }
     BackHandler(enabled = screen != Screen.Home && screen != Screen.Wizard) { back() }
     Column(Modifier.fillMaxSize().background(Xr.Bg).safeDrawingPadding()) {
         when (screen) {

@@ -117,11 +117,20 @@ class TrackpadActivity : ComponentActivity() {
         if (display.displayId != android.view.Display.DEFAULT_DISPLAY) {
             // Never live on the glasses: close here and reopen on the phone.
             app.log.log("Trackpad opened on display ${display.displayId}; moving to the phone")
-            finishAndRemoveTask()
+            // It shares the main screen's task (#121): only a task of its own goes with it.
+            if (isTaskRoot) finishAndRemoveTask() else finish()
             app.session.openTrackpad()
             return
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        // Back shows the main screen: it is under the trackpad, or, when the session opened the
+        // trackpad with no main screen open, it is started first (#121).
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (isTaskRoot) startActivity(Intent(this@TrackpadActivity, MainActivity::class.java))
+                finish()
+            }
+        })
         // The phone is only a trackpad here: dim its panel while this activity is in front.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -142,13 +151,11 @@ class TrackpadActivity : ComponentActivity() {
                 // While a film plays the phone is its remote, not a trackpad (#36).
                 val film by app.sbs.state.collectAsStateWithLifecycle()
                 if (film.isFilm) FilmRemote(app)
+                // The main screen's pages open above the trackpad, in its task: Back returns here (#121).
                 else TrackpadScreen(app, onOpenSettings = {
-                    startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    startActivity(Intent(this, MainActivity::class.java))
                 }, onCalibrate = {
-                    startActivity(
-                        Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            .putExtra(MainActivity.EXTRA_SCREEN, MainActivity.SCREEN_SPACE_CALIBRATE),
-                    )
+                    startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_SCREEN, MainActivity.SCREEN_SPACE_CALIBRATE))
                 })
             }
         }
@@ -166,11 +173,7 @@ class TrackpadActivity : ComponentActivity() {
                 app.sbs.state.collect { s ->
                     if (wasFilm && !s.isFilm) {
                         app.log.log("Film remote: the film stopped; back to the SBS screen")
-                        startActivity(
-                            Intent(this@TrackpadActivity, MainActivity::class.java)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-                                .putExtra(MainActivity.EXTRA_SCREEN, MainActivity.SCREEN_SBS),
-                        )
+                        startActivity(Intent(this@TrackpadActivity, MainActivity::class.java).putExtra(MainActivity.EXTRA_SCREEN, MainActivity.SCREEN_SBS))
                     }
                     wasFilm = s.isFilm
                 }
