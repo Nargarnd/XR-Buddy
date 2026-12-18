@@ -302,6 +302,9 @@ class SpacePointer(
         shellCall { if (!it.injectKey(d, keyCode)) log("XR Space: key ${KeyEvent.keyCodeToString(keyCode)} not injected") }
     }
 
+    override val keyDisplayId: Int
+        get() = if (released) -1 else windows.focused()?.let { windows.displayOf(it) }?.takeIf { it >= 0 } ?: -1
+
     override fun typeText(text: String) {
         if (released || text.isEmpty()) return
         val id = windows.focused()

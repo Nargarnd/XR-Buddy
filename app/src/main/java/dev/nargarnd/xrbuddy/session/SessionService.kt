@@ -11,6 +11,8 @@ import android.os.IBinder
 import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.glasses.Canvas
+import dev.nargarnd.xrbuddy.input.KeyRouting
+import dev.nargarnd.xrbuddy.input.label
 import dev.nargarnd.xrbuddy.trackpad.TrackpadActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -54,7 +56,8 @@ class SessionService : Service() {
             lockJob = combine(
                 app.session.lock.locked, app.session.state.map { it is SessionManager.State.Active }.distinctUntilChanged(),
                 app.glasses.state.map { Canvas.of(it.displayMode) to it.supportsNativeDof }.distinctUntilChanged(),
-            ) { l, s, c -> Triple(l, s, c) }
+                app.session.input.state.map { (it.devices > 0) to it.on }.distinctUntilChanged(),
+            ) { l, s, c, i -> listOf(l, s, c, i) }
                 .onEach { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification()) }
                 .launchIn(CoroutineScope(Dispatchers.Main))
         }
@@ -72,6 +75,7 @@ class SessionService : Service() {
         val app = XrBuddyApp.from(this)
         val locked = app.session.lock.locked.value
         val active = app.session.state.value is SessionManager.State.Active
+        val input = app.session.input.state.value
         val trackpad = PendingIntent.getActivity(
             this, 0, Intent(this, TrackpadActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE
         )
@@ -85,6 +89,8 @@ class SessionService : Service() {
                 when {
                     !active -> getString(R.string.notification_text_standby)
                     locked -> "Phone locked. Hold Volume Down to unlock."
+                    // An external mouse and keyboard: where they are; tapping opens the trackpad, which has the switch (#123).
+                    input.devices > 0 -> "${input.label()}. ${KeyRouting.SHORTCUT} gives them to the ${if (input.on) "phone" else "glasses"}."
                     else -> getString(R.string.notification_text)
                 },
             )

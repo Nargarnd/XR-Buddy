@@ -83,6 +83,7 @@ internal fun SpaceTrackpad(app: XrBuddyApp, pointer: PointerSink?, onType: () ->
             }
             if (suggest) QuietButton("Windows drifting? Calibrate", Modifier.padding(top = 2.dp), color = Xr.Accent, onClick = onCalibrate)
         }
+        ExternalInputBar(app, Modifier.align(Alignment.CenterHorizontally))
         WindowStrip(app, chips)
         Box(
             Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(26.dp)).background(Xr.Surface).border(1.dp, Xr.Line, RoundedCornerShape(26.dp)),

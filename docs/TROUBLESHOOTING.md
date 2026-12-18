@@ -105,7 +105,7 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
   Until then, three fingers on the screen for four seconds unlocks.
 - **The guided setup can't turn on "Volume keys while locked".** For an APK installed from outside
   the Play Store, open App info › ⋮ › Allow restricted settings, then try again. To turn it on by
-  hand, "Open settings" opens Accessibility: the service is "XR Buddy volume keys", under
+  hand, "Open settings" opens Accessibility: the service is "XR Buddy keys and mouse", under
   Downloaded apps (Installed apps on Samsung). Android lets no app open its own entry there directly.
 - **Sound through the glasses crackles.** Glasses such as the VITURE Beast have two sound outputs:
   their USB audio and DisplayPort audio over the display link. On the POCO F8 Ultra the Beast's USB

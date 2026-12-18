@@ -21,6 +21,8 @@ class PointerController(
     private val overlay: CursorOverlay?,
     private val log: (String) -> Unit,
 ) : PointerSink {
+    override val keyDisplayId: Int get() = displayId
+
     @Volatile var x: Float = width / 2f; private set
     @Volatile var y: Float = height / 2f; private set
 

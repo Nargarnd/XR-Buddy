@@ -52,7 +52,7 @@ object SetupModel {
         Overlay("Draw over other apps", "The cursor on the glasses and the lock-screen blocker."),
         Notifications("Notifications", "The session notification with Lock, Recenter and Stop."),
         Phone("Phone calls", "Answer or reject calls from the glasses while the phone is locked.", optional = true),
-        Keys("Volume keys while locked", "Hold Volume Down to unlock, Volume Up to answer a call.", optional = true),
+        Keys("Volume keys while locked", "Hold Volume Down to unlock, Volume Up to answer a call. An external mouse and keyboard work on the glasses.", optional = true),
         Battery("No battery restrictions", "Keeps the session alive while the phone screen is off."),
         Autostart("Autostart", "HyperOS, MIUI and MagicOS stop apps that aren't allowed to start by themselves."),
     }
@@ -161,7 +161,7 @@ object SetupModel {
 
     /**
      * Where the key service is, from the Accessibility page that [manualIntent] opens. Settings list
-     * it under the service's own label ("XR Buddy volume keys"), not the app's name.
+     * it under the service's own label ("XR Buddy keys and mouse"), not the app's name.
      */
     fun keysWhere(context: Context): String =
         "In Accessibility, open ${PhoneProfile.accessibilityAppsSection} › ${context.getString(dev.nargarnd.xrbuddy.R.string.key_service_label)}."

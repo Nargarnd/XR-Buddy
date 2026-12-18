@@ -225,6 +225,9 @@ internal fun TrackpadSettingsScreen(onBack: () -> Unit) {
             ValueSlider("Pointer speed", settings.pointerSpeed, 0.5f..2f, 14, { "%.1f×".format(it) }) { v -> app.session.updateSettings { it.copy(pointerSpeed = v) } }
             Spacer(Modifier.height(8.dp))
             ValueSlider("Scroll speed", settings.scrollSpeed, 0.5f..2f, 14, { "%.1f×".format(it) }) { v -> app.session.updateSettings { it.copy(scrollSpeed = v) } }
+            Spacer(Modifier.height(8.dp))
+            // An external mouse moves the same pointer, at a speed of its own; its wheel uses the scroll speed.
+            ValueSlider("Mouse speed", settings.mouseSpeed, 0.5f..2f, 14, { "%.1f×".format(it) }) { v -> app.session.updateSettings { it.copy(mouseSpeed = v) } }
         }
     }
 }

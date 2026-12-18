@@ -101,6 +101,8 @@ class SessionManager(
         val pointerSpeed: Float = 1f,
         /** Scroll speed multiplier (0.5 .. 2). */
         val scrollSpeed: Float = 1f,
+        /** An external mouse's speed multiplier (0.5 .. 2), apart from the trackpad's ([input]). */
+        val mouseSpeed: Float = 1f,
         /** Dim the phone panel while the trackpad is in front (the glasses are the screen that matters). */
         val dimTrackpad: Boolean = true,
         /** Use Xiaomi's RecentsActivity on the glasses instead of the running-apps row. */
@@ -234,6 +236,14 @@ class SessionManager(
     /** Where the trackpad's gestures go: XR Space's pointer while it is open, else the display's. */
     val pointer: dev.nargarnd.xrbuddy.trackpad.PointerSink? get() = space.pointer ?: desktopPointer
     private var overlay: CursorOverlay? = null
+
+    /** An external mouse and keyboard on the glasses during a session (#123). */
+    val input = dev.nargarnd.xrbuddy.input.ExternalInput(
+        context, { shell.service }, { pointer },
+        session = _state.map { it is State.Active }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, false),
+        mouseSpeed = { _settings.value.mouseSpeed }, scrollSpeed = { _settings.value.scrollSpeed },
+        scope = scope, log = log,
+    )
 
     /** The 3D desktop; running only while a session is Active with [State.Active.desktop3d]. */
     val desktop = Desktop3D(context, shell, log).apply { onGone = { onDesktopGone() } }
@@ -2160,6 +2170,7 @@ class SessionManager(
         openTrackpadOnStart = prefs.getBoolean("openTrackpadOnStart", true),
         pointerSpeed = prefs.getFloat("pointerSpeed", 1f),
         scrollSpeed = prefs.getFloat("scrollSpeed", 1f),
+        mouseSpeed = prefs.getFloat("mouseSpeed", 1f),
         dimTrackpad = prefs.getBoolean("dimTrackpad", true),
         useXiaomiRecents = prefs.getBoolean("useXiaomiRecents", false),
         launchOnConnect = prefs.getString("launchOnConnect", null),
@@ -2202,6 +2213,7 @@ class SessionManager(
             .putBoolean("openTrackpadOnStart", s.openTrackpadOnStart)
             .putFloat("pointerSpeed", s.pointerSpeed)
             .putFloat("scrollSpeed", s.scrollSpeed)
+            .putFloat("mouseSpeed", s.mouseSpeed)
             .putBoolean("dimTrackpad", s.dimTrackpad)
             .putBoolean("useXiaomiRecents", s.useXiaomiRecents)
             .putString("launchOnConnect", s.launchOnConnect)
