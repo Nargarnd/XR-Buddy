@@ -16,4 +16,6 @@ interface PointerSink {
     fun dragEnd()
     fun key(keyCode: Int)
     fun typeText(text: String)
+    /** The display that keys go to: the glasses' (or the 3D desktop's), or in XR Space the focused window's; -1 for none. */
+    val keyDisplayId: Int
 }

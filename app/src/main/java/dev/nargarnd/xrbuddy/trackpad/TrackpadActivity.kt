@@ -61,6 +61,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.launch
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.glasses.Canvas
+import dev.nargarnd.xrbuddy.session.KeyAccessibilityService
 import dev.nargarnd.xrbuddy.session.SessionManager
 import dev.nargarnd.xrbuddy.ui.GlassesSheet
 import dev.nargarnd.xrbuddy.ui.MainActivity
@@ -83,6 +84,32 @@ class TrackpadActivity : ComponentActivity() {
         super.onWindowFocusChanged(hasFocus)
         // A phone maker tip may have taken the focus (see VendorTip).
         if (!hasFocus) app.vendorTip.checkSoon()
+        // Android gives the pointer capture only to a window with the focus, and takes it with the focus.
+        if (hasFocus) capture(app.session.input.trackpadCaptureWanted.value)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        app.session.input.setTrackpadFront(true)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        app.session.input.setTrackpadFront(false)
+        capture(false)
+    }
+
+    private fun capture(wanted: Boolean) {
+        val view = window.decorView
+        when {
+            wanted && !view.hasPointerCapture() && hasWindowFocus() -> view.requestPointerCapture()
+            !wanted && view.hasPointerCapture() -> view.releasePointerCapture()
+        }
+    }
+
+    override fun onPointerCaptureChanged(hasCapture: Boolean) {
+        super.onPointerCaptureChanged(hasCapture)
+        app.session.input.setTrackpadCapture(hasCapture)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -125,6 +152,13 @@ class TrackpadActivity : ComponentActivity() {
                 })
             }
         }
+        // An external mouse, with the key service off: this screen holds it while in front (#123).
+        window.decorView.setOnCapturedPointerListener { _, e -> app.session.input.onMotion(e) }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                app.session.input.trackpadCaptureWanted.collect { wanted -> capture(wanted) }
+            }
+        }
         // The film stopped (Stop and exit, Back, its end) while the remote was in front: back to the SBS screen.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -150,9 +184,15 @@ class TrackpadActivity : ComponentActivity() {
         if (app.session.lock.locked.value) app.session.lock.unlock("trackpad left the foreground")
     }
 
-    /** Fallback when the key accessibility service is not enabled: same policy, activity scope only. */
+    /**
+     * Fallback when the key accessibility service is not enabled: same policy, activity scope only.
+     * An external keyboard's keys go to the glasses from here then (#123).
+     */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
-        app.session.handleGlobalKey(event) || super.dispatchKeyEvent(event)
+        app.session.handleGlobalKey(event) ||
+            // With the key service on, it has seen this key already and left it to the phone.
+            (!KeyAccessibilityService.connected.value && app.session.input.onKey(event)) ||
+            super.dispatchKeyEvent(event)
 
     private companion object { const val DIM_BRIGHTNESS = 0.1f }
 }
@@ -230,6 +270,8 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Filled.Lock, "Lock phone screen", Modifier.size(22.dp), tint = if (active) Xr.TextMuted else Xr.TextFaint) }
                 }
+                // An external mouse and keyboard: where they are, and the switch (#123).
+                ExternalInputBar(app, Modifier.align(Alignment.TopCenter).padding(top = 80.dp, start = 20.dp, end = 20.dp))
                 // What the glasses show: opened by the Mode button, closed by a pick or the button.
                 if (showModes && active) {
                     Column(

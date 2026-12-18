@@ -343,6 +343,46 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
     pointer `space:where`, `space:move`, `space:click`, `space:drag`, `space:scroll`, `space:resize`,
     `space:key`, `space:type`, `space:grab`, `space:scale`, `space:rotate`; for the
     renderer `space:text`, `space:fov`, `space:perf`, `space:mtp`, `space:chrome`, `space:dock` ([SDK-VERIFICATION.md](SDK-VERIFICATION.md)).
+11. An external mouse and keyboard (Bluetooth, or USB on a hub) go to the glasses during a session
+    (`input/ExternalInput`). Passthrough is on when the session starts. The switch on the trackpad
+    screen and Ctrl+Alt+Esc on the keyboard give them back to the phone and take them again; the
+    session's end gives them back. Keys held on the glasses are let go then. The session
+    notification says where they are; a tap on it opens the trackpad screen.
+    - The way in: the key service (`KeyAccessibilityService`) filters every key, also while the
+      phone is locked or another app is in front. While passthrough is on and a mouse is there, it
+      also asks for the mouse's events (`AccessibilityServiceInfo.motionEventSources`, Android 14),
+      and the phone does not get them. With the key service off, the trackpad screen captures the
+      mouse (pointer capture) and reads the keyboard while it is in front, and says why it does
+      not do more. Only the events of external devices count: not the phone's own, not the
+      glasses' (VITURE's vendor id), not a game controller's.
+    - The mouse moves the session's pointer (`PointerSink`), at Settings › Trackpad › Mouse speed,
+      from its relative movement (`AXIS_RELATIVE_X/Y`), so the phone's screen edge does not stop
+      it. `MouseGestures` turns the buttons into the trackpad's gestures: left click; a left press
+      that moves more than 6 px or stays down 500 ms is a drag; right is a secondary click (the
+      context menu), middle a tertiary click. The wheel scrolls both ways at the scroll speed. The
+      side buttons come as Back and Forward keys. In XR Space the mouse moves the space's pointer.
+    - The keys go to the display of what has the focus on the glasses (`PointerSink.keyDisplayId`:
+      the glasses' or the 3D desktop's display, in XR Space the focused window's), with their meta
+      state, through `IShellService.injectKeyAction`. `KeyRouting` keeps the volume, media and
+      power keys on the phone (unlock, calls) and sends each key up where it went down. Android
+      gives an injected key the virtual keyboard's US key map, so `LayoutFix` sends the US keys of
+      the character that the keyboard's own layout types (a Spanish Shift+2 types `"`), and joins
+      dead keys to the next character; the dead ^, ` and ~ give their ASCII characters. A character
+      that the US map does not have (ñ, á, €) can't be sent as keys and is dropped; the characters
+      around it still go. Shortcuts (Ctrl, Meta or left Alt held) go as they are. The
+      key service takes the system's key repeat away, so XR Buddy repeats a held key itself, after
+      the system's delays; if the system repeats it anyway, XR Buddy stops its own repeat.
+    - A Moonlight stream on the glasses' display gets the mouse and keys directly (Artemis runs
+      in this process): relative moves, buttons and whole wheel notches through `Game`'s mouse
+      calls, and the keys through its own key handling, which keeps the PC's layout. While
+      Moonlight's input grab is off, the keys it does not take go to the apps on its display. A
+      keyboard or mouse that goes away lets go of all that is held on the glasses. In XR Space
+      the keys reach a stream in the focused window the same way; the mouse stays the space's
+      pointer there.
+
+    Diag `input` (the state, the path, the devices and what was forwarded, with no key names) and
+    `input:on`, `input:off`, `input:toggle`. The device report lists the path and the number of
+    external mice and keyboards.
 
 ## Debugging over adb (debug builds)
 

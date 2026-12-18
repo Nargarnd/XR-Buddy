@@ -32,7 +32,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *         space:<vd | pose[:<seconds>] | drift | calib[:forget] | latency | filter:<fusion|gyro> | open[:<package[/activity]>|home] |
  *               close:<id|all>[:app|phone] | layout | resume | ...> (the full list: the `space` branch below) |
  *         camera:<on | small | full | next | off | dump | uvc | sdk | auto> |
- *         depthmodels[:reset] | sibling | audio |
+ *         depthmodels[:reset] | sibling | audio | input[:<on|off|toggle>] |
  *         npu[:<on | off | download | install:<path> | failtest:<0|1> | recompile | remove>] | power[:<seconds>]
  */
 class DiagReceiver : BroadcastReceiver() {
@@ -83,6 +83,13 @@ class DiagReceiver : BroadcastReceiver() {
                 app.log.log(UsbInventory.endpoints(context, a[0].toInt(16), a.getOrNull(1)?.toInt(16) ?: 0))
             }
             "report" -> app.log.log(DeviceReport.build(app))
+            // External mouse and keyboard (#123): the state, or passthrough on / off / toggle.
+            "input" -> when (arg) {
+                null -> app.log.log(app.session.input.report())
+                "on", "off" -> app.session.input.setOn(arg == "on", "diag")
+                "toggle" -> app.session.input.toggle("diag")
+                else -> app.log.log("diag: input takes on, off or toggle")
+            }
             // Closes the phone maker's DisplayPort error tip if it has the focus.
             "vendortip" -> kotlin.concurrent.thread(name = "diag-vendortip", isDaemon = true) { app.log.log("diag vendortip: ${app.vendorTip.check()}") }
             // The USB permission for the glasses through the shell, without the system dialog.

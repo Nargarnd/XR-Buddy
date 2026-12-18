@@ -5,42 +5,79 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.accessibility.AccessibilityEvent
 import dev.nargarnd.xrbuddy.XrBuddyApp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 
 /**
- * The only reason XR Buddy has an accessibility service: seeing the volume keys while the phone
- * panel is off and the trackpad is not necessarily in front (unlock, answer/reject calls).
- * It filters key events and nothing else; UI events are ignored.
+ * Why XR Buddy has an accessibility service, whatever is in front on the phone:
+ *  - the volume keys while the phone panel is off (unlock, answer/reject calls);
+ *  - an external keyboard and mouse during a session, sent to the glasses
+ *    ([dev.nargarnd.xrbuddy.input.ExternalInput], #123). The mouse's events are asked for only while
+ *    passthrough wants them ([dev.nargarnd.xrbuddy.input.ExternalInput.mouseFilter]); the phone
+ *    does not get the events this service takes.
+ * It filters key and mouse events and nothing else; UI events are ignored, no screen content is read.
  *
  * Lock mode depends on it: locking moves input focus to the glasses, so without this filter the
  * volume keys reach the app on the glasses and just change the volume.
  */
 class KeyAccessibilityService : AccessibilityService() {
 
+    private var scope: CoroutineScope? = null
+
     override fun onServiceConnected() {
         super.onServiceConnected()
         _connected.value = true
         markEnabledOnce(this)
-        XrBuddyApp.from(this).log.log("Key service connected")
+        val app = XrBuddyApp.from(this)
+        app.log.log("Key service connected")
+        scope?.cancel()
+        scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate).also { s ->
+            app.session.input.mouseFilter.onEach { takeMouse(it) }.launchIn(s)
+        }
+    }
+
+    /** Takes the mouse's events from the phone, or gives them back (AccessibilityServiceInfo.motionEventSources, Android 14). */
+    private fun takeMouse(on: Boolean) {
+        val info = serviceInfo ?: return
+        val sources = if (on) InputDevice.SOURCE_MOUSE else 0
+        if (info.motionEventSources == sources) return
+        info.motionEventSources = sources
+        serviceInfo = info
+        XrBuddyApp.from(this).log.log("Key service: mouse events ${if (on) "taken for the glasses" else "left to the phone"}")
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
         _connected.value = false
+        scope?.cancel(); scope = null
         XrBuddyApp.from(this).log.log("Key service unbound")
         return super.onUnbind(intent)
     }
 
     override fun onDestroy() {
         _connected.value = false
+        scope?.cancel(); scope = null
         super.onDestroy()
     }
 
-    override fun onKeyEvent(event: KeyEvent): Boolean =
-        XrBuddyApp.from(this).session.handleGlobalKey(event)
+    override fun onKeyEvent(event: KeyEvent): Boolean {
+        val session = XrBuddyApp.from(this).session
+        return session.handleGlobalKey(event) || session.input.onKey(event)
+    }
+
+    override fun onMotionEvent(event: MotionEvent) {
+        XrBuddyApp.from(this).session.input.onMotion(event)
+    }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
     override fun onInterrupt() = Unit

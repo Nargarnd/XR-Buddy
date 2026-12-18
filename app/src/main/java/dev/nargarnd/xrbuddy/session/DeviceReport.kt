@@ -50,6 +50,7 @@ object DeviceReport {
         appendLine("Glasses picture: ${app.session.pictureDiag()}")
         appendLine("Apps on the glasses display: ${app.session.glassesHostApps()}; letterbox setting: glasses display ${letterboxPhysical?.let { "${it.wanted} ${it.outcome}" } ?: "not checked"}, work display ${letterboxWork?.let { "${it.wanted} ${it.outcome}" } ?: "not checked"}")
         appendLine("XR Space head tracking check: ${app.headTracking.lastCheck}")
+        appendLine("External input: ${app.session.input.summary()}")
         appendLine("Depth model: ${DepthPerf.measures.value.entries.joinToString { (p, m) -> "${p.name} ${m.ms} ms on ${m.accelerator}" }.ifEmpty { "not run yet" }}")
         appendLine(app.npu.report())
     }
