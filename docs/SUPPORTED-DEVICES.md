@@ -80,13 +80,14 @@ glasses.
 On a model that is not verified, XR Space opens, and Glasses Home and Settings › XR Space say that
 its head tracking is not verified. What can be wrong there: no samples arrive, the windows turn
 the wrong way or about the wrong axis (the sensor's axes), or they move too fast or too slowly (the
-sensor's units). To report how your model does:
-1. Open XR Space with the glasses on, turn your head left, look up, and tilt your head to the left
-   shoulder.
-2. On the phone, open Settings › Diagnostics & logs. Tap "Copy device report", then copy the log
-   ("Copy" above the log).
-3. Open a [device report](https://github.com/Nargarnd/XR-Buddy/issues/new?template=device-report.yml),
-   paste both, and say what the windows did at each of the three moves.
+sensor's units). To report how your model does, with any build of the app:
+1. On the phone, open Settings › Diagnostics & logs and tap "Check head tracking". It takes about
+   a minute: the glasses lie still on a table for 10 s, then you put them on and make three head
+   moves, one at a time, as the screen asks (turn left, look up, tilt to the left shoulder).
+2. Go back and tap "Copy device report". The report has the check's result and what the glasses'
+   motion sensor sent.
+3. Open a [device report](https://github.com/Nargarnd/XR-Buddy/issues/new?template=device-report.yml)
+   and paste it. If you tried XR Space, say what the windows did when you moved your head.
 
 A model is marked verified when a report confirms it
 ([#1](https://github.com/Nargarnd/XR-Buddy/issues/1) collects the reports).
