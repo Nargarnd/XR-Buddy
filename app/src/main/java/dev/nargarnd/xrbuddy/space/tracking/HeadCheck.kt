@@ -107,7 +107,8 @@ object HeadCheck {
      */
     fun judge(move: Move, deg: FloatArray): Line {
         val most = (0..2).maxByOrNull { abs(deg[it]) } ?: 0
-        val got = us("x %+.0f°, y %+.0f°, z %+.0f°", deg[0], deg[1], deg[2])
+        // Whole degrees, so that a turn of -0.2° does not read "-0°".
+        val got = us("x %+d°, y %+d°, z %+d°", Math.round(deg[0]), Math.round(deg[1]), Math.round(deg[2]))
         val size = abs(deg[most])
         val want = "+${AXIS[move.axis]}"
         return when {
