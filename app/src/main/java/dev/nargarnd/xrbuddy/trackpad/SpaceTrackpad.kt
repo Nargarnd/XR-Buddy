@@ -50,6 +50,7 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
+import dev.nargarnd.xrbuddy.tour.tourAnchor
 import dev.nargarnd.xrbuddy.ui.theme.AppChip
 import dev.nargarnd.xrbuddy.ui.theme.QuietButton
 import dev.nargarnd.xrbuddy.ui.theme.RoundIconButton
@@ -84,9 +85,9 @@ internal fun SpaceTrackpad(app: XrBuddyApp, pointer: PointerSink?, onType: () ->
             if (suggest) QuietButton("Windows drifting? Calibrate", Modifier.padding(top = 2.dp), color = Xr.Accent, onClick = onCalibrate)
         }
         ExternalInputBar(app, Modifier.align(Alignment.CenterHorizontally))
-        WindowStrip(app, chips)
+        Box(Modifier.tourAnchor("space.windows")) { WindowStrip(app, chips) }
         Box(
-            Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(26.dp)).background(Xr.Surface).border(1.dp, Xr.Line, RoundedCornerShape(26.dp)),
+            Modifier.fillMaxWidth().weight(1f).tourAnchor("space.surface").clip(RoundedCornerShape(26.dp)).background(Xr.Surface).border(1.dp, Xr.Line, RoundedCornerShape(26.dp)),
             contentAlignment = Alignment.Center,
         ) {
             if (pointer != null) AndroidView(
@@ -111,13 +112,13 @@ internal fun SpaceTrackpad(app: XrBuddyApp, pointer: PointerSink?, onType: () ->
         }
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", 76.dp, enabled = pointer != null) { pointer?.key(KeyEvent.KEYCODE_BACK) }
-            RoundIconButton(Icons.Filled.CenterFocusStrong, "Recenter", 92.dp, primary = true) { app.session.space.recenter() }
-            RoundIconButton(Icons.Filled.Apps, "Apps", 76.dp) { app.session.spaceOpen(SpaceWindows.Content.Home) }
+            Box(Modifier.tourAnchor("space.recenter")) { RoundIconButton(Icons.Filled.CenterFocusStrong, "Recenter", 92.dp, primary = true) { app.session.space.recenter() } }
+            Box(Modifier.tourAnchor("space.apps")) { RoundIconButton(Icons.Filled.Apps, "Apps", 76.dp) { app.session.spaceOpen(SpaceWindows.Content.Home) } }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SecondaryButton("Keyboard", modifier = Modifier.weight(1f), onClick = onType)
-            SecondaryButton("Lock phone", modifier = Modifier.weight(1f)) { app.session.lockRequested() }
-            SecondaryButton("Exit space", modifier = Modifier.weight(1f)) { app.session.exitSpace() }
+            SecondaryButton("Lock phone", modifier = Modifier.weight(1f).tourAnchor("space.lock")) { app.session.lockRequested(onTrackpad = true) }
+            SecondaryButton("Exit space", modifier = Modifier.weight(1f).tourAnchor("space.exit")) { app.session.exitSpace() }
         }
     }
 }

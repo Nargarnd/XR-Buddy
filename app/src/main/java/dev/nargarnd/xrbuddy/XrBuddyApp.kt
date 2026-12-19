@@ -36,6 +36,8 @@ class XrBuddyApp : Application() {
     /** Diag `hostimu` (debug builds). */
     val hostImuDiag by lazy { dev.nargarnd.xrbuddy.session.HostImuDiag(glasses, log::log) }
     lateinit var presets: dev.nargarnd.xrbuddy.ui.PresetStore
+    /** The phone screens' tours and the unlock explanation (#122). */
+    lateinit var tours: dev.nargarnd.xrbuddy.tour.TourStore
     lateinit var sbs: dev.nargarnd.xrbuddy.media.SbsSession
     lateinit var homeLayout: dev.nargarnd.xrbuddy.home.HomeLayoutStore
     /** The Snapdragon NPU for the depth model, with Qualcomm's runtime supplied by the user. */
@@ -46,6 +48,7 @@ class XrBuddyApp : Application() {
     override fun onCreate() {
         super.onCreate()
         presets = dev.nargarnd.xrbuddy.ui.PresetStore(this)
+        tours = dev.nargarnd.xrbuddy.tour.TourStore(this, log::log)
         dev.nargarnd.xrbuddy.media.depth.DepthPerf.init(this)
         npu = dev.nargarnd.xrbuddy.media.depth.NpuRuntime(this, log::log)
         dev.nargarnd.xrbuddy.setup.SetupModel.hasTelephony =
@@ -86,6 +89,7 @@ class XrBuddyApp : Application() {
         }
         glasses = GlassesSelector(vitureGlasses, displays, glassesStore, appScope, log::log)
         session = SessionManager(this, shell, displays, glasses, vitureGlasses, sibling, headTracking, log::log).also { it.start() }
+        session.lockExplained = { tours.state.value.lockExplained }
         sbs = dev.nargarnd.xrbuddy.media.SbsSession(this)
         homeLayout = dev.nargarnd.xrbuddy.home.HomeLayoutStore(this)
         // Moonlight's stream profiles (its own Application class did this).

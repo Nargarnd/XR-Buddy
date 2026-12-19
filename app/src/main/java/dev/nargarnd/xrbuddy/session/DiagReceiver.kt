@@ -90,6 +90,33 @@ class DiagReceiver : BroadcastReceiver() {
                 "toggle" -> app.session.input.toggle("diag")
                 else -> app.log.log("diag: input takes on, off or toggle")
             }
+            // The tours (#122): what was seen; reset all of them; or show one screen's tour again and open
+            // that screen (the trackpad's for trackpad and space; film shows with the next film).
+            "tour" -> when {
+                arg == null -> app.log.log(app.tours.report())
+                arg == "reset" -> app.tours.resetAll()
+                arg == "skipall" -> app.tours.skipAll()
+                arg == "lock" -> { app.tours.setLockExplained(false); app.log.log("Tour: the unlock is explained before the next lock") }
+                arg.startsWith("show:") -> {
+                    val key = arg.removePrefix("show:")
+                    val tour = dev.nargarnd.xrbuddy.tour.Tours.of(key)
+                    if (tour == null) app.log.log("diag: tour:show takes one of ${dev.nargarnd.xrbuddy.tour.Tours.all.joinToString(", ") { it.key }}")
+                    else {
+                        app.tours.reset(tour)
+                        app.log.log("Tour: $key shows again")
+                        when (key) {
+                            "trackpad", "space" -> app.session.openTrackpad()
+                            "film" -> Unit
+                            else -> context.startActivity(
+                                android.content.Intent(context, dev.nargarnd.xrbuddy.ui.MainActivity::class.java)
+                                    .putExtra(dev.nargarnd.xrbuddy.ui.MainActivity.EXTRA_SCREEN, key)
+                                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    }
+                }
+                else -> app.log.log("diag: tour takes reset, skipall, lock or show:<tour>")
+            }
             // Closes the phone maker's DisplayPort error tip if it has the focus.
             "vendortip" -> kotlin.concurrent.thread(name = "diag-vendortip", isDaemon = true) { app.log.log("diag vendortip: ${app.vendorTip.check()}") }
             // The USB permission for the glasses through the shell, without the system dialog.

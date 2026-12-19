@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.XrBuddyApp
+import dev.nargarnd.xrbuddy.tour.tourAnchor
 import dev.nargarnd.xrbuddy.session.KeyAccessibilityService
 import dev.nargarnd.xrbuddy.setup.SetupModel
 import dev.nargarnd.xrbuddy.shell.ShellClient
@@ -54,13 +55,13 @@ internal fun SetupScreen(onBack: () -> Unit, onWizard: () -> Unit) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SubScreenHeader("Setup & permissions", onBack)
-        XrCard {
+        XrCard(Modifier.tourAnchor("setup.wizard")) {
             Text("New phone, or something stopped working? The guided setup walks through Shizuku and grants every permission in one tap.", color = Xr.TextMuted, fontSize = 14.sp)
             Spacer(Modifier.height(12.dp))
             Pill("Run guided setup", selected = true, onClick = onWizard)
         }
 
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Xr.Surface)) {
+        Column(Modifier.fillMaxWidth().tourAnchor("setup.items").clip(RoundedCornerShape(20.dp)).background(Xr.Surface)) {
             SetupItem(
                 "Shizuku service", setup.shizuku,
                 detail = when (val s = shellState) {

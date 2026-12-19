@@ -722,6 +722,9 @@ class SbsSession(private val app: XrBuddyApp) {
         return StereoFrame(layout, eyeAspect, _zoom.value, hdr, peakNits, shift, showDepth)
     }
 
+    /** Pauses the film; nothing if it is paused already (the film remote's tour, #122). */
+    fun pause() { player?.let { if (it.playWhenReady) { it.pause(); publishPlaying() } } }
+
     fun togglePause() { player?.let { if (it.isPlaying) it.pause() else it.play(); publishPlaying() } }
     fun seekTo(ms: Long) {
         player?.let { it.seekTo(ms.coerceIn(0L, it.duration.coerceAtLeast(0L))); publishPlaying() }

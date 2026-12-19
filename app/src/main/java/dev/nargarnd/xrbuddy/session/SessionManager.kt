@@ -1390,12 +1390,41 @@ class SessionManager(
     /** The glasses show two eyes side by side: overlays on the physical display draw once per eye. */
     private fun stereoCanvas() = (glasses.currentCanvas ?: _settings.value.canvas) == Canvas.Sbs3D
 
-    fun lockRequested() {
+    /** Whether the unlock was explained once ([dev.nargarnd.xrbuddy.tour.TourStore]). */
+    var lockExplained: () -> Boolean = { true }
+    private val _lockExplain = MutableStateFlow(false)
+    /** The trackpad explains the unlock before the first lock (#122): its dialog shows while this is set. */
+    val lockExplain: StateFlow<Boolean> = _lockExplain
+
+    /**
+     * Lock the phone. The first time, the trackpad explains the unlock first and locks when that is
+     * closed ([lockExplainDone]): it opens for that unless the request came from it ([onTrackpad]).
+     */
+    fun lockRequested(onTrackpad: Boolean = false) {
+        if (_state.value !is State.Active) return
+        if (!lockExplained()) {
+            log("Lock: the unlock is explained first")
+            _lockExplain.value = true
+            if (!onTrackpad) openTrackpad()
+            return
+        }
         if (KeyAccessibilityService.needsRepair(context)) {
             scope.launch { repairKeyService(); delay(1_500); lock.lock() }
         } else {
             lock.lock()
         }
+    }
+
+    /** The unlock explanation was closed with "Got it": the phone locks. */
+    fun lockExplainDone() {
+        _lockExplain.value = false
+        lockRequested(onTrackpad = true)
+    }
+
+    /** The trackpad left the front with the explanation open: no lock. */
+    fun lockExplainCancel() {
+        if (_lockExplain.value) log("Lock: the explanation was left; not locked")
+        _lockExplain.value = false
     }
 
     /**
