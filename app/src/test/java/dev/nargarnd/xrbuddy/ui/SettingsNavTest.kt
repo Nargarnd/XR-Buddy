@@ -10,7 +10,7 @@ class SettingsNavTest {
 
     @Test fun `Settings lists its subsections A to Z, then Advanced at the end`() {
         assertEquals(
-            listOf("3D", "Camera", "Diagnostics & logs", "Display", "HUD", "Session", "Sound", "Trackpad", "XR Space", "Advanced"),
+            listOf("3D", "App tour", "Camera", "Diagnostics & logs", "Display", "HUD", "Session", "Sound", "Trackpad", "XR Space", "Advanced"),
             titles,
         )
         val az = titles.dropLast(1)
@@ -41,5 +41,26 @@ class SettingsNavTest {
         val known = SETTINGS_SECTIONS.map { it.screen }.toSet() +
             setOf(Screen.Home, Screen.Sbs, Screen.Setup, Screen.Wizard, Screen.Settings, Screen.SpaceCalibrate)
         assertEquals(Screen.entries.toSet(), known)
+    }
+}
+
+class ScreenTourTest {
+    @Test fun `a page has a tour, except the lists of steps and the pages that explain themselves`() {
+        val none = setOf(
+            Screen.Wizard, Screen.SpaceCalibrate, Screen.SettingsTour,
+            Screen.Settings3D, Screen.SettingsCamera, Screen.SettingsHud, Screen.SettingsSession, Screen.SettingsTrackpad,
+        )
+        Screen.entries.forEach { s -> assertEquals(s.name, s !in none, tourOf(s) != null) }
+    }
+
+    @Test fun `each page has its own tour`() {
+        val tours = Screen.entries.mapNotNull { tourOf(it) }
+        assertEquals(tours.size, tours.toSet().size)
+    }
+
+    @Test fun `diag tour show opens a page by its tour's key, never the guided setup`() {
+        Screen.entries.forEach { s -> tourOf(s)?.let { assertEquals(s, screenOf(it.key)) } }
+        assertEquals(null, screenOf(Screen.Wizard.name))
+        assertEquals(null, screenOf("trackpad"))
     }
 }

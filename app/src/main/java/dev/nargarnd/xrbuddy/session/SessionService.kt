@@ -57,7 +57,8 @@ class SessionService : Service() {
                 app.session.lock.locked, app.session.state.map { it is SessionManager.State.Active }.distinctUntilChanged(),
                 app.glasses.state.map { Canvas.of(it.displayMode) to it.supportsNativeDof }.distinctUntilChanged(),
                 app.session.input.state.map { (it.devices > 0) to it.on }.distinctUntilChanged(),
-            ) { l, s, c, i -> listOf(l, s, c, i) }
+                app.tours.state.map { it.lockExplained }.distinctUntilChanged(),
+            ) { l, s, c, i, e -> listOf(l, s, c, i, e) }
                 .onEach { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification()) }
                 .launchIn(CoroutineScope(Dispatchers.Main))
         }
@@ -104,7 +105,17 @@ class SessionService : Service() {
         val canvas = Canvas.of(app.glasses.state.value.displayMode)
         val nonStandard = canvas != null && canvas != Canvas.Standard
         if (active) {
-            if (locked) action(R.string.notification_unlock, ACTION_UNLOCK, 2) else action(R.string.notification_lock, ACTION_LOCK, 2)
+            when {
+                locked -> action(R.string.notification_unlock, ACTION_UNLOCK, 2)
+                // The first lock opens the trackpad, which explains the unlock first (#122).
+                !app.tours.state.value.lockExplained -> builder.addAction(
+                    Notification.Action.Builder(
+                        null, getString(R.string.notification_lock),
+                        TrackpadActivity.lockPendingIntent(this, 5),
+                    ).build(),
+                )
+                else -> action(R.string.notification_lock, ACTION_LOCK, 2)
+            }
             if (app.glasses.state.value.supportsNativeDof) action(R.string.notification_recenter, ACTION_RECENTER, 4)
         }
         if (nonStandard) action(R.string.notification_canvas_standard, ACTION_CANVAS_STANDARD, 3)

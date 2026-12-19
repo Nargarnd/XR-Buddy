@@ -35,6 +35,6 @@ class MainLaunchTest {
         assertEquals(Screen.Sbs, screenOf(MainActivity.SCREEN_SBS))
         assertEquals(Screen.SpaceCalibrate, screenOf(MainActivity.SCREEN_SPACE_CALIBRATE))
         assertNull(screenOf(null))
-        assertNull(screenOf("settings"))
+        assertNull(screenOf("nothing"))
     }
 }

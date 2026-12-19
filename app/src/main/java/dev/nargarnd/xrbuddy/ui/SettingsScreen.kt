@@ -4,6 +4,7 @@ import android.content.ComponentName
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -47,6 +48,9 @@ import dev.nargarnd.xrbuddy.ui.theme.XrCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import dev.nargarnd.xrbuddy.ui.theme.AvailableWhen
+import dev.nargarnd.xrbuddy.tour.Tours
+import dev.nargarnd.xrbuddy.tour.tourAnchor
+import dev.nargarnd.xrbuddy.ui.theme.Pill
 
 /** Glasses display densities worth offering; 240 is the "Calm cockpit" design density. */
 private val DENSITIES = listOf(200, 240, 280, 320)
@@ -57,7 +61,9 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     SettingsPage("Settings", onBack) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Xr.Surface)) {
             SETTINGS_SECTIONS.forEachIndexed { i, s ->
-                ChevronRow(s.title, trailing = s.inside, divider = i < SETTINGS_SECTIONS.lastIndex) { onOpen(s.screen) }
+                Box(if (s.screen == Screen.SettingsTour) Modifier.tourAnchor("settings.tour") else Modifier) {
+                    ChevronRow(s.title, trailing = s.inside, divider = i < SETTINGS_SECTIONS.lastIndex) { onOpen(s.screen) }
+                }
             }
         }
     }
@@ -123,11 +129,13 @@ internal fun DisplaySettingsScreen(onBack: () -> Unit) {
                 }
             }
             Divider()
-            ValueRow("Density", "${settings.display.density} dpi", mono = true)
-            Segmented(
-                DENSITIES.map { it to "$it" }, selected = settings.display.density,
-                modifier = Modifier.padding(bottom = 10.dp),
-            ) { d -> app.session.updateSettings { it.copy(display = it.display.copy(density = d)) } }
+            Column(Modifier.tourAnchor("settings_display.density")) {
+                ValueRow("Density", "${settings.display.density} dpi", mono = true)
+                Segmented(
+                    DENSITIES.map { it to "$it" }, selected = settings.display.density,
+                    modifier = Modifier.padding(bottom = 10.dp),
+                ) { d -> app.session.updateSettings { it.copy(display = it.display.copy(density = d)) } }
+            }
             Divider()
             ToggleRow("Dim the phone screen", settings.dimTrackpad, caption = "Saves battery; the glasses are the screen") { v -> app.session.updateSettings { it.copy(dimTrackpad = v) } }
             Divider()
@@ -202,7 +210,7 @@ internal fun SoundSettingsScreen(onBack: () -> Unit) {
     val app = XrBuddyApp.from(LocalContext.current)
     val settings by app.session.settings.collectAsStateWithLifecycle()
     SettingsPage("Sound", onBack) {
-        XrCard {
+        XrCard(Modifier.tourAnchor("settings_sound.link")) {
             // The Beast's USB audio crackles on some phones, its DisplayPort audio doesn't.
             val displayAudio by app.session.audio.displayAudio.collectAsStateWithLifecycle()
             val glassesDisplay by app.displays.display.collectAsStateWithLifecycle()
@@ -238,7 +246,7 @@ internal fun AdvancedSettingsScreen(onBack: () -> Unit) {
     val app = XrBuddyApp.from(LocalContext.current)
     val settings by app.session.settings.collectAsStateWithLifecycle()
     SettingsPage("Advanced", onBack) {
-        XrCard {
+        XrCard(Modifier.tourAnchor("advanced.card")) {
             // The USB link and SDK log are VITURE's.
             val vitureOnly = if (app.viture != null) null else "VITURE glasses only"
             AvailableWhen(vitureOnly) { Column {
@@ -300,4 +308,37 @@ private fun pictureCaption(path: PicturePath) = when (path) {
     PicturePath.Auto -> "Apps on the glasses display where the phone allows it, else on the work display shown as a mirror."
     PicturePath.Composed -> "Apps on a work display drawn onto the glasses: one frame more latency (about 9 ms at 120 Hz). Use it if the mirror shows something wrong."
     PicturePath.Mirror -> "Apps always on the work display, shown as a mirror of its windows: one frame less latency for every app. Falls back to the work display where the phone refuses."
+}
+
+/** Settings › App tour (#122): stop the tours that are left, or show all of them again. */
+@Composable
+internal fun TourSettingsScreen(onBack: () -> Unit) {
+    val app = XrBuddyApp.from(LocalContext.current)
+    val tours by app.tours.state.collectAsStateWithLifecycle()
+    val steps = remember { Tours.all.flatMap { it.ids } }
+    SettingsPage("App tour", onBack) {
+        XrCard {
+            Text(
+                "Popups that point at a screen's controls, the first time the screen opens.",
+                color = Xr.TextMuted, fontSize = 14.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                if (tours.skipAll) "The tours are off." else "${steps.count { it in tours.seen }} of ${steps.size} popups seen.",
+                color = Xr.TextDim, fontSize = 13.sp,
+            )
+        }
+        XrCard {
+            Text("Skip all remaining tours", color = Xr.Text, fontSize = 15.sp)
+            Text("No popup shows again, also after an update.", color = Xr.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
+            Pill(if (tours.skipAll) "Skipped" else "Skip all", selected = !tours.skipAll) { if (!tours.skipAll) app.tours.skipAll() }
+            Divider(Modifier.padding(vertical = 14.dp))
+            Text("Reset all tours", color = Xr.Text, fontSize = 15.sp)
+            Text(
+                "Every popup shows again, and the unlock explanation before the next lock.",
+                color = Xr.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
+            )
+            Pill("Reset all", selected = true) { app.tours.resetAll() }
+        }
+    }
 }

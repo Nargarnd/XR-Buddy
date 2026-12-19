@@ -76,6 +76,10 @@ import dev.nargarnd.xrbuddy.ui.theme.AvailableWhen
 import dev.nargarnd.xrbuddy.setup.SetupModel
 import dev.nargarnd.xrbuddy.setup.SetupWizard
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import dev.nargarnd.xrbuddy.tour.TourHost
+import dev.nargarnd.xrbuddy.tour.rememberTourState
+import dev.nargarnd.xrbuddy.tour.tourAnchor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -147,12 +151,16 @@ private fun Root(start: Screen = Screen.Home, onExit: (() -> Unit)? = null) {
     val context = LocalContext.current
     val app = XrBuddyApp.from(context)
     var screen by rememberSaveable { mutableStateOf(start) }
+    // The tours wait until it is known whether the guided setup shows (#122).
+    var setupChecked by remember { mutableStateOf(false) }
     // First run: the guided setup, unless this phone is already set up (an update from before it existed).
     LaunchedEffect(Unit) {
-        if (onExit != null || SetupModel.wizardDone(context)) return@LaunchedEffect
-        withTimeoutOrNull(2_500) { app.shell.state.first { it is ShellClient.State.Ready } }
-        if (SetupModel.essentialsOk(context, app.shell.state.value)) SetupModel.setWizardDone(context, true)
-        else screen = Screen.Wizard
+        if (onExit == null && !SetupModel.wizardDone(context)) {
+            withTimeoutOrNull(2_500) { app.shell.state.first { it is ShellClient.State.Ready } }
+            if (SetupModel.essentialsOk(context, app.shell.state.value)) SetupModel.setWizardDone(context, true)
+            else screen = Screen.Wizard
+        }
+        setupChecked = true
     }
     val screenRequest by MainActivity.screenRequests.collectAsStateWithLifecycle()
     LaunchedEffect(screenRequest) { if (onExit == null) screenRequest?.let { screen = it; MainActivity.screenRequests.value = null } }
@@ -162,24 +170,34 @@ private fun Root(start: Screen = Screen.Home, onExit: (() -> Unit)? = null) {
     // trackpad, Back from the first screen returns to the trackpad.
     val back = { if (onExit != null && screen == start) onExit() else screen = parentOf(screen) }
     BackHandler(enabled = screen != Screen.Home && screen != Screen.Wizard) { back() }
-    Column(Modifier.fillMaxSize().background(Xr.Bg).safeDrawingPadding()) {
-        when (screen) {
-            Screen.Wizard -> SetupWizard(onFinish = { screen = Screen.Home })
-            Screen.Home -> HomeScreen(onOpen = { screen = it })
-            Screen.Sbs -> SbsScreen(onBack = back)
-            Screen.Setup -> SetupScreen(onBack = back, onWizard = { screen = Screen.Wizard })
-            Screen.Settings -> SettingsScreen(onBack = back, onOpen = { screen = it })
-            Screen.Settings3D -> Settings3DScreen(onBack = back)
-            Screen.SettingsCamera -> CameraSettingsScreen(onBack = back)
-            Screen.Diagnostics -> DiagnosticsScreen(onBack = back)
-            Screen.SettingsDisplay -> DisplaySettingsScreen(onBack = back)
-            Screen.SettingsHud -> HudSettingsScreen(onBack = back)
-            Screen.SettingsSession -> SessionSettingsScreen(onBack = back)
-            Screen.SettingsSound -> SoundSettingsScreen(onBack = back)
-            Screen.SettingsTrackpad -> TrackpadSettingsScreen(onBack = back)
-            Screen.SpaceSettings -> SpaceSettingsScreen(onBack = back, onOpen = { screen = it })
-            Screen.SpaceCalibrate -> SpaceCalibrationScreen(onDone = back)
-            Screen.Advanced -> AdvancedSettingsScreen(onBack = back)
+    // Each screen's tour (#122): not during the guided setup or a film, nor over the new display's question.
+    val film by app.sbs.state.collectAsStateWithLifecycle()
+    val filmOn = film is dev.nargarnd.xrbuddy.media.SbsSession.State.Playing || film is dev.nargarnd.xrbuddy.media.SbsSession.State.Preparing
+    val unknownDisplay by app.displays.unknown.collectAsStateWithLifecycle()
+    key(screen) {
+        val tour = tourOf(screen)?.let { rememberTourState(it) }
+        TourHost(tour, enabled = setupChecked && screen != Screen.Wizard && !filmOn && unknownDisplay == null, modifier = Modifier.fillMaxSize().background(Xr.Bg)) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                when (screen) {
+                    Screen.Wizard -> SetupWizard(onFinish = { screen = Screen.Home })
+                    Screen.Home -> HomeScreen(onOpen = { screen = it })
+                    Screen.Sbs -> SbsScreen(onBack = back)
+                    Screen.Setup -> SetupScreen(onBack = back, onWizard = { screen = Screen.Wizard })
+                    Screen.Settings -> SettingsScreen(onBack = back, onOpen = { screen = it })
+                    Screen.Settings3D -> Settings3DScreen(onBack = back)
+                    Screen.SettingsCamera -> CameraSettingsScreen(onBack = back)
+                    Screen.Diagnostics -> DiagnosticsScreen(onBack = back)
+                    Screen.SettingsDisplay -> DisplaySettingsScreen(onBack = back)
+                    Screen.SettingsHud -> HudSettingsScreen(onBack = back)
+                    Screen.SettingsSession -> SessionSettingsScreen(onBack = back)
+                    Screen.SettingsSound -> SoundSettingsScreen(onBack = back)
+                    Screen.SettingsTrackpad -> TrackpadSettingsScreen(onBack = back)
+                    Screen.SpaceSettings -> SpaceSettingsScreen(onBack = back, onOpen = { screen = it })
+                    Screen.SpaceCalibrate -> SpaceCalibrationScreen(onDone = back)
+                    Screen.Advanced -> AdvancedSettingsScreen(onBack = back)
+                    Screen.SettingsTour -> TourSettingsScreen(onBack = back)
+                }
+            }
         }
     }
 }
@@ -260,7 +278,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
         }
 
         // ---- hero card
-        XrCard(raised = true, radius = 24.dp, padding = 22.dp) {
+        XrCard(Modifier.tourAnchor("main.session"), raised = true, radius = 24.dp, padding = 22.dp) {
             SectionLabel("Session")
             Spacer(Modifier.height(12.dp))
             val (word, color) = when (val s = session) {
@@ -334,7 +352,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                     is dev.nargarnd.xrbuddy.media.SbsSession.State.Preparing -> "Starting…"
                     else -> "SBS, 2D or AI 3D"
                 },
-                Modifier.weight(1f),
+                Modifier.weight(1f).tourAnchor("main.video"),
             ) { onOpen(Screen.Sbs) }
             ActionTile(
                 Icons.Filled.Videocam, "Camera peek",
@@ -346,12 +364,12 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                     session is SessionManager.State.Active -> "See the room"
                     else -> "Needs a session"
                 },
-                Modifier.weight(1f), enabled = session is SessionManager.State.Active && caps.camera, selected = cameraOn,
+                Modifier.weight(1f).tourAnchor("main.camera"), enabled = session is SessionManager.State.Active && caps.camera, selected = cameraOn,
             ) { app.session.stepCamera() }
         }
 
         // ---- glasses card
-        XrCard(padding = 18.dp) {
+        XrCard(Modifier.tourAnchor("main.glasses"), padding = 18.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Glasses", Modifier.weight(1f), color = Xr.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                 QuietButton("All controls ›", color = Xr.Accent) { showGlasses = true }

@@ -1,10 +1,13 @@
 package dev.nargarnd.xrbuddy.ui
 
+import dev.nargarnd.xrbuddy.tour.Tour
+import dev.nargarnd.xrbuddy.tour.Tours
+
 /** The main screen's pages. Settings and its subsections are listed in [SETTINGS_SECTIONS]. */
 internal enum class Screen {
     Home, Sbs, Setup, Wizard, Settings,
     Settings3D, SettingsCamera, Diagnostics, SettingsDisplay, SettingsHud, SettingsSession, SettingsSound, SettingsTrackpad,
-    SpaceSettings, SpaceCalibrate, Advanced,
+    SpaceSettings, SpaceCalibrate, Advanced, SettingsTour,
 }
 
 /** A row of Settings: the subsection it opens, its title, and what is inside (shown on its right). */
@@ -17,6 +20,7 @@ internal data class SettingsSection(val screen: Screen, val title: String, val i
  */
 internal val SETTINGS_SECTIONS = listOf(
     SettingsSection(Screen.Settings3D, "3D", "Depth, NPU"),
+    SettingsSection(Screen.SettingsTour, "App tour", "Skip, reset"),
     SettingsSection(Screen.SettingsCamera, "Camera", "Smoother camera"),
     SettingsSection(Screen.Diagnostics, "Diagnostics & logs", "Log, tools"),
     SettingsSection(Screen.SettingsDisplay, "Display", "120 Hz, density, cursor"),
@@ -27,6 +31,25 @@ internal val SETTINGS_SECTIONS = listOf(
     SettingsSection(Screen.SpaceSettings, "XR Space", "Calibrate, text size"),
     SettingsSection(Screen.Advanced, "Advanced", "USB, SDK log, picture"),
 )
+
+/**
+ * The tour of [screen] (#122). The guided setup, the calibration (both a list of steps already) and
+ * Settings › App tour have none, nor do the Settings subsections whose labels and captions say
+ * all there is to say (3D, Camera, HUD, Session, Trackpad).
+ */
+internal fun tourOf(screen: Screen): Tour? = when (screen) {
+    Screen.Home -> Tours.Main
+    Screen.Sbs -> Tours.Sbs
+    Screen.Setup -> Tours.Setup
+    Screen.Settings -> Tours.Settings
+    Screen.Diagnostics -> Tours.Diagnostics
+    Screen.SettingsDisplay -> Tours.SettingsDisplay
+    Screen.SettingsSound -> Tours.SettingsSound
+    Screen.SpaceSettings -> Tours.SpaceSettings
+    Screen.Advanced -> Tours.Advanced
+    Screen.Wizard, Screen.SpaceCalibrate, Screen.SettingsTour -> null
+    Screen.Settings3D, Screen.SettingsCamera, Screen.SettingsHud, Screen.SettingsSession, Screen.SettingsTrackpad -> null
+}
 
 /** Where Back goes from [screen]: a subsection returns to Settings, the calibration to XR Space, the rest to Home. */
 internal fun parentOf(screen: Screen): Screen = when {

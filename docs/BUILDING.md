@@ -403,8 +403,8 @@ hardware are checked are in [TESTING-OTHER-DEVICES.md](TESTING-OTHER-DEVICES.md)
 ## UI
 
 "Calm cockpit": one hero card with the primary action on the phone, Setup and Settings behind rows
-(Settings is a list of subsections: 3D, Camera, Diagnostics & logs, Display, HUD, Session, Sound,
-Trackpad, XR Space, then Advanced; `ui/SettingsNav.kt`), three big navigation circles on the
+(Settings is a list of subsections: 3D, App tour, Camera, Diagnostics & logs, Display, HUD, Session,
+Sound, Trackpad, XR Space, then Advanced; `ui/SettingsNav.kt`), three big navigation circles on the
 trackpad, clock and running list on the left of Glasses Home. Mockups in `docs/design/`; palette and shared controls in
 `app/src/main/java/dev/nargarnd/xrbuddy/ui/theme/XrTheme.kt`.
 
@@ -418,5 +418,25 @@ the trackpad above it (`ui/MainLaunch.kt`):
 - The launcher icon or a USB attach into the running task brings the task to the front as it was.
   When the task's first start was another intent (a USB attach, the tile), Android starts a
   `MainActivity` for it, which closes at once: the task shows what was in front.
+
+The phone screens have tours (package `tour`): the first time a screen opens, popups show one at
+a time, each pointing at one control (`TourSpotlight` in `XrTheme.kt`). A step says only what the
+screen does not say already (a control with no label, a gesture, an effect that is hard to guess),
+in 120 characters at most. A screen whose controls all explain themselves has no tour.
+- A step has an id (`<tour>.<control>`), and `TourStore` keeps the ids that were seen. A step that
+  an update adds shows alone on a screen whose tour was seen. Change a step's id when its meaning
+  changes; a changed text with the same id does not show again.
+- A control is marked with `Modifier.tourAnchor(id)` inside the screen's `TourHost`. A step waits
+  until its control is on the screen, and scrolls it into view first. Between two steps the screen
+  stays dim and takes no taps.
+- A tour waits while a dialog has the focus (a permission request, the app's own dialogs), during
+  the guided setup, while a film plays, and while XR Space asks its question.
+- The film remote's tour pauses the film when the film starts, and plays it again when the tour
+  ends or is skipped.
+- Settings › App tour: Skip all remaining tours, Reset all tours.
+
+The first lock explains the unlock first (`LockExplainDialog`): the phone locks on "Got it". The
+notification and the tile open the trackpad for that (`TrackpadActivity.lockIntent`). Only Reset all
+tours shows the explanation again.
 
 More: [DESIGN.md](DESIGN.md) · [SDK-NOTES.md](SDK-NOTES.md) · [SUPPORTED-DEVICES.md](SUPPORTED-DEVICES.md) · [Issues](https://github.com/Nargarnd/XR-Buddy/issues)

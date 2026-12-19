@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.XrBuddyApp
+import dev.nargarnd.xrbuddy.tour.tourAnchor
 import dev.nargarnd.xrbuddy.media.HdrTransfer
 import dev.nargarnd.xrbuddy.media.SbsSession
 import dev.nargarnd.xrbuddy.media.StereoFrame
@@ -101,7 +102,7 @@ internal fun SbsScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SubScreenHeader("SBS video", onBack)
 
-        XrCard(raised = true, radius = 24.dp, padding = 18.dp) {
+        XrCard(Modifier.tourAnchor("sbs.video"), raised = true, radius = 24.dp, padding = 18.dp) {
             val playing = state as? SbsSession.State.Playing
             val current = recent.firstOrNull { it.uri == lastUri }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -170,7 +171,7 @@ internal fun SbsScreen(onBack: () -> Unit) {
             }
         }
 
-        XrCard {
+        XrCard(Modifier.tourAnchor("sbs.format")) {
             SectionLabel("Format")
             Spacer(Modifier.height(10.dp))
             SegmentedGrid(SbsSession.Format.entries.map { it.ordinal to it.label }, selected = format.ordinal, columns = 3) { i -> sbs.setFormat(SbsSession.Format.entries[i]) }

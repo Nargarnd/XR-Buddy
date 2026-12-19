@@ -39,6 +39,10 @@ class SessionTileService : TileService() {
         val state = app.session.state.value
         when {
             state is SessionManager.State.Active && app.session.lock.locked.value -> app.session.lock.unlock("tile")
+            // The first lock: the trackpad opens and explains the unlock first (#122).
+            state is SessionManager.State.Active && !app.tours.state.value.lockExplained -> startActivityAndCollapse(
+                dev.nargarnd.xrbuddy.trackpad.TrackpadActivity.lockPendingIntent(this, 1),
+            )
             state is SessionManager.State.Active -> app.session.lockRequested()
             state is SessionManager.State.Starting || state is SessionManager.State.Restoring -> Unit
             app.displays.display.value != null -> app.session.requestStart()

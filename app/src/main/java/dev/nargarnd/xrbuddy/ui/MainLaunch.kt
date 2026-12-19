@@ -38,5 +38,6 @@ internal fun mainLaunch(isTaskRoot: Boolean, action: String?, launcher: Boolean,
 internal fun screenOf(extra: String?): Screen? = when (extra) {
     MainActivity.SCREEN_SBS -> Screen.Sbs
     MainActivity.SCREEN_SPACE_CALIBRATE -> Screen.SpaceCalibrate
-    else -> null
+    // Diag `tour:show` opens a screen by its tour's key (#122).
+    else -> extra?.let { key -> Screen.entries.firstOrNull { tourOf(it)?.key == key } }
 }

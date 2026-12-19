@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.XrBuddyApp
+import dev.nargarnd.xrbuddy.tour.tourAnchor
 import dev.nargarnd.xrbuddy.glasses.Viture
 import dev.nargarnd.xrbuddy.session.UsbInventory
 import dev.nargarnd.xrbuddy.shell.IShellService
@@ -79,7 +80,7 @@ internal fun DiagnosticsScreen(onBack: () -> Unit) {
                 Text(dev.nargarnd.xrbuddy.session.PhoneProfile.describe(), color = Xr.TextMuted, fontSize = 13.sp)
                 Spacer(Modifier.height(10.dp))
                 // For adding support for hardware nobody here has: phone, displays, USB, glasses layer, depth speed.
-                Pill("Copy device report") {
+                Pill("Copy device report", modifier = Modifier.tourAnchor("diagnostics.report")) {
                     val report = dev.nargarnd.xrbuddy.session.DeviceReport.build(app)
                     val clip = context.getSystemService(android.content.ClipboardManager::class.java)
                     clip.setPrimaryClip(android.content.ClipData.newPlainText("XR Buddy device report", report))

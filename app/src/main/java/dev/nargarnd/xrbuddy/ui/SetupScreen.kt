@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.XrBuddyApp
+import dev.nargarnd.xrbuddy.tour.tourAnchor
 import dev.nargarnd.xrbuddy.session.KeyAccessibilityService
 import dev.nargarnd.xrbuddy.setup.SetupModel
 import dev.nargarnd.xrbuddy.shell.ShellClient
@@ -60,7 +61,7 @@ internal fun SetupScreen(onBack: () -> Unit, onWizard: () -> Unit) {
             Pill("Run guided setup", selected = true, onClick = onWizard)
         }
 
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Xr.Surface)) {
+        Column(Modifier.fillMaxWidth().tourAnchor("setup.items").clip(RoundedCornerShape(20.dp)).background(Xr.Surface)) {
             SetupItem(
                 "Shizuku service", setup.shizuku,
                 detail = when (val s = shellState) {

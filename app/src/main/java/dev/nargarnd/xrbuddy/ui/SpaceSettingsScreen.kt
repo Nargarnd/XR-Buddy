@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.XrBuddyApp
+import dev.nargarnd.xrbuddy.tour.tourAnchor
 import dev.nargarnd.xrbuddy.session.SessionManager
 import dev.nargarnd.xrbuddy.space.SpaceSettings
 import dev.nargarnd.xrbuddy.space.tracking.BiasCapture
@@ -80,7 +81,9 @@ internal fun SpaceSettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
         SectionLabel("Tracking")
         // The chevron row has its own padding; the switch row gets the same 20 dp.
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Xr.Surface)) {
-            ChevronRow("Calibrate sensor", trailing = measured?.let { ago(it) } ?: "Not yet") { onOpen(Screen.SpaceCalibrate) }
+            Box(Modifier.tourAnchor("space_settings.calibrate")) {
+                ChevronRow("Calibrate sensor", trailing = measured?.let { ago(it) } ?: "Not yet") { onOpen(Screen.SpaceCalibrate) }
+            }
             Box(Modifier.padding(horizontal = 20.dp)) {
                 AvailableWhen(if (open) null else "While XR Space is open") {
                     ToggleRow("Pause tracking", s.paused, caption = "The windows stay where they are on the glasses") { v ->

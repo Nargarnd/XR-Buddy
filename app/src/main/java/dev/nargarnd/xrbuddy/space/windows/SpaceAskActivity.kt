@@ -61,6 +61,7 @@ class SpaceAskActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = XrBuddyApp.from(this)
         open[displayId] = this
+        asking.value = true
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = Unit })
         val pm = packageManager
         val info = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull()
@@ -127,6 +128,7 @@ class SpaceAskActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         open.entries.removeIf { it.value === this }
+        asking.value = open.isNotEmpty()
     }
 
     companion object {
@@ -149,6 +151,9 @@ class SpaceAskActivity : ComponentActivity() {
         fun rearm(displayId: Int) { open[displayId]?.let { a -> a.runOnUiThread { a.answered.value = false } } }
 
         /** Main thread: closes the question on [displayId], if there is one. */
-        fun finishOn(displayId: Int) { open.remove(displayId)?.finishAndRemoveTask() }
+        fun finishOn(displayId: Int) { open.remove(displayId)?.finishAndRemoveTask(); asking.value = open.isNotEmpty() }
+
+        /** A question is open: the trackpad's tour waits, since the user answers with the trackpad (#122). */
+        val asking = kotlinx.coroutines.flow.MutableStateFlow(false)
     }
 }

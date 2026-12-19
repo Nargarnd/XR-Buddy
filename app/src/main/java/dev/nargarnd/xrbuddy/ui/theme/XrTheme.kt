@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -41,6 +43,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -606,5 +609,92 @@ fun SubScreenHeader(title: String, onBack: () -> Unit) {
         Text(title, color = Xr.Text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
     }
 }
+
+/**
+ * A step of a screen's tour (#122): the screen dims except [target] (in this box's coordinates),
+ * which an accent ring marks, and a card next to it says [text], "[step] of [steps]", with Skip tour
+ * and Next (Done on the last step). A tap anywhere is Next; the controls under it take no taps. The
+ * card goes under the control, else over it, else (a control that fills the screen) in the middle.
+ * With no [target] (between two steps) the screen is only dim, and takes no taps.
+ */
+@Composable
+fun TourSpotlight(target: androidx.compose.ui.geometry.Rect?, text: String, step: Int, steps: Int, onNext: () -> Unit, onSkip: () -> Unit) {
+    val next by androidx.compose.runtime.rememberUpdatedState(onNext)
+    if (target == null) {
+        // Between two steps: dim, and the taps go nowhere.
+        Box(Modifier.fillMaxSize().background(TOUR_DIM).pointerInput(Unit) { detectTapGestures { } })
+        return
+    }
+    Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { next() } }) {
+        androidx.compose.foundation.Canvas(
+            Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen },
+        ) {
+            val hole = target.inflate(TOUR_HOLE_PAD.toPx())
+            val corner = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx())
+            drawRect(TOUR_DIM)
+            drawRoundRect(Color.Black, hole.topLeft, hole.size, corner, blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
+            drawRoundRect(Xr.Accent, hole.topLeft, hole.size, corner, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
+        }
+        Layout(
+            content = {
+                Column(
+                    Modifier.clip(RoundedCornerShape(18.dp)).background(Xr.SurfaceHi).border(1.dp, Xr.Border, RoundedCornerShape(18.dp))
+                        .padding(start = 16.dp, end = 6.dp, top = 14.dp, bottom = 4.dp),
+                ) {
+                    Text(text, Modifier.padding(end = 10.dp), color = Xr.Text, fontSize = 15.sp, lineHeight = 21.sp)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("$step of $steps", Modifier.weight(1f), color = Xr.TextDim, fontSize = 12.sp, fontFamily = Xr.Mono)
+                        QuietButton("Skip tour", onClick = onSkip)
+                        QuietButton(if (step >= steps) "Done" else "Next", color = Xr.Accent, onClick = onNext)
+                    }
+                }
+                TourArrow(up = true)
+                TourArrow(up = false)
+            },
+        ) { ms, c ->
+            val margin = 16.dp.roundToPx()
+            val gap = 10.dp.roundToPx()
+            val w = minOf(c.maxWidth - 2 * margin, 340.dp.roundToPx()).coerceAtLeast(0)
+            val card = ms[0].measure(Constraints.fixedWidth(w))
+            val up = ms[1].measure(Constraints())
+            val down = ms[2].measure(Constraints())
+            val hole = target.inflate(TOUR_HOLE_PAD.toPx())
+            val below = hole.bottom + gap + card.height <= c.maxHeight - margin
+            val above = hole.top - gap - card.height >= margin
+            val x = (hole.center.x - w / 2f).toInt().coerceIn(margin, (c.maxWidth - margin - w).coerceAtLeast(margin))
+            val y = when {
+                below -> hole.bottom.toInt() + gap
+                above -> hole.top.toInt() - gap - card.height
+                else -> (c.maxHeight - card.height) / 2
+            }
+            // The arrow points at the control's middle, inside the card's rounded corners.
+            val ax = (hole.center.x - up.width / 2f).toInt().coerceIn(x + 18.dp.roundToPx(), (x + w - 18.dp.roundToPx() - up.width).coerceAtLeast(x))
+            layout(c.maxWidth, c.maxHeight) {
+                card.place(x, y)
+                if (below) up.place(ax, y - up.height + 1)
+                else if (above) down.place(ax, y + card.height - 1)
+            }
+        }
+    }
+}
+
+/** The small triangle between a [TourSpotlight]'s card and its control. */
+@Composable
+private fun TourArrow(up: Boolean) {
+    androidx.compose.foundation.Canvas(Modifier.size(18.dp, 9.dp)) {
+        val p = androidx.compose.ui.graphics.Path().apply {
+            if (up) { moveTo(0f, size.height); lineTo(size.width / 2, 0f); lineTo(size.width, size.height) }
+            else { moveTo(0f, 0f); lineTo(size.width / 2, size.height); lineTo(size.width, 0f) }
+            close()
+        }
+        drawPath(p, Xr.SurfaceHi)
+    }
+}
+
+/** The dim of a [TourSpotlight] around its control. */
+private val TOUR_DIM = Xr.BgDeep.copy(alpha = 0.8f)
+
+/** How far the ring of a [TourSpotlight] stands off its control. */
+private val TOUR_HOLE_PAD = 6.dp
 
 val HeroNumber = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.03).em, color = Xr.Text)
