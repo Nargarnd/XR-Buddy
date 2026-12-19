@@ -384,6 +384,13 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
     `input:on`, `input:off`, `input:toggle`. The device report lists the path and the number of
     external mice and keyboards.
 
+A film starts in this order (`media/SbsSession`): the player reads the file; when the phone has no
+decoder for its video (a codec profile that no decoder lists, such as H.264 10-bit) or the player
+fails, the SBS screen says why and nothing else happens. Only then do the glasses switch to 3D SBS
+and does the AI 3D depth engine start. A player error after that stops the film, puts the canvas
+back and says why on the SBS screen. The glasses get only the newest of several canvas requests
+(`GlassesController.setCanvas`): an older one is skipped, also when it asks for the same canvas.
+
 ## Debugging over adb (debug builds)
 
 ```powershell

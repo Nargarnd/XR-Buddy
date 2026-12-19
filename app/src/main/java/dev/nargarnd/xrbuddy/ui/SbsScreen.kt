@@ -84,6 +84,7 @@ internal fun SbsScreen(onBack: () -> Unit) {
     val app = XrBuddyApp.from(context)
     val sbs = app.sbs
     val state by sbs.state.collectAsStateWithLifecycle()
+    val failure by sbs.failure.collectAsStateWithLifecycle()
     val lastUri by sbs.lastUri.collectAsStateWithLifecycle()
     val lastTitle by sbs.lastTitle.collectAsStateWithLifecycle()
     val recent by sbs.recent.collectAsStateWithLifecycle()
@@ -138,6 +139,8 @@ internal fun SbsScreen(onBack: () -> Unit) {
 
             when (val s = state) {
                 SbsSession.State.Idle -> {
+                    // Why the last try did not play (#90): without it the user tries again and again.
+                    failure?.let { Text(it, color = Xr.Bad, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp)) }
                     Spacer(Modifier.height(14.dp))
                     if (lastUri == null) {
                         PrimaryButton("Choose a video", Icons.Filled.FolderOpen) { change() }
