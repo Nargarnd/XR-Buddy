@@ -264,7 +264,12 @@ class DepthEngine private constructor(
         handler.post { load() }
     }
 
+    /** [close] was called: a model not compiled yet is not compiled any more ([load]). */
+    @Volatile private var closed = false
+
     private fun load() {
+        // Closed before its turn came (a film that stopped at once, #90): nothing to load.
+        if (closed) return
         // CompiledModel only reports tensor types by name, so read the signature through the
         // classic interpreter API (no tensors are allocated until it runs).
         val shapes = runCatching {
@@ -314,10 +319,15 @@ class DepthEngine private constructor(
         val useNpu = npuEnv && npu!!.isCompiled(profile, modelKey)
         var m: CompiledModel? = null
         for (a in listOfNotNull(Accelerator.NPU.takeIf { useNpu }, Accelerator.GPU, Accelerator.CPU)) {
+            // A compile can't be given up, but the next one need not start.
+            if (closed) break
             m = compileFor(a, e)
             if (m != null) { accelerator = a; break }
         }
-        if (m == null) { log("Depth: model failed to load"); (source as? Source.Rebuilt)?.discard(); env?.close(); env = null; return }
+        if (m == null) {
+            if (closed) log("Depth: closed before the model was compiled") else { log("Depth: model failed to load"); (source as? Source.Rebuilt)?.discard() }
+            env?.close(); env = null; return
+        }
 
         val px = inputWidth * inputHeight
         rgba = ByteBuffer.allocateDirect(px * 4).order(ByteOrder.nativeOrder())
@@ -437,6 +447,7 @@ class DepthEngine private constructor(
 
     fun close() {
         ready = false
+        closed = true
         handler.post {
             (inputs + outputs).forEach { runCatching { it.close() } }
             inputs = emptyList(); outputs = emptyList()

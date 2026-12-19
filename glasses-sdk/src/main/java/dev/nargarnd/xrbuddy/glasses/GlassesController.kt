@@ -166,6 +166,8 @@ class GlassesController(
 
     /** The canvas of the newest [setCanvas] call and until when (uptime ms) it is trusted. */
     private class Asked(val canvas: Canvas, val until: Long)
+    /** Counts the [setCanvas] calls (under [askedLock]): only the newest one is sent. */
+    @Volatile private var canvasTurn = 0
     @Volatile private var asked: Asked? = null
     private val canvasAsked: Canvas? get() = asked?.canvas
 
@@ -738,13 +740,16 @@ class GlassesController(
     override fun setCanvas(canvas: Canvas) {
         // From now on this is the canvas to count on; the command may wait for a switch in flight.
         val request = Asked(canvas, SystemClock.uptimeMillis() + CANVAS_ASKED_MS)
-        synchronized(askedLock) { asked = request }
+        val turn = synchronized(askedLock) { asked = request; ++canvasTurn }
         runWhenConnected {
             if (_state.value.phase != Phase.Connected) { forgetAsked(canvas); return@runWhenConnected }
             awaitModeSettled()
             // Several calls can queue up behind a switch (a film opened and closed again at once):
             // only the newest counts, and none is needed when the glasses are already there.
             if (canvasAsked != canvas) { log("Glasses canvas -> ${canvas.label} skipped: ${canvasAsked?.label} was asked for since"); return@runWhenConnected }
+            // An older call for this same canvas is not sent either: during the re-plug of the
+            // first one the glasses don't report the canvas yet, so each one re-plugged them again (#90).
+            if (turn != canvasTurn) { log("Glasses canvas -> ${canvas.label} skipped: asked for again since"); return@runWhenConnected }
             // The raw read-back: the plausibility check in [readDisplayMode] leans on the mode last sent,
             // and that is not where a new canvas stands; a code that does not fit the display is sent.
             val now = link.nativeGetDisplayMode()
