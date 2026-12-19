@@ -388,7 +388,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
         }
 
         // ---- rows
-        Column(Modifier.fillMaxWidth().tourAnchor("main.rows").clip(RoundedCornerShape(20.dp)).background(Xr.Surface)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Xr.Surface)) {
             ChevronRow("Settings") { onOpen(Screen.Settings) }
             ChevronRow(
                 "Setup & permissions",

@@ -419,8 +419,10 @@ the trackpad above it (`ui/MainLaunch.kt`):
   When the task's first start was another intent (a USB attach, the tile), Android starts a
   `MainActivity` for it, which closes at once: the task shows what was in front.
 
-Each phone screen has a tour (package `tour`): the first time the screen opens, popups show one at
-a time, each pointing at one control (`TourSpotlight` in `XrTheme.kt`).
+The phone screens have tours (package `tour`): the first time a screen opens, popups show one at
+a time, each pointing at one control (`TourSpotlight` in `XrTheme.kt`). A step says only what the
+screen does not say already (a control with no label, a gesture, an effect that is hard to guess),
+in 120 characters at most. A screen whose controls all explain themselves has no tour.
 - A step has an id (`<tour>.<control>`), and `TourStore` keeps the ids that were seen. A step that
   an update adds shows alone on a screen whose tour was seen. Change a step's id when its meaning
   changes; a changed text with the same id does not show again.

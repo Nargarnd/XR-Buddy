@@ -55,7 +55,7 @@ internal fun SetupScreen(onBack: () -> Unit, onWizard: () -> Unit) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SubScreenHeader("Setup & permissions", onBack)
-        XrCard(Modifier.tourAnchor("setup.wizard")) {
+        XrCard {
             Text("New phone, or something stopped working? The guided setup walks through Shizuku and grants every permission in one tap.", color = Xr.TextMuted, fontSize = 14.sp)
             Spacer(Modifier.height(12.dp))
             Pill("Run guided setup", selected = true, onClick = onWizard)

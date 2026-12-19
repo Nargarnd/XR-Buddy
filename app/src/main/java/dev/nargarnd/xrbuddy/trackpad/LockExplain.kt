@@ -23,10 +23,10 @@ internal fun LockExplainDialog(onGotIt: () -> Unit) {
         title = { Text("Before the phone locks") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("The phone screen goes dark. The glasses continue to work.", color = Xr.TextMuted, fontSize = 15.sp)
+                Text("The phone screen goes dark. The glasses stay on.", color = Xr.TextMuted, fontSize = 15.sp)
                 Text("• Hold Volume Down to unlock.", color = Xr.Text, fontSize = 15.sp)
-                Text("• If the volume keys do not work, hold three fingers on the screen for 4 s.", color = Xr.Text, fontSize = 15.sp)
-                Text("• The phone also unlocks by itself when the session ends, and when you take off glasses that sense it.", color = Xr.Text, fontSize = 15.sp)
+                Text("• If that does not work, hold three fingers on the screen for 4 s.", color = Xr.Text, fontSize = 15.sp)
+                Text("• It also unlocks when the session ends, or when you take off glasses that sense it.", color = Xr.Text, fontSize = 15.sp)
             }
         },
         confirmButton = { TextButton(onClick = onGotIt) { Text("Got it") } },

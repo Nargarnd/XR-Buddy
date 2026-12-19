@@ -34,24 +34,21 @@ internal val SETTINGS_SECTIONS = listOf(
 
 /**
  * The tour of [screen] (#122). The guided setup, the calibration (both a list of steps already) and
- * Settings › App tour have none.
+ * Settings › App tour have none, nor do the Settings subsections whose labels and captions say
+ * all there is to say (3D, Camera, HUD, Session, Trackpad).
  */
 internal fun tourOf(screen: Screen): Tour? = when (screen) {
     Screen.Home -> Tours.Main
     Screen.Sbs -> Tours.Sbs
     Screen.Setup -> Tours.Setup
     Screen.Settings -> Tours.Settings
-    Screen.Settings3D -> Tours.Settings3D
-    Screen.SettingsCamera -> Tours.SettingsCamera
     Screen.Diagnostics -> Tours.Diagnostics
     Screen.SettingsDisplay -> Tours.SettingsDisplay
-    Screen.SettingsHud -> Tours.SettingsHud
-    Screen.SettingsSession -> Tours.SettingsSession
     Screen.SettingsSound -> Tours.SettingsSound
-    Screen.SettingsTrackpad -> Tours.SettingsTrackpad
     Screen.SpaceSettings -> Tours.SpaceSettings
     Screen.Advanced -> Tours.Advanced
     Screen.Wizard, Screen.SpaceCalibrate, Screen.SettingsTour -> null
+    Screen.Settings3D, Screen.SettingsCamera, Screen.SettingsHud, Screen.SettingsSession, Screen.SettingsTrackpad -> null
 }
 
 /** Where Back goes from [screen]: a subsection returns to Settings, the calibration to XR Space, the rest to Home. */

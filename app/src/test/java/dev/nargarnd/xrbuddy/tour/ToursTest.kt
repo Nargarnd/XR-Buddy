@@ -39,11 +39,23 @@ class ToursTest {
     }
 
     @Test fun `a step waits for its control to be on the screen`() {
-        val strength = Tours.Film.ids.first { it.endsWith(".strength") }
-        val present = Tours.Film.ids.toSet() - strength
-        assertEquals(Tours.Film.ids - strength, pendingSteps(Tours.Film, TourPrefs(), present).map { it.id })
-        assertEquals(listOf(strength), pendingSteps(Tours.Film, TourPrefs(seen = present), Tours.Film.ids.toSet()).map { it.id })
+        val late = main.ids[1]
+        val present = all - late
+        assertEquals(main.ids - late, pendingSteps(main, TourPrefs(), present).map { it.id })
+        assertEquals(listOf(late), pendingSteps(main, TourPrefs(seen = present), all).map { it.id })
     }
+
+    @Test fun `every step has its control in the code, and every marked control has a step`() {
+        // A step with no tourAnchor never shows; an anchor with no step is dead code.
+        val src = java.io.File("src/main/java")
+        assertTrue("run from the app module", src.isDirectory)
+        val anchors = src.walkTopDown().filter { it.extension == "kt" }
+            .flatMap { Regex("""tourAnchor\("([a-z0-9_.]+)"\)""").findAll(it.readText()).map { m -> m.groupValues[1] } }.toSet()
+        assertEquals(Tours.all.flatMap { it.ids }.toSet(), anchors)
+    }
+
+    @Test fun `a step is short`() =
+        Tours.all.flatMap { it.steps }.forEach { assertTrue("${it.id}: ${it.text.length} characters", it.text.length <= 120) }
 
     @Test fun `the film remote's tour ends on Play`() = assertEquals("film.play", Tours.Film.ids.last())
 

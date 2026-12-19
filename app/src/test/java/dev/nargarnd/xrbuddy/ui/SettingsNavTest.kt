@@ -45,8 +45,11 @@ class SettingsNavTest {
 }
 
 class ScreenTourTest {
-    @Test fun `every phone page has a tour, except the guided setup, the calibration and App tour`() {
-        val none = setOf(Screen.Wizard, Screen.SpaceCalibrate, Screen.SettingsTour)
+    @Test fun `a page has a tour, except the lists of steps and the pages that explain themselves`() {
+        val none = setOf(
+            Screen.Wizard, Screen.SpaceCalibrate, Screen.SettingsTour,
+            Screen.Settings3D, Screen.SettingsCamera, Screen.SettingsHud, Screen.SettingsSession, Screen.SettingsTrackpad,
+        )
         Screen.entries.forEach { s -> assertEquals(s.name, s !in none, tourOf(s) != null) }
     }
 

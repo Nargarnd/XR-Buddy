@@ -59,7 +59,7 @@ private val DENSITIES = listOf(200, 240, 280, 320)
 @Composable
 internal fun SettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     SettingsPage("Settings", onBack) {
-        Column(Modifier.fillMaxWidth().tourAnchor("settings.list").clip(RoundedCornerShape(20.dp)).background(Xr.Surface)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Xr.Surface)) {
             SETTINGS_SECTIONS.forEachIndexed { i, s ->
                 Box(if (s.screen == Screen.SettingsTour) Modifier.tourAnchor("settings.tour") else Modifier) {
                     ChevronRow(s.title, trailing = s.inside, divider = i < SETTINGS_SECTIONS.lastIndex) { onOpen(s.screen) }
@@ -84,9 +84,9 @@ internal fun Settings3DScreen(onBack: () -> Unit) {
     val app = XrBuddyApp.from(LocalContext.current)
     SettingsPage("3D", onBack) {
         XrCard {
-            Box(Modifier.tourAnchor("settings_3d.depth")) { DepthControls(app) }
+            DepthControls(app)
             Divider()
-            Box(Modifier.tourAnchor("settings_3d.npu")) { NpuControls(app) }
+            NpuControls(app)
         }
     }
 }
@@ -98,7 +98,7 @@ internal fun CameraSettingsScreen(onBack: () -> Unit) {
     val settings by app.session.settings.collectAsStateWithLifecycle()
     val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
     SettingsPage("Camera", onBack) {
-        XrCard(Modifier.tourAnchor("settings_camera.smooth")) {
+        XrCard {
             // The Beast's camera lowers its frame rate to expose longer, even in a lit room (#53).
             AvailableWhen(if (caps.camera) null else "These glasses have no camera XR Buddy can show") {
                 ToggleRow("Smoother camera", settings.cameraSmooth, caption = "30 frames a second in room light, not 17; the picture has a little more grain") { v ->
@@ -137,9 +137,7 @@ internal fun DisplaySettingsScreen(onBack: () -> Unit) {
                 ) { d -> app.session.updateSettings { it.copy(display = it.display.copy(density = d)) } }
             }
             Divider()
-            Box(Modifier.tourAnchor("settings_display.dim")) {
-                ToggleRow("Dim the phone screen", settings.dimTrackpad, caption = "Saves battery; the glasses are the screen") { v -> app.session.updateSettings { it.copy(dimTrackpad = v) } }
-            }
+            ToggleRow("Dim the phone screen", settings.dimTrackpad, caption = "Saves battery; the glasses are the screen") { v -> app.session.updateSettings { it.copy(dimTrackpad = v) } }
             Divider()
             ToggleRow("Draw cursor on the glasses", settings.drawCursor, caption = "Needs a session restart") { v -> app.session.updateSettings { it.copy(drawCursor = v) } }
         }
@@ -151,7 +149,7 @@ internal fun DisplaySettingsScreen(onBack: () -> Unit) {
 internal fun HudSettingsScreen(onBack: () -> Unit) {
     val app = XrBuddyApp.from(LocalContext.current)
     SettingsPage("HUD", onBack) {
-        XrCard(Modifier.tourAnchor("settings_hud.controls")) { HudControls(app) }
+        XrCard { HudControls(app) }
     }
 }
 
@@ -164,7 +162,7 @@ internal fun SessionSettingsScreen(onBack: () -> Unit) {
     val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
     var pickApp by remember { mutableStateOf(false) }
     SettingsPage("Session", onBack) {
-        XrCard(Modifier.tourAnchor("settings_session.card")) {
+        XrCard {
             ToggleRow("Start when the glasses connect", settings.autoStart) { v -> app.session.updateSettings { it.copy(autoStart = v) } }
             Divider()
             ToggleRow("Open the trackpad on start", settings.openTrackpadOnStart) { v -> app.session.updateSettings { it.copy(openTrackpadOnStart = v) } }
@@ -231,7 +229,7 @@ internal fun TrackpadSettingsScreen(onBack: () -> Unit) {
     val app = XrBuddyApp.from(LocalContext.current)
     val settings by app.session.settings.collectAsStateWithLifecycle()
     SettingsPage("Trackpad", onBack) {
-        XrCard(Modifier.tourAnchor("settings_trackpad.speeds")) {
+        XrCard {
             ValueSlider("Pointer speed", settings.pointerSpeed, 0.5f..2f, 14, { "%.1f×".format(it) }) { v -> app.session.updateSettings { it.copy(pointerSpeed = v) } }
             Spacer(Modifier.height(8.dp))
             ValueSlider("Scroll speed", settings.scrollSpeed, 0.5f..2f, 14, { "%.1f×".format(it) }) { v -> app.session.updateSettings { it.copy(scrollSpeed = v) } }
@@ -321,7 +319,7 @@ internal fun TourSettingsScreen(onBack: () -> Unit) {
     SettingsPage("App tour", onBack) {
         XrCard {
             Text(
-                "The first time a screen opens, short popups point at its controls. A tap shows the next one; Skip tour stops the tour of that screen.",
+                "Popups that point at a screen's controls, the first time the screen opens.",
                 color = Xr.TextMuted, fontSize = 14.sp,
             )
             Spacer(Modifier.height(8.dp))
@@ -332,12 +330,12 @@ internal fun TourSettingsScreen(onBack: () -> Unit) {
         }
         XrCard {
             Text("Skip all remaining tours", color = Xr.Text, fontSize = 15.sp)
-            Text("No tour shows again, also for controls that an update adds.", color = Xr.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
+            Text("No popup shows again, also after an update.", color = Xr.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
             Pill(if (tours.skipAll) "Skipped" else "Skip all", selected = !tours.skipAll) { if (!tours.skipAll) app.tours.skipAll() }
             Divider(Modifier.padding(vertical = 14.dp))
             Text("Reset all tours", color = Xr.Text, fontSize = 15.sp)
             Text(
-                "Each tour shows again from its first step, the next time its screen opens. The explanation of the unlock also shows again before the next lock.",
+                "Every popup shows again, and the unlock explanation before the next lock.",
                 color = Xr.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
             )
             Pill("Reset all", selected = true) { app.tours.resetAll() }

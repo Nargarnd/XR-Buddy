@@ -176,7 +176,7 @@ internal fun FilmRemote(app: XrBuddyApp) {
                                 color = Xr.TextDim, fontSize = 13.sp, textAlign = TextAlign.Center,
                             )
                         }
-                        Column(Modifier.tourAnchor("film.timeline")) {
+                        Column {
                             SeekBar(playing?.positionMs ?: 0L, playing?.durationMs ?: 0L) { sbs.seekTo(it) }
                             Row(Modifier.fillMaxWidth()) {
                                 Text(clock(playing?.positionMs ?: 0L), color = Xr.TextDim, fontSize = 12.sp, fontFamily = Xr.Mono)
@@ -196,7 +196,7 @@ internal fun FilmRemote(app: XrBuddyApp) {
                         }
                         // Strength means something only when the film is turned into 3D.
                         if (format == SbsSession.Format.Immersive) {
-                            Column(Modifier.tourAnchor("film.strength"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SectionLabel("AI 3D strength") }
                                 Segmented(SbsSession.Strength.entries.map { it.ordinal to it.label }, selected = strength.ordinal, modifier = Modifier.fillMaxWidth()) { i ->
                                     app.setDepthStrength(SbsSession.Strength.entries[i])
@@ -259,7 +259,7 @@ internal fun FilmRemote(app: XrBuddyApp) {
                         tint = when { tracksOn -> Xr.OnAccent; playing != null -> Xr.Text; else -> Xr.TextFaint },
                         background = if (tracksOn) Xr.Accent else Xr.SurfaceHi,
                     ) { if (playing != null) { note = null; panel = if (tracksOn) null else Panel.Tracks } } }
-                    SecondaryButton("Stop and exit", Icons.Filled.Stop, Modifier.weight(1f).tourAnchor("film.stop")) { sbs.stop() }
+                    SecondaryButton("Stop and exit", Icons.Filled.Stop, Modifier.weight(1f)) { sbs.stop() }
                 }
             }
 
