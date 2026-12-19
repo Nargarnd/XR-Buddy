@@ -101,15 +101,21 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
         val buf = ByteArray(REPORT)
         while (go()) {
             val c = connection ?: break
-            val n = c.bulkTransfer(endpoint, buf, buf.size, 200)
+            var n = c.bulkTransfer(endpoint, buf, buf.size, 200)
             if (n <= 0) continue
-            if (tapLeft > 0) { tapLeft--; log("hid tap ($from): " + (0 until n).joinToString(" ") { "%02x".format(buf[it]) }) }
+            if (tapLeft > 0) { tapLeft--; log("hid tap ($from): " + hex(buf, n)) }
+            if (garble > 0 && streaming && isImuAny(buf, n) && imuReports.get() % garble == 0L) n = garbled(buf, n)
             // IMU samples first: up to 500 a second, and they are neither replies nor state reports.
-            if (!v1 && isImu(buf, n)) { imuReport(buf, n, imu); continue }
-            val p = (if (v1) parseV1(buf, n) else parseV2(buf, n)) ?: continue
-            if (v1 && p.msgId in V1_IMU_REPORTS) { imuReportV1(p, from, imu); continue }
+            if (!v1 && isImu(buf, n)) { imuReport(buf, n, from, imu); continue }
+            val p = (if (v1) parseV1(buf, n) else parseV2(buf, n))
+            if (p == null) { if (streaming) odd(oddFraming, buf, n); continue }
+            if (v1 && p.msgId in V1_IMU_REPORTS) {
+                if (streaming && !v1ChecksumOk(buf, n)) odd(oddChecksum, buf, n)
+                imuReportV1(p, from, imu, buf, n)
+                continue
+            }
             if (imuOnly) continue
-            if (!reportIfAny(p)) replies.offer(p)
+            if (!reportIfAny(p, buf, n)) replies.offer(p)
         }
     }
 
@@ -124,11 +130,88 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
     /** Uptime of the last stop command, by [closeRawStream] or by [stopStrayStream]. */
     @Volatile private var stopSentAt = 0L
 
-    private fun imuReport(b: ByteArray, n: Int, imu: ImuBuffers) {
+    private fun imuReport(b: ByteArray, n: Int, from: Int, imu: ImuBuffers) {
         if (!streaming) { stopStrayStream(); return }
+        if (imuReports.getAndIncrement() < FIRST_REPORTS) firstReports += "interface $from: ${hex(b, n)}"
+        if (!v2ChecksumOk(b, n)) odd(oddChecksum, b, n)
         val listener = rawListener ?: return
         // Pose reports (0x308) are not decoded: the Beast's firmware refuses the pose stream.
-        if (decodeRaw(b, n, imu.data, imu.times)) listener.onRaw(imu.data, imu.times[0], imu.times[1])
+        if (decodeRaw(b, n, imu.data, imu.times)) {
+            // The gyroscope and the accelerometer only: what the app uses.
+            var real = true
+            for (k in 0 until 6) if (!imu.data[k].isFinite()) real = false
+            if (!real) { odd(oddValue, b, n); return }
+            listener.onRaw(imu.data, imu.times[0], imu.times[1])
+        } else odd(oddLength, b, n)
+    }
+
+    // ---- what the stream showed, for a user's report (#117) ----
+
+    /** A reason a report was odd, with how many were and the first one of this stream. */
+    private class Odd(val what: String) {
+        @Volatile var count = 0L
+        @Volatile var first: String? = null
+        fun add(hex: () -> String) { if (count++ == 0L) first = hex() }
+        fun clear() { count = 0; first = null }
+    }
+    private val oddFraming = Odd("not a packet")
+    private val oddId = Odd("unknown report id")
+    private val oddLength = Odd("wrong length")
+    private val oddChecksum = Odd("checksum does not match")
+    private val oddValue = Odd("a value that is not a number")
+    private val odds = listOf(oddFraming, oddId, oddLength, oddChecksum, oddValue)
+    /** Uptime of the last line about odd reports: one a minute at most. */
+    @Volatile private var oddLoggedAt = 0L
+    /** The start commands of the last [openRawStream], each with its reply. */
+    @Volatile private var startTrace: List<String> = emptyList()
+    /** The first reports of the stream, byte for byte, with the interface that gave each. */
+    private val firstReports = java.util.concurrent.CopyOnWriteArrayList<String>()
+    private val imuReports = java.util.concurrent.atomic.AtomicLong()
+
+    private fun hex(b: ByteArray, n: Int = b.size): String {
+        val out = StringBuilder(n * 3)
+        for (i in 0 until n) { if (i > 0) out.append(' '); val v = b[i].toInt() and 0xff; out.append(HEX[v shr 4]).append(HEX[v and 15]) }
+        return out.toString()
+    }
+
+    /** A reader thread: [odd] happened; says so once a minute at most, with every reason's count so far. */
+    private fun odd(odd: Odd, b: ByteArray, n: Int) {
+        odd.add { hex(b, n) }
+        val now = android.os.SystemClock.uptimeMillis()
+        if (now - oddLoggedAt < ODD_LOG_MS) return
+        oddLoggedAt = now
+        log("hid: odd reports so far: " + oddSummary())
+    }
+
+    private fun oddSummary() = odds.filter { it.count > 0 }.joinToString("; ") { "${it.what} ${it.count} (first: ${it.first})" }.ifEmpty { "none" }
+
+    /** Debug (diag `imu_garble`): every [garble]th IMU report is damaged before it is read, one way after another; 0 is off. */
+    @Volatile var garble = 0
+    private var garbleTurn = 0
+
+    /** Reader thread: damages [b] in one of four ways, so that each kind of odd report can be seen in the log. */
+    private fun garbled(b: ByteArray, n: Int): Int {
+        val payload = if (v1) 18 else 8
+        when (garbleTurn++ % 4) {
+            0 -> if (v1) b[14] = 0x06 else b[3] = 0x7F                        // another report id (V1: 0x0306, V2: 0x7F09)
+            1 -> return payload + 4                                           // cut short
+            2 -> b[payload + 30] = (b[payload + 30].toInt() xor 0x55).toByte() // a changed byte: the checksum
+            else -> { val f = payload + (if (v1) 0 else 10); b[f] = 0x7F; b[f + 1] = 0xC0.toByte(); b[f + 2] = 0x7F; b[f + 3] = 0xC0.toByte() } // NaN, either byte order
+        }
+        return n
+    }
+
+    override fun streamDiag(): List<String> {
+        val interfaces = "HID interface ${model.hidInterface}" + when {
+            !v1 -> ""
+            imuIface != null -> ", and interface $V1_IMU_INTERFACE read for IMU reports"
+            else -> " only"
+        }
+        val from = imuFrom.get().takeIf { it >= 0 }?.let { "; IMU reports from interface $it" } ?: ""
+        return listOf("  link hid: $interfaces$from; ${imuReports.get()} IMU report(s)") +
+            startTrace.map { "  start: $it" } +
+            firstReports.map { "  report: $it" } +
+            "  odd reports: ${oddSummary()}"
     }
 
     /**
@@ -143,16 +226,17 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
      * sample's time is the phone's at its arrival: the units of the report's own time fields are
      * not known (docs/VITURE-PROTOCOL.md).
      */
-    private fun imuReportV1(p: Packet, from: Int, imu: ImuBuffers) {
+    private fun imuReportV1(p: Packet, from: Int, imu: ImuBuffers, b: ByteArray, n: Int) {
         if (!streaming) { stopStrayStream(pose = p.msgId == V1_POSE); return }
+        if (imuReports.getAndIncrement() < FIRST_REPORTS) firstReports += "interface $from: ${hex(b, n)}"
         if (p.msgId == V1_POSE) return
         if (imuFrom.compareAndSet(-1, from)) {
             // Byte for byte: the units of the time fields in it are not known yet (#115).
-            log("hid: first IMU report 0x%04X (%d bytes) on interface %d: %s".format(p.msgId, p.payload.size, from, p.payload.joinToString(" ") { "%02x".format(it) }))
+            log("hid: first IMU report 0x%04X".format(p.msgId) + " (${p.payload.size} bytes) on interface $from: ${hex(p.payload)}")
         }
         if (imuFrom.get() != from) return
         val listener = rawListener ?: return
-        if (!decodeV1Raw(p.msgId, p.payload, imu.data)) return
+        if (!decodeV1Raw(p.msgId, p.payload, imu.data)) { odd(if (p.payload.size < V1_RAW_PAYLOAD) oddLength else oddValue, b, n); return }
         val now = android.os.SystemClock.elapsedRealtimeNanos()
         listener.onRaw(imu.data, now, now)
     }
@@ -209,7 +293,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
     }
 
     /** Dispatches an unsolicited report; false when [p] is a reply. (Gen1 IMU reports never come here.) */
-    private fun reportIfAny(p: Packet): Boolean {
+    private fun reportIfAny(p: Packet, b: ByteArray, n: Int): Boolean {
         val isReport = if (v1) p.msgId in 0x0301..0x030D else p.msgId and 0xF000 == 0x7000
         if (!isReport) return false
         if (p.payload.isEmpty()) return true
@@ -229,7 +313,8 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
             0x0303 -> Viture.CB_FILM to (if (value > 0) Viture.BEAST_FILM_STEPS else 0)
             0x0304 -> Viture.CB_VOLUME to value
             0x030D -> Viture.CB_DISPLAY_MODE to VitureModel.bypassToNative(VitureModel.GEN1_DISPLAY_INDEX.getOrElse(value - 1) { 0 })
-            else -> { log("hid: unhandled report 0x%04X".format(p.msgId)); return true }
+            // Counted, with the first one byte for byte; logged once a minute at most.
+            else -> { odd(oddId, b, n); return true }
         }
         stateListener?.invoke(id, v)
         return true
@@ -248,9 +333,12 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
             val left = deadline - System.nanoTime()
             if (left <= 0) return null
             val r = replies.poll(left, TimeUnit.NANOSECONDS) ?: return null
-            if (r.msgId == msgId + REPLY || r.msgId == msgId) { answered(); return r }
+            if (r.msgId == msgId + REPLY || r.msgId == msgId) { answered(); lastReply = r; return r }
         }
     }
+
+    /** The reply to the last [request] that got one: the worker reads it for the start's trace ([openRawStream]). */
+    private var lastReply: Packet? = null
 
     /** A getter: status byte, then a one-byte value. */
     private fun get(msgId: Int): Int {
@@ -393,9 +481,17 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
         if (frequency !in Viture.IMU_60HZ..Viture.IMU_1000HZ) return Viture.ERROR_INVALID_PARAM
         if (v1) openImuInterface()
         imuFrom.set(-1)
+        odds.forEach { it.clear() }
+        firstReports.clear()
+        imuReports.set(0)
+        val trace = ArrayList<String>()
+        startTrace = trace
         streaming = true // before the command: the first samples can come before its reply is read
         for ((id, payload) in rawStart(imu.format, frequency)) {
+            lastReply = null
             val r = if (v1) setTolerant(id, payload) else set(id, payload)
+            trace += "0x%04X [%s] -> %s".format(id, hex(payload), lastReply?.let { "reply 0x%04X [%s]".format(it.msgId, hex(it.payload)) } ?: "no reply") +
+                if (r == Viture.SUCCESS) "" else " (${Viture.describe(r)})"
             if (r != Viture.SUCCESS) { streaming = false; closeImuInterface(); return r }
         }
         return Viture.SUCCESS
@@ -445,6 +541,32 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
         /** Gen1: the HID interface read for IMU reports beside the model's own, while the stream is open. */
         private const val V1_IMU_INTERFACE = 0
         private const val V1_IMU_RATE = 0x0018
+        /** How many of a stream's first IMU reports are kept byte for byte. */
+        private const val FIRST_REPORTS = 4
+        private const val ODD_LOG_MS = 60_000L
+        private const val HEX = "0123456789abcdef"
+
+        /** A V1 packet whose id is an IMU report's, or a V2 one ([isImu]): what `imu_garble` damages. */
+        private fun isImuAny(b: ByteArray, n: Int): Boolean =
+            isImu(b, n) || (n >= 18 && b[0] == 0xFF.toByte() && ((b[14].toInt() and 0xff) or ((b[15].toInt() and 0xff) shl 8)) in 0x0307..0x0309)
+
+        /** The V2 header's 16-bit sum of the payload matches. */
+        fun v2ChecksumOk(b: ByteArray, n: Int): Boolean {
+            if (n < 8) return false
+            val len = (b[4].toInt() and 0xff) or ((b[5].toInt() and 0xff) shl 8)
+            if (len > n - 8) return false
+            var sum = 0
+            for (i in 8 until 8 + len) sum += b[i].toInt() and 0xff
+            return (sum and 0xffff) == ((b[6].toInt() and 0xff) or ((b[7].toInt() and 0xff) shl 8))
+        }
+
+        /** The V1 header's CRC-16/XMODEM of bytes 4 to 17 + payload matches. */
+        fun v1ChecksumOk(b: ByteArray, n: Int): Boolean {
+            if (n < 18) return false
+            val len = (b[4].toInt() and 0xff) or ((b[5].toInt() and 0xff) shl 8)
+            if (len < 12 || len + 6 > n) return false
+            return crc16Xmodem(b, 4, len + 2) == ((b[2].toInt() and 0xff) or ((b[3].toInt() and 0xff) shl 8))
+        }
         private const val V1_RAW_SWITCH_SEVEN = 0x0053
         private const val V1_POSE_AND_LUMA_RAW = 0x0015
 

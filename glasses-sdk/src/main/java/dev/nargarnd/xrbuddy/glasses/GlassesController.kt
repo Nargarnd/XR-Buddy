@@ -647,7 +647,7 @@ class GlassesController(
 
     /** Worker thread only. Closes any IMU stream first: the SDK wants close_imu before stop(). */
     private fun teardownLocked() {
-        closeImuLocked()
+        closeImuLocked("the link to the glasses closed: unplugged, or let go")
         runCatching { link.close() }
         connection?.close()
         connection = null
@@ -658,7 +658,7 @@ class GlassesController(
      * [imuStreamStop] closes it and logs what arrived. Unlike [imuTest] it does not hold the worker.
      */
     fun imuStreamStart(freq: Int) = runWhenConnected {
-        if (imuOpenMode >= 0) closeImuLocked()
+        if (imuOpenMode >= 0) closeImuLocked("a diag took the stream")
         val stats = ImuStats(Viture.imuHz(freq))
         link.rawListener = RawImuListener { d, ts, _ -> stats.add(d, ts) }
         val open = link.openRawStream(freq)
@@ -692,10 +692,17 @@ class GlassesController(
     @Volatile private var lastRawTs = 0L
     @Volatile private var lastRawVsync = 0L
 
-    private fun closeImuLocked(): Int {
+    /** [why]: what ended the app's head tracking stream, if it is the one open, for its log and report (#117). */
+    private fun closeImuLocked(why: String = "asked to stop"): Int {
         val mode = imuOpenMode
         streamStats = null // whoever closes the stream ends the diag's run with it
         hostImuOpen = null
+        hostImuWatch?.let { w ->
+            hostImuWatch = null
+            w.end(why)
+            runCatching { link.streamDiag() }.getOrDefault(emptyList()).forEach(log)
+            keepHostImuReport(w, why)
+        }
         if (mode < 0) return Viture.SUCCESS
         imuOpenMode = -1
         link.poseListener = null
@@ -985,7 +992,7 @@ class GlassesController(
         val imu = VitureModel.of(pid)?.imu
         val codes = Viture.imuRateCodes(want.hz) { link.supportsImuFrequency(pid, Viture.IMU_MODE_RAW, it) }
         if (imu == null || codes.isEmpty()) return giveUpHostImuLocked(want, XrGlasses.NO_HOST_IMU)
-        if (imuOpenMode >= 0) closeImuLocked() // a diag's stream, or an earlier request's
+        if (imuOpenMode >= 0) closeImuLocked("a new request took its place") // a diag's stream, or an earlier request's
         // Glasses with no head tracking of their own (every model but the Beast) have no DoF to turn
         // off or to put back, and do not answer the question (#114): the stream starts at once.
         // Asked of the link now, not of the UI state, which is reset when the glasses go.
@@ -1020,7 +1027,15 @@ class GlassesController(
             ?: return giveUpHostImuLocked(want, "The glasses did not stream their motion sensor (${failed.joinToString("; ")})")
         val hz = Viture.imuHz(code)
         val next = codes.getOrNull(1)?.let { "trying ${Viture.imuHz(it)} Hz" } ?: "no slower rate left"
-        val sink = want.sink
+        // Debug: the stream read with a wrong unit or wrong axes, to see the warnings (#117).
+        val read = imuFault?.let { f -> imu.copy(accelScale = imu.accelScale * f.accelScale, axes = if (f.turnAxes) ImuAxes(imu.axes.y, -imu.axes.x, imu.axes.z) else imu.axes) } ?: imu
+        val deviceClock = imu.format == ImuFormat.Gen2
+        val watch = ImuWatch(hostImuHeader(imu, hz, code, failed, dofWas), hz, deviceClock, log)
+        // The watch sees each sample as the caller gets it: the app's frame and units.
+        val sink = ImuSink { tNs, gx, gy, gz, ax, ay, az, tempC, vsyncNs, arrivedNs ->
+            watch.onSample(tNs, gx, gy, gz, ax, ay, az, tempC, arrivedNs)
+            want.sink.onSample(tNs, gx, gy, gz, ax, ay, az, tempC, vsyncNs, arrivedNs)
+        }
         var sinkFailed = false
         val samples = java.util.concurrent.atomic.AtomicLong()
         val silent = imuFault?.let { it.silent && hz > it.aboveHz } == true
@@ -1034,12 +1049,13 @@ class GlassesController(
                 val arrived = SystemClock.elapsedRealtimeNanos()
                 // Only the Gen2 report's time is known to be the glasses' clock in nanoseconds; on the
                 // other formats (also through VITURE's SDK) the phone's arrival time stands in.
-                if (imu.format == ImuFormat.Gen2) imu.deliver(d, ts, vs, arrived, sink) else imu.deliver(d, arrived, arrived, arrived, sink)
+                if (d[6] != 0f || d[7] != 0f || d[8] != 0f) watch.sawMagnetometer()
+                if (deviceClock) read.deliver(d, ts, vs, arrived, sink) else read.deliver(d, arrived, arrived, arrived, sink)
             } catch (e: RuntimeException) {
                 if (!sinkFailed) {
                     sinkFailed = true
                     log("Host IMU: the sink threw ($e); stopping")
-                    worker.post { if (hostImuOpen === want) { closeImuLocked(); giveUpHostImuLocked(want, "The receiver of the samples failed") } }
+                    worker.post { if (hostImuOpen === want) { closeImuLocked("the receiver of the samples failed"); giveUpHostImuLocked(want, "The receiver of the samples failed") } }
                 }
             }
         }
@@ -1053,35 +1069,96 @@ class GlassesController(
         }
         imuOpenMode = Viture.IMU_MODE_RAW
         hostImuOpen = want
+        hostImuWatch = watch
         log(
             "Host IMU: on at $hz Hz (${link.kind}); " +
                 (dofWas?.let { "the glasses' head tracking is off (it was $it)" } ?: "the glasses have no head tracking of their own") +
                 if (imu.verified) "" else "; not verified on this model",
         )
+        watch.report().take(HEADER_LINES).forEach(log)
         refreshAll()
         worker.postDelayed({
             // Closed, replaced, asked again or reopened meanwhile: not this stream's check any more.
             if (hostImuOpen !== want || hostImuRef.get() !== want || link.rawListener !== listener) return@postDelayed
+            // What the link saw of the start (the replies, the first reports), and a start with no sample at all.
+            runCatching { link.streamDiag() }.getOrDefault(emptyList()).forEach(log)
+            watch.afterStart()
+            keepHostImuReport(watch, null)
             val got = samples.get()
             if (Viture.imuRateOk(got, hz, RATE_CHECK_MS)) { log("Host IMU: rate kept at $hz Hz ($got samples in the first ${RATE_CHECK_MS / 1000} s)"); return@postDelayed }
             val why = "$hz Hz brought $got samples in ${RATE_CHECK_MS / 1000} s"
             log("Host IMU: $why; $next")
-            closeImuLocked()
+            closeImuLocked("the glasses did not keep the rate")
             startHostImuStreamLocked(want, imu, codes.drop(1), failed + why, dofWas)
         }, RATE_CHECK_MS)
     }
 
     /**
-     * Diag `imu_fault`: rates above [aboveHz] are refused, or ([silent]) start and send nothing.
+     * Diag `imu_fault`: rates above [aboveHz] are refused, or ([silent]) start and send nothing;
+     * the accelerometer is read [accelScale] times too large (9.81: as if a model sent m/s²); the
+     * axes are read a quarter turn about z off ([turnAxes]), so that gravity is not up.
      * Only `DiagReceiver` sets [imuFault], and it runs in debug builds only.
      */
-    class ImuFault(val aboveHz: Int, val silent: Boolean)
+    class ImuFault(val aboveHz: Int = Int.MAX_VALUE, val silent: Boolean = false, val accelScale: Float = 1f, val turnAxes: Boolean = false)
+
+    /** Worker thread only: the watch of the app's head tracking stream that is open (#117). */
+    @Volatile private var hostImuWatch: ImuWatch? = null
+
+    /** The start of a stream, for its log and the device report: what was asked of which glasses, with no identifier. */
+    private fun hostImuHeader(imu: ImuStream, hz: Int, code: Int, failed: List<String>, dofWas: String?): List<String> {
+        val s = _state.value
+        val pid = s.device?.productId ?: -1
+        val model = VitureModel.of(pid)
+        val packet = when (model?.family) { VitureFamily.Gen1 -> "Gen1, V1 packet"; VitureFamily.Gen2 -> "Gen2, V2 packet"; null -> "not in the model table" }
+        return listOf(
+            "Host IMU stream: ${s.marketName.ifEmpty { "VITURE" }} pid 0x${pid.toString(16)} ($packet), firmware ${s.firmware.ifEmpty { "not read" }}, link ${link.kind}, " +
+                "report format ${imu.format}, ${if (imu.verified) "verified" else "NOT verified"} on this model",
+            "  native DoF ${dofWas?.let { "yes: turned off for the stream (it was $it)" } ?: "no: no DoF step"}; raw stream asked at $hz Hz (code $code)" +
+                if (failed.isEmpty()) "" else "; before it: ${failed.joinToString("; ")}",
+        )
+    }
+
+    /** Worker thread only. Keeps [watch]'s report across an app restart, with what ended it ([ended]; null while it runs). */
+    private fun keepHostImuReport(watch: ImuWatch, ended: String?) {
+        val e = hostImuPrefs.edit()
+            .putString(KEY_STREAM, (watch.report() + runCatching { link.streamDiag() }.getOrDefault(emptyList())).joinToString("\n"))
+            .putLong(KEY_STREAM_AT, System.currentTimeMillis())
+        if (ended != null) e.putString(KEY_STOP, ended).putLong(KEY_STOP_AT, System.currentTimeMillis())
+        e.apply()
+    }
+
+    /**
+     * The "Head tracking" lines of the device report (#117): the last stream (the running one, or
+     * the one kept from before an app restart), what ended it, and the last start that failed. No
+     * identifiers.
+     */
+    fun hostImuReport(): List<String> {
+        val now = System.currentTimeMillis()
+        fun ago(at: Long) = if (at <= 0) "" else " (${agoText(now - at)} ago)"
+        val live = hostImuWatch
+        val stream = live?.report()?.let { it + runCatching { link.streamDiag() }.getOrDefault(emptyList()) }
+            ?: hostImuPrefs.getString(KEY_STREAM, null)?.split("\n")
+        val out = ArrayList<String>()
+        if (stream == null) out += "last stream: none yet"
+        else { out += "last stream${if (live != null) " (running now)" else ago(hostImuPrefs.getLong(KEY_STREAM_AT, 0))}:"; stream.forEach { out += "  $it" } }
+        out += "last stop: " + (hostImuPrefs.getString(KEY_STOP, null)?.let { it + ago(hostImuPrefs.getLong(KEY_STOP_AT, 0)) } ?: "none yet")
+        out += "last failure: " + (hostImuPrefs.getString(KEY_FAILURE, null)?.let { it + ago(hostImuPrefs.getLong(KEY_FAILURE_AT, 0)) } ?: "none")
+        return out
+    }
+
+    private fun agoText(ms: Long): String = when {
+        ms < 90_000 -> "${ms / 1000} s"
+        ms < 90 * 60_000L -> "${ms / 60_000} min"
+        ms < 48 * 3_600_000L -> "${ms / 3_600_000} h"
+        else -> "${ms / 86_400_000} days"
+    }
 
     @Volatile var imuFault: ImuFault? = null
 
     /** Worker thread only. The request [want] can't be met: head tracking back as it was, and its owner told why. */
     private fun giveUpHostImuLocked(want: HostImu, reason: String) {
         log("Host IMU: not started ($reason)")
+        hostImuPrefs.edit().putString(KEY_FAILURE, reason).putLong(KEY_FAILURE_AT, System.currentTimeMillis()).apply()
         hostImuRef.compareAndSet(want, null) // a newer request stays
         restoreDofLocked()
         // The caller's code on this thread: its exception is not a failure of the link.
@@ -1240,7 +1317,7 @@ class GlassesController(
     private fun imuTestLocked(mode: Int, freq: Int, durationMs: Long) {
         val pose = mode == Viture.IMU_MODE_POSE
         val label = "IMU ${if (pose) "pose" else "raw"} @${Viture.imuHz(freq)} Hz (nativeMode=${link.nativeGetMode()})"
-        if (imuOpenMode >= 0) closeImuLocked()
+        if (imuOpenMode >= 0) closeImuLocked("a diag took the stream")
         val pid = _state.value.device?.productId ?: -1
         val supported = link.supportsImuFrequency(pid, mode, freq)
         val count = AtomicInteger(0)
@@ -1365,6 +1442,14 @@ class GlassesController(
         private const val PACE_MS = 150L
         private const val KEY_DOF_BEFORE = "dofBefore"
         private const val KEY_DOF_PID = "dofBeforePid"
+        private const val KEY_STREAM = "lastStream"
+        private const val KEY_STREAM_AT = "lastStreamAt"
+        private const val KEY_STOP = "lastStop"
+        private const val KEY_STOP_AT = "lastStopAt"
+        private const val KEY_FAILURE = "lastFailure"
+        private const val KEY_FAILURE_AT = "lastFailureAt"
+        /** The lines of [hostImuHeader]. */
+        private const val HEADER_LINES = 2
         /** The highest rate asked of the glasses for head tracking; the Beast refuses more. */
         const val HOST_IMU_MAX_HZ = 500
         /** How long a new head-tracking stream has to bring half its samples before a slower rate is tried. */

@@ -64,6 +64,13 @@ interface VitureLink {
     fun closePoseStream(): Int
     fun openRawStream(frequency: Int): Int
     fun closeRawStream(): Int
+
+    /**
+     * What the link saw of the raw stream since its last start, for the log and the device report
+     * (#117): the interfaces read, the start commands' replies and the first reports byte for byte,
+     * and the reports that were odd, by reason. No identifiers. Empty where the link can't tell.
+     */
+    fun streamDiag(): List<String> = emptyList()
 }
 
 /**

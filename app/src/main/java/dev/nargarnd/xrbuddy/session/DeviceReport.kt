@@ -8,8 +8,8 @@ import dev.nargarnd.xrbuddy.media.depth.DepthPerf
 /**
  * Everything needed to add support for a phone or glasses nobody here can test: what the phone is,
  * what every display announces (product name, modes), what is on USB, which glasses layer the app
- * picked and what it can do, and how fast the depth model runs. Copied from Diagnostics and sent by
- * whoever has the hardware. No serial numbers or account data.
+ * picked and what it can do, how its head tracking stream did, and how fast the depth model runs.
+ * Copied from Diagnostics and sent by whoever has the hardware. No serial numbers or account data.
  */
 object DeviceReport {
 
@@ -49,7 +49,17 @@ object DeviceReport {
         val (letterboxPhysical, letterboxWork) = app.session.letterboxChecks
         appendLine("Glasses picture: ${app.session.pictureDiag()}")
         appendLine("Apps on the glasses display: ${app.session.glassesHostApps()}; letterbox setting: glasses display ${letterboxPhysical?.let { "${it.wanted} ${it.outcome}" } ?: "not checked"}, work display ${letterboxWork?.let { "${it.wanted} ${it.outcome}" } ?: "not checked"}")
-        appendLine("XR Space head tracking check: ${app.headTracking.lastCheck}")
+        appendLine()
+        // What an owner of a model nobody here has sends to show how its head tracking does (#117).
+        appendLine("Head tracking:")
+        val caps = app.glasses.capabilities.value
+        appendLine("  by the app on these glasses: ${when { !caps.hostImu -> "no (${app.glasses.hostImuUnavailable ?: "not available"})"; caps.hostImuVerified -> "yes, verified on this model"; else -> "yes, NOT verified on this model" }}")
+        viture?.hostImuReport()?.forEach { appendLine("  $it") }
+        appendLine("  start check (XR Space): ${app.headTracking.lastCheck}")
+        appendLine("  stored bias: " + (app.headTracking.storedBias()?.let { b ->
+            "%.4f %.4f %.4f rad/s at %.1f °C, %s, %d h old".format(java.util.Locale.US, b.x, b.y, b.z, b.tempC, if (b.manual) "measured by hand" else "learned", (System.currentTimeMillis() - b.atMs) / 3_600_000)
+        } ?: "none"))
+        appendLine()
         appendLine("External input: ${app.session.input.summary()}")
         appendLine("Depth model: ${DepthPerf.measures.value.entries.joinToString { (p, m) -> "${p.name} ${m.ms} ms on ${m.accelerator}" }.ifEmpty { "not run yet" }}")
         appendLine(app.npu.report())
