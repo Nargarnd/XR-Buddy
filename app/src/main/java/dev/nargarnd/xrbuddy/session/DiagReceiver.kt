@@ -66,6 +66,15 @@ class DiagReceiver : BroadcastReceiver() {
                 "report" -> app.viture?.hostImuReport()?.forEach { app.log.log("  $it") } ?: app.log.log("diag: hostimu:report needs VITURE glasses")
                 else -> app.hostImuDiag.run(arg?.toLongOrNull() ?: 5)
             }
+            // Diagnostics › Check head tracking (#118): the last result; start (the still part), go (the
+            // move the log asks for), cancel.
+            "headcheck" -> when (arg) {
+                null -> (app.headCheck.stored() ?: listOf("Check head tracking: not run yet")).forEach(app.log::log)
+                "start" -> app.headCheck.start()
+                "go" -> { app.log.log("headcheck: ${app.headCheck.state.value}"); app.headCheck.go() }
+                "cancel" -> app.headCheck.cancel()
+                else -> app.log.log("diag: headcheck takes start, go or cancel")
+            }
             // The head-tracking stream's rate fallback (#105): rates above <hz> refused, or started and silent.
             "imu_fault" -> {
                 val a = arg.orEmpty().split(':')

@@ -33,6 +33,8 @@ class XrBuddyApp : Application() {
     val headTracking by lazy {
         dev.nargarnd.xrbuddy.space.tracking.HeadTracking(glasses, dev.nargarnd.xrbuddy.space.tracking.SpaceCalibrationStore(this), log::log)
     }
+    /** Diagnostics › Check head tracking (#118). */
+    val headCheck by lazy { dev.nargarnd.xrbuddy.space.tracking.HeadCheckRunner(this, glasses, headTracking, log::log) }
     /** Diag `hostimu` (debug builds). */
     val hostImuDiag by lazy { dev.nargarnd.xrbuddy.session.HostImuDiag(glasses, log::log) }
     lateinit var presets: dev.nargarnd.xrbuddy.ui.PresetStore
