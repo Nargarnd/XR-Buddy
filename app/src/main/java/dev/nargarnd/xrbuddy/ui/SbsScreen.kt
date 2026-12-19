@@ -125,6 +125,8 @@ internal fun SbsScreen(onBack: () -> Unit) {
                             SbsSession.State.Restoring -> "Restoring the canvas…"
                             SbsSession.State.Idle -> when {
                                 lastUri == null -> "Pick a file to play on the glasses"
+                                // The reason is under it, in red (#90): not "Ready".
+                                failure != null -> "Did not play"
                                 current?.resumeAtMs?.let { it > 0 } == true -> "Resumes at ${clock(current.resumeAtMs)}"
                                 current?.durationMs?.let { it > 0 } == true -> clock(current.durationMs)
                                 else -> "Ready"
