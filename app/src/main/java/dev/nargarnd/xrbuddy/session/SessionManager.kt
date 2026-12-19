@@ -439,7 +439,16 @@ class SessionManager(
                 return
             }
             is dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Passed -> log("XR Space: head tracking check passed (${v.figures})")
-            else -> log("XR Space: head tracking check had no verdict within ${START_CHECK_MS / 1000} s; the space opens")
+            else -> {
+                log("XR Space: head tracking check had no verdict within ${START_CHECK_MS / 1000} s; the space opens")
+                // A model whose head tracking is not verified (#116): the check is the guard against
+                // wrong units or axes, and its stream can start late (a rate the glasses do not
+                // keep costs 2 s). A verdict that comes after the open still closes the space.
+                if (!glasses.capabilities.value.hostImuVerified) {
+                    lateCheckJob?.cancel()
+                    lateCheckJob = scope.launch { lateStartCheck() }
+                }
+            }
         }
         spaceRefused = null
         spaceWanted = true
@@ -462,6 +471,19 @@ class SessionManager(
         if (resume || space.windows.parked) space.windows.resume()
         // Settings › XR Space › Restore last space: the windows these glasses had last time.
         else if (restore && space.settings.value.restoreLastSpace && space.windows.count == 0) space.windows.resumeStored()
+    }
+
+    private var lateCheckJob: kotlinx.coroutines.Job? = null
+
+    /** The start check's verdict came after the space opened ([LATE_CHECK_MS] at most): a failed one closes it, with the reason. */
+    private suspend fun lateStartCheck() {
+        val v = space.awaitStartCheck(LATE_CHECK_MS) as? dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Failed ?: return
+        sessionMutex.withLock {
+            if ((_state.value as? State.Active)?.space == null) return
+            log("XR Space: closed (head tracking check: ${v.reason} ${v.figures})")
+            spaceRefused = "Closed: ${v.reason}"
+            closeSpaceLocked(v.reason, report = false, keepWindows = true)
+        }
     }
 
     /**
@@ -2172,6 +2194,8 @@ class SessionManager(
         const val HOST_WAIT_MS = 3_000L
         /** (ref) How long the space waits for the head tracking check's verdict (it needs about 1 s of samples). */
         const val START_CHECK_MS = 3_000L
+        /** On a model that is not verified: how long a verdict that comes after the open is still acted on. */
+        const val LATE_CHECK_MS = 20_000L
         /** How long a switch back to 2D for XR Space may take before the space gives up (#102). */
         const val TWO_D_GRACE_MS = 20_000L
         /** When XR Space asks the glasses for 2D after they went to 3D SBS (#102): the waits before each request. */

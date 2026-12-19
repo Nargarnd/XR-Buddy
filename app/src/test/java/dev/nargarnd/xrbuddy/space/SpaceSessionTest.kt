@@ -327,4 +327,13 @@ class SpaceSessionTest {
         // Still in 3D after the switch was asked: no loop of re-plugs.
         assertEquals(SpaceRules.On3D.GiveUp, SpaceRules.on3D(sbs = true, askedAlready = true))
     }
+
+    /** #116: XR Space opens on a model whose head tracking is not verified, and its entry says so. */
+    @Test fun `a Ready entry says when the model's head tracking is not verified`() {
+        assertEquals("Ready", SpaceRules.readyStatus(0, unverified = false))
+        assertEquals("Ready · last space: 1 window", SpaceRules.readyStatus(1, unverified = false))
+        assertEquals("Ready · last space: 3 windows", SpaceRules.readyStatus(3, unverified = false))
+        assertEquals("Ready · head tracking not verified on these glasses", SpaceRules.readyStatus(0, unverified = true))
+        assertEquals("Ready · head tracking not verified on these glasses · last space: 2 windows", SpaceRules.readyStatus(2, unverified = true))
+    }
 }

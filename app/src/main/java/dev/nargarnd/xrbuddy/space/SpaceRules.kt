@@ -67,6 +67,16 @@ object SpaceRules {
     fun closesOnStop(userRequested: Boolean, usbPresent: Boolean): Boolean = userRequested || !usbPresent
 
     /**
+     * The status line of a Ready entry: the windows that come back ([lastWindows]), and on a model
+     * whose head tracking nobody has checked yet ([unverified], #116) that it is not verified. XR
+     * Space opens on such a model; the line says what to expect.
+     */
+    fun readyStatus(lastWindows: Int, unverified: Boolean): String {
+        val last = when (lastWindows) { 0 -> ""; 1 -> " · last space: 1 window"; else -> " · last space: $lastWindows windows" }
+        return if (unverified) "Ready · head tracking not verified on these glasses$last" else "Ready$last"
+    }
+
+    /**
      * What Glasses Home's XR Space entry shows (the plan, phase 8). The first that applies: open
      * with its host on the glasses ([open], [hostShown]): Running; open with its host gone for a
      * moment (a restart): coming back; a session starting ([starting]); why it can't open

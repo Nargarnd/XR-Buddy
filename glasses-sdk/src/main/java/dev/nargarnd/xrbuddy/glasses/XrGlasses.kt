@@ -35,6 +35,11 @@ data class GlassesCapabilities(
     val camera: Boolean = false,
     /** Raw IMU samples the app can read, to track the head itself ([XrGlasses.openImu]). */
     val hostImu: Boolean = false,
+    /**
+     * The app's head tracking was seen to work on this model. False on a model whose stream follows
+     * VITURE's library but that nobody checked yet: it runs, and the app says that it is not verified.
+     */
+    val hostImuVerified: Boolean = false,
     /** The optical field of view across the diagonal, in degrees, for a renderer that keeps things still in the world; null while unknown. */
     val fovDiagonalDeg: Float? = null,
 ) {
@@ -46,7 +51,7 @@ data class GlassesCapabilities(
         val VITURE_BEAST = GlassesCapabilities(
             canvases = Canvas.entries.toSet(), refresh120 = true, dof = true, recenter = true,
             brightness = true, volume = true, volumeMax = Viture.BEAST_VOLUME_MAX, dimming = true, displaySize = true, displayDistance = true,
-            sideMode = true, wearSensor = true, camera = true, hostImu = true,
+            sideMode = true, wearSensor = true, camera = true, hostImu = true, hostImuVerified = true,
         )
     }
 }

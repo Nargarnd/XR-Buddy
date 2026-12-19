@@ -27,7 +27,9 @@ the glasses' own buttons appear greyed out. Everything else still works: session
 | Luma Ultra | 0x1101, 0x1104 | Display-only | Expected (6DoF parts unused) |
 
 Only the Beast has on-glasses head tracking, screen size and distance, side mode and UltraWide;
-on the other models those stay greyed with either build. The untested rows follow VITURE's SDK
+on the other models those stay greyed with either build. XR Space, which tracks the head in the
+app, is implemented for every model above but the Luma Ultra, and verified only on the Beast
+([SUPPORTED-DEVICES.md](SUPPORTED-DEVICES.md) says how to report how your model does). The untested rows follow VITURE's SDK
 command by command; if something misbehaves on yours, a build with the SDK is the fallback.
 
 To see what your build uses, go to Settings › Diagnostics & logs › This phone › **Copy device report**. The line
