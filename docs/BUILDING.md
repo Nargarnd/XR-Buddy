@@ -425,10 +425,12 @@ a time, each pointing at one control (`TourSpotlight` in `XrTheme.kt`).
   an update adds shows alone on a screen whose tour was seen. Change a step's id when its meaning
   changes; a changed text with the same id does not show again.
 - A control is marked with `Modifier.tourAnchor(id)` inside the screen's `TourHost`. A step waits
-  until its control is on the screen, and scrolls it into view first.
+  until its control is on the screen, and scrolls it into view first. Between two steps the screen
+  stays dim and takes no taps.
 - A tour waits while a dialog has the focus (a permission request, the app's own dialogs), during
   the guided setup, while a film plays, and while XR Space asks its question.
-- The film remote's tour pauses the film when the film starts, and ends on Play.
+- The film remote's tour pauses the film when the film starts, and plays it again when the tour
+  ends or is skipped.
 - Settings › App tour: Skip all remaining tours, Reset all tours.
 
 The first lock explains the unlock first (`LockExplainDialog`): the phone locks on "Got it". The

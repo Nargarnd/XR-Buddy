@@ -103,17 +103,27 @@ internal fun FilmRemote(app: XrBuddyApp) {
         if (uri != null) note = sbs.loadSubtitles(uri)
     }
     BackHandler { sbs.stop() }
-    // The remote's tour (#122): the film pauses for it, so that the user looks at the phone; its
-    // last step is Play. It does not pause while the phone is locked or a dialog has the focus.
+    // The remote's tour (#122): the film pauses for it, so that the user looks at the phone, and
+    // plays again when the tour ends (or is skipped). It does not pause while the phone is locked
+    // or a dialog has the focus.
     val tour = rememberTourState(Tours.Film)
     val tours by app.tours.state.collectAsStateWithLifecycle()
     val tourDue = tour.pending(tours).isNotEmpty()
     val running = playing != null && !playing.paused
     val focused = LocalWindowInfo.current.isWindowFocused
+    var pausedForTour by remember { mutableStateOf(false) }
     LaunchedEffect(running, tourDue, locked, focused) {
         if (running && tourDue && !locked && focused) {
             app.log.log("Film remote: paused for its tour")
+            pausedForTour = true
             sbs.pause()
+        }
+    }
+    LaunchedEffect(tourDue) {
+        if (!tourDue && pausedForTour) {
+            pausedForTour = false
+            app.log.log("Film remote: the tour ended; playing")
+            sbs.play()
         }
     }
 

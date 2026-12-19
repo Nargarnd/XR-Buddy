@@ -725,6 +725,9 @@ class SbsSession(private val app: XrBuddyApp) {
     /** Pauses the film; nothing if it is paused already (the film remote's tour, #122). */
     fun pause() { player?.let { if (it.playWhenReady) { it.pause(); publishPlaying() } } }
 
+    /** Plays the film; nothing if it plays already (the film remote's tour ended, #122). */
+    fun play() { player?.let { if (!it.playWhenReady) { it.play(); publishPlaying() } } }
+
     fun togglePause() { player?.let { if (it.isPlaying) it.pause() else it.play(); publishPlaying() } }
     fun seekTo(ms: Long) {
         player?.let { it.seekTo(ms.coerceIn(0L, it.duration.coerceAtLeast(0L))); publishPlaying() }

@@ -62,7 +62,7 @@ object Tours {
         "exit" to "Exit space closes XR Space.",
     )
 
-    /** The film pauses for this tour (#122); its last step is Play, to continue. */
+    /** The film pauses for this tour (#122), and plays again when it ends; its last step is Play. */
     val Film = tour(
         "film",
         "timeline" to "Drag to go to a different time in the film.",
@@ -71,7 +71,7 @@ object Tours {
         "tracks" to "Subtitles and audio tracks. You can also load subtitles from a file.",
         "stop" to "Stop and exit ends the film. Back does the same.",
         "lock" to "Turn the phone screen off while the film plays. Hold Volume Down to unlock.",
-        "play" to "The film is paused for this tour. Tap Play to continue.",
+        "play" to "Play and pause. The film is paused for this tour, and plays again when you tap Done.",
     )
 
     val Sbs = tour(

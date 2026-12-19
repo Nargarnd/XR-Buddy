@@ -111,7 +111,7 @@ class SessionService : Service() {
                 !app.tours.state.value.lockExplained -> builder.addAction(
                     Notification.Action.Builder(
                         null, getString(R.string.notification_lock),
-                        PendingIntent.getActivity(this, 5, TrackpadActivity.lockIntent(this), PendingIntent.FLAG_IMMUTABLE),
+                        TrackpadActivity.lockPendingIntent(this, 5),
                     ).build(),
                 )
                 else -> action(R.string.notification_lock, ACTION_LOCK, 2)

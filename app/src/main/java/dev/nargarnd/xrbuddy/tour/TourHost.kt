@@ -63,7 +63,7 @@ fun Modifier.tourAnchor(id: String): Modifier = composed {
 /**
  * [content] with the tour of [state] over it (#122; none: a screen with no tour): one step at a time, each pointing at its control
  * ([TourSpotlight]). "Next" (or a tap anywhere) marks the step seen, "Skip tour" (or Back) every step
- * of this tour. A step shows only while [enabled] and while this window has the focus: a dialog (a
+ * of this tour. A control that does not come into view gets no popup. A step shows only while [enabled] and while this window has the focus: a dialog (a
  * permission request, our own) takes the focus, and the step waits under it.
  */
 @Composable
@@ -78,15 +78,16 @@ fun TourHost(state: TourState?, enabled: Boolean, modifier: Modifier = Modifier,
 
         // The screen shows a moment before its tour starts, and again after a dialog closes.
         val live = enabled && focused
-        var settled by remember { mutableStateOf(false) }
-        LaunchedEffect(live) {
+        // Per tour: the trackpad changes its tour when XR Space opens or closes.
+        var settled by remember(state) { mutableStateOf(false) }
+        LaunchedEffect(live, state) {
             settled = false
             if (live) { delay(SETTLE_MS); settled = true }
         }
         val pending = state.pending(prefs)
         val step = pending.firstOrNull()
         // "n of N": the steps shown here so far, and those left.
-        val shown = remember { mutableStateListOf<String>() }
+        val shown = remember(state) { mutableStateListOf<String>() }
         if (step != null && settled) {
             var ready by remember(step.id) { mutableStateOf(false) }
             LaunchedEffect(step.id) {
@@ -98,8 +99,13 @@ fun TourHost(state: TourState?, enabled: Boolean, modifier: Modifier = Modifier,
                 app.log.log("Tour: ${state.tour.key} shows ${step.id}")
             }
             val target = state.anchors[step.id]
-            if (ready && target != null && target.width > 0f && target.height > 0f) {
-                val skip = { app.tours.markSeen(state.tour.ids); app.log.log("Tour: ${state.tour.key} skipped") }
+            val skip = { app.tours.markSeen(state.tour.ids); app.log.log("Tour: ${state.tour.key} skipped") }
+            // Between two steps (the next one scrolls into view) the screen stays dim and takes no
+            // taps: a quick second tap on Next must not reach the control under it.
+            if (!ready) {
+                BackHandler { skip() }
+                TourSpotlight(target = null, text = "", step = 0, steps = 0, onNext = {}, onSkip = skip)
+            } else if (target != null && target.width > 0f && target.height > 0f) {
                 BackHandler { skip() }
                 TourSpotlight(
                     target = target.translate(-host.left, -host.top),

@@ -615,17 +615,23 @@ fun SubScreenHeader(title: String, onBack: () -> Unit) {
  * which an accent ring marks, and a card next to it says [text], "[step] of [steps]", with Skip tour
  * and Next (Done on the last step). A tap anywhere is Next; the controls under it take no taps. The
  * card goes under the control, else over it, else (a control that fills the screen) in the middle.
+ * With no [target] (between two steps) the screen is only dim, and takes no taps.
  */
 @Composable
-fun TourSpotlight(target: androidx.compose.ui.geometry.Rect, text: String, step: Int, steps: Int, onNext: () -> Unit, onSkip: () -> Unit) {
+fun TourSpotlight(target: androidx.compose.ui.geometry.Rect?, text: String, step: Int, steps: Int, onNext: () -> Unit, onSkip: () -> Unit) {
     val next by androidx.compose.runtime.rememberUpdatedState(onNext)
+    if (target == null) {
+        // Between two steps: dim, and the taps go nowhere.
+        Box(Modifier.fillMaxSize().background(TOUR_DIM).pointerInput(Unit) { detectTapGestures { } })
+        return
+    }
     Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { next() } }) {
         androidx.compose.foundation.Canvas(
             Modifier.fillMaxSize().graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen },
         ) {
             val hole = target.inflate(TOUR_HOLE_PAD.toPx())
             val corner = androidx.compose.ui.geometry.CornerRadius(14.dp.toPx())
-            drawRect(Xr.BgDeep.copy(alpha = 0.8f))
+            drawRect(TOUR_DIM)
             drawRoundRect(Color.Black, hole.topLeft, hole.size, corner, blendMode = androidx.compose.ui.graphics.BlendMode.Clear)
             drawRoundRect(Xr.Accent, hole.topLeft, hole.size, corner, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
         }
@@ -684,6 +690,9 @@ private fun TourArrow(up: Boolean) {
         drawPath(p, Xr.SurfaceHi)
     }
 }
+
+/** The dim of a [TourSpotlight] around its control. */
+private val TOUR_DIM = Xr.BgDeep.copy(alpha = 0.8f)
 
 /** How far the ring of a [TourSpotlight] stands off its control. */
 private val TOUR_HOLE_PAD = 6.dp

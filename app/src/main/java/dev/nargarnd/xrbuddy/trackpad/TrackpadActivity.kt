@@ -130,7 +130,8 @@ class TrackpadActivity : ComponentActivity() {
                 app.log.log("Trackpad: on the glasses again; not reopened (open it from the phone)")
             } else {
                 lastReopen = now
-                app.session.openTrackpad()
+                // A first lock from the notification or the tile: the reopened trackpad explains it (#122).
+                if (intent?.action == ACTION_LOCK) app.session.lockRequested() else app.session.openTrackpad()
             }
             return
         }
@@ -139,6 +140,8 @@ class TrackpadActivity : ComponentActivity() {
         lifecycleScope.launch {
             var wasRunning = false
             app.session.state.collect { s ->
+                // No lock outside a session: the unlock explanation closes with it (#122).
+                if (s !is SessionManager.State.Active) app.session.lockExplainCancel()
                 val running = s !is SessionManager.State.Idle && s !is SessionManager.State.Error
                 if (wasRunning && !running && !app.sbs.state.value.isFilm) {
                     app.log.log("Trackpad: the session ended; closed")
@@ -253,6 +256,13 @@ class TrackpadActivity : ComponentActivity() {
          */
         fun lockIntent(context: android.content.Context): Intent =
             Intent(context, TrackpadActivity::class.java).setAction(ACTION_LOCK).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+        /** [lockIntent] as a PendingIntent, on the phone's display as [SessionManager.openTrackpad] does. */
+        fun lockPendingIntent(context: android.content.Context, requestCode: Int): android.app.PendingIntent =
+            android.app.PendingIntent.getActivity(
+                context, requestCode, lockIntent(context), android.app.PendingIntent.FLAG_IMMUTABLE,
+                android.app.ActivityOptions.makeBasic().setLaunchDisplayId(android.view.Display.DEFAULT_DISPLAY).toBundle(),
+            )
     }
 }
 
