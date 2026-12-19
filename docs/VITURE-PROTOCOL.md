@@ -14,8 +14,9 @@ of the functions the app calls. No VITURE code is copied. Verified on a VITURE B
 
 - Gen2 glasses (product 0x1201 Beast, 0x1211) answer on **HID interface 5**: interrupt IN 0x85 and
   OUT 0x04, 64-byte reports.
-- Other VITURE models use another interface, provider (Gen1) or library (Carina / 6DoF, through
-  `libcarina_vio.so`). Not implemented: without the SDK they are display-only glasses.
+- The other VITURE models use another interface and, for Gen1, another packet ("Other VITURE
+  models" below): implemented from the SDK's per-model branches, not tested on hardware. The Luma
+  Ultra is driven through a second library (`libcarina_vio.so`): not implemented.
 
 ## Packet (little endian, 64-byte report, zero padded)
 
@@ -97,7 +98,7 @@ Payload of a raw report (offsets from the payload's first byte, little endian):
 - **Axes** (Beast, as worn): the sensor's **x points to the right, y down and z forward**. The
   accelerometer gives the specific force (at rest, 1 g on the axis that points up, so −1 g on y).
   Found with three quarter turns by hand from the worn pose (below), and kept in
-  `VitureModel.imuAxes`, which turns a sample into the app's frame (x right, y up, z back).
+  `VitureModel.imu` (`ImuStream.axes`), which turns a sample into the app's frame (x right, y up, z back).
 
   | Movement | Gyroscope's integral in the app's frame (x, y, z; rad) | Accelerometer in the held pose (m/s²) |
   |---|---|---|
@@ -119,9 +120,12 @@ Payload of a raw report (offsets from the payload's first byte, little endian):
   brightness, tint, wear and display-mode reports did arrive.
 - The fused pose stream (start `0x0301 [1, rate code]`, reports `0x7308`): the Beast's firmware
   refuses it through the SDK, so HidLink does not offer it.
-- The raw IMU stream of the other models: the Pro 2 should send the Gen2 reports above; Gen1 models
-  use other reports (`0x0307`, and `0x0309` in the V1 packet) on another interface. Neither is
-  implemented for Gen1.
+- The raw IMU stream of the other models ("Raw IMU stream of the other models" below) is
+  implemented from VITURE's library and not verified: no hardware has shown their reports, units
+  or axes.
+- The glasses' own fused orientation on the other models (reports `0x0308` on Gen1, `0x7308` on the
+  Pro 2): not used. It is the fallback to build if an owner's report shows a model whose raw stream
+  does not arrive or does not decode (#116).
 - The display-mode button lock (the SDK's `set_display_mode_button_enabled`): V1 message 0x2016,
   payload `[0]` (the button works) or `[1]` (the button does nothing); the glasses send an ACK. The
   SDK sends it only to the Luma models (0x1121, 0x1131, 0x1141, 0x1151) and gives NOT_SUPPORTED for
@@ -179,3 +183,126 @@ the 1080- or 1200-line family from the mode read at connect.
 
 **Reports:** Gen1 0x0301 brightness, 0x0302 display mode, 0x0303 tint, 0x0304 volume, 0x030D
 display-mode index (1..4 → 0x31, 0x33, 0x34, 0x32). Gen2 as above.
+
+## Raw IMU stream of the other models (implemented, not verified)
+
+**Nothing in this section is tested on hardware.** Each fact has its source:
+- **[2.4.0]**: seen in libglasses 2.4.0 (static analysis with Ghidra, December 2026).
+- **[3rd]**: only in an analysis of a third-party driver for VITURE glasses and of the newer SDK
+  build that it bundles; the maintainer supplied the analysis. No code from it is in the repository.
+- **[inferred]**: follows from the facts; no code shows it.
+
+An owner's report confirms or corrects these ([SUPPORTED-DEVICES.md](SUPPORTED-DEVICES.md)).
+
+### Start and stop
+
+| Family | Models | Start (in this order) | Stop | Source |
+|---|---|---|---|---|
+| Gen2 | Beast, Pro 2 | `0x0301 [2, rate code]` | `0x0301 [0, 0]` | [2.4.0]; verified on the Beast |
+| Gen1 | One, Lite, Pro | `0x18 [rate code]`, then `0x53 [1]` | `0x53 [0]` | [2.4.0] |
+| Gen1 | Luma, Luma Pro, Luma Cyber | `0x18 [rate code]`, then `0x15 [2]` | `0x15 [0]` | [2.4.0] |
+
+- The Luma family uses the V1 packet and the Gen1 commands; only its raw start value is different.
+- On Gen1 the library sends the second command only when the first one succeeds. `0x15 [1]`
+  starts the glasses' own fused pose on every Gen1 model, and `0x15 [0]` stops it [2.4.0].
+- The rate codes are the Gen2 ones: 0 to 5 are 60, 90, 120, 240, 500 and 1000 Hz [2.4.0].
+- HidLink sends these commands (`HidLink.rawStart`, `rawStop`). On Gen1 it takes a command with no
+  reply as sent, and only a refusal (a status that is not 0) as a failure: how these glasses answer
+  is not known. A stream that brings no samples is found by the rate check (above).
+
+### Rates per model
+
+What the library's rate check accepts for the raw stream [2.4.0]:
+
+| Model | Raw rate codes | Notes |
+|---|---|---|
+| Beast | 0 to 5 | the firmware refuses code 5 (verified, #105); the model table gives 0 to 4 |
+| Pro 2 | 0 to 5 | pose: 0 to 3 |
+| One, Lite, Pro, Luma family | 0 to 4 | pose: 0 to 4 in 2.4.0, 0 to 3 in the newer build [3rd] |
+| Luma Ultra | — | the library sends it no IMU command (below) |
+
+The app asks for 500 Hz at most and steps down when the glasses refuse a rate or do not keep it.
+
+### Gen1 reports
+
+The library's V1 parser knows three IMU message ids: `0x0307`, `0x0308` and `0x0309` [2.4.0]. Their
+**32-bit floats are big endian**; the other fields of the V1 packet are little endian [2.4.0]. Each
+payload fills the V1 report: 46 bytes.
+
+`0x0307`, raw, 46 bytes or more:
+
+| Bytes | Field |
+|---|---|
+| 0–27 | 7 floats: gyroscope x, y, z, accelerometer x, y, z, temperature [inferred] |
+| 28–39 | not read |
+| 40–45 | one 48-bit value, probably a time; its unit and byte order are not known |
+
+`0x0309`, raw, 46 bytes or more:
+
+| Bytes | Field |
+|---|---|
+| 0–35 | 9 floats: gyroscope, accelerometer, magnetometer [inferred] |
+| 36–44 | three 24-bit values; their meaning is not known (on Gen2 the same place holds ages in microseconds) |
+| 45 | one byte, which the library multiplies by 0.2: the temperature in °C [inferred] |
+
+`0x0308`, the glasses' own fused pose, 36 bytes or more: 3 floats at 0–11 (the library's log calls
+them "Euler"), bytes 12–19 not read, 4 floats at 20–35 ("Quat"). Not used by the app.
+
+- **Which model sends which** [inferred]: One, Lite and Pro send `0x0307` (the SDK header's layout
+  with no magnetometer); the Luma family sends `0x0309` (its layout with one). HidLink decodes
+  either id on any Gen1 model (`HidLink.decodeV1Raw`).
+- **Units: not known.** The library does not scale the floats [2.4.0], and the third-party driver
+  does not scale them before its fusion [3rd]. The model table takes rad/s and g, as on the Beast
+  (`ImuStream.gyroScale`, `accelScale`: both 1). The accelerometer at rest tells: about 1 is g,
+  about 9.81 is m/s². A quarter turn tells the gyroscope: 1.57 is rad/s, 90 is deg/s.
+- **Time:** the units of the reports' time fields are not known. HidLink gives each Gen1 sample the
+  phone's time at its arrival, as the third-party driver does [3rd].
+- **A report that holds a value that is not a number** is dropped.
+
+### The Pro 2's report
+
+The library's V2 parser needs a `0x0309` payload (report `0x7309`) of 56 bytes or more [2.4.0], the
+length the Beast sends. [inferred] The Pro 2 sends the Beast's report, on its HID interface 0.
+
+### HID interface
+
+- 2.4.0 does not show the interface numbers.
+- Pro 2: interface 0 [3rd], as in the model table.
+- Gen1: the third-party driver opens interface 1 and interface 0, sends commands on one and reads
+  64-byte reports on the other; the analysis does not say which is which [3rd]. HidLink sends the
+  commands on interface 1 (as for brightness and volume), and reads the reports of both while the
+  raw stream is open: it claims interface 0 at the stream's start and gives it back at its stop.
+  The log says which interface gave the first IMU report (`hid: first IMU report 0x… on interface n`).
+
+### Axes (candidates)
+
+2.4.0 shows no remap per model: the SDK's raw callback gives the values in the reports' order. The
+third-party driver remaps the gyroscope per model [3rd]: Beast (−g0, −g2, −g1), Pro 2 (g0, g1, g2),
+all other models (g1, −g0, g2). If that driver uses one output frame for all models, the Beast's
+verified mapping gives these candidates [inferred] for `ImuStream.axes` (the sensor axis, with its
+sign, that is the app's x, y and z):
+
+| Models | Candidate | Meaning |
+|---|---|---|
+| Beast | `ImuAxes(1, -2, -3)` | verified: the sensor's x is right, y down, z forward |
+| One, Lite, Pro, Luma family | `ImuAxes(-2, 3, -1)` | the app's x is the sensor's −y, y its z, z its −x |
+| Pro 2 | `ImuAxes(-1, 3, 2)` | the app's x is the sensor's −x, y its z, z its y |
+
+They are starting points. With the glasses worn and level, a right mapping reads gravity on the
+app's +y, and a turn to the left as a positive rate about y.
+
+### No native DoF
+
+Only the Beast (0x1201, 0x1211) has head tracking of its own that a command sets ("native DoF")
+[2.4.0]; a newer SDK build adds 0x1221 [3rd], a model that 2.4.0 and the model table do not know.
+The other models do not answer the DoF request, and the third-party driver sends none before it
+starts the IMU [3rd]. The app's head tracking starts on them with no DoF step
+(`dofSteps`, `GlassesController.openHostImuLocked`).
+
+### Luma Ultra (Carina): no head tracking by the app
+
+- The library loads `libcarina_vio` at run time and takes the poses from it [2.4.0].
+- `open_imu` and `close_imu` return −4 for a Carina device and send nothing [2.4.0]. The newer SDK
+  build's `close_imu` is said to send `0x0301 [0, 0]` to it [3rd]; not confirmed.
+- **Answer:** the Luma Ultra is not in the model table. Its head tracking needs VITURE's Carina
+  library, which XR Buddy can not include. This changes only if an owner shows a raw stream over HID.

@@ -44,7 +44,7 @@ class HostImuTest {
         // As the Beast sends it at rest: gyro, accel in g (1 g on the sensor's -y), mag, temperature.
         val raw = floatArrayOf(0.01f, 0.02f, 0.03f, 0f, -1f, 0.5f, 7f, 8f, 9f, 36.5f)
         var got: List<Number>? = null
-        beast.imuAxes!!.deliver(raw, 111L, 222L, 333L) { tNs, gx, gy, gz, ax, ay, az, tempC, vsyncNs, arrivedNs ->
+        beast.imu!!.deliver(raw, 111L, 222L, 333L) { tNs, gx, gy, gz, ax, ay, az, tempC, vsyncNs, arrivedNs ->
             got = listOf(tNs, gx, gy, gz, ax, ay, az, tempC, vsyncNs, arrivedNs)
         }
         val g = got!!
@@ -70,10 +70,10 @@ class HostImuTest {
         assertTrue(beast.capabilities(camera = true, imuStream = true).hostImu)
         assertFalse(beast.capabilities(camera = true, imuStream = false).hostImu)
         assertFalse(beast.capabilities(camera = true).hostImu)
-        // The Pro 2 sends the same stream, but nobody has found where its sensor's axes point.
-        val pro2 = VitureModel.of(0x1301)!!
-        assertNull(pro2.imuAxes)
-        assertFalse(pro2.capabilities(camera = false, imuStream = true).hostImu)
+        // A model with no stream in the table has no head tracking by the app, whatever the link says.
+        val noStream = beast.copy(imu = null)
+        assertNull(noStream.imuAxes)
+        assertFalse(noStream.capabilities(camera = false, imuStream = true).hostImu)
         assertFalse(GlassesCapabilities.NONE.hostImu)
         assertNotNull(beast.fovDiagonalDeg)
     }

@@ -498,7 +498,11 @@ private fun SpaceEntryRow(app: XrBuddyApp) {
     }
     val (status, color) = when (val e = entry) {
         is SpaceEntryState.Ready -> if (e.refused != null) e.refused to Xr.Warn
-            else (if (e.lastWindows > 0) "Ready · last space: ${windows(e.lastWindows)}" else "Ready") to Xr.Good
+            else {
+                // A model whose head tracking follows VITURE's library but that nobody checked yet (#116).
+                val unverified = app.glasses.capabilities.value.let { it.hostImu && !it.hostImuVerified }
+                dev.nargarnd.xrbuddy.space.SpaceRules.readyStatus(e.lastWindows, unverified) to if (unverified) Xr.Warn else Xr.Good
+            }
         is SpaceEntryState.Unavailable -> e.reason to Xr.TextDim
         is SpaceEntryState.Running -> "Running · ${windows(e.windows)}" to Xr.Accent
     }

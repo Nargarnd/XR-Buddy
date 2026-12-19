@@ -50,7 +50,7 @@ on the device.
 | SBS video, 3D desktop, 3D Game | Yes | Expected | When the glasses output 3840-wide side-by-side |
 | 120 Hz | Yes | Model-dependent | Set on the glasses |
 | Head tracking, recenter, size, distance, side mode | Yes | Model-dependent | Greyed |
-| XR Space (head tracking by the app, over the glasses' motion sensor) | Yes | Greyed with the reason until the model's sensor stream is added (#91) | Greyed with the reason |
+| XR Space (head tracking by the app, over the glasses' motion sensor) | Yes | Implemented, not verified (below); the Luma Ultra: greyed | Greyed with the reason |
 | Brightness, volume, lens tint | Yes | Expected | Greyed (glasses' buttons) |
 | Unlock when the glasses come off | Yes | If they have a wear sensor | Greyed |
 | Camera peek | Yes | No | No |
@@ -60,6 +60,36 @@ Beast is verified, and the Pro 2, One, Lite, Pro, Luma, Luma Pro and Luma Cyber 
 untested. The Luma Ultra needs a build that includes VITURE's SDK; release builds treat it as
 display-only glasses (how to build with the SDK, and the per-model table:
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md)).
+
+### Head tracking by the app, per VITURE model
+
+XR Space tracks the head with the glasses' motion sensor. Each model's sensor stream follows
+VITURE's library ([VITURE-PROTOCOL.md](VITURE-PROTOCOL.md)); only the Beast's is checked on real
+glasses.
+
+| Model | Head tracking by the app | Field of view used |
+|---|---|---|
+| Beast | Verified | 50° (measured; VITURE says 58°) |
+| Pro 2 | Implemented, not verified | 50° (VITURE's figure) |
+| One, Lite | Implemented, not verified | 43° (VITURE's figure) |
+| Pro | Implemented, not verified | 46° (VITURE's figure) |
+| Luma | Implemented, not verified | 50° (VITURE's figure) |
+| Luma Pro, Luma Cyber | Implemented, not verified | 52° (VITURE's figure) |
+| Luma Ultra | No: it needs VITURE's Carina library, which XR Buddy can not include | — |
+
+On a model that is not verified, XR Space opens, and Glasses Home and Settings › XR Space say that
+its head tracking is not verified. What can be wrong there: no samples arrive, the windows turn
+the wrong way or about the wrong axis (the sensor's axes), or they move too fast or too slowly (the
+sensor's units). To report how your model does:
+1. Open XR Space with the glasses on, turn your head left, look up, and tilt your head to the left
+   shoulder.
+2. On the phone, open Settings › Diagnostics & logs. Tap "Copy device report", then copy the log
+   ("Copy" above the log).
+3. Open a [device report](https://github.com/Nargarnd/XR-Buddy/issues/new?template=device-report.yml),
+   paste both, and say what the windows did at each of the three moves.
+
+A model is marked verified when a report confirms it
+([#1](https://github.com/Nargarnd/XR-Buddy/issues/1) collects the reports).
 
 A display that is not recognised is never taken over: the phone asks whether it is XR glasses.
 A 3840-wide output is taken as side-by-side 3D unless the glasses are known to mean ultrawide.

@@ -980,10 +980,16 @@ class GlassesController(
         val want = hostImu ?: return
         if (hostImuOpen === want) return
         val pid = _state.value.device?.productId ?: -1
-        val axes = VitureModel.of(pid)?.imuAxes
+        val imu = VitureModel.of(pid)?.imu
         val codes = Viture.imuRateCodes(want.hz) { link.supportsImuFrequency(pid, Viture.IMU_MODE_RAW, it) }
-        if (axes == null || codes.isEmpty()) return giveUpHostImuLocked(want, XrGlasses.NO_HOST_IMU)
+        if (imu == null || codes.isEmpty()) return giveUpHostImuLocked(want, XrGlasses.NO_HOST_IMU)
         if (imuOpenMode >= 0) closeImuLocked() // a diag's stream, or an earlier request's
+        // Glasses with no head tracking of their own (every model but the Beast) have no DoF to turn
+        // off or to put back, and do not answer the question (#114): the stream starts at once.
+        if (DofStep.Read !in dofSteps(_state.value.supportsNativeDof)) {
+            log("Host IMU: ${_state.value.marketName.ifEmpty { "these glasses" }} have no head tracking of their own; no DoF step")
+            return startHostImuStreamLocked(want, imu, codes, emptyList(), null)
+        }
         // The DoF to put back afterwards. Without it there is nothing to restore, so no start. Kept
         // from the first open: a reopen after a reconnect finds the DoF already off.
         var before = link.nativeGetDof()
@@ -995,7 +1001,7 @@ class GlassesController(
             // Confirmed, or the picture would be corrected for head motion twice.
             if (!dofReached(Viture.DOF_OFF)) return giveUpHostImuLocked(want, "The glasses did not turn their own head tracking off")
         }
-        startHostImuStreamLocked(want, axes, codes, emptyList(), dofLabel(dofJournal().takeIf { it >= 0 } ?: before))
+        startHostImuStreamLocked(want, imu, codes, emptyList(), dofLabel(dofJournal().takeIf { it >= 0 } ?: before))
     }
 
     /**
@@ -1003,8 +1009,9 @@ class GlassesController(
      * the glasses keep (#105). VITURE's SDK lists rates a model's firmware refuses (the Beast's
      * 1000 Hz): a refused start, or a stream that brings less than half its samples in its first
      * [RATE_CHECK_MS], moves down to the next code. [failed] says what each code before did.
+     * [dofWas]: the glasses' own head tracking before it was turned off; null on glasses with none.
      */
-    private fun startHostImuStreamLocked(want: HostImu, axes: ImuAxes, codes: List<Int>, failed: List<String>, dofWas: String) {
+    private fun startHostImuStreamLocked(want: HostImu, imu: ImuStream, codes: List<Int>, failed: List<String>, dofWas: String?) {
         val code = codes.firstOrNull()
             ?: return giveUpHostImuLocked(want, "The glasses did not stream their motion sensor (${failed.joinToString("; ")})")
         val hz = Viture.imuHz(code)
@@ -1020,7 +1027,7 @@ class GlassesController(
             samples.incrementAndGet()
             // The sink is the caller's code on the link's thread: its exception must not end that thread.
             try {
-                axes.deliver(d, ts, vs, SystemClock.elapsedRealtimeNanos(), sink)
+                imu.deliver(d, ts, vs, SystemClock.elapsedRealtimeNanos(), sink)
             } catch (e: RuntimeException) {
                 if (!sinkFailed) {
                     sinkFailed = true
@@ -1035,11 +1042,15 @@ class GlassesController(
             link.rawListener = null
             val why = "$hz Hz refused (${Viture.describe(open)})"
             log("Host IMU: $why; $next")
-            return startHostImuStreamLocked(want, axes, codes.drop(1), failed + why, dofWas)
+            return startHostImuStreamLocked(want, imu, codes.drop(1), failed + why, dofWas)
         }
         imuOpenMode = Viture.IMU_MODE_RAW
         hostImuOpen = want
-        log("Host IMU: on at $hz Hz (${link.kind}); the glasses' head tracking is off (it was $dofWas)")
+        log(
+            "Host IMU: on at $hz Hz (${link.kind}); " +
+                (dofWas?.let { "the glasses' head tracking is off (it was $it)" } ?: "the glasses have no head tracking of their own") +
+                if (imu.verified) "" else "; not verified on this model",
+        )
         refreshAll()
         worker.postDelayed({
             // Closed, replaced, asked again or reopened meanwhile: not this stream's check any more.
@@ -1049,7 +1060,7 @@ class GlassesController(
             val why = "$hz Hz brought $got samples in ${RATE_CHECK_MS / 1000} s"
             log("Host IMU: $why; $next")
             closeImuLocked()
-            startHostImuStreamLocked(want, axes, codes.drop(1), failed + why, dofWas)
+            startHostImuStreamLocked(want, imu, codes.drop(1), failed + why, dofWas)
         }, RATE_CHECK_MS)
     }
 

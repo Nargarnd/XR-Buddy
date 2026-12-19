@@ -6,7 +6,7 @@ package dev.nargarnd.xrbuddy.glasses
  * hardware; every other entry follows the SDK's own per-model branches and still needs testing.
  *
  * Luma Ultra (0x1101, 0x1104) is missing on purpose: the SDK drives it through a second
- * proprietary library (libcarina_vio), not a protocol of its own.
+ * proprietary library (libcarina_vio), not a protocol of its own, and sends it no IMU command.
  */
 enum class VitureFamily {
     /** Packet format V1 (FF FE, CRC-16/XMODEM), HID interface 1. One, Lite, Pro and the Luma line. */
@@ -31,16 +31,6 @@ data class ImuAxes(val x: Int, val y: Int, val z: Int) {
     fun y(sx: Float, sy: Float, sz: Float) = pick(y, sx, sy, sz)
     fun z(sx: Float, sy: Float, sz: Float) = pick(z, sx, sy, sz)
 
-    /**
-     * Hands [sink] one raw sample of the link ([d]: gyro xyz in rad/s, accel xyz in g, mag xyz,
-     * temperature) in the app's frame, the accelerometer in m/s².
-     */
-    fun deliver(d: FloatArray, tNs: Long, vsyncNs: Long, arrivedNs: Long, sink: ImuSink) = sink.onSample(
-        tNs, x(d[0], d[1], d[2]), y(d[0], d[1], d[2]), z(d[0], d[1], d[2]),
-        x(d[3], d[4], d[5]) * STANDARD_GRAVITY, y(d[3], d[4], d[5]) * STANDARD_GRAVITY, z(d[3], d[4], d[5]) * STANDARD_GRAVITY,
-        d[9], vsyncNs, arrivedNs,
-    )
-
     private fun pick(axis: Int, sx: Float, sy: Float, sz: Float): Float {
         val v = when (kotlin.math.abs(axis)) { 1 -> sx; 2 -> sy; else -> sz }
         return if (axis < 0) -v else v
@@ -59,6 +49,66 @@ data class ImuAxes(val x: Int, val y: Int, val z: Int) {
     }
 }
 
+/** The report that carries a model's raw IMU samples, and how its stream starts (docs/VITURE-PROTOCOL.md). */
+enum class ImuFormat {
+    /** Report 0x7309 in the V2 packet, little endian; start `0x0301 [2, rate code]`. Beast (verified) and Pro 2. */
+    Gen2,
+    /** Report 0x0307 in the V1 packet: 7 big-endian floats, no magnetometer; start `0x18 [rate code]`, then `0x53 [1]`. One, Lite, Pro. */
+    Gen1Seven,
+    /** Report 0x0309 in the V1 packet: 9 big-endian floats; start `0x18 [rate code]`, then `0x15 [2]`. The Luma family. */
+    Gen1Nine,
+}
+
+/**
+ * How a model streams its raw IMU, and how its samples become the app's (#116). Only the Beast's
+ * is [verified]; the others follow VITURE's library and a candidate axis mapping, and an owner's
+ * report confirms or corrects them (docs/SUPPORTED-DEVICES.md).
+ */
+data class ImuStream(
+    val format: ImuFormat,
+    /** Where the sensor's axes point: found by hand on the Beast, a candidate on the other models. */
+    val axes: ImuAxes,
+    /**
+     * The rate codes ([Viture.IMU_60HZ]..) VITURE's library takes for this model's raw stream. A
+     * firmware can refuse one of them (the Beast's 1000 Hz): the start steps down then (#105).
+     */
+    val rawCodes: IntRange,
+    /**
+     * Factors from what the glasses send to rad/s and to g. 1 on the Beast. Not known on the other
+     * families (the library does not scale the values): 1 until an owner's report says otherwise,
+     * and the accelerometer at rest tells (about 1 for g, about 9.81 for m/s²).
+     */
+    val gyroScale: Float = 1f,
+    val accelScale: Float = 1f,
+    /** Seen to track the head on real glasses. */
+    val verified: Boolean = false,
+) {
+    /**
+     * Hands [sink] one raw sample of the link ([d]: gyro xyz, accel xyz, mag xyz, temperature, as
+     * the glasses send them) in the app's frame and units: rad/s and m/s².
+     */
+    fun deliver(d: FloatArray, tNs: Long, vsyncNs: Long, arrivedNs: Long, sink: ImuSink) {
+        val g = gyroScale
+        val a = accelScale * ImuAxes.STANDARD_GRAVITY
+        sink.onSample(
+            tNs, axes.x(d[0], d[1], d[2]) * g, axes.y(d[0], d[1], d[2]) * g, axes.z(d[0], d[1], d[2]) * g,
+            axes.x(d[3], d[4], d[5]) * a, axes.y(d[3], d[4], d[5]) * a, axes.z(d[3], d[4], d[5]) * a,
+            d[9], vsyncNs, arrivedNs,
+        )
+    }
+}
+
+/**
+ * What the app does with the glasses' own head tracking around its own (#114). Glasses with native
+ * DoF (the Beast) would correct the picture for head motion a second time: their DoF is read, kept
+ * on record, turned off, and put back afterwards. The other models have no DoF to ask about, and
+ * do not answer the question: none of these steps runs on them.
+ */
+enum class DofStep { Read, Record, TurnOff, Restore }
+
+/** The [DofStep]s of a model: all of them with native DoF, none without. */
+fun dofSteps(nativeDof: Boolean): Set<DofStep> = if (nativeDof) DofStep.entries.toSet() else emptySet()
+
 /** How a model's electrochromic film is set: in steps 0..8, only on/off, or not at all. */
 enum class FilmKind { Steps, OnOff, None }
 
@@ -75,25 +125,29 @@ data class VitureModel(
     val wearSensor: Boolean,
     /** Checked on real glasses with XR Buddy's protocol. */
     val verified: Boolean,
-    /** Where the IMU's axes point, found by hand on real glasses; null while unknown (no head tracking by the app). */
-    val imuAxes: ImuAxes? = null,
+    /** The raw IMU stream; null for a model with none the app can read (no head tracking by the app). */
+    val imu: ImuStream? = null,
     /**
      * The optical field of view across the picture's diagonal, in degrees; null while unknown. A
-     * renderer that keeps things still in the world must draw with exactly this value.
+     * renderer that keeps things still in the world must draw with exactly this value. Measured on
+     * the Beast; VITURE's published figure on the other models (trusted until a report says otherwise, #91).
      */
     val fovDiagonalDeg: Float? = null,
 ) {
+    val imuAxes: ImuAxes? get() = imu?.axes
+
     /**
      * What the app can control on this model. Without native mode the canvas is switched in bypass
      * mode. [imuStream]: the link in use delivers the raw IMU stream; head tracking by the app also
-     * needs [imuAxes].
+     * needs [imu].
      */
     fun capabilities(camera: Boolean, imuStream: Boolean = false) = GlassesCapabilities(
         canvases = if (native) Canvas.entries.toSet() else setOf(Canvas.Standard, Canvas.Sbs3D),
         refresh120 = native, dof = native, recenter = native,
         brightness = true, volume = true, volumeMax = volumeMax, dimming = film != FilmKind.None,
         displaySize = native, displayDistance = native, sideMode = native,
-        wearSensor = wearSensor, camera = camera, hostImu = imuStream && imuAxes != null,
+        wearSensor = wearSensor, camera = camera, hostImu = imuStream && imu != null,
+        hostImuVerified = imu?.verified == true,
         fovDiagonalDeg = fovDiagonalDeg,
     )
 
@@ -115,24 +169,54 @@ data class VitureModel(
 
     companion object {
         private val GEN1_IDS = Ids(0x0006, 0x0005, 0x0033, 0x0032, 0x000E, 0x002F, 0x0008, 0x0007, 0x000A, 0x0009, 0x0001, null, 0x0010)
+        /** Candidate axes of the Gen1 and Luma sensors, and of the Pro 2's: starting points, not facts (#116). */
+        private val GEN1_AXES = ImuAxes(-2, 3, -1)
+        private val PRO2_AXES = ImuAxes(-1, 3, 2)
+        /** 60 to 500 Hz: what VITURE's library takes for the raw stream of the Gen1 and Luma models. */
+        private val GEN1_RAW_CODES = Viture.IMU_60HZ..Viture.IMU_500HZ
         private val GEN2_IDS = Ids(0x0122, 0x3122, 0x0201, 0x3201, 0x0330, 0x3330, 0x0141, 0x3141, 0x0125, 0x3125, 0x3003, 0x3321, 0x3002)
 
         val ALL = listOf(
             VitureModel(
                 "Beast", setOf(0x1201, 0x1211), VitureFamily.Gen2, 5, native = true, brightnessMax = 8, volumeMax = 15, film = FilmKind.Steps, wearSensor = true, verified = true,
                 // The sensor's x is to the right, its y down and its z forward (docs/VITURE-PROTOCOL.md).
-                imuAxes = ImuAxes(1, -2, -3),
+                // VITURE's library lists 1000 Hz too; the firmware refuses it (#105).
+                imu = ImuStream(ImuFormat.Gen2, ImuAxes(1, -2, -3), Viture.IMU_60HZ..Viture.IMU_500HZ, verified = true),
                 // (ref) Measured on a worn Beast with diag space:fov (a grid line held on a door edge
                 // while the head turns): 52 still moved with the head, 48 against it. VITURE says 58.
                 fovDiagonalDeg = 50f,
             ),
-            VitureModel("Pro 2", setOf(0x1301), VitureFamily.Gen2, 0, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.None, wearSensor = true, verified = false),
-            VitureModel("One", setOf(0x1011, 0x1013, 0x1017), VitureFamily.Gen1, 1, native = false, brightnessMax = 6, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
-            VitureModel("Lite", setOf(0x1015, 0x101B), VitureFamily.Gen1, 1, native = false, brightnessMax = 6, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
-            VitureModel("Pro", setOf(0x1019, 0x101D), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
-            VitureModel("Luma", setOf(0x1131), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
-            VitureModel("Luma Pro", setOf(0x1121, 0x1141), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
-            VitureModel("Luma Cyber", setOf(0x1151), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false),
+            // The models below stream as VITURE's library says (#115), with candidate axes worked
+            // out from a third-party driver's remap against the Beast's verified mapping (#116), and
+            // VITURE's published field of view. None is checked on hardware.
+            VitureModel(
+                "Pro 2", setOf(0x1301), VitureFamily.Gen2, 0, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.None, wearSensor = true, verified = false,
+                imu = ImuStream(ImuFormat.Gen2, PRO2_AXES, Viture.IMU_60HZ..Viture.IMU_1000HZ), fovDiagonalDeg = 50f,
+            ),
+            VitureModel(
+                "One", setOf(0x1011, 0x1013, 0x1017), VitureFamily.Gen1, 1, native = false, brightnessMax = 6, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false,
+                imu = ImuStream(ImuFormat.Gen1Seven, GEN1_AXES, GEN1_RAW_CODES), fovDiagonalDeg = 43f,
+            ),
+            VitureModel(
+                "Lite", setOf(0x1015, 0x101B), VitureFamily.Gen1, 1, native = false, brightnessMax = 6, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false,
+                imu = ImuStream(ImuFormat.Gen1Seven, GEN1_AXES, GEN1_RAW_CODES), fovDiagonalDeg = 43f,
+            ),
+            VitureModel(
+                "Pro", setOf(0x1019, 0x101D), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false,
+                imu = ImuStream(ImuFormat.Gen1Seven, GEN1_AXES, GEN1_RAW_CODES), fovDiagonalDeg = 46f,
+            ),
+            VitureModel(
+                "Luma", setOf(0x1131), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false,
+                imu = ImuStream(ImuFormat.Gen1Nine, GEN1_AXES, GEN1_RAW_CODES), fovDiagonalDeg = 50f,
+            ),
+            VitureModel(
+                "Luma Pro", setOf(0x1121, 0x1141), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false,
+                imu = ImuStream(ImuFormat.Gen1Nine, GEN1_AXES, GEN1_RAW_CODES), fovDiagonalDeg = 52f,
+            ),
+            VitureModel(
+                "Luma Cyber", setOf(0x1151), VitureFamily.Gen1, 1, native = false, brightnessMax = 8, volumeMax = 8, film = FilmKind.OnOff, wearSensor = false, verified = false,
+                imu = ImuStream(ImuFormat.Gen1Nine, GEN1_AXES, GEN1_RAW_CODES), fovDiagonalDeg = 52f,
+            ),
         )
 
         fun of(pid: Int): VitureModel? = ALL.firstOrNull { pid in it.pids }

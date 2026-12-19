@@ -78,6 +78,16 @@ internal fun SpaceSettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SubScreenHeader("XR Space", onBack)
+        // A model whose head tracking follows VITURE's library but that nobody checked yet (#116).
+        val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
+        val glasses by app.glasses.state.collectAsStateWithLifecycle()
+        if (caps.hostImu && !caps.hostImuVerified) XrCard {
+            Text(
+                "Head tracking is not verified on ${glasses.marketName.ifEmpty { "these glasses" }}. If the windows do not stay in their place when you turn your head, " +
+                    "send a report: Settings › Diagnostics & logs › Copy device report.",
+                color = Xr.Warn, fontSize = 14.sp,
+            )
+        }
         SectionLabel("Tracking")
         // The chevron row has its own padding; the switch row gets the same 20 dp.
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Xr.Surface)) {
