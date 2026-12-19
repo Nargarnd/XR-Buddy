@@ -319,7 +319,7 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
                         }
                         Text(if (active) "Trackpad" else "No session", color = Xr.Text.copy(alpha = 0.35f), fontSize = 13.sp, letterSpacing = 0.08.em)
                         Text(
-                            if (active) "tap · hold to drag · 2 fingers scroll" else "Start it from the XR Buddy main screen",
+                            if (active) "tap · hold to drag · two fingers scroll" else "Start it from the XR Buddy main screen",
                             color = Xr.Text.copy(alpha = 0.35f), fontSize = 13.sp,
                         )
                     }

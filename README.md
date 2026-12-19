@@ -102,7 +102,7 @@ smaller for it.
 - **Leaves no trace**: unplug, and display settings, density and glasses mode go back to how they were.
 - **Trackpad**: tap, drag, two-finger scroll, two-finger tap for Back, three-finger tap for Home, and a keyboard.
 - **Lock mode**: the phone panel turns off while the glasses keep working. Hold Volume Down to
-  unlock, and answer calls with Volume Up without looking at the phone.
+  unlock, and hold Volume Up to answer a call without looking at the phone.
 - **Five ways to show**: Standard 1920×1200 at 120 Hz, Wide 3840×1200, 3D, 3D Game and HUD, switched
   from the trackpad, even in the middle of a stream.
 - **SBS video player**: full and half side-by-side files, or any 2D video turned into 3D. While a film

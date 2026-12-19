@@ -102,7 +102,7 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
   camera after every install. Accept the dialog on the phone.
 - **Hold Volume Down doesn't unlock the dark phone.** Android dropped the accessibility key filter,
   which happens after an update or a force-stop. XR Buddy re-enables it at the next session start.
-  Until then, three fingers on the screen for four seconds unlocks.
+  Until then, three fingers held on the screen for 4 s unlock.
 - **The guided setup can't turn on "Volume keys while locked".** For an APK installed from outside
   the Play Store, open App info › ⋮ › Allow restricted settings, then try again. To turn it on by
   hand, "Open settings" opens Accessibility: the service is "XR Buddy keys and mouse", under

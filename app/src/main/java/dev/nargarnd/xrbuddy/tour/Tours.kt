@@ -43,7 +43,7 @@ object Tours {
 
     val Trackpad = tour(
         "trackpad",
-        "surface" to "Move one finger to move the pointer on the glasses. Tap to click, hold to drag, two fingers to scroll. A tap with three fingers goes to Glasses Home.",
+        "surface" to "Move one finger to move the pointer on the glasses. Tap to click, hold to drag, two fingers to scroll. A tap with two fingers goes back, a tap with three fingers goes to Glasses Home.",
         "lock" to "Lock phone: the phone screen goes dark and the glasses continue to work. Hold Volume Down to unlock.",
         "mode" to "What the glasses show: Standard, Wide, 3D and more. The session restarts to change it.",
         "type" to "Type text on the phone. The text goes to the selected field on the glasses.",
@@ -55,7 +55,7 @@ object Tours {
     val Space = tour(
         "space",
         "windows" to "One chip for each window. Tap a chip to select its window. Tap two times to bring the window to where you look.",
-        "surface" to "Move the pointer as on the trackpad. Hold the bar of a window to move the window. While you move it, use two fingers to change its size.",
+        "surface" to "Move the pointer as on the trackpad. A tap with two fingers goes back. Hold the bar of a window to move the window. While you move it, use two fingers to change its size.",
         "recenter" to "Recenter puts the windows in front of you again. A tap with three fingers on the trackpad does the same.",
         "apps" to "Apps opens a new window with your apps.",
         "lock" to "Lock phone: the phone screen goes dark and the glasses continue to work. Hold Volume Down to unlock.",
