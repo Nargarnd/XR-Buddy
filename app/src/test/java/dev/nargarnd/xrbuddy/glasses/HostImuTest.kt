@@ -34,7 +34,7 @@ class HostImuTest {
 
     /** What the Beast sent, standing as worn: 1 g on the sensor's -y, and a turn to the left negative on its y. */
     @Test fun theBeastAtRestReadsGravityUpAndALeftTurnPositive() {
-        val a = beast.imuAxes!!
+        val a = beast.imu!!.axes
         assertEquals(1f, a.y(-0.0065f, -0.9996f, 0.0373f), 0.01f)       // up
         assertEquals(0f, a.x(-0.0065f, -0.9996f, 0.0373f), 0.01f)
         assertTrue(a.y(0f, -0.5f, 0f) > 0f)                              // rad/s about up, turning left
@@ -72,7 +72,7 @@ class HostImuTest {
         assertFalse(beast.capabilities(camera = true).hostImu)
         // A model with no stream in the table has no head tracking by the app, whatever the link says.
         val noStream = beast.copy(imu = null)
-        assertNull(noStream.imuAxes)
+        assertNull(noStream.imu)
         assertFalse(noStream.capabilities(camera = false, imuStream = true).hostImu)
         assertFalse(GlassesCapabilities.NONE.hostImu)
         assertNotNull(beast.fovDiagonalDeg)

@@ -78,6 +78,8 @@ import androidx.lifecycle.lifecycleScope
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import androidx.compose.material.icons.filled.ViewInAr
 import dev.nargarnd.xrbuddy.space.SpaceEntryState
+import dev.nargarnd.xrbuddy.space.SpaceRules
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.ui.theme.LaunchRow
 import dev.nargarnd.xrbuddy.ui.theme.LaunchStack
 import dev.nargarnd.xrbuddy.glasses.Canvas
@@ -496,12 +498,13 @@ private fun SpaceEntryRow(app: XrBuddyApp) {
             while (true) { entry = app.session.spaceEntry(); delay(SPACE_ENTRY_POLL_MS) }
         }
     }
+    val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
     val (status, color) = when (val e = entry) {
         is SpaceEntryState.Ready -> if (e.refused != null) e.refused to Xr.Warn
             else {
                 // A model whose head tracking follows VITURE's library but that nobody checked yet (#116).
-                val unverified = app.glasses.capabilities.value.let { it.hostImu && !it.hostImuVerified }
-                dev.nargarnd.xrbuddy.space.SpaceRules.readyStatus(e.lastWindows, unverified) to if (unverified) Xr.Warn else Xr.Good
+                val unverified = caps.hostImu && !caps.hostImuVerified
+                SpaceRules.readyStatus(e.lastWindows, unverified) to if (unverified) Xr.Warn else Xr.Good
             }
         is SpaceEntryState.Unavailable -> e.reason to Xr.TextDim
         is SpaceEntryState.Running -> "Running · ${windows(e.windows)}" to Xr.Accent

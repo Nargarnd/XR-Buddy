@@ -952,6 +952,8 @@ class GlassesController(
 
     override val hostImuUnavailable: String?
         get() = when {
+            // The Luma Ultra: VITURE's library takes its poses from a second library (docs/VITURE-PROTOCOL.md).
+            !_capabilities.value.hostImu && _state.value.device?.productId in VitureModel.CARINA_PIDS -> "Head tracking on these glasses needs VITURE's Carina library"
             !_capabilities.value.hostImu -> XrGlasses.NO_HOST_IMU
             // The glasses refuse DoF off in UltraWide, and their own tracking would move the picture too.
             currentCanvas == Canvas.UltraWide -> "Not on the Wide canvas: the glasses keep their own head tracking there"
@@ -986,7 +988,9 @@ class GlassesController(
         if (imuOpenMode >= 0) closeImuLocked() // a diag's stream, or an earlier request's
         // Glasses with no head tracking of their own (every model but the Beast) have no DoF to turn
         // off or to put back, and do not answer the question (#114): the stream starts at once.
-        if (DofStep.Read !in dofSteps(_state.value.supportsNativeDof)) {
+        // Asked of the link now, not of the UI state, which is reset when the glasses go.
+        val steps = dofSteps(link.supportsNativeDof(pid))
+        if (DofStep.Read !in steps) {
             log("Host IMU: ${_state.value.marketName.ifEmpty { "these glasses" }} have no head tracking of their own; no DoF step")
             return startHostImuStreamLocked(want, imu, codes, emptyList(), null)
         }
@@ -995,8 +999,8 @@ class GlassesController(
         var before = link.nativeGetDof()
         if (before < 0) { Thread.sleep(PACE_MS); before = link.nativeGetDof() }
         if (before < 0) return giveUpHostImuLocked(want, "The glasses did not say what their head tracking is set to")
-        if (dofJournal() < 0) hostImuPrefs.edit().putInt(KEY_DOF_BEFORE, before).putInt(KEY_DOF_PID, pid).apply()
-        if (before != Viture.DOF_OFF) {
+        if (DofStep.Record in steps && dofJournal() < 0) hostImuPrefs.edit().putInt(KEY_DOF_BEFORE, before).putInt(KEY_DOF_PID, pid).apply()
+        if (DofStep.TurnOff in steps && before != Viture.DOF_OFF) {
             if (!setDofLocked(Viture.DOF_OFF)) return giveUpHostImuLocked(want, "The glasses keep their own head tracking in this canvas")
             // Confirmed, or the picture would be corrected for head motion twice.
             if (!dofReached(Viture.DOF_OFF)) return giveUpHostImuLocked(want, "The glasses did not turn their own head tracking off")
@@ -1027,7 +1031,10 @@ class GlassesController(
             samples.incrementAndGet()
             // The sink is the caller's code on the link's thread: its exception must not end that thread.
             try {
-                imu.deliver(d, ts, vs, SystemClock.elapsedRealtimeNanos(), sink)
+                val arrived = SystemClock.elapsedRealtimeNanos()
+                // Only the Gen2 report's time is known to be the glasses' clock in nanoseconds; on the
+                // other formats (also through VITURE's SDK) the phone's arrival time stands in.
+                if (imu.format == ImuFormat.Gen2) imu.deliver(d, ts, vs, arrived, sink) else imu.deliver(d, arrived, arrived, arrived, sink)
             } catch (e: RuntimeException) {
                 if (!sinkFailed) {
                     sinkFailed = true
@@ -1109,7 +1116,7 @@ class GlassesController(
     private fun restoreDofLocked() {
         val before = dofJournal()
         if (before < 0) return
-        if (!_state.value.supportsNativeDof) return // can't be set on these glasses; kept
+        if (DofStep.Restore !in dofSteps(_state.value.supportsNativeDof)) return // can't be set on these glasses; kept
         if (link.nativeGetDof() != before) {
             val allowed = setDofLocked(before)
             if (allowed && !dofReached(before)) {

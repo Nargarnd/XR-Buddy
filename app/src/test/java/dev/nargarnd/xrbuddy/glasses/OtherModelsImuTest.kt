@@ -66,7 +66,11 @@ class OtherModelsImuTest {
         assertEquals((0..5).toList(), raw(pro2))
         (others - pro2).forEach { assertEquals(it.name, (0..4).toList(), raw(it)) }
         VitureModel.ALL.forEach { m -> (0..5).forEach { assertFalse(link.supportsImuFrequency(m.pids.first(), Viture.IMU_MODE_POSE, it)) } }
-        assertFalse(link.supportsImuFrequency(0x1101, Viture.IMU_MODE_RAW, Viture.IMU_60HZ)) // Luma Ultra: not in the table
+        // The Luma Ultra is not in the table: no stream, and its own reason in the app.
+        VitureModel.CARINA_PIDS.forEach { pid ->
+            assertEquals(null, VitureModel.of(pid))
+            assertFalse(link.supportsImuFrequency(pid, Viture.IMU_MODE_RAW, Viture.IMU_60HZ))
+        }
     }
 
     // ---- the commands ----

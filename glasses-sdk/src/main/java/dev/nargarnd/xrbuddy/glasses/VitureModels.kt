@@ -134,7 +134,6 @@ data class VitureModel(
      */
     val fovDiagonalDeg: Float? = null,
 ) {
-    val imuAxes: ImuAxes? get() = imu?.axes
 
     /**
      * What the app can control on this model. Without native mode the canvas is switched in bypass
@@ -220,6 +219,9 @@ data class VitureModel(
         )
 
         fun of(pid: Int): VitureModel? = ALL.firstOrNull { pid in it.pids }
+
+        /** The Luma Ultra, which is not in [ALL]: driven through VITURE's Carina library, with no IMU command of its own. */
+        val CARINA_PIDS = setOf(0x1101, 0x1104)
 
         // ---- bypass display modes (outside native mode) <-> the native codes the app works in ----
         // Bypass: 0x31 1080p60, 0x32 3840x1080 SBS, 0x33 1080p90, 0x34 1080p120, 0x35 3840x1080 SBS @90,

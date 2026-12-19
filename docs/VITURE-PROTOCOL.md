@@ -255,8 +255,11 @@ them "Euler"), bytes 12–19 not read, 4 floats at 20–35 ("Quat"). Not used by
   does not scale them before its fusion [3rd]. The model table takes rad/s and g, as on the Beast
   (`ImuStream.gyroScale`, `accelScale`: both 1). The accelerometer at rest tells: about 1 is g,
   about 9.81 is m/s². A quarter turn tells the gyroscope: 1.57 is rad/s, 90 is deg/s.
-- **Time:** the units of the reports' time fields are not known. HidLink gives each Gen1 sample the
-  phone's time at its arrival, as the third-party driver does [3rd].
+- **Time:** the units of the reports' time fields are not known. Each Gen1 sample gets the phone's
+  time at its arrival, as the third-party driver does [3rd]; also through VITURE's SDK, whose
+  timestamp for these models is no better known.
+- **A stream that nobody asked for** (left open by a process that died) is stopped: the raw one
+  with the model's stop command, the fused pose with `0x15 [0]`.
 - **A report that holds a value that is not a number** is dropped.
 
 ### The Pro 2's report
@@ -272,7 +275,9 @@ length the Beast sends. [inferred] The Pro 2 sends the Beast's report, on its HI
   64-byte reports on the other; the analysis does not say which is which [3rd]. HidLink sends the
   commands on interface 1 (as for brightness and volume), and reads the reports of both while the
   raw stream is open: it claims interface 0 at the stream's start and gives it back at its stop.
-  The log says which interface gave the first IMU report (`hid: first IMU report 0x… on interface n`).
+  From interface 0 it takes only the IMU reports. The stream keeps to the interface that gave its
+  first raw report, and the log gives that report byte for byte
+  (`hid: first IMU report 0x… (46 bytes) on interface n: …`), time fields included.
 
 ### Axes (candidates)
 

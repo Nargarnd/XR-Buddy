@@ -89,13 +89,15 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
         replies.clear()
     }
 
-    private fun readLoop() = readReports(epIn, model.hidInterface, ImuBuffers()) { running }
+    private fun readLoop() = readReports(epIn, model.hidInterface, ImuBuffers(), imuOnly = false) { running }
 
     /**
      * Reads the reports of [endpoint] (HID interface [from]) while [go]: the main interface for the
      * link's life, and on Gen1 the IMU interface while the raw stream is open ([openImuInterface]).
+     * [imuOnly]: only IMU reports are taken from it; whatever else that interface carries is not
+     * this link's, and must not pass for a reply or a state report of the main one.
      */
-    private fun readReports(endpoint: UsbEndpoint?, from: Int, imu: ImuBuffers, go: () -> Boolean) {
+    private fun readReports(endpoint: UsbEndpoint?, from: Int, imu: ImuBuffers, imuOnly: Boolean, go: () -> Boolean) {
         val buf = ByteArray(REPORT)
         while (go()) {
             val c = connection ?: break
@@ -106,6 +108,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
             if (!v1 && isImu(buf, n)) { imuReport(buf, n, imu); continue }
             val p = (if (v1) parseV1(buf, n) else parseV2(buf, n)) ?: continue
             if (v1 && p.msgId in V1_IMU_REPORTS) { imuReportV1(p, from, imu); continue }
+            if (imuOnly) continue
             if (!reportIfAny(p)) replies.offer(p)
         }
     }
@@ -128,8 +131,12 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
         if (decodeRaw(b, n, imu.data, imu.times)) listener.onRaw(imu.data, imu.times[0], imu.times[1])
     }
 
-    /** The interface that gave this stream's first IMU report was logged (Gen1: which one is not known). */
-    @Volatile private var firstImuLogged = false
+    /**
+     * Gen1: the HID interface that gave this stream's first raw report, or -1 before it. Which one
+     * carries them is not known; the stream keeps to the first, so that glasses that send on both
+     * do not feed the listener twice, from two threads.
+     */
+    private val imuFrom = java.util.concurrent.atomic.AtomicInteger(-1)
 
     /**
      * A Gen1 IMU report from HID interface [from]. The fused pose (0x0308) is not used (#116). The
@@ -137,11 +144,13 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
      * not known (docs/VITURE-PROTOCOL.md).
      */
     private fun imuReportV1(p: Packet, from: Int, imu: ImuBuffers) {
-        if (!streaming) { stopStrayStream(); return }
-        if (!firstImuLogged) {
-            firstImuLogged = true
-            log("hid: first IMU report 0x%04X (%d bytes) on interface %d".format(p.msgId, p.payload.size, from))
+        if (!streaming) { stopStrayStream(pose = p.msgId == V1_POSE); return }
+        if (p.msgId == V1_POSE) return
+        if (imuFrom.compareAndSet(-1, from)) {
+            // Byte for byte: the units of the time fields in it are not known yet (#115).
+            log("hid: first IMU report 0x%04X (%d bytes) on interface %d: %s".format(p.msgId, p.payload.size, from, p.payload.joinToString(" ") { "%02x".format(it) }))
         }
+        if (imuFrom.get() != from) return
         val listener = rawListener ?: return
         if (!decodeV1Raw(p.msgId, p.payload, imu.data)) return
         val now = android.os.SystemClock.elapsedRealtimeNanos()
@@ -169,7 +178,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
         imuIface = other
         imuReading = true
         val buffers = ImuBuffers()
-        imuReader = Thread({ readReports(ep, other.id, buffers) { imuReading && running } }, "glasses-hid-imu").apply { isDaemon = true; start() }
+        imuReader = Thread({ readReports(ep, other.id, buffers, imuOnly = true) { imuReading && running } }, "glasses-hid-imu").apply { isDaemon = true; start() }
     }
 
     private fun closeImuInterface() {
@@ -186,12 +195,14 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
      * nothing, so the stream is stopped. Reader thread: the command goes out without waiting for
      * its reply, at most once a second, and not in the moment after a stop that is taking effect.
      */
-    private fun stopStrayStream() {
+    private fun stopStrayStream(pose: Boolean = false) {
         val now = android.os.SystemClock.uptimeMillis()
         if (now - stopSentAt < 1_000) return
         stopSentAt = now
         val c = connection ?: return
-        val (id, payload) = rawStop(model.imu?.format ?: if (v1) ImuFormat.Gen1Nine else ImuFormat.Gen2)
+        // Gen1: the glasses' own fused pose stops with 0x15 [0] on every model, the raw stream with the model's own command.
+        val (id, payload) = if (v1 && pose) V1_POSE_AND_LUMA_RAW to byteArrayOf(0)
+            else rawStop(model.imu?.format ?: if (v1) ImuFormat.Gen1Nine else ImuFormat.Gen2)
         val packet = if (v1) buildV1(id, payload) else buildV2(id, payload)
         val sent = c.bulkTransfer(epOut, packet, packet.size, 200) >= 0
         log("hid: IMU reports with no stream open (left open by an earlier process?); stop ${if (sent) "sent" else "failed"}")
@@ -381,7 +392,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
         val imu = model.imu ?: return Viture.ERROR_NOT_SUPPORTED
         if (frequency !in Viture.IMU_60HZ..Viture.IMU_1000HZ) return Viture.ERROR_INVALID_PARAM
         if (v1) openImuInterface()
-        firstImuLogged = false
+        imuFrom.set(-1)
         streaming = true // before the command: the first samples can come before its reply is read
         for ((id, payload) in rawStart(imu.format, frequency)) {
             val r = if (v1) setTolerant(id, payload) else set(id, payload)
@@ -428,6 +439,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
         /** Gen1 IMU reports: 0x0307 and 0x0309 raw, 0x0308 the glasses' own fused pose. */
         private val V1_IMU_REPORTS = 0x0307..0x0309
         private const val V1_RAW_SEVEN = 0x0307
+        private const val V1_POSE = 0x0308
         private const val V1_RAW_NINE = 0x0309
         private const val V1_RAW_PAYLOAD = 46
         /** Gen1: the HID interface read for IMU reports beside the model's own, while the stream is open. */
