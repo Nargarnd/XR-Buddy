@@ -709,7 +709,8 @@ class GlassesController(
             // After the listener is gone and the stream is closed: the totals have every sample.
             watch?.let { w ->
                 w.end(why)
-                runCatching { link.streamDiag() }.getOrDefault(emptyList()).forEach(log)
+                // The start's replies and first reports were logged 2 s after it: not again.
+                runCatching { link.streamDiag() }.getOrDefault(emptyList()).filterNot { it.startsWith("  start:") || it.startsWith("  report:") }.forEach(log)
                 keepHostImuReport(w, why)
             }
         }
