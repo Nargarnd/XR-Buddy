@@ -46,13 +46,35 @@ class PlaybackFailureTest {
     }
 
     @Test fun `a player error says what kind it is, with its code for a report`() {
-        fun say(code: Int, name: String) = PlaybackFailure.describe(code, name, "video/avc", "avc1.6E0032")
+        fun say(code: Int, mime: String? = "video/avc") = PlaybackFailure.describe(code, "CODE", mime, "avc1.640028")
+        assertEquals("The file can't be read. Choose it again. (CODE)", say(PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND))
+        assertEquals("XR Buddy can't read this kind of file. (CODE)", say(PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED))
+        assertEquals("The video stopped with an error. (CODE)", say(PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED))
+    }
+
+    @Test fun `a decoder error names the track that failed, not always the video`() {
+        fun say(code: Int, mime: String?) = PlaybackFailure.describe(code, "CODE", mime, if (mime == "video/avc") "avc1.6E0032" else null)
         assertEquals(
-            "This video is H.264 10-bit, which this phone can't decode. An 8-bit H.264 or an HEVC file plays. (ERROR_CODE_DECODING_FAILED)",
-            say(PlaybackException.ERROR_CODE_DECODING_FAILED, "ERROR_CODE_DECODING_FAILED"),
+            "This video is H.264 10-bit, which this phone can't decode. An 8-bit H.264 or an HEVC file plays. (CODE)",
+            say(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, "video/avc"),
         )
-        assertTrue(say(PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND, "ERROR_CODE_IO_FILE_NOT_FOUND").startsWith("The file can't be read."))
-        assertTrue(say(PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED, "X").startsWith("XR Buddy can't read this kind of file."))
-        assertTrue(say(PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED, "X").startsWith("The video stopped with an error."))
+        assertEquals("This phone can't decode the sound of this video. (CODE)", say(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, "audio/true-hd"))
+        assertEquals("A decoder of the phone stopped with an error. (CODE)", say(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, null))
+    }
+
+    @Test fun `a decoder that ran and failed is not called missing`() {
+        assertEquals(
+            "The phone's decoder stopped on this video (H.264). (CODE)",
+            PlaybackFailure.describe(PlaybackException.ERROR_CODE_DECODING_FAILED, "CODE", "video/avc", "avc1.640028"),
+        )
+        assertEquals(
+            "Another app took the phone's decoder. Play the film again. (CODE)",
+            PlaybackFailure.describe(PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED, "CODE", "video/avc", "avc1.640028"),
+        )
+    }
+
+    @Test fun `the codes this file keeps as numbers are the player's`() {
+        assertEquals(4003, PlaybackException.ERROR_CODE_DECODING_FAILED)
+        assertEquals(4006, PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED)
     }
 }

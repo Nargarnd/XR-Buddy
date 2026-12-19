@@ -50,9 +50,10 @@ import kotlin.concurrent.thread
 /**
  * Side-by-side video on the glasses. One ExoPlayer lives here, in the app process: the phone UI
  * is the remote (pick a file, play/pause, seek, stop) and [SbsPlayerActivity] on the glasses is
- * only the screen. The flow is: switch the canvas to 3D SBS (display re-plug, the session
- * restarts), launch the player activity on the glasses once the session is back, and switch the
- * canvas back when playback ends or is stopped.
+ * only the screen. The flow is: read the file and check that the phone has a decoder for its video
+ * (if not, the SBS screen says why and nothing switches, [failure]); switch the canvas to 3D SBS
+ * (display re-plug, the session restarts), launch the player activity on the glasses once the
+ * session is back, and switch the canvas back when playback ends or is stopped.
  *
  * Geometry: in the 3D SBS canvas the left half of the 3840-wide display goes to the left eye.
  * [StereoView] draws each eye's part of the source into its own half, letterboxed to that eye's
@@ -125,6 +126,8 @@ class SbsSession(private val app: XrBuddyApp) {
     private var gate: CompletableDeferred<String?>? = null
     /** The film is known to play (or is a debug preview): the depth engine may start ([updateDepth]). */
     private var depthAllowed = false
+    /** The film's track list was checked for a decoder: once a film, also one chosen while another plays. */
+    private var tracksChecked = false
     val state: StateFlow<State> = _state
 
     private val _lastUri = MutableStateFlow(prefs.getString("uri", null)?.let(Uri::parse))
@@ -347,6 +350,7 @@ class SbsSession(private val app: XrBuddyApp) {
         log("SBS: switching to ${_lastTitle.value}")
         title = _lastTitle.value
         playingUri = uri
+        tracksChecked = false
         videoSize = VideoSize.UNKNOWN
         hdr = HdrTransfer.None
         peakNits = 1000f
@@ -364,6 +368,7 @@ class SbsSession(private val app: XrBuddyApp) {
         _recent.value.firstOrNull { it.uri == uri }?.let(::release)
         saveRecent(_recent.value.filter { it.uri != uri })
         if (_lastUri.value == uri) {
+            _failure.value = null // it was this film's
             val next = _recent.value.firstOrNull()
             _lastUri.value = next?.uri
             _lastTitle.value = next?.title ?: ""
@@ -492,8 +497,10 @@ class SbsSession(private val app: XrBuddyApp) {
         val asked = SystemClock.uptimeMillis()
         launchJob = scope.launch {
             // The glasses switch only for a film this phone plays (#90): a film that can't play
-            // used to switch them to 3D SBS and back on every try. A file that takes long to read
-            // (a cloud provider) goes on as before, and an error after the switch says why too.
+            // used to switch them to 3D SBS and back on every try. The film's track list decides,
+            // which comes as soon as the file's header is read, before any frame is decoded. A file
+            // that takes long to read (a cloud provider) goes on as before, and an error after the
+            // switch says why too.
             val read = withTimeoutOrNull(GATE_MS) { checked.await(); true } == true
             gate = null
             val refused = if (read) checked.getCompleted() else null
@@ -525,9 +532,10 @@ class SbsSession(private val app: XrBuddyApp) {
 
     /**
      * What to tell the user when no decoder of this phone plays the film's video, or null when one
-     * does (or the film has no video). A track that only exceeds a decoder's stated limits (a
-     * level, a size) is tried, as the player does: many such films play. A profile that no decoder
-     * lists (H.264 10-bit) does not.
+     * does (or the film has no video). Only what is sure is refused: a codec with no decoder at all,
+     * and an H.264 profile that no decoder lists (10-bit, 4:2:2, 4:4:4). Any other track that
+     * exceeds a decoder's stated limits (a level, a size, an HDR variant of a profile) is tried, as
+     * the player does: many such films play.
      */
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun undecodableVideo(tracks: Tracks): String? {
@@ -539,7 +547,7 @@ class SbsSession(private val app: XrBuddyApp) {
                 if (first == null) first = f
                 when (g.getTrackSupport(i)) {
                     C.FORMAT_HANDLED -> return null
-                    C.FORMAT_EXCEEDS_CAPABILITIES -> if (profileOffered(f)) return null
+                    C.FORMAT_EXCEEDS_CAPABILITIES -> if (f.sampleMimeType != androidx.media3.common.MimeTypes.VIDEO_H264 || profileOffered(f)) return null
                 }
             }
         }
@@ -552,7 +560,7 @@ class SbsSession(private val app: XrBuddyApp) {
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun profileOffered(f: androidx.media3.common.Format): Boolean = runCatching {
         val mime = f.sampleMimeType ?: return true
-        val profile = androidx.media3.exoplayer.mediacodec.MediaCodecUtil.getCodecProfileAndLevel(f)?.first ?: return true
+        val profile = androidx.media3.common.util.CodecSpecificDataUtil.getCodecProfileAndLevel(f)?.first ?: return true
         val decoders = androidx.media3.exoplayer.mediacodec.MediaCodecUtil.getDecoderInfos(mime, false, false)
         decoders.any { d -> d.profileLevels.any { it.profile == profile } }
     }.getOrDefault(true)
@@ -649,6 +657,7 @@ class SbsSession(private val app: XrBuddyApp) {
         peakNits = 1000f
         player?.release()
         playingUri = uri
+        tracksChecked = false
         remoteOpened = false
         val recent = _recent.value.firstOrNull { it.uri == uri }
         val resumeAt = recent?.resumeAtMs ?: 0L
@@ -982,7 +991,20 @@ class SbsSession(private val app: XrBuddyApp) {
             // The list always follows the player; a selection below changes the tracks again, and an
             // already active one changes nothing, so neither may skip this.
             _tracks.value = FilmTracks.of(tracks, subtitleFile)
-            gate?.let { g -> undecodableVideo(tracks)?.let(g::complete) }
+            // The first real list of a film: is there a decoder for its video (#90)?
+            if (!tracksChecked && !tracks.isEmpty) {
+                tracksChecked = true
+                val why = undecodableVideo(tracks)
+                val g = gate
+                if (g != null) g.complete(why) // [start] goes on, or ends it there
+                else if (why != null) {
+                    // A film chosen while another played: no picture would come, only its sound.
+                    log("SBS: stopped: $why")
+                    _failure.value = why
+                    stop()
+                    return
+                }
+            }
             // Only once the new list has its audio: re-preparing first reports an empty one.
             keepAudio?.takeIf { tracks.containsType(C.TRACK_TYPE_AUDIO) }?.let { want ->
                 keepAudio = null
@@ -999,7 +1021,7 @@ class SbsSession(private val app: XrBuddyApp) {
         }
         override fun onCues(cueGroup: CueGroup) { _cues.value = cueGroup.cues }
         override fun onPlaybackStateChanged(playbackState: Int) {
-            // Read, and nothing said it can't play: the glasses may switch.
+            // Ready with no word from the track list (it always comes first): the glasses may switch.
             if (playbackState == Player.STATE_READY) gate?.complete(null)
             if (playbackState == Player.STATE_ENDED) {
                 // Back to the SBS screen (the remote goes with the film); the canvas follows autoRevert.
@@ -1010,14 +1032,20 @@ class SbsSession(private val app: XrBuddyApp) {
         }
         override fun onPlayerError(error: PlaybackException) {
             log("SBS: playback error ${error.errorCodeName}: ${error.message}")
-            val video = player?.videoFormat
-            val why = PlaybackFailure.describe(error.errorCode, error.errorCodeName, video?.sampleMimeType, video?.codecs)
+            val track = failedTrack(error)
+            val why = PlaybackFailure.describe(error.errorCode, error.errorCodeName, track?.sampleMimeType, track?.codecs)
             // Before anything switched: [start] ends it there. Later, the film stops and the SBS screen says why.
             if (gate?.complete(why) == true) return
             _failure.value = why
             stop()
         }
     }
+
+    /** The track whose renderer (a decoder) failed, when the error is one of a renderer. */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun failedTrack(error: PlaybackException): androidx.media3.common.Format? =
+        (error as? androidx.media3.exoplayer.ExoPlaybackException)
+            ?.takeIf { it.type == androidx.media3.exoplayer.ExoPlaybackException.TYPE_RENDERER }?.rendererFormat
 
     /** Transfer and peak luminance of the current video track, for the tone mapper. */
     private fun readHdr() {

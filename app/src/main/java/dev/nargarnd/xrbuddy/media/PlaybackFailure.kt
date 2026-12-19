@@ -51,13 +51,26 @@ object PlaybackFailure {
 
     /**
      * A player error in words. [code] is a `PlaybackException.ERROR_CODE_*`: 2xxx reading the file,
-     * 3xxx its format, 4xxx the decoders, 5xxx the audio output; [codeName] goes with a problem
-     * report. [mime] and [codecs] are the video track's, when it was read.
+     * 3xxx its format, 4xxx the decoders; [codeName] goes with a problem report. [mime] and
+     * [codecs] are those of the track whose decoder failed (video or audio), when the error has one.
      */
-    fun describe(code: Int, codeName: String, mime: String?, codecs: String?): String = when (code) {
-        in 2000..2999 -> "The file can't be read. Choose it again. ($codeName)"
-        in 3000..3999 -> "XR Buddy can't read this kind of file. ($codeName)"
-        in 4000..4999 -> undecodable(mime, codecs) + " ($codeName)"
-        else -> "The video stopped with an error. ($codeName)"
+    fun describe(code: Int, codeName: String, mime: String?, codecs: String?): String {
+        val video = mime?.startsWith("video/") == true
+        val what = when {
+            code in 2000..2999 -> "The file can't be read. Choose it again."
+            code in 3000..3999 -> "XR Buddy can't read this kind of file."
+            code == RESOURCES_RECLAIMED -> "Another app took the phone's decoder. Play the film again."
+            code !in 4000..4999 -> "The video stopped with an error."
+            mime?.startsWith("audio/") == true -> "This phone can't decode the sound of this video."
+            // A decoder that ran and then failed: the phone has one, so it is not "can't decode".
+            video && code == DECODING_FAILED -> "The phone's decoder stopped on this video" + (codecName(mime, codecs)?.let { " ($it)." } ?: ".")
+            video -> undecodable(mime, codecs)
+            else -> "A decoder of the phone stopped with an error."
+        }
+        return "$what ($codeName)"
     }
+
+    /** `PlaybackException.ERROR_CODE_DECODING_FAILED` and `ERROR_CODE_DECODING_RESOURCES_RECLAIMED`. */
+    private const val DECODING_FAILED = 4003
+    private const val RESOURCES_RECLAIMED = 4006
 }
