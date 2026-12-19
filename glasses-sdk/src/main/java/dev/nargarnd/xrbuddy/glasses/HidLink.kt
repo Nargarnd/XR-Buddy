@@ -87,6 +87,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
         iface?.let { connection?.releaseInterface(it) }
         connection = null; device = null; iface = null; epIn = null; epOut = null
         replies.clear()
+        unknownIds.clear()
     }
 
     private fun readLoop() = readReports(epIn, model.hidInterface, ImuBuffers(), imuOnly = false) { running }
@@ -104,7 +105,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
             var n = c.bulkTransfer(endpoint, buf, buf.size, 200)
             if (n <= 0) continue
             if (tapLeft > 0) { tapLeft--; log("hid tap ($from): " + hex(buf, n)) }
-            if (garble > 0 && streaming && isImuAny(buf, n) && imuReports.get() % garble == 0L) n = garbled(buf, n)
+            if (garble > 0 && streaming && isImuAny(buf, n) && garbleSeen++ % garble == 0L) n = garbled(buf, n)
             // IMU samples first: up to 500 a second, and they are neither replies nor state reports.
             if (!v1 && isImu(buf, n)) { imuReport(buf, n, from, imu); continue }
             val p = (if (v1) parseV1(buf, n) else parseV2(buf, n))
@@ -133,16 +134,17 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
     private fun imuReport(b: ByteArray, n: Int, from: Int, imu: ImuBuffers) {
         if (!streaming) { stopStrayStream(); return }
         if (imuReports.getAndIncrement() < FIRST_REPORTS) firstReports += "interface $from: ${hex(b, n)}"
-        if (!v2ChecksumOk(b, n)) odd(oddChecksum, b, n)
+        // Pose reports (0x308) are not decoded, and are not odd: the Beast's firmware refuses the pose stream.
+        if (b[2].toInt() and 0x01 == 0) return
         val listener = rawListener ?: return
-        // Pose reports (0x308) are not decoded: the Beast's firmware refuses the pose stream.
-        if (decodeRaw(b, n, imu.data, imu.times)) {
-            // The gyroscope and the accelerometer only: what the app uses.
-            var real = true
-            for (k in 0 until 6) if (!imu.data[k].isFinite()) real = false
-            if (!real) { odd(oddValue, b, n); return }
-            listener.onRaw(imu.data, imu.times[0], imu.times[1])
-        } else odd(oddLength, b, n)
+        if (!decodeRaw(b, n, imu.data, imu.times)) { odd(oddLength, b, n); return }
+        // Counted only, as VITURE's library does: the sample is used.
+        if (!v2ChecksumOk(b, n)) odd(oddChecksum, b, n)
+        // The gyroscope and the accelerometer only: what the app uses.
+        var real = true
+        for (k in 0 until 6) if (!imu.data[k].isFinite()) real = false
+        if (!real) { odd(oddValue, b, n); return }
+        listener.onRaw(imu.data, imu.times[0], imu.times[1])
     }
 
     // ---- what the stream showed, for a user's report (#117) ----
@@ -160,6 +162,8 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
     private val oddChecksum = Odd("checksum does not match")
     private val oddValue = Odd("a value that is not a number")
     private val odds = listOf(oddFraming, oddId, oddLength, oddChecksum, oddValue)
+    /** The unknown report ids seen since the link opened: each is logged once. */
+    private val unknownIds: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     /** Uptime of the last line about odd reports: one a minute at most. */
     @Volatile private var oddLoggedAt = 0L
     /** The start commands of the last [openRawStream], each with its reply. */
@@ -188,6 +192,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
     /** Debug (diag `imu_garble`): every [garble]th IMU report is damaged before it is read, one way after another; 0 is off. */
     @Volatile var garble = 0
     private var garbleTurn = 0
+    private var garbleSeen = 0L
 
     /** Reader thread: damages [b] in one of four ways, so that each kind of odd report can be seen in the log. */
     private fun garbled(b: ByteArray, n: Int): Int {
@@ -196,7 +201,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
             0 -> if (v1) b[14] = 0x06 else b[3] = 0x7F                        // another report id (V1: 0x0306, V2: 0x7F09)
             1 -> return payload + 4                                           // cut short
             2 -> b[payload + 30] = (b[payload + 30].toInt() xor 0x55).toByte() // a changed byte: the checksum
-            else -> { val f = payload + (if (v1) 0 else 10); b[f] = 0x7F; b[f + 1] = 0xC0.toByte(); b[f + 2] = 0x7F; b[f + 3] = 0xC0.toByte() } // NaN, either byte order
+            else -> { val f = payload + (if (v1) 0 else 10); b[f] = 0x7F; b[f + 1] = 0xC0.toByte(); b[f + 2] = 0xC0.toByte(); b[f + 3] = 0x7F } // 7F C0 C0 7F: not a number, in either byte order
         }
         return n
     }
@@ -313,8 +318,13 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
             0x0303 -> Viture.CB_FILM to (if (value > 0) Viture.BEAST_FILM_STEPS else 0)
             0x0304 -> Viture.CB_VOLUME to value
             0x030D -> Viture.CB_DISPLAY_MODE to VitureModel.bypassToNative(VitureModel.GEN1_DISPLAY_INDEX.getOrElse(value - 1) { 0 })
-            // Counted, with the first one byte for byte; logged once a minute at most.
-            else -> { odd(oddId, b, n); return true }
+            // Each id is logged the first time it comes, byte for byte: a model nobody here has may
+            // send reports the table does not know. After that it is only counted.
+            else -> {
+                if (unknownIds.size < MAX_UNKNOWN_IDS && unknownIds.add(p.msgId)) log("hid: unhandled report 0x%04X".format(p.msgId) + ": ${hex(b, n)}")
+                odd(oddId, b, n)
+                return true
+            }
         }
         stateListener?.invoke(id, v)
         return true
@@ -544,6 +554,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
         /** How many of a stream's first IMU reports are kept byte for byte. */
         private const val FIRST_REPORTS = 4
         private const val ODD_LOG_MS = 60_000L
+        private const val MAX_UNKNOWN_IDS = 32
         private const val HEX = "0123456789abcdef"
 
         /** A V1 packet whose id is an IMU report's, or a V2 one ([isImu]): what `imu_garble` damages. */
@@ -693,7 +704,8 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
         /**
          * A packet from Gen1 glasses: header FF FC or FF FD, as VITURE's library reads them (#107).
          * FF FE is the header of a request, which the glasses do not send. The library keeps a packet
-         * whose checksum does not match (it only logs it); HidLink does not check the checksum.
+         * whose checksum does not match (it only logs it); HidLink keeps it too, and counts the IMU
+         * reports whose checksum does not match ([v1ChecksumOk]).
          */
         fun parseV1(b: ByteArray, n: Int): Packet? {
             if (n < 18 || b[0] != 0xFF.toByte() || (b[1].toInt() and 0xFE) != 0xFC) return null

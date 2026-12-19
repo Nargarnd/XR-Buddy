@@ -11,7 +11,10 @@ class ImuWatchTest {
     private val header = listOf("Host IMU stream: Test pid 0x0 (Gen2, V2 packet)", "  native DoF no: no DoF step")
     private val g = ImuAxes.STANDARD_GRAVITY
 
-    private fun watch(hz: Int = 500, deviceClock: Boolean = true) = ImuWatch(header, hz, deviceClock) { logged += it }
+    private var figuresKept = 0
+
+    private fun watch(hz: Int = 500, deviceClock: Boolean = true, checkAxes: Boolean = true) =
+        ImuWatch(header, hz, deviceClock, checkAxes, log = { logged += it }, onFigures = { figuresKept++ })
 
     /** [seconds] of samples at [hz], at rest: gravity on ([ax], [ay], [az]) in m/s²; the glasses' clock runs [clock] times the phone's. */
     private fun feed(w: ImuWatch, seconds: Double, hz: Int = 500, ax: Float = 0f, ay: Float = g, az: Float = 0f, clock: Double = 1.0, from: Long = 0L, skipEvery: Int = 0): Long {
@@ -41,13 +44,29 @@ class ImuWatchTest {
         assertEquals(emptyList<String>(), warnings())
     }
 
-    @Test fun `the figures come again each minute, and the magnetometer shows once it is seen`() {
+    @Test fun `each minute's figures are kept for the report, and the magnetometer shows once it is seen`() {
         val w = watch(hz = 60)
         w.sawMagnetometer()
         feed(w, 125.0, hz = 60)
+        assertEquals(3, figuresKept) // the first 2 s, and two minutes
+        assertTrue(w.report().any { it.startsWith("Host IMU figures, last 60 s") })
+        assertTrue(w.report().any { "magnetometer present" in it })
+    }
+
+    @Test fun `a quiet minute is logged only each tenth time, so that the app's log keeps its other lines`() {
+        val w = watch(hz = 60)
+        feed(w, 2.0 + 60.0 * 21 + 5, hz = 60)
         assertEquals(1, logged.count { it.startsWith("Host IMU figures, first 2 s") })
-        assertEquals(2, logged.count { it.startsWith("Host IMU figures, last 60 s") })
-        assertTrue(logged.last { "magnetometer" in it }, "magnetometer present" in logged.last { "magnetometer" in it })
+        assertEquals(2, logged.count { it.startsWith("Host IMU figures, last 60 s") }) // the 10th and the 20th minute
+        assertEquals(22, figuresKept)
+    }
+
+    @Test fun `a minute with something off is logged at once`() {
+        val w = watch(hz = 60)
+        val next = feed(w, 2.1, hz = 60)
+        feed(w, 61.0, hz = 60, from = next, skipEvery = 600)
+        val minute = logged.single { it.startsWith("Host IMU figures, last 60 s") }
+        assertTrue(minute, Regex("lost [1-9]").containsMatchIn(minute))
     }
 
     @Test fun `lost samples and the glasses' clock rate are in the figures`() {
@@ -58,10 +77,13 @@ class ImuWatchTest {
         assertTrue(first, "glasses' clock x1.00100 of the phone's" in first)
     }
 
-    @Test fun `samples timed by the phone say so`() {
+    @Test fun `samples timed by the phone say so, and no lost samples are counted from their jitter`() {
         val w = watch(deviceClock = false)
-        feed(w, 2.1)
+        feed(w, 2.1, skipEvery = 50)
         assertTrue(logged.first(), "samples timed by the phone" in logged.first())
+        assertFalse(logged.first(), "lost" in logged.first())
+        w.end("asked to stop")
+        assertFalse(logged.last(), "lost" in logged.last())
     }
 
     @Test fun `an accelerometer in metres per second squared is named`() {
@@ -86,6 +108,12 @@ class ImuWatchTest {
         feed(w, 2.1, ax = g, ay = 0f)
         val warning = warnings().single()
         assertTrue(warning, "gravity is on (1.00, 0.00, 0.00), 90° from the app's up" in warning && "wrong axis mapping" in warning)
+    }
+
+    @Test fun `on a verified model gravity that is not up is no finding - the wearer may lie down`() {
+        val w = watch(checkAxes = false)
+        feed(w, 2.1, ax = g, ay = 0f)
+        assertEquals(emptyList<String>(), warnings())
     }
 
     @Test fun `gravity near up is not warned about`() {

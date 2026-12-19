@@ -21,13 +21,18 @@ import kotlin.math.sqrt
  * @param header the stream's start, already logged: the model, the link, the rate (no identifiers)
  * @param hz the rate asked for
  * @param deviceClock the samples' time is the glasses' own clock (Gen2); false where the phone's
- *   arrival time stands in for it
+ *   arrival time stands in for it: lost samples can't be counted then (the arrival times jitter)
+ * @param checkAxes warn when gravity is not up at the start: for a model whose axes nobody checked.
+ *   On a verified model it would only say that the wearer is lying down.
+ * @param onFigures called on the link's thread when new figures are in [report]
  */
 class ImuWatch(
     private val header: List<String>,
     private val hz: Int,
     private val deviceClock: Boolean,
+    private val checkAxes: Boolean,
     private val log: (String) -> Unit,
+    private val onFigures: () -> Unit = {},
 ) {
     private class Window {
         var n = 0L
@@ -42,6 +47,8 @@ class ImuWatch(
     private var window = Window()
     private var windowMs = FIRST_MS
     private var first = true
+    /** Windows since the figures were last logged: a quiet minute is logged only each [QUIET_EVERY]th time. */
+    private var quiet = 0
     @Volatile private var total = 0L
     @Volatile private var lostTotal = 0L
     @Volatile private var restartsTotal = 0L
@@ -72,7 +79,7 @@ class ImuWatch(
                     if (dt < w.minDt) w.minDt = dt
                     if (dt > w.maxDt) w.maxDt = dt
                     val period = 1e9 / hz
-                    if (dt > 1.5 * period) { val missing = Math.round(dt / period) - 1; w.gaps++; w.lost += missing; lostTotal += missing }
+                    if (deviceClock && dt > 1.5 * period) { val missing = Math.round(dt / period) - 1; w.gaps++; w.lost += missing; lostTotal += missing }
                 }
             }
         }
@@ -88,12 +95,18 @@ class ImuWatch(
         if (arrivedNs - w.firstArrived >= windowMs * 1_000_000L) close(w)
     }
 
-    /** The link's thread: logs [w]'s figures, checks the first ones, and starts the next window. */
+    /**
+     * The link's thread: [w]'s figures go into [report], the first ones are checked, and the next
+     * window starts. The log gets the first figures, then a minute's only when something is off in
+     * it (samples lost or out of order, a clock restart, the rate) and each [QUIET_EVERY]th
+     * otherwise: three lines a minute would push everything else out of the app's log in two hours.
+     */
     private fun close(w: Window) {
         val what = if (first) "first ${FIRST_MS / 1000} s" else "last ${EVERY_MS / 1000} s"
         val lines = lines(w, what)
         figures = lines
-        lines.forEach(log)
+        val off = w.lost > 0 || w.outOfOrder > 0 || w.restarts > 0 || abs(rate(w) / hz - 1.0) > RATE_TOLERANCE
+        if (first || off || ++quiet >= QUIET_EVERY) { quiet = 0; lines.forEach(log) }
         if (first) {
             warnings = check(w)
             warnings.forEach(log)
@@ -101,6 +114,12 @@ class ImuWatch(
         first = false
         windowMs = EVERY_MS
         window = Window()
+        onFigures()
+    }
+
+    private fun rate(w: Window): Double {
+        val phoneS = (w.lastArrived - w.firstArrived) / 1e9
+        return if (w.n > 1 && phoneS > 0) (w.n - 1) / phoneS else 0.0
     }
 
     private fun lines(w: Window, what: String): List<String> {
@@ -118,7 +137,7 @@ class ImuWatch(
         return listOf(
             "Host IMU figures, $what: ${w.n} samples, %.1f Hz (asked $hz); interval mean %.3f ms, sd %.3f, min %.3f, max %.3f; ".us(
                 rate, meanDt / 1e6, sdDt / 1e6, if (w.intervals > 0) w.minDt / 1e6 else 0.0, w.maxDt / 1e6,
-            ) + "lost ${w.lost} in ${w.gaps} gap(s), out of order ${w.outOfOrder}, clock restarts ${w.restarts}; $clock",
+            ) + (if (deviceClock) "lost ${w.lost} in ${w.gaps} gap(s), " else "") + "out of order ${w.outOfOrder}, clock restarts ${w.restarts}; $clock",
             "  gyro mean ${three(0, ::mean, 4)} rad/s, sd ${three(0, ::sd, 4)}; accel mean ${three(3, ::mean, 3)} m/s², sd ${three(3, ::sd, 3)}",
             "  accelerometer %.3f g; gravity on (%.2f, %.2f, %.2f) of the app's frame, %.0f° from up; temperature %.1f °C; magnetometer %s".us(
                 g.size, g.x, g.y, g.z, g.fromUpDeg, if (w.n > 0) w.temp / w.n else 0.0, if (magnetometer) "present" else "not seen",
@@ -151,7 +170,7 @@ class ImuWatch(
                 else -> "wrong scaling or a wrong report layout, unless the glasses were moved"
             }
             out += "Host IMU WARNING: the accelerometer reads %.3f g at the start, not about 1 ($cause)".us(g.size)
-        } else if (g.fromUpDeg > UP_TOLERANCE_DEG) {
+        } else if (checkAxes && g.fromUpDeg > UP_TOLERANCE_DEG) {
             out += "Host IMU WARNING: gravity is on (%.2f, %.2f, %.2f), %.0f° from the app's up (a wrong axis mapping in the model table, unless the glasses were not level: worn, or lying flat as worn)".us(g.x, g.y, g.z, g.fromUpDeg)
         }
         return out
@@ -170,7 +189,7 @@ class ImuWatch(
     /** The stream ended for [reason]: the totals, logged and kept for [report]. */
     fun end(reason: String) {
         if (ended != null) return
-        val line = "Host IMU ended ($reason): $total samples in all, $lostTotal lost, $outOfOrderTotal out of order, $restartsTotal clock restart(s)"
+        val line = "Host IMU ended ($reason): $total samples in all, ${if (deviceClock) "$lostTotal lost, " else ""}$outOfOrderTotal out of order, $restartsTotal clock restart(s)"
         ended = line
         log(line)
     }
@@ -187,6 +206,8 @@ class ImuWatch(
     companion object {
         const val FIRST_MS = 2_000L
         const val EVERY_MS = 60_000L
+        /** A minute with nothing off is logged each this many minutes; the report always has the last one. */
+        const val QUIET_EVERY = 10
         /** A step back in time larger than this is the glasses' clock starting again, not a sample out of order. */
         private const val RESTART_NS = 1_000_000_000L
         /** How far the measured rate may be from the one asked for. */

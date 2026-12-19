@@ -697,19 +697,22 @@ class GlassesController(
         val mode = imuOpenMode
         streamStats = null // whoever closes the stream ends the diag's run with it
         hostImuOpen = null
-        hostImuWatch?.let { w ->
-            hostImuWatch = null
-            w.end(why)
-            runCatching { link.streamDiag() }.getOrDefault(emptyList()).forEach(log)
-            keepHostImuReport(w, why)
-        }
+        val watch = hostImuWatch
+        hostImuWatch = null
         if (mode < 0) return Viture.SUCCESS
         imuOpenMode = -1
         link.poseListener = null
         link.rawListener = null
         return runCatching {
             if (mode == Viture.IMU_MODE_POSE) link.closePoseStream() else link.closeRawStream()
-        }.getOrDefault(Viture.ERROR_UNKNOWN)
+        }.getOrDefault(Viture.ERROR_UNKNOWN).also {
+            // After the listener is gone and the stream is closed: the totals have every sample.
+            watch?.let { w ->
+                w.end(why)
+                runCatching { link.streamDiag() }.getOrDefault(emptyList()).forEach(log)
+                keepHostImuReport(w, why)
+            }
+        }
     }
 
     private fun check(code: Int, what: String) {
@@ -1030,10 +1033,25 @@ class GlassesController(
         // Debug: the stream read with a wrong unit or wrong axes, to see the warnings (#117).
         val read = imuFault?.let { f -> imu.copy(accelScale = imu.accelScale * f.accelScale, axes = if (f.turnAxes) ImuAxes(imu.axes.y, -imu.axes.x, imu.axes.z) else imu.axes) } ?: imu
         val deviceClock = imu.format == ImuFormat.Gen2
-        val watch = ImuWatch(hostImuHeader(imu, hz, code, failed, dofWas), hz, deviceClock, log)
-        // The watch sees each sample as the caller gets it: the app's frame and units.
+        var watching: ImuWatch? = null
+        val watch = ImuWatch(
+            hostImuHeader(imu, hz, code, failed, dofWas), hz, deviceClock,
+            // Gravity not up is a finding only where nobody checked the axes (or the diag turned them).
+            checkAxes = !imu.verified || imuFault?.turnAxes == true, log = log,
+            // New figures: kept for a report after an app restart.
+            onFigures = { worker.post { watching?.let { w -> if (hostImuWatch === w) keepHostImuReport(w, null) } } },
+        )
+        watching = watch
+        var watchFailed = false
+        // The watch sees each sample as the caller gets it: the app's frame and units. It is only
+        // a witness: its failure (a log that throws) must not end the head tracking.
         val sink = ImuSink { tNs, gx, gy, gz, ax, ay, az, tempC, vsyncNs, arrivedNs ->
-            watch.onSample(tNs, gx, gy, gz, ax, ay, az, tempC, arrivedNs)
+            if (!watchFailed) try {
+                watch.onSample(tNs, gx, gy, gz, ax, ay, az, tempC, arrivedNs)
+            } catch (e: RuntimeException) {
+                watchFailed = true
+                runCatching { log("Host IMU: the figures stopped ($e); the stream goes on") }
+            }
             want.sink.onSample(tNs, gx, gy, gz, ax, ay, az, tempC, vsyncNs, arrivedNs)
         }
         var sinkFailed = false
@@ -1123,7 +1141,7 @@ class GlassesController(
         val e = hostImuPrefs.edit()
             .putString(KEY_STREAM, (watch.report() + runCatching { link.streamDiag() }.getOrDefault(emptyList())).joinToString("\n"))
             .putLong(KEY_STREAM_AT, System.currentTimeMillis())
-        if (ended != null) e.putString(KEY_STOP, ended).putLong(KEY_STOP_AT, System.currentTimeMillis())
+        if (ended != null) e.putString(KEY_STOP, "${modelName()}: $ended").putLong(KEY_STOP_AT, System.currentTimeMillis())
         e.apply()
     }
 
@@ -1146,6 +1164,9 @@ class GlassesController(
         return out
     }
 
+    /** The model the kept lines are about: the report may be read with other glasses plugged in. */
+    private fun modelName() = _state.value.marketName.ifEmpty { "VITURE" }
+
     private fun agoText(ms: Long): String = when {
         ms < 90_000 -> "${ms / 1000} s"
         ms < 90 * 60_000L -> "${ms / 60_000} min"
@@ -1158,7 +1179,7 @@ class GlassesController(
     /** Worker thread only. The request [want] can't be met: head tracking back as it was, and its owner told why. */
     private fun giveUpHostImuLocked(want: HostImu, reason: String) {
         log("Host IMU: not started ($reason)")
-        hostImuPrefs.edit().putString(KEY_FAILURE, reason).putLong(KEY_FAILURE_AT, System.currentTimeMillis()).apply()
+        hostImuPrefs.edit().putString(KEY_FAILURE, "${modelName()}: $reason").putLong(KEY_FAILURE_AT, System.currentTimeMillis()).apply()
         hostImuRef.compareAndSet(want, null) // a newer request stays
         restoreDofLocked()
         // The caller's code on this thread: its exception is not a failure of the link.

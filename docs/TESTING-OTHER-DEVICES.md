@@ -86,11 +86,12 @@ sent. The device report's "Head tracking" section has the same lines, kept acros
 | `link hid: HID interface …; IMU reports from interface <n>; <n> IMU report(s)` | Gen1: which interface carried the reports |
 | `start: 0x…. [..] -> reply 0x…. [..]` or `-> no reply` | how the glasses answered each start command |
 | `report: interface <n>: <64 bytes>` | the first 4 reports byte for byte: the layout, the byte order, the time fields |
-| `Host IMU figures, first 2 s / last 60 s: …` | the rate and its evenness, lost and out-of-order samples, clock restarts, the glasses' clock against the phone's |
+| `Host IMU figures, first 2 s / last 60 s: …` | the rate and its evenness, lost and out-of-order samples, clock restarts, the glasses' clock against the phone's. The report always has the last minute's; the log gets the first 2 s, then a minute only when something is off in it, and every tenth minute otherwise. Lost samples are counted only where the glasses' own clock times the samples (Gen2) |
 | `gyro mean …; accel mean …` | each axis at rest, in the app's frame |
 | `accelerometer <x> g; gravity on (x, y, z) …, <n>° from up; temperature …; magnetometer …` | about 1 g when the units are right; about (0, 1, 0) with the glasses level when the axes are right |
 | `Host IMU WARNING: …` | a check of the first 2 s failed; the line names the likely cause (below) |
 | `odd reports: …` | reports with an unknown id, a wrong length, a checksum that does not match or a value that is not a number: a count of each and the first one byte for byte |
+| `hid: unhandled report 0x….: <bytes>` | a report id the model table does not know, logged the first time each id comes |
 | `Host IMU ended (<reason>): <n> samples in all, …` | why the stream ended, and its totals |
 | `last stop`, `last failure` | what ended the last stream, and the last start that failed, with their age |
 
@@ -100,7 +101,7 @@ What a warning means for the model table (`VitureModels.kt`):
 - "the accelerometer reads 9.807 g": the model sends m/s². Set its `accelScale` to 1 / 9.80665.
   Another value: a wrong layout or byte order; compare with the `report:` lines.
 - "gravity is on (x, y, z)": the axis mapping is wrong, unless the glasses were not level. The
-  three numbers say which of the app's axes got gravity.
+  three numbers say which of the app's axes got gravity. Only on a model that is not verified.
 - "<n> samples a second arrive, <m> were asked for": the model does not keep that rate.
 
 In a debug build on the Beast, diag `imu_fault:scale`, `imu_fault:axes`, `imu_fault:silent:<hz>`
