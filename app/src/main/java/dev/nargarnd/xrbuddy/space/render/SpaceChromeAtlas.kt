@@ -24,13 +24,13 @@ object SpaceChromeAtlas {
         }
     }
 
-    /** Head-locked, top-left: the tracking dot and the window count. */
-    val STATUS = Part(0, 0, 520, 40)
+    /** Head-locked, top-left: the tracking dot and the window count, or a notice (the texture's width: a notice is a sentence). */
+    val STATUS = Part(0, 0, WIDTH, 40)
     /** Under a landscape window of 1600 pixels: half its width (the plan, 4.2). */
     val BAR = Part(0, 48, 800, 64)
     /** Under a portrait window of 900 pixels: 0.95 of its width. */
     val BAR_PORTRAIT = Part(0, 120, 856, 64)
-    /** Up to 6 apps, a separator, "+" and Recenter; the dock is centred in it, the rest is clear. */
+    /** Up to 6 apps, a separator and the dock's own buttons ([DOCK_BUTTONS]); the dock is centred in it, the rest is clear. */
     val DOCK = Part(0, 192, 880, 120)
     /** The handle bar of a window whose app left it (the plan, 5.2): the message instead of the grab bar. */
     val BAR_LEFT = Part(0, 320, 800, 64)
@@ -65,12 +65,18 @@ object SpaceChromeAtlas {
         Part(bar.x + (handleX(handle, bar.width) - HANDLE_PX / 2f).toInt(), bar.y + (bar.height - HANDLE_PX) / 2, HANDLE_PX, HANDLE_PX)
     }
 
-    /** What is in the dock: the favourites, then "+" (all apps) and Recenter. */
+    /** What is in the dock: the favourites, then its own buttons ([DOCK_BUTTONS]). */
     sealed interface DockItem {
         data class App(val index: Int) : DockItem
+        /** "+": all apps. */
         data object Add : DockItem
         data object Recenter : DockItem
+        /** Settings › XR Space, on the phone (#133). */
+        data object Settings : DockItem
     }
+
+    /** The dock's own buttons, after the favourites, in their order (SpaceChrome's Dock draws them so). */
+    val DOCK_BUTTONS: List<DockItem> = listOf(DockItem.Add, DockItem.Recenter, DockItem.Settings)
 
     /** A dock button's size and the dock's layout (SpaceChrome's Dock). */
     const val DOCK_BUTTON_PX = 72
@@ -79,12 +85,12 @@ object SpaceChromeAtlas {
 
     /** The dock's buttons with [apps] favourites, each with its centre from the dock part's centre (x right). */
     fun dockItems(apps: Int): List<Pair<DockItem, Float>> {
-        // Apps, a 1-pixel separator when there are apps, then "+" and Recenter, all DOCK_GAP_PX apart.
-        val widths = List(apps) { DOCK_BUTTON_PX } + (if (apps > 0) listOf(1) else emptyList()) + listOf(DOCK_BUTTON_PX, DOCK_BUTTON_PX)
+        // Apps, a 1-pixel separator when there are apps, then the dock's own buttons, all DOCK_GAP_PX apart.
+        val widths = List(apps) { DOCK_BUTTON_PX } + (if (apps > 0) listOf(1) else emptyList()) + List(DOCK_BUTTONS.size) { DOCK_BUTTON_PX }
         val total = DOCK_PAD_PX * 2 + widths.sum() + DOCK_GAP_PX * (widths.size - 1)
         var x = -total / 2f + DOCK_PAD_PX
         val centres = widths.map { w -> (x + w / 2f).also { x += w + DOCK_GAP_PX } }
-        val items = List(apps) { DockItem.App(it) as DockItem } + listOf(DockItem.Add, DockItem.Recenter)
+        val items = List(apps) { DockItem.App(it) as DockItem } + DOCK_BUTTONS
         val buttons = centres.filterIndexed { i, _ -> !(apps > 0 && i == apps) }
         return items.zip(buttons)
     }

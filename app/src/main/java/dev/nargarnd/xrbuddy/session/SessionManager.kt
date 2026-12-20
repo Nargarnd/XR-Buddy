@@ -260,6 +260,7 @@ class SessionManager(
         windows.textDensityDpi = { _settings.value.display.density }
         windows.locked = { block -> sessionMutex.withLock { block() } }
         act = { what, block -> spaceWindows(what, action = block) }
+        onSettings = { openSpaceSettings() }
         // The session goes on: the windows are kept for the next open (the plan, 3b.2).
         onTrackingLost = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked("head tracking stopped: $why", keepWindows = true) } } }
         onRendererFailed = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked(why, keepWindows = true) } } }
@@ -1808,6 +1809,32 @@ class SessionManager(
             Intent(context, TrackpadActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             options.toBundle(),
         )
+    }
+
+    /**
+     * The dock's settings button (#133): Settings › XR Space on the phone, above the XR Space
+     * trackpad, so that Back from it returns to the trackpad. The trackpad comes to the front first
+     * (it closes the screens above it), unless a screen above it shows already: that screen shows
+     * the page then, and no second copy opens. Nothing opens while the phone is locked: the space's
+     * status line says so.
+     */
+    fun openSpaceSettings() {
+        if ((_state.value as? State.Active)?.space == null) { log("XR Space: open it first (no settings)"); return }
+        val keyguard = runCatching { context.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked }.getOrDefault(false)
+        SpaceRules.settingsRefusal(lock.locked.value, keyguard)?.let { why ->
+            log("XR Space: settings not opened: the phone is locked")
+            space.notice(why)
+            return
+        }
+        val options = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(android.view.Display.DEFAULT_DISPLAY).toBundle()
+        val page = Intent(context, dev.nargarnd.xrbuddy.ui.MainActivity::class.java)
+            .putExtra(dev.nargarnd.xrbuddy.ui.MainActivity.EXTRA_SCREEN, dev.nargarnd.xrbuddy.ui.MainActivity.SCREEN_SPACE_SETTINGS)
+        val above = dev.nargarnd.xrbuddy.ui.MainActivity.aboveInFront
+        runCatching {
+            if (above) context.startActivity(page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options)
+            else context.startActivities(arrayOf(Intent(context, TrackpadActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), page), options)
+        }.onFailure { log("XR Space: settings not opened ($it)"); return }
+        log("XR Space: settings on the phone, " + if (above) "in the screen that shows above the trackpad" else "above the trackpad")
     }
 
     /** Called by GlassesHomeActivity.onDestroy: without a task on the glasses HyperOS mirrors the phone. */

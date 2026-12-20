@@ -198,7 +198,7 @@ class SpaceSessionTest {
         val uv = FloatArray(4)
         SpaceChromeAtlas.STATUS.uvRect(uv)
         assertEquals(1f, uv[1] + uv[3], 1e-6f)
-        assertEquals(520f / 1024f, uv[2], 1e-6f)
+        assertEquals(1f, uv[2], 1e-6f)
     }
 
     @Test fun `the roll offset turns the picture about the line of sight whichever way the head looks`() {
@@ -329,6 +329,15 @@ class SpaceSessionTest {
     }
 
     /** #116: XR Space opens on a model whose head tracking is not verified, and its entry says so. */
+    @Test fun `the dock's settings button opens nothing on a locked phone, and says why`() {
+        assertNull(SpaceRules.settingsRefusal(locked = false, keyguard = false))
+        // Lock phone: the unlock is the trackpad's (hold Volume Down), as its own screen says.
+        assertEquals("Unlock the phone to see the settings (hold Volume Down)", SpaceRules.settingsRefusal(locked = true, keyguard = false))
+        assertEquals(SpaceRules.SETTINGS_LOCKED, SpaceRules.settingsRefusal(locked = true, keyguard = true))
+        // Android's lock screen: Volume Down does not open it.
+        assertEquals("Unlock the phone to see the settings", SpaceRules.settingsRefusal(locked = false, keyguard = true))
+    }
+
     @Test fun `a Ready entry says when the model's head tracking is not verified`() {
         assertEquals("Ready", SpaceRules.readyStatus(0, unverified = false))
         assertEquals("Ready · last space: 1 window", SpaceRules.readyStatus(1, unverified = false))

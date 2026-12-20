@@ -348,6 +348,8 @@ class DiagReceiver : BroadcastReceiver() {
                         if (value == "tap") app.session.spaceEntryTapped()
                     }
                     "exit" -> app.session.exitSpace()
+                    // What the dock's settings button does (#133): Settings › XR Space on the phone, above the trackpad.
+                    "settings" -> app.session.openSpaceSettings()
                     "state" -> kotlin.concurrent.thread(name = "diag-space-state", isDaemon = true) {
                         val open = (app.session.state.value as? SessionManager.State.Active)?.space
                         app.log.log("space:state: ${app.session.space.report()}; session ${if (open != null) "has it open" else "has it closed"}" +

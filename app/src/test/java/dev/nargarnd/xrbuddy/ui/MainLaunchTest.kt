@@ -34,6 +34,9 @@ class MainLaunchTest {
     @Test fun `the screen extras`() {
         assertEquals(Screen.Sbs, screenOf(MainActivity.SCREEN_SBS))
         assertEquals(Screen.SpaceCalibrate, screenOf(MainActivity.SCREEN_SPACE_CALIBRATE))
+        // The space's dock (#133): the page opens above the trackpad, and Back returns to it.
+        assertEquals(Screen.SpaceSettings, screenOf(MainActivity.SCREEN_SPACE_SETTINGS))
+        assertEquals(MainLaunch.Above(Screen.SpaceSettings), mainLaunch(isTaskRoot = false, action = null, launcher = false, screen = screenOf(MainActivity.SCREEN_SPACE_SETTINGS)))
         assertNull(screenOf(null))
         assertNull(screenOf("nothing"))
     }

@@ -21,6 +21,21 @@ object SpaceRules {
         else -> null
     }
 
+    /** The status line when the dock's settings button can't show its page on the phone (#133). */
+    const val SETTINGS_LOCKED = "Unlock the phone to see the settings (hold Volume Down)"
+    const val SETTINGS_KEYGUARD = "Unlock the phone to see the settings"
+
+    /**
+     * Why the dock's settings button opens nothing, for the status line; null when its page can open.
+     * [locked]: Lock phone is on (the phone's screen is dark, and a screen over the trackpad would end
+     * the lock); [keyguard]: Android's own lock screen is up, and the page would open behind it.
+     */
+    fun settingsRefusal(locked: Boolean, keyguard: Boolean): String? = when {
+        locked -> SETTINGS_LOCKED
+        keyguard -> SETTINGS_KEYGUARD
+        else -> null
+    }
+
     /** What an open of the space does on the canvas the glasses are in (#102). */
     enum class On3D { Open, BackTo2D, GiveUp }
 
