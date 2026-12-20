@@ -99,7 +99,8 @@ class MainActivity : ComponentActivity() {
         }
         enableEdgeToEdge()
         if (launch is MainLaunch.Above) {
-            aboveScreen = launch.screen
+            // A screen that replaced the first one ([onNewIntent]) comes back after the activity is made again.
+            aboveScreen = savedInstanceState?.getString(STATE_ABOVE)?.let { name -> Screen.entries.firstOrNull { it.name == name } } ?: launch.screen
             // A screen asked for later replaces the first one: the pages start again from it.
             setContent { XrTheme { aboveScreen?.let { s -> key(s) { Root(start = s, onExit = ::finish) } } } }
             return
@@ -115,14 +116,18 @@ class MainActivity : ComponentActivity() {
         if (aboveScreen == null) { handleScreenIntent(intent); return }
         // Above the trackpad: a screen asked for is this instance's own (the main instance does not
         // get it), and Back from it still returns to the trackpad. Asked again, the screen stays as it is.
-        screenOf(intent.getStringExtra(EXTRA_SCREEN))?.takeIf { it != aboveScreen }?.let {
-            // A recreation (a rotation) reads the screen from the intent.
-            setIntent(intent)
-            aboveScreen = it
-        }
+        aboveSwap(aboveScreen, screenOf(intent.getStringExtra(EXTRA_SCREEN)))?.let { aboveScreen = it }
     }
 
-    /** The first screen of an instance above the trackpad ([MainLaunch.Above]); null in the main instance. */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        aboveScreen?.let { outState.putString(STATE_ABOVE, it.name) }
+    }
+
+    /**
+     * The screen an instance above the trackpad ([MainLaunch.Above]) starts from: the one it was
+     * opened for, or the one asked for since; null in the main instance.
+     */
     private var aboveScreen by mutableStateOf<Screen?>(null)
 
     /**
@@ -139,6 +144,7 @@ class MainActivity : ComponentActivity() {
         const val SCREEN_SBS = "sbs"
         const val SCREEN_SPACE_CALIBRATE = "space_calibrate"
         const val SCREEN_SPACE_SETTINGS = "space_settings"
+        private const val STATE_ABOVE = "above_screen"
         /** An instance above the trackpad ([MainLaunch.Above]) is in front on the phone. Main thread. */
         @Volatile internal var aboveInFront = false
             private set

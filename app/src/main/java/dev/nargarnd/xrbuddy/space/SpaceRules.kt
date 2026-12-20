@@ -36,6 +36,28 @@ object SpaceRules {
         else -> null
     }
 
+    /**
+     * The status line when the page opened: the glasses' picture does not change, and the phone no
+     * longer shows the trackpad, so the next touch on the phone is on the page.
+     */
+    const val SETTINGS_ON_PHONE = "The settings are on the phone"
+
+    /** What the dock's settings button does (#133). */
+    sealed interface SettingsOpen {
+        /** Nothing opens; [notice] goes to the status line. */
+        data class Refused(val notice: String) : SettingsOpen
+        /** A screen above the trackpad is in front on the phone: it shows the page itself, so no second copy opens. */
+        data object InShownScreen : SettingsOpen
+        /** The trackpad comes to the front (it closes the screens above it), and the page opens above it. */
+        data object AboveTrackpad : SettingsOpen
+    }
+
+    /** [settingsRefusal] first; then by whether a screen above the trackpad is in front on the phone ([aboveInFront]). */
+    fun settingsOpen(locked: Boolean, keyguard: Boolean, aboveInFront: Boolean): SettingsOpen {
+        settingsRefusal(locked, keyguard)?.let { return SettingsOpen.Refused(it) }
+        return if (aboveInFront) SettingsOpen.InShownScreen else SettingsOpen.AboveTrackpad
+    }
+
     /** What an open of the space does on the canvas the glasses are in (#102). */
     enum class On3D { Open, BackTo2D, GiveUp }
 

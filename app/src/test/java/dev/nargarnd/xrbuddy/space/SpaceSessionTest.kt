@@ -328,7 +328,7 @@ class SpaceSessionTest {
         assertEquals(SpaceRules.On3D.GiveUp, SpaceRules.on3D(sbs = true, askedAlready = true))
     }
 
-    /** #116: XR Space opens on a model whose head tracking is not verified, and its entry says so. */
+    /** #133: the dock's settings button. */
     @Test fun `the dock's settings button opens nothing on a locked phone, and says why`() {
         assertNull(SpaceRules.settingsRefusal(locked = false, keyguard = false))
         // Lock phone: the unlock is the trackpad's (hold Volume Down), as its own screen says.
@@ -338,6 +338,19 @@ class SpaceSessionTest {
         assertEquals("Unlock the phone to see the settings", SpaceRules.settingsRefusal(locked = false, keyguard = true))
     }
 
+    @Test fun `the dock's settings button opens one page, above the trackpad`() {
+        val open = SpaceRules::settingsOpen
+        // The trackpad, another app or the main screen in front: the trackpad comes first, the page above it.
+        assertEquals(SpaceRules.SettingsOpen.AboveTrackpad, open(false, false, false))
+        // A screen above the trackpad shows (the page itself, or the calibration): it takes the request.
+        assertEquals(SpaceRules.SettingsOpen.InShownScreen, open(false, false, true))
+        // Locked: nothing opens, whatever is in front (a screen over the trackpad would end Lock phone).
+        assertEquals(SpaceRules.SettingsOpen.Refused(SpaceRules.SETTINGS_LOCKED), open(true, false, false))
+        assertEquals(SpaceRules.SettingsOpen.Refused(SpaceRules.SETTINGS_LOCKED), open(true, false, true))
+        assertEquals(SpaceRules.SettingsOpen.Refused(SpaceRules.SETTINGS_KEYGUARD), open(false, true, false))
+    }
+
+    /** #116: XR Space opens on a model whose head tracking is not verified, and its entry says so. */
     @Test fun `a Ready entry says when the model's head tracking is not verified`() {
         assertEquals("Ready", SpaceRules.readyStatus(0, unverified = false))
         assertEquals("Ready · last space: 1 window", SpaceRules.readyStatus(1, unverified = false))

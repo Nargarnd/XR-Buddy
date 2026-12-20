@@ -1820,21 +1820,24 @@ class SessionManager(
      */
     fun openSpaceSettings() {
         if ((_state.value as? State.Active)?.space == null) { log("XR Space: open it first (no settings)"); return }
-        val keyguard = runCatching { context.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked }.getOrDefault(false)
-        SpaceRules.settingsRefusal(lock.locked.value, keyguard)?.let { why ->
+        val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
+        val how = SpaceRules.settingsOpen(lock.locked.value, keyguard, dev.nargarnd.xrbuddy.ui.MainActivity.aboveInFront)
+        if (how is SpaceRules.SettingsOpen.Refused) {
             log("XR Space: settings not opened: the phone is locked")
-            space.notice(why)
+            space.notice(how.notice)
             return
         }
         val options = android.app.ActivityOptions.makeBasic().setLaunchDisplayId(android.view.Display.DEFAULT_DISPLAY).toBundle()
         val page = Intent(context, dev.nargarnd.xrbuddy.ui.MainActivity::class.java)
             .putExtra(dev.nargarnd.xrbuddy.ui.MainActivity.EXTRA_SCREEN, dev.nargarnd.xrbuddy.ui.MainActivity.SCREEN_SPACE_SETTINGS)
-        val above = dev.nargarnd.xrbuddy.ui.MainActivity.aboveInFront
+        val shown = how == SpaceRules.SettingsOpen.InShownScreen
         runCatching {
-            if (above) context.startActivity(page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options)
+            if (shown) context.startActivity(page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), options)
             else context.startActivities(arrayOf(Intent(context, TrackpadActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), page), options)
         }.onFailure { log("XR Space: settings not opened ($it)"); return }
-        log("XR Space: settings on the phone, " + if (above) "in the screen that shows above the trackpad" else "above the trackpad")
+        log("XR Space: settings on the phone, " + if (shown) "in the screen that shows above the trackpad" else "above the trackpad")
+        // The glasses' picture does not change: say where the page is, before the next touch on the phone.
+        space.notice(SpaceRules.SETTINGS_ON_PHONE)
     }
 
     /** Called by GlassesHomeActivity.onDestroy: without a task on the glasses HyperOS mirrors the phone. */

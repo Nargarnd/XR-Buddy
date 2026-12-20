@@ -319,8 +319,9 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
       The dock's settings button opens Settings › XR Space on the phone
       (`SessionManager.openSpaceSettings`): the trackpad comes to the front and the page opens above
       it (`MainLaunch.Above`), so Back returns to the trackpad; a screen that shows above the
-      trackpad already shows the page instead of a second copy. With the phone locked nothing
-      opens, and the status line says "Unlock the phone to see the settings".
+      trackpad already shows the page instead of a second copy. The status line says "The settings
+      are on the phone"; with the phone locked nothing opens, and it says "Unlock the phone to see
+      the settings".
     - The way in (mockup 1C): Glasses Home shows Moonlight and XR Space as two rows of one stack
       (`LaunchStack`, `LaunchRow`). The XR Space row says "Ready" (with the windows the last space
       had), why it can't open (greyed), or "Running" (a tap brings the space back in front); a tap

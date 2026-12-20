@@ -31,6 +31,17 @@ class MainLaunchTest {
         assertEquals(MainLaunch.Main, mainLaunch(false, main, launcher = false, screen = null))
     }
 
+    @Test fun `a screen above the trackpad takes a request for another screen, and keeps its pages for its own`() {
+        // The calibration (the trackpad's suggestion) shows, and the dock asks for the settings: they replace it.
+        assertEquals(Screen.SpaceSettings, aboveSwap(Screen.SpaceCalibrate, Screen.SpaceSettings))
+        // The settings show (or the calibration opened from them): asked again, nothing changes.
+        assertNull(aboveSwap(Screen.SpaceSettings, Screen.SpaceSettings))
+        // A launcher or USB intent asks for no screen.
+        assertNull(aboveSwap(Screen.SpaceSettings, null))
+        // The main instance has no first screen: its requests go the usual way.
+        assertNull(aboveSwap(null, Screen.SpaceSettings))
+    }
+
     @Test fun `the screen extras`() {
         assertEquals(Screen.Sbs, screenOf(MainActivity.SCREEN_SBS))
         assertEquals(Screen.SpaceCalibrate, screenOf(MainActivity.SCREEN_SPACE_CALIBRATE))

@@ -12,7 +12,10 @@ internal sealed interface MainLaunch {
     /** The main screen, as usual. */
     data object Main : MainLaunch
 
-    /** A screen opened from the trackpad, above it: Back past [screen] closes this instance, and the trackpad shows. */
+    /**
+     * A screen opened above the trackpad, by the trackpad or by the session (the space's dock): Back
+     * past [screen] closes this instance, and the trackpad shows.
+     */
     data class Above(val screen: Screen) : MainLaunch
 
     /**
@@ -33,6 +36,13 @@ internal fun mainLaunch(isTaskRoot: Boolean, action: String?, launcher: Boolean,
     // trackpad that is the task's root. Back on the main screen closes this instance.
     else -> MainLaunch.Main
 }
+
+/**
+ * An instance above the trackpad that starts from [current] is asked for [asked]: the screen it
+ * starts from now, or null when nothing changes (no screen asked, or the one it has: its pages
+ * stay as they are).
+ */
+internal fun aboveSwap(current: Screen?, asked: Screen?): Screen? = asked?.takeIf { current != null && it != current }
 
 /** The screen [extra] ([MainActivity.EXTRA_SCREEN]) asks for, or null. */
 internal fun screenOf(extra: String?): Screen? = when (extra) {
