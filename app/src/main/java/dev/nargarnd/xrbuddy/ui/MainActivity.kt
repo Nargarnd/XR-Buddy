@@ -98,8 +98,13 @@ class MainActivity : ComponentActivity() {
             return
         }
         enableEdgeToEdge()
-        if (launch is MainLaunch.Above) {
-            setContent { XrTheme { Root(start = launch.screen, onExit = ::finish) } }
+        // An instance that was above the trackpad stays one when the activity is made again, also when
+        // the trackpad under it is gone meanwhile; and it keeps a screen that replaced its first one ([onNewIntent]).
+        val saved = savedInstanceState?.getString(STATE_ABOVE)?.let { name -> Screen.entries.firstOrNull { it.name == name } }
+        if (launch is MainLaunch.Above || saved != null) {
+            aboveScreen = saved ?: (launch as MainLaunch.Above).screen
+            // A screen asked for later replaces the first one: the pages start again from it.
+            setContent { XrTheme { aboveScreen?.let { s -> key(s) { Root(start = s, onExit = ::finish) } } } }
             return
         }
         handleUsbIntent(intent)
@@ -110,10 +115,28 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleUsbIntent(intent)
-        handleScreenIntent(intent)
+        if (aboveScreen == null) { handleScreenIntent(intent); return }
+        // Above the trackpad: a screen asked for is this instance's own (the main instance does not
+        // get it), and Back from it still returns to the trackpad. Asked again, the screen stays as it is.
+        aboveSwap(aboveScreen, screenOf(intent.getStringExtra(EXTRA_SCREEN)))?.let { aboveScreen = it }
     }
 
-    /** [EXTRA_SCREEN] "sbs": the SBS screen, as when a film stops on the film remote; "space_calibrate": XR Space's calibration (the trackpad's suggestion). */
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        aboveScreen?.let { outState.putString(STATE_ABOVE, it.name) }
+    }
+
+    /**
+     * The screen an instance above the trackpad ([MainLaunch.Above]) starts from: the one it was
+     * opened for, or the one asked for since; null in the main instance.
+     */
+    private var aboveScreen by mutableStateOf<Screen?>(null)
+
+    /**
+     * [EXTRA_SCREEN] "sbs": the SBS screen, as when a film stops on the film remote; "space_calibrate":
+     * XR Space's calibration (the trackpad's suggestion); "space_settings": Settings › XR Space (the
+     * XR Space trackpad's settings button, #133).
+     */
     private fun handleScreenIntent(intent: Intent?) {
         screenOf(intent?.getStringExtra(EXTRA_SCREEN))?.let { screenRequests.value = it }
     }
@@ -122,6 +145,8 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_SCREEN = "dev.nargarnd.xrbuddy.SCREEN"
         const val SCREEN_SBS = "sbs"
         const val SCREEN_SPACE_CALIBRATE = "space_calibrate"
+        const val SCREEN_SPACE_SETTINGS = "space_settings"
+        private const val STATE_ABOVE = "above_screen"
         /** A screen to show, asked by an intent; Root shows it and clears it. */
         internal val screenRequests = kotlinx.coroutines.flow.MutableStateFlow<Screen?>(null)
     }

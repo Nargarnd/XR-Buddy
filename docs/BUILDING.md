@@ -322,8 +322,10 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
       opens it (`SessionManager.spaceEntry`, `spaceEntryTapped`).
     - On the phone (mockups 3A, 4B, 5A): while the space is open the trackpad shows its own layout
       (`trackpad/SpaceTrackpad`): the tracking state, a chip per window (tap: focus; double tap:
-      bring it to where the head looks), the trackpad, Back / Recenter / Apps, and Keyboard / Lock
-      phone / Exit space; three fingers recenter. Settings › XR Space (`ui/SpaceSettingsScreen`,
+      bring it to where the head looks), the trackpad, Back / Recenter / Settings, and Keyboard /
+      Lock phone / Exit space; three fingers recenter. Settings opens Settings › XR Space above
+      the trackpad (`MainLaunch.Above`), so Back returns to the trackpad; windows open from the
+      dock on the glasses. Settings › XR Space (`ui/SpaceSettingsScreen`,
       `SpaceSettings` under `space_*` keys): Calibrate sensor (a three-step screen: the sensor's
       rate, 5 s of resting drift with a progress ring, then look ahead), Pause tracking (while the
       space is open; not kept), Text size (the windows' density, applied at once), Restore last

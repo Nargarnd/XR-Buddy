@@ -272,7 +272,7 @@ class SpaceChrome(
         }
     }
 
-    /** Up to 6 favourites, a separator, "+" (all apps) and Recenter (2A). */
+    /** Up to 6 favourites, a separator, then "+" (all apps) and Recenter (2A). */
     @Composable
     private fun Dock() {
         val shape = RoundedCornerShape(px(30))
@@ -284,8 +284,14 @@ class SpaceChrome(
                 Image(app.icon, app.label, Modifier.size(px(72)).clip(RoundedCornerShape(px(20))))
             }
             if (dock.isNotEmpty()) Box(Modifier.size(px(1), px(56)).background(Xr.Border))
-            DockButton(Icons.Filled.Add, "All apps", Xr.Accent)
-            DockButton(Icons.Filled.CenterFocusStrong, "Recenter", Xr.TextMuted)
+            // In the atlas' order: the pointer finds each button by its place there.
+            SpaceChromeAtlas.DOCK_BUTTONS.forEach { item ->
+                when (item) {
+                    SpaceChromeAtlas.DockItem.Add -> DockButton(Icons.Filled.Add, "All apps", Xr.Accent)
+                    SpaceChromeAtlas.DockItem.Recenter -> DockButton(Icons.Filled.CenterFocusStrong, "Recenter", Xr.TextMuted)
+                    is SpaceChromeAtlas.DockItem.App -> Unit
+                }
+            }
         }
     }
 

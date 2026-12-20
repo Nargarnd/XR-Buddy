@@ -34,10 +34,18 @@ internal fun mainLaunch(isTaskRoot: Boolean, action: String?, launcher: Boolean,
     else -> MainLaunch.Main
 }
 
+/**
+ * An instance above the trackpad that starts from [current] is asked for [asked]: the screen it
+ * starts from now, or null when nothing changes (no screen asked, or the one it has: its pages
+ * stay as they are).
+ */
+internal fun aboveSwap(current: Screen?, asked: Screen?): Screen? = asked?.takeIf { current != null && it != current }
+
 /** The screen [extra] ([MainActivity.EXTRA_SCREEN]) asks for, or null. */
 internal fun screenOf(extra: String?): Screen? = when (extra) {
     MainActivity.SCREEN_SBS -> Screen.Sbs
     MainActivity.SCREEN_SPACE_CALIBRATE -> Screen.SpaceCalibrate
+    MainActivity.SCREEN_SPACE_SETTINGS -> Screen.SpaceSettings
     // Diag `tour:show` opens a screen by its tour's key (#122).
     else -> extra?.let { key -> Screen.entries.firstOrNull { tourOf(it)?.key == key } }
 }

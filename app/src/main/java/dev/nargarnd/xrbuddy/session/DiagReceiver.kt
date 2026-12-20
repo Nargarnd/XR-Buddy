@@ -348,6 +348,19 @@ class DiagReceiver : BroadcastReceiver() {
                         if (value == "tap") app.session.spaceEntryTapped()
                     }
                     "exit" -> app.session.exitSpace()
+                    // What the XR Space trackpad's settings button does (#133): Settings › XR Space above the trackpad,
+                    // which comes to the front first (it closes the screens above it), as the button is tapped on it.
+                    "settings" -> if ((app.session.state.value as? SessionManager.State.Active)?.space == null) app.log.log("space:settings: XR Space is not open") else {
+                        val main = dev.nargarnd.xrbuddy.ui.MainActivity::class.java
+                        context.startActivities(
+                            arrayOf(
+                                android.content.Intent(context, dev.nargarnd.xrbuddy.trackpad.TrackpadActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                                android.content.Intent(context, main).putExtra(dev.nargarnd.xrbuddy.ui.MainActivity.EXTRA_SCREEN, dev.nargarnd.xrbuddy.ui.MainActivity.SCREEN_SPACE_SETTINGS),
+                            ),
+                            android.app.ActivityOptions.makeBasic().setLaunchDisplayId(android.view.Display.DEFAULT_DISPLAY).toBundle(),
+                        )
+                        app.log.log("space:settings: Settings › XR Space above the trackpad")
+                    }
                     "state" -> kotlin.concurrent.thread(name = "diag-space-state", isDaemon = true) {
                         val open = (app.session.state.value as? SessionManager.State.Active)?.space
                         app.log.log("space:state: ${app.session.space.report()}; session ${if (open != null) "has it open" else "has it closed"}" +

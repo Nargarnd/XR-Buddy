@@ -61,7 +61,7 @@ object Tours {
         "windows" to "Tap a chip to select its window. Tap twice to bring the window in front of you.",
         "surface" to "Tap with two fingers: Back. The other gestures are shown here.",
         "recenter" to "Puts the windows in front of you again. A tap with three fingers does the same.",
-        "apps" to "Opens an app in a new window.",
+        "settings" to "The settings of XR Space.",
         "lock" to "The phone screen goes dark, the glasses stay on. Hold Volume Down to unlock.",
         "exit" to "Closes XR Space. The windows wait for the next time.",
     )

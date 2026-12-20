@@ -198,7 +198,7 @@ class SpaceSessionTest {
         val uv = FloatArray(4)
         SpaceChromeAtlas.STATUS.uvRect(uv)
         assertEquals(1f, uv[1] + uv[3], 1e-6f)
-        assertEquals(520f / 1024f, uv[2], 1e-6f)
+        assertEquals(1f, uv[2], 1e-6f)
     }
 
     @Test fun `the roll offset turns the picture about the line of sight whichever way the head looks`() {

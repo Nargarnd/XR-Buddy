@@ -23,8 +23,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.CenterFocusStrong
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -62,11 +62,12 @@ import kotlinx.coroutines.delay
 /**
  * The trackpad while XR Space is open (mockup 3A): a header with the tracking state, one chip per
  * window (tap: focus it; double tap: bring it to where the head looks), the trackpad surface with
- * the same gestures, Back, Recenter and Apps, then Keyboard, Lock phone and Exit space. No Mode
- * button: Exit space leaves the space first.
+ * the same gestures, Back, Recenter and Settings (Settings › XR Space above the trackpad, #133),
+ * then Keyboard, Lock phone and Exit space. No Mode button: Exit space leaves the space first.
+ * Windows open from the dock on the glasses, not from here.
  */
 @Composable
-internal fun SpaceTrackpad(app: XrBuddyApp, pointer: PointerSink?, onType: () -> Unit, onCalibrate: () -> Unit) {
+internal fun SpaceTrackpad(app: XrBuddyApp, pointer: PointerSink?, onType: () -> Unit, onCalibrate: () -> Unit, onSettings: () -> Unit) {
     val settings by app.session.settings.collectAsStateWithLifecycle()
     val space by app.session.space.settings.collectAsStateWithLifecycle()
     val chips by app.session.space.windows.chips.collectAsStateWithLifecycle()
@@ -113,7 +114,7 @@ internal fun SpaceTrackpad(app: XrBuddyApp, pointer: PointerSink?, onType: () ->
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             RoundIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", 76.dp, enabled = pointer != null) { pointer?.key(KeyEvent.KEYCODE_BACK) }
             Box(Modifier.tourAnchor("space.recenter")) { RoundIconButton(Icons.Filled.CenterFocusStrong, "Recenter", 92.dp, primary = true) { app.session.space.recenter() } }
-            Box(Modifier.tourAnchor("space.apps")) { RoundIconButton(Icons.Filled.Apps, "Apps", 76.dp) { app.session.spaceOpen(SpaceWindows.Content.Home) } }
+            Box(Modifier.tourAnchor("space.settings")) { RoundIconButton(Icons.Filled.Settings, "XR Space settings", 76.dp, onClick = onSettings) }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SecondaryButton("Keyboard", modifier = Modifier.weight(1f), onClick = onType)
@@ -128,7 +129,7 @@ internal fun SpaceTrackpad(app: XrBuddyApp, pointer: PointerSink?, onType: () ->
 private fun WindowStrip(app: XrBuddyApp, chips: List<SpaceWindows.Chip>) {
     if (chips.isEmpty()) {
         Box(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(14.dp)).background(Xr.Surface), contentAlignment = Alignment.Center) {
-            Text("No windows yet · Apps opens one", color = Xr.TextFaint, fontSize = 13.sp)
+            Text("No windows yet · + in the dock opens one", color = Xr.TextFaint, fontSize = 13.sp)
         }
         return
     }
