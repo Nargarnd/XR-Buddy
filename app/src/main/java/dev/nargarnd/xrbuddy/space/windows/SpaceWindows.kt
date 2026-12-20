@@ -5,6 +5,8 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import dev.nargarnd.xrbuddy.home.SpaceHomeActivity
+import dev.nargarnd.xrbuddy.moonlight.MoonlightActivity
+import dev.nargarnd.xrbuddy.moonlight.MoonlightScreens
 import dev.nargarnd.xrbuddy.shell.IShellService
 import dev.nargarnd.xrbuddy.space.SpaceDisplay
 import dev.nargarnd.xrbuddy.space.SpaceTextPage
@@ -21,11 +23,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * The windows of XR Space (the plan, phase 5). Each has a texture ([SpaceSurfaces]) and, for an app
- * or the app picker, a display of its own that draws into it ([SpaceDisplay]). A new window goes to
- * the next place of the ring ([SpacePlacement]); app windows are kept per pair of glasses
- * ([SpaceStore]) for "Resume", and their apps can't go into picture-in-picture while they are in a
- * window ([PipGuard]).
+ * The windows of XR Space (the plan, phase 5). Each has a texture ([SpaceSurfaces]) and, for an app,
+ * the app picker or Moonlight, a display of its own that draws into it ([SpaceDisplay]). A new
+ * window goes to the next place of the ring ([SpacePlacement]); app windows are kept per pair of
+ * glasses ([SpaceStore]) for "Resume", and their apps can't go into picture-in-picture while they
+ * are in a window ([PipGuard]). Moonlight's window (#132) lives only while the space shows: it is
+ * not kept, and it closes on an Exit, so that no stream runs unseen.
  *
  * Main thread; the shell calls run on the IO dispatcher.
  */
@@ -42,6 +45,8 @@ class SpaceWindows(
         data object Home : Content
         /** [SpaceTextPage], drawn by XR Buddy itself (diag `space:text`). */
         data object TextPage : Content
+        /** XR Buddy's Moonlight ([MoonlightActivity]): the library, and a stream in the same window (#132). One at most. */
+        data object Moonlight : Content
     }
 
     /** How a window closes (the plan, 5.6). */
@@ -106,8 +111,8 @@ class SpaceWindows(
     /** The windows' displays' density: Settings › XR Space › Text size. */
     var densityDpi: () -> Int = { DENSITY_DPI }
 
-    /** One window as the phone's trackpad lists it (mockup 3A). */
-    data class Chip(val id: Int, val label: String, val packageName: String?, val focused: Boolean)
+    /** One window as the phone's trackpad lists it (mockup 3A). [moonlight]: Moonlight's window, which has no package of its own. */
+    data class Chip(val id: Int, val label: String, val packageName: String?, val focused: Boolean, val moonlight: Boolean = false)
 
     private val _chips = kotlinx.coroutines.flow.MutableStateFlow<List<Chip>>(emptyList())
     /** The windows in the order they opened, for the trackpad's strip. */
@@ -125,6 +130,22 @@ class SpaceWindows(
 
     /** Between [suspend] and the end of [resume]: the displays may be gone, the watch does nothing. */
     private var suspended = false
+
+    init {
+        // Moonlight's library closed and the space did not ask (its task came to the phone and was
+        // closed there, mostly): its window has nothing to show. After an open that is under way.
+        // Only the window that library was started for: a newer Moonlight window has another display.
+        MoonlightScreens.onGone = { displayId ->
+            scope.launch {
+                locked {
+                    moonlightWindowOn(displayId, wins.values.map { Triple(it.state.id, it.content, it.displayId) })?.let { id ->
+                        log("XR Space: Moonlight left window $id")
+                        close(id, Close.App)
+                    }
+                }
+            }
+        }
+    }
 
     val count: Int get() = wins.size
 
@@ -153,6 +174,11 @@ class SpaceWindows(
             log("XR Space: ${content.component.packageName} started again in window $id" + (why?.let { " failed: $it" } ?: ""))
             return id
         }
+        if (content == Content.Moonlight) idOf(Content.Moonlight)?.let { id ->
+            focus(id)
+            log("XR Space: Moonlight has window $id already; focused")
+            return id
+        }
         if (wins.size >= MAX_WINDOWS) {
             onNotice?.invoke("Close a window first")
             log("XR Space: no window for ${what(content)} (the space has $MAX_WINDOWS, the most it holds)")
@@ -165,7 +191,7 @@ class SpaceWindows(
         var displayId = -1
         when (content) {
             Content.TextPage -> SpaceTextPage.draw(entry.surface, width, height, textDensityDpi() / 160f)
-            is Content.App, Content.Home -> {
+            is Content.App, Content.Home, Content.Moonlight -> {
                 val service = shell() ?: return fail(id, "no shell service")
                 displayId = withContext(Dispatchers.IO) { createDisplay(service, id, entry, width, height) }
                 if (displayId < 0) return fail(id, "the system refused its display (see logcat XrBuddyShell)")
@@ -178,6 +204,17 @@ class SpaceWindows(
                             SpaceAskActivity.extras(content.component.packageName, whereIs(o.fromDisplay), o.cantMove),
                         ).also { if (it == null) { asking = true; how = "it runs on display ${o.fromDisplay}" + (o.cantMove?.let { c -> "; it can't move: $c" } ?: "") } }
                         is Outcome.Failed -> o.why
+                    }
+                    Content.Moonlight -> {
+                        // Its screens are one task: it leaves wherever else it runs (the glasses' own
+                        // display, from Glasses Home). A stream there ends; the game goes on, on the PC.
+                        if (MoonlightScreens.closeAll()) log("XR Space: Moonlight ran outside the space; closed there")
+                        // A task of it that outlived this process starts new too, with this intent;
+                        // and the phone's Recents has no card that would bring the window's task to the phone.
+                        startOwn(
+                            service, displayId, MoonlightActivity::class.java, mapOf(MoonlightActivity.EXTRA_WINDOW to displayId.toString()),
+                            Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS,
+                        )
                     }
                     else -> startOwn(service, displayId, SpaceHomeActivity::class.java)
                 }
@@ -302,10 +339,10 @@ class SpaceWindows(
 
     /**
      * One of XR Buddy's own activities (the picker, the question), a task of its own on [displayId],
-     * with [extras]; through the shell if Android refuses the app. Null when it started, else why not.
+     * with [extras] and [moreFlags]; through the shell if Android refuses the app. Null when it started, else why not.
      */
-    private suspend fun startOwn(service: IShellService, displayId: Int, cls: Class<*>, extras: Map<String, String> = emptyMap()): String? {
-        val flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+    private suspend fun startOwn(service: IShellService, displayId: Int, cls: Class<*>, extras: Map<String, String> = emptyMap(), moreFlags: Int = 0): String? {
+        val flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or moreFlags
         val direct = runCatching {
             context.startActivity(
                 Intent(context, cls).addFlags(flags).apply { extras.forEach { (k, v) -> putExtra(k, v) } },
@@ -344,6 +381,8 @@ class SpaceWindows(
         if (w.state.focused) wins.values.maxByOrNull { it.state.order }?.let { it.state = it.state.copy(focused = true) }
         publish()
         if (w.content == Content.Home) SpaceHomeActivity.finishOn(w.displayId)
+        // Never moved to the phone: its screens close, and a stream ends with them.
+        if (w.content == Content.Moonlight) MoonlightScreens.finishOn(w.displayId)
         // A window that still asks has no app in it: the app stays where it runs, as it is.
         if (w.asking) SpaceAskActivity.finishOn(w.displayId)
         val pkg = (w.content as? Content.App)?.component?.packageName
@@ -383,6 +422,7 @@ class SpaceWindows(
         watch?.cancel(); watch = null
         publish()
         all.filter { it.content == Content.Home }.forEach { SpaceHomeActivity.finishOn(it.displayId) }
+        all.filter { it.content == Content.Moonlight }.forEach { MoonlightScreens.finishOn(it.displayId) }
         all.filter { it.asking }.forEach { SpaceAskActivity.finishOn(it.displayId) }
         withContext(Dispatchers.IO) {
             val service = shell()
@@ -459,6 +499,8 @@ class SpaceWindows(
     suspend fun rotate(id: Int): Boolean {
         val w = wins[id] ?: return false
         if (w.displayId < 0) return false
+        // Its library is laid out for a wide window, and a stream is a wide picture.
+        if (w.content == Content.Moonlight) { onNotice?.invoke("Moonlight stays wide"); return false }
         val portrait = w.state.width > w.state.height
         val (width, height) = if (portrait) HEIGHT to WIDTH else WIDTH to HEIGHT
         val service = shell() ?: return false
@@ -526,6 +568,9 @@ class SpaceWindows(
     /** The newest window's id, or null. */
     fun newest(): Int? = wins.keys.lastOrNull()
 
+    /** Window [id] closes at once from its handle bar, with no menu: it holds no app that could move to the phone. */
+    fun closesAtOnce(id: Int): Boolean = wins[id]?.content == Content.Moonlight
+
     /** The id of a window that shows [content], or null. */
     fun idOf(content: Content): Int? = wins.entries.firstOrNull { it.value.content == content }?.key
 
@@ -556,6 +601,8 @@ class SpaceWindows(
      * back. A session stop or an unplug releases them ([closeAll]).
      */
     suspend fun park() {
+        // Not kept: a stream nobody sees would go on. Its window closes; the game goes on, on the PC.
+        idOf(Content.Moonlight)?.let { close(it, Close.App, emptied = false) }
         if (wins.isEmpty()) return
         suspended = true
         parked = true
@@ -619,6 +666,7 @@ class SpaceWindows(
         var back = 0
         for (w in lost.sortedBy { it.state.order }) {
             if (w.content == Content.Home) SpaceHomeActivity.finishOn(w.displayId)
+            if (w.content == Content.Moonlight) MoonlightScreens.finishOn(w.displayId)
             if (w.asking) SpaceAskActivity.finishOn(w.displayId)
             // Each comes back as it was: an app from where Android put it, a question as a question.
             val arrival = if (w.asking) Arrival.Ask else Arrival.Move
@@ -691,7 +739,9 @@ class SpaceWindows(
 
     private fun publish() {
         scene.windows = wins.values.map { it.state }
-        _chips.value = wins.values.map { w -> Chip(w.state.id, label(w.content), (w.content as? Content.App)?.component?.packageName, w.state.focused) }
+        _chips.value = wins.values.map { w ->
+            Chip(w.state.id, label(w.content), (w.content as? Content.App)?.component?.packageName, w.state.focused, w.content == Content.Moonlight)
+        }
         summary = summarize()
         onChange?.invoke(wins.size)
     }
@@ -725,15 +775,25 @@ class SpaceWindows(
         }
         Content.Home -> "Apps"
         Content.TextPage -> "Text page"
+        Content.Moonlight -> "Moonlight"
     }
 
     private fun what(c: Content): String = when (c) {
         is Content.App -> c.component.packageName
         Content.Home -> "app picker"
         Content.TextPage -> "text page"
+        Content.Moonlight -> "Moonlight"
     }
 
     companion object {
+        /**
+         * The window a report that Moonlight's library closed is about: the Moonlight window on
+         * [displayId], the display that library was started for; null when there is none (a newer
+         * Moonlight window has another display). [windows]: each window's id, content and display.
+         */
+        fun moonlightWindowOn(displayId: Int, windows: List<Triple<Int, Content, Int>>): Int? =
+            windows.firstOrNull { (_, content, display) -> content == Content.Moonlight && display == displayId }?.first
+
         /** The most windows the space holds: each display's buffers cost about 17 MB (the plan, 5.6). */
         const val MAX_WINDOWS = 6
         /** An app's display (the plan, 4.2 and 5.2): 1600 x 900 at 200 dpi, 1280 x 720 dp. */

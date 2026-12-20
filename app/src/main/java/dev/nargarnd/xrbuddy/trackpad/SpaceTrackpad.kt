@@ -24,7 +24,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CenterFocusStrong
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -150,6 +152,8 @@ private fun WindowChip(app: XrBuddyApp, chip: SpaceWindows.Chip, modifier: Modif
     }
     AppChip(
         chip.label, icon, chip.focused, modifier,
+        // Moonlight's window: the game controller of Glasses Home's row and of the dock.
+        glyph = if (chip.moonlight) Icons.Filled.SportsEsports else Icons.Filled.Apps,
         onDoubleClick = { app.session.space.windows.bringHere(chip.id) },
         onClick = { app.session.space.windows.focus(chip.id) },
     )

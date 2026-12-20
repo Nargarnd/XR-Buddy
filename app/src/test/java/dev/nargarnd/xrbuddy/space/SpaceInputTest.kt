@@ -84,20 +84,24 @@ class SpaceInputTest {
     }
 
     @Test fun `the dock's buttons are centred, the separator skipped`() {
-        // "+" (all apps) and Recenter: always there, also with no favourites.
+        // Moonlight (#132) after the favourites; then "+" (all apps) and Recenter: all always there,
+        // also with no favourites.
         val own = listOf(SpaceChromeAtlas.DockItem.Add, SpaceChromeAtlas.DockItem.Recenter)
         val none = SpaceChromeAtlas.dockItems(0)
-        assertEquals(own, none.map { it.first })
-        assertEquals(-45f, none[0].second, 0f); assertEquals(45f, none[1].second, 0f)
+        assertEquals(listOf(SpaceChromeAtlas.DockItem.Moonlight) + own, none.map { it.first })
+        // 72-pixel buttons 18 apart; the 1-pixel separator after Moonlight takes one gap more.
+        assertEquals(72f + 18f + 1f + 18f, none[1].second - none[0].second, 0f)
+        assertEquals(90f, none[2].second - none[1].second, 0f)
+        assertEquals(-none.first().second, none.last().second, 0.01f)
         val two = SpaceChromeAtlas.dockItems(2)
-        assertEquals(listOf(SpaceChromeAtlas.DockItem.App(0), SpaceChromeAtlas.DockItem.App(1)) + own, two.map { it.first })
-        // 72-pixel buttons 18 apart; the 1-pixel separator takes one gap more.
+        assertEquals(listOf(SpaceChromeAtlas.DockItem.App(0), SpaceChromeAtlas.DockItem.App(1), SpaceChromeAtlas.DockItem.Moonlight) + own, two.map { it.first })
         assertEquals(90f, two[1].second - two[0].second, 0f)
-        assertEquals(72f + 18f + 1f + 18f, two[2].second - two[1].second, 0f)
+        assertEquals(90f, two[2].second - two[1].second, 0f)
+        assertEquals(72f + 18f + 1f + 18f, two[3].second - two[2].second, 0f)
         assertEquals(-two.first().second, two.last().second, 0.01f)
         // The fullest dock (6 favourites) fits its part of the texture, with the pointer's reach past the last button.
         val full = SpaceChromeAtlas.dockItems(6)
-        assertEquals(6 + own.size, full.size)
+        assertEquals(6 + 1 + own.size, full.size)
         assertTrue(full.all { kotlin.math.abs(it.second) + 36 + SpaceChromeAtlas.DOCK_PAD_PX <= SpaceChromeAtlas.DOCK.width / 2 })
     }
 

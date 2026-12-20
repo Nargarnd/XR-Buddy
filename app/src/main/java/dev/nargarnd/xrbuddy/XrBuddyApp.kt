@@ -96,6 +96,8 @@ class XrBuddyApp : Application() {
         homeLayout = dev.nargarnd.xrbuddy.home.HomeLayoutStore(this)
         // Moonlight's stream profiles (its own Application class did this).
         if (!com.limelight.profiles.ProfilesManager.getInstance().load(this)) log.log("Moonlight: stream profiles failed to load")
+        // Moonlight's screens, for XR Space: a window of the space holds them (#132).
+        dev.nargarnd.xrbuddy.moonlight.MoonlightScreens.register(this, log::log)
         // Our in-stream menu instead of Artemis' list dialogs.
         com.limelight.Game.menuFactory = java.util.function.Function { dev.nargarnd.xrbuddy.moonlight.StreamMenu(it) }
         session.bringPlayerToFront = sbs::bringToFront

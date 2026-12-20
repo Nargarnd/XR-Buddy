@@ -2,7 +2,9 @@ package dev.nargarnd.xrbuddy.moonlight
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.Display
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
@@ -11,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -24,6 +27,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
@@ -78,24 +83,59 @@ import dev.nargarnd.xrbuddy.ui.theme.XrTheme
  * like Glasses Home. Hosts, pairing and app lists come from Artemis' services ([MoonlightModel]);
  * a game starts in Artemis' own stream activity on this display. Its settings and "add by IP"
  * screens are still Artemis' own.
+ *
+ * It also runs in a window of XR Space ([EXTRA_WINDOW], #132), on that window's display: there is
+ * no way back to Glasses Home then (the window closes from its handle bar), and a stream asks for
+ * the window's own size and rate ([MoonlightModel.WindowStream]). [MoonlightScreens] closes it
+ * with its window, and never lets it stay on the phone: the space then closes the window.
  */
 class MoonlightActivity : ComponentActivity() {
 
-    private lateinit var model: MoonlightModel
+    private var model: MoonlightModel? = null
+
+    /**
+     * The display of the window of XR Space this library was started for ([EXTRA_WINDOW]); -1 from
+     * Glasses Home. It names the window, also after the library came to another display.
+     */
+    val windowDisplayId: Int get() = intent?.getStringExtra(EXTRA_WINDOW)?.toIntOrNull() ?: -1
+
+    /** Started for a window of XR Space. */
+    val forWindow: Boolean get() = windowDisplayId >= 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         val app = XrBuddyApp.from(this)
-        model = MoonlightModel(applicationContext, lifecycleScope, app.log::log)
+        if (forWindow) {
+            // Its window's display went before it came up (Android put it on the phone), or its task
+            // outlived the app's process and came back elsewhere: it is no window's library there.
+            if (MoonlightScreens.misplaced(windowDisplayId, display.displayId)) {
+                val here = display.displayId
+                app.log.log("Moonlight: a window's library on display $here, not its window's ($windowDisplayId); closed")
+                finishAndRemoveTask()
+                // Started on a display of the glasses (Glasses Home's row): the library opens there
+                // new, as Glasses Home's. Never on the phone.
+                if (here != Display.DEFAULT_DISPLAY) startActivity(
+                    Intent(this, MoonlightActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    android.app.ActivityOptions.makeBasic().setLaunchDisplayId(here).toBundle(),
+                )
+                return
+            }
+            app.log.log("XR Space: Moonlight on display ${display.displayId}")
+            // Back does nothing: the window closes from its handle bar.
+            onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = Unit })
+        }
+        enableEdgeToEdge()
+        val model = MoonlightModel(applicationContext, lifecycleScope, app.log::log).also { model = it }
         setContent {
             XrTheme {
                 val state by model.state.collectAsStateWithLifecycle()
                 MoonlightScreen(
                     state = state,
                     model = model,
-                    onBack = { finish() },
-                    onPlay = { pc, game -> model.play(this, pc, game) },
+                    window = windowStream(),
+                    canPlay = { model.canPlayIn(windowStream()) },
+                    onBack = if (forWindow) null else ({ finish() }),
+                    onPlay = { pc, game -> model.play(this, pc, game, windowStream()) },
                     onAddComputer = { startActivity(Intent(this, AddComputerManually::class.java)) },
                     onSettings = { startActivity(Intent(this, StreamSettings::class.java)) },
                 )
@@ -103,22 +143,44 @@ class MoonlightActivity : ComponentActivity() {
         }
     }
 
+    /** What a stream from a window asks for: the size and rate of the window's display now; null outside XR Space. */
+    private fun windowStream(): MoonlightModel.WindowStream? {
+        if (!forWindow) return null
+        val mode = display.mode
+        return MoonlightModel.WindowStream(display.displayId, mode.physicalWidth, mode.physicalHeight, mode.refreshRate)
+    }
+
     override fun onStart() {
         super.onStart()
-        model.start()
+        model?.start()
     }
 
     override fun onStop() {
         super.onStop()
-        model.stop()
+        model?.stop()
+    }
+
+    companion object {
+        /** The library runs in a window of XR Space: the id of that window's display. */
+        const val EXTRA_WINDOW = "dev.nargarnd.xrbuddy.moonlight.WINDOW"
     }
 }
+
+/** Below this width the library is laid out for a narrow window (a window of XR Space at 220 dpi is 1164 dp wide, at 240 dpi 1067). */
+private val COMPACT_BELOW = 1100.dp
+/** The narrowest game tile in a narrow window: five a row at 240 dpi, four at 260 and 280 (on the glasses' own display a tile is 132 dp). */
+private val COMPACT_TILE = 104.dp
 
 @Composable
 private fun MoonlightScreen(
     state: MoonlightModel.State,
     model: MoonlightModel,
-    onBack: () -> Unit,
+    /** In a window of XR Space: what a stream asks for there. */
+    window: MoonlightModel.WindowStream?,
+    /** Back to Glasses Home; null where there is none to go back to (a window of XR Space). */
+    onBack: (() -> Unit)?,
+    /** False when a stream can't start here; the model says why. Asked before a running game is quit for another. */
+    canPlay: () -> Boolean,
     onPlay: (MoonlightModel.Pc, NvApp) -> Unit,
     onAddComputer: () -> Unit,
     onSettings: () -> Unit,
@@ -127,11 +189,22 @@ private fun MoonlightScreen(
     // Starting another game first quits the running one; ask before that.
     var confirmSwitch by remember { mutableStateOf<NvApp?>(null) }
 
-    Box(Modifier.fillMaxSize().background(Xr.Bg)) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 56.dp), horizontalArrangement = Arrangement.spacedBy(64.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Xr.Bg)) {
+        // A window of XR Space at a large Text size is narrower than the glasses' own display: less
+        // margin, a narrower left column, and as many game tiles a row as fit.
+        val compact = maxWidth < COMPACT_BELOW
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = if (compact) 36.dp else 64.dp, vertical = if (compact) 32.dp else 56.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 36.dp else 64.dp),
+        ) {
             // ---- left column: PC, now playing, computers
-            Column(Modifier.width(347.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                Row(
+            Column(
+                // It scrolls when it is too low for its content (a low window, a second PC, a message);
+                // when the content fits, the weight below still puts the computers at the bottom.
+                Modifier.width(if (compact) 280.dp else 347.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                if (onBack != null) Row(
                     Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onBack).padding(end = 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -140,15 +213,15 @@ private fun MoonlightScreen(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        pc?.name ?: "Moonlight", color = Xr.Text, fontSize = 44.sp, fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.03).em, lineHeight = 46.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        pc?.name ?: "Moonlight", color = Xr.Text, fontSize = if (compact) 34.sp else 44.sp, fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.03).em, lineHeight = if (compact) 36.sp else 46.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     val (dot, status) = statusOf(pc, state.ready)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
                         Text(status, color = Xr.TextMuted, fontSize = 16.sp)
                     }
-                    StreamReadout()
+                    StreamReadout(window)
                 }
                 val running = state.running
                 if (pc != null && running != null) {
@@ -196,9 +269,9 @@ private fun MoonlightScreen(
                         InfoCard(title = "Pair with ${pc.name}", body = "Pairing is needed once. You'll get a PIN to type in Apollo on the PC.", action = "Pair") { model.pair(pc) }
                     }
                     !pc.online -> Centered { InfoCard(title = "Checking ${pc.name}", body = "Waiting for the PC to answer.") }
-                    else -> Library(state, pc, model, onPlay = { game ->
+                    else -> Library(state, pc, model, compact, onPlay = { game ->
                         val running = state.running
-                        if (running != null && running.appId != game.appId) confirmSwitch = game else onPlay(pc, game)
+                        if (running != null && running.appId != game.appId) { if (canPlay()) confirmSwitch = game } else onPlay(pc, game)
                     })
                 }
             }
@@ -239,13 +312,14 @@ private fun statusOf(pc: MoonlightModel.Pc?, ready: Boolean): Pair<Color, String
     else -> Xr.Good to "Online · paired"
 }
 
-/** What a stream will ask for, from Moonlight's settings. */
+/** What a stream will ask for: Moonlight's settings, with the [window]'s size and rate in a window of XR Space. */
 @Composable
-private fun StreamReadout() {
+private fun StreamReadout(window: MoonlightModel.WindowStream?) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val text = remember {
+    val text = remember(window) {
         runCatching {
             val p = PreferenceConfiguration.readPreferences(context)
+            if (window != null) { p.width = window.width; p.height = window.height; p.fps = window.fps }
             val res = if (p.width > 0 && p.height > 0) "${p.width} × ${p.height}" else "Native"
             // The codec only when forced: "auto" doesn't fit on the line.
             val codec = when (p.videoFormat) {
@@ -321,20 +395,21 @@ private fun PairingCard(pairing: MoonlightModel.Pairing, onCancel: () -> Unit) {
 }
 
 @Composable
-private fun Library(state: MoonlightModel.State, pc: MoonlightModel.Pc, model: MoonlightModel, onPlay: (NvApp) -> Unit) {
+private fun Library(state: MoonlightModel.State, pc: MoonlightModel.Pc, model: MoonlightModel, compact: Boolean, onPlay: (NvApp) -> Unit) {
     var query by remember { mutableStateOf("") }
     val games = state.apps.filter { query.isBlank() || it.appName.contains(query.trim(), ignoreCase = true) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         SectionLabel(if (state.appsLoaded) "Library · ${state.apps.size} apps" else "Library")
+        Spacer(Modifier.width(16.dp))
         Spacer(Modifier.weight(1f))
-        SearchField(query, { query = it }, Modifier.width(360.dp))
+        SearchField(query, { query = it }, Modifier.width(if (compact) 220.dp else 360.dp))
     }
     if (!state.appsLoaded) {
         Text("Loading games…", color = Xr.TextDim, fontSize = 17.sp)
         return
     }
     LazyVerticalGrid(
-        columns = GridCells.Fixed(5),
+        columns = if (compact) GridCells.Adaptive(COMPACT_TILE) else GridCells.Fixed(5),
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
         modifier = Modifier.fillMaxSize(),

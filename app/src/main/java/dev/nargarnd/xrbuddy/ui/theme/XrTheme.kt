@@ -526,8 +526,9 @@ fun StepCard(n: Int, title: String, text: String, done: Boolean, current: Boolea
 }
 
 /**
- * An app's chip (mockup 3A's window strip): its icon (or a grid glyph without one) and name, 54 dp
- * tall; [selected] rings it in the accent. A tap is [onClick], a double tap [onDoubleClick].
+ * An app's chip (mockup 3A's window strip): its icon (or, without one, [glyph]: a grid unless
+ * another is given) and name, 54 dp tall; [selected] rings it in the accent. A tap is [onClick], a
+ * double tap [onDoubleClick].
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -536,6 +537,7 @@ fun AppChip(
     icon: androidx.compose.ui.graphics.ImageBitmap?,
     selected: Boolean,
     modifier: Modifier = Modifier,
+    glyph: ImageVector = Icons.Filled.Apps,
     onDoubleClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
@@ -547,7 +549,7 @@ fun AppChip(
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) androidx.compose.foundation.Image(icon, null, Modifier.size(20.dp).clip(RoundedCornerShape(6.dp)))
-        else Icon(Icons.Filled.Apps, null, Modifier.size(20.dp), tint = Xr.TextMuted)
+        else Icon(glyph, null, Modifier.size(20.dp), tint = Xr.TextMuted)
         Text(label, color = Xr.Text, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }

@@ -232,13 +232,56 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
         }
     }
 
-    /** Starts (or resumes) [app] on [pc] in Moonlight's stream activity, on [activity]'s display. */
-    fun play(activity: android.app.Activity, pc: Pc, app: NvApp) {
+    /**
+     * A stream in a window of XR Space (#132): the window's display, and what the stream asks for
+     * there, the display's own size and rate, whatever Moonlight's settings say.
+     */
+    data class WindowStream(val displayId: Int, val width: Int, val height: Int, val fps: Float)
+
+    /**
+     * Whether a stream can start here; when it can't, the reason is the screen's message. In a
+     * [window] of XR Space it can't with Artemis' "Fully External Display Mode" on (see [play]).
+     */
+    fun canPlayIn(window: WindowStream?): Boolean {
+        if (window == null) return true
+        val on = com.limelight.preferences.PreferenceConfiguration.readPreferences(context).enableFullExDisplay
+        if (on) {
+            log("Moonlight: not started in a window of XR Space: Fully External Display Mode is on")
+            _state.update { it.copy(message = WINDOW_NEEDS_SETTING_OFF) }
+        }
+        return !on
+    }
+
+    /**
+     * Starts (or resumes) [app] on [pc] in Moonlight's stream activity, on [activity]'s display.
+     * In a [window] of XR Space the stream activity is told that display: it then asks the PC for
+     * the display's size and rate and fills it (Artemis' path for an external display), with no
+     * picture-in-picture. Not with Artemis' "Fully External Display Mode" on: that mode picks a
+     * display itself (the glasses' own, under the space), so the stream is refused with the reason.
+     */
+    fun play(activity: android.app.Activity, pc: Pc, app: NvApp, window: WindowStream? = null) {
         val b = binder ?: return
         val prefs = com.limelight.preferences.PreferenceConfiguration.readPreferences(context)
         val vDisplay = prefs.useVirtualDisplay && pc.details.vDisplaySupported && pc.details.vDisplayDriverReady
-        log("Moonlight: start ${app.appName} on ${pc.name}")
-        ServerHelper.doStart(activity, app, pc.details, b, vDisplay)
+        if (window == null) {
+            log("Moonlight: start ${app.appName} on ${pc.name}")
+            ServerHelper.doStart(activity, app, pc.details, b, vDisplay)
+            return
+        }
+        if (pc.details.state == ComputerDetails.State.OFFLINE || pc.details.activeAddress == null) {
+            _state.update { it.copy(message = "${pc.name} is offline") }
+            return
+        }
+        if (!canPlayIn(window)) return
+        val intent = ServerHelper.createStartIntent(activity, app, pc.details, b, vDisplay)
+        intent.putExtra(com.limelight.Game.EXTRA_DISPLAY_ID, window.displayId)
+        log("Moonlight: start ${app.appName} on ${pc.name} in a window of XR Space, ${window.width}x${window.height} at ${window.fps.toInt()} Hz (display ${window.displayId})")
+        activity.startActivity(intent)
+    }
+
+    companion object {
+        /** Why a stream does not start in a window of XR Space while Artemis' own second-screen mode is on. */
+        const val WINDOW_NEEDS_SETTING_OFF = "Turn off \"Fully External Display Mode\" in Stream settings to stream in a window"
     }
 
     // ---- box art ----

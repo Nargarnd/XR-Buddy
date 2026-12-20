@@ -279,7 +279,8 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
       the dock, with `XrTheme`, on a small virtual display of the app's own; its texture holds the
       parts (`SpaceChromeAtlas`), drawn with the texture's alpha. A handle bar lies in its
       window's plane, under it; the dock is world-anchored 17° below the horizon straight ahead and
-      shows Glasses Home's favourites; the status line is fixed on the picture.
+      shows Glasses Home's favourites, Moonlight, then "+", Recenter and the settings; the status
+      line is fixed on the picture.
     - Windows (`space/windows/`): `SpaceWindows` opens an app in a window: a display at 200 dpi,
       no soft keyboard there, kept awake; the app's picture-in-picture off (`PipGuard`: the value it
       had goes to a journal first and comes back when the window closes, or at the next start after a
@@ -305,6 +306,26 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
       for "Resume"; if the shell service's process dies, the windows are made again in their places.
       The dock's "+" opens the app picker in a window (`SpaceHomeActivity`: Glasses Home's screen,
       a task of its own), and a pick opens the app in its place.
+    - Moonlight in a window (`SpaceWindows.Content.Moonlight`): the dock's Moonlight button opens
+      XR Buddy's Moonlight library (`MoonlightActivity`) on a window's display, or gives its window
+      the focus. Moonlight's screens are one task, so a Moonlight that runs on the glasses' own
+      display closes first (a stream there disconnects; the game goes on, on the PC). A game
+      streams in the same window: the stream activity is told the window's display
+      (`Game.EXTRA_DISPLAY_ID`), so it asks the PC for the window's size and rate (1600x900 at the
+      glasses' rate) whatever Moonlight's resolution and frame rate settings say, and has no
+      picture-in-picture; with Artemis' "Fully External Display Mode" on, which picks a display
+      itself, the library refuses to start a stream in a window and says why. The space's
+      pointer moves the PC's pointer (an absolute position, also from an external mouse); an
+      external keyboard goes to the stream while its window has the focus. The window does not
+      turn upright, closes at once from its handle bar (no "Move to phone"), is not kept for
+      Restore, and closes on an Exit: `MoonlightScreens` closes the task before its display goes,
+      and if the task still comes to the phone it closes there, and its window with it. Its task
+      is not in the phone's Recents. A window is 914 to 1600 dp wide by Text size: below 1100 dp
+      the library has less margin, a narrower left column and as many tiles a row as fit. The
+      in-stream menu does not follow Text size in a window: it is laid out as on a screen 1280 dp
+      wide, the share of the picture it has in a full-screen stream (the stream's picture fills the
+      window at any Text size). A session restart ends the stream (the
+      stream activity does not outlive a display that is off); the library stays in its window.
     - The pointer (`space/input/SpacePointer`): while the space is open the trackpad drives it
       instead of the display's `PointerController` (both are a `PointerSink`), and the display's
       own cursor is hidden. The cursor is a point on the picture; each event turns it into a ray
@@ -341,7 +362,7 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
     move to the phone) and gives the glasses their own head tracking back. It can't open without head tracking
     (no motion sensor the app can read, the Wide canvas, no USB control link), or while HUD, the 3D
     desktop or a film runs. Diag `space:open`, `space:exit`, `space:state`; for the windows
-    `space:entry[:tap]`, `space:open:<app>`, `space:open:home`, `space:close`, `space:layout`, `space:resume`; for the
+    `space:entry[:tap]`, `space:open:<app>`, `space:open:home`, `space:open:moonlight`, `space:close`, `space:layout`, `space:resume`; for the
     pointer `space:where`, `space:move`, `space:click`, `space:drag`, `space:scroll`, `space:resize`,
     `space:key`, `space:type`, `space:grab`, `space:scale`, `space:rotate`; for the
     renderer `space:text`, `space:fov`, `space:perf`, `space:mtp`, `space:chrome`, `space:dock` ([SDK-VERIFICATION.md](SDK-VERIFICATION.md)).
