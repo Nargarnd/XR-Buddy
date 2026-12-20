@@ -62,6 +62,8 @@ class DiagReceiver : BroadcastReceiver() {
             "hostimu" -> when (arg) {
                 "on" -> app.hostImuDiag.start()
                 "off" -> app.hostImuDiag.stop()
+                // The device report's "Head tracking" lines (#117).
+                "report" -> app.viture?.hostImuReport()?.forEach { app.log.log("  $it") } ?: app.log.log("diag: hostimu:report needs VITURE glasses")
                 else -> app.hostImuDiag.run(arg?.toLongOrNull() ?: 5)
             }
             // The head-tracking stream's rate fallback (#105): rates above <hz> refused, or started and silent.
@@ -71,10 +73,18 @@ class DiagReceiver : BroadcastReceiver() {
                 app.viture?.imuFault = when {
                     a[0] == "off" -> null
                     hz != null && (a[0] == "refuse" || a[0] == "silent") -> GlassesController.ImuFault(hz, silent = a[0] == "silent")
-                    else -> { app.log.log("diag: imu_fault needs refuse:<hz>, silent:<hz> or off"); app.viture?.imuFault }
+                    // The stream's warnings (#117): the accelerometer as if in m/s², or the axes a quarter turn off.
+                    a[0] == "scale" -> GlassesController.ImuFault(accelScale = dev.nargarnd.xrbuddy.glasses.ImuAxes.STANDARD_GRAVITY)
+                    a[0] == "axes" -> GlassesController.ImuFault(turnAxes = true)
+                    else -> { app.log.log("diag: imu_fault needs refuse:<hz>, silent:<hz>, scale, axes or off"); app.viture?.imuFault }
                 }
-                app.log.log("imu_fault: ${app.viture?.imuFault?.let { "${if (it.silent) "silent" else "refused"} above ${it.aboveHz} Hz" } ?: "off"}")
+                app.log.log("imu_fault: ${app.viture?.imuFault?.let { f -> when { f.accelScale != 1f -> "accelerometer read x${f.accelScale}"; f.turnAxes -> "axes a quarter turn off"; else -> "${if (f.silent) "silent" else "refused"} above ${f.aboveHz} Hz" } } ?: "off"}")
             }
+            // Every <n>th IMU report of the HID link damaged before it is read (#117): the odd-report lines. 0 or off ends it.
+            "imu_garble" -> (app.viture?.link as? dev.nargarnd.xrbuddy.glasses.HidLink)?.let { l ->
+                l.garble = arg?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+                app.log.log("imu_garble: ${if (l.garble > 0) "every ${l.garble}th IMU report damaged" else "off"}")
+            } ?: app.log.log("diag: imu_garble needs the HID link (glasses:link:hid)")
             "duty" -> arg?.toIntOrNull()?.let { app.viture?.setDutyCycle(it) } ?: app.log.log("diag: duty needs a value")
             "mode" -> arg?.toIntOrNull(16)?.let { app.viture?.tryDisplayMode(it) } ?: app.log.log("diag: mode needs a hex code, e.g. mode:36")
             "keep" -> app.viture?.keepProbedMode()

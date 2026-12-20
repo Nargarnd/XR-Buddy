@@ -16,7 +16,8 @@ class AppLog(private val capacity: Int = 400) {
 
     fun log(message: String) {
         Log.i(TAG, message)
-        val line = "${fmt.format(Date())}  $message"
+        // Called from several threads (the worker, the link's readers, the UI): the format is not thread-safe.
+        val line = "${synchronized(fmt) { fmt.format(Date()) }}  $message"
         _lines.update { (it + line).takeLast(capacity) }
     }
 
