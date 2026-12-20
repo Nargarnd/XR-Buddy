@@ -132,13 +132,14 @@ class SpaceWindows(
     private var suspended = false
 
     init {
-        // Moonlight's library closed by itself (Android ended it): its window has nothing to show.
-        MoonlightScreens.onGone = { displayId ->
+        // Moonlight's library closed and the space did not ask (its task came to the phone and was
+        // closed there, mostly): its window has nothing to show. After an open that is under way.
+        MoonlightScreens.onGone = {
             scope.launch {
                 locked {
-                    wins.values.firstOrNull { it.content == Content.Moonlight && it.displayId == displayId }?.let { w ->
-                        log("XR Space: Moonlight left window ${w.state.id}")
-                        close(w.state.id, Close.App)
+                    idOf(Content.Moonlight)?.let { id ->
+                        log("XR Space: Moonlight left window $id")
+                        close(id, Close.App)
                     }
                 }
             }
@@ -207,7 +208,12 @@ class SpaceWindows(
                         // Its screens are one task: it leaves wherever else it runs (the glasses' own
                         // display, from Glasses Home). A stream there ends; the game goes on, on the PC.
                         if (MoonlightScreens.closeAll()) log("XR Space: Moonlight ran outside the space; closed there")
-                        startOwn(service, displayId, MoonlightActivity::class.java, mapOf(MoonlightActivity.EXTRA_WINDOW to "1"))
+                        // A task of it that outlived this process starts new too, with this intent;
+                        // and the phone's Recents has no card that would bring the window's task to the phone.
+                        startOwn(
+                            service, displayId, MoonlightActivity::class.java, mapOf(MoonlightActivity.EXTRA_WINDOW to "1"),
+                            Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS,
+                        )
                     }
                     else -> startOwn(service, displayId, SpaceHomeActivity::class.java)
                 }
@@ -332,10 +338,10 @@ class SpaceWindows(
 
     /**
      * One of XR Buddy's own activities (the picker, the question), a task of its own on [displayId],
-     * with [extras]; through the shell if Android refuses the app. Null when it started, else why not.
+     * with [extras] and [moreFlags]; through the shell if Android refuses the app. Null when it started, else why not.
      */
-    private suspend fun startOwn(service: IShellService, displayId: Int, cls: Class<*>, extras: Map<String, String> = emptyMap()): String? {
-        val flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+    private suspend fun startOwn(service: IShellService, displayId: Int, cls: Class<*>, extras: Map<String, String> = emptyMap(), moreFlags: Int = 0): String? {
+        val flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK or moreFlags
         val direct = runCatching {
             context.startActivity(
                 Intent(context, cls).addFlags(flags).apply { extras.forEach { (k, v) -> putExtra(k, v) } },

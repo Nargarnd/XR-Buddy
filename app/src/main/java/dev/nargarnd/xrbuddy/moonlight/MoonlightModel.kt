@@ -242,7 +242,8 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
      * Starts (or resumes) [app] on [pc] in Moonlight's stream activity, on [activity]'s display.
      * In a [window] of XR Space the stream activity is told that display: it then asks the PC for
      * the display's size and rate and fills it (Artemis' path for an external display), with no
-     * picture-in-picture.
+     * picture-in-picture. Not with Artemis' "Fully External Display Mode" on: that mode picks a
+     * display itself (the glasses' own, under the space), so the stream is refused with the reason.
      */
     fun play(activity: android.app.Activity, pc: Pc, app: NvApp, window: WindowStream? = null) {
         val b = binder ?: return
@@ -257,13 +258,20 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
             _state.update { it.copy(message = "${pc.name} is offline") }
             return
         }
+        if (prefs.enableFullExDisplay) {
+            log("Moonlight: not started in a window of XR Space: Fully External Display Mode is on")
+            _state.update { it.copy(message = WINDOW_NEEDS_SETTING_OFF) }
+            return
+        }
         val intent = ServerHelper.createStartIntent(activity, app, pc.details, b, vDisplay)
-        // Not Artemis' own second-screen control (its setting): that one picks its display itself.
-        val told = intent.component?.className == com.limelight.Game::class.java.name
-        if (told) intent.putExtra(com.limelight.Game.EXTRA_DISPLAY_ID, window.displayId)
-        log("Moonlight: start ${app.appName} on ${pc.name} in a window of XR Space" +
-            if (told) ", ${window.width}x${window.height} at ${window.fps.toInt()} Hz (display ${window.displayId})" else ", with Moonlight's own settings")
+        intent.putExtra(com.limelight.Game.EXTRA_DISPLAY_ID, window.displayId)
+        log("Moonlight: start ${app.appName} on ${pc.name} in a window of XR Space, ${window.width}x${window.height} at ${window.fps.toInt()} Hz (display ${window.displayId})")
         activity.startActivity(intent)
+    }
+
+    companion object {
+        /** Why a stream does not start in a window of XR Space while Artemis' own second-screen mode is on. */
+        const val WINDOW_NEEDS_SETTING_OFF = "Turn off \"Fully External Display Mode\" in Stream settings to stream in a window"
     }
 
     // ---- box art ----

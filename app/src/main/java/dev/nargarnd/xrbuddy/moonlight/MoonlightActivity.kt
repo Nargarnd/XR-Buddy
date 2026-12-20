@@ -84,7 +84,7 @@ import dev.nargarnd.xrbuddy.ui.theme.XrTheme
  * It also runs in a window of XR Space ([EXTRA_WINDOW], #132), on that window's display: there is
  * no way back to Glasses Home then (the window closes from its handle bar), and a stream asks for
  * the window's own size and rate ([MoonlightModel.WindowStream]). [MoonlightScreens] closes it
- * with its window, and never lets it stay on the phone.
+ * with its window, and never lets it stay on the phone: the space then closes the window.
  */
 class MoonlightActivity : ComponentActivity() {
 
@@ -93,18 +93,13 @@ class MoonlightActivity : ComponentActivity() {
     /** Started for a window of XR Space. */
     val forWindow: Boolean get() = intent?.hasExtra(EXTRA_WINDOW) == true
 
-    /** The window's display, while [forWindow]; -1 otherwise. */
-    var windowDisplayId = -1
-        private set
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = XrBuddyApp.from(this)
         if (forWindow) {
             // Its window's display went before it came up: Android put it on the phone.
             if (display.displayId == Display.DEFAULT_DISPLAY) { finishAndRemoveTask(); return }
-            windowDisplayId = display.displayId
-            app.log.log("XR Space: Moonlight on display $windowDisplayId")
+            app.log.log("XR Space: Moonlight on display ${display.displayId}")
             // Back does nothing: the window closes from its handle bar.
             onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = Unit })
         }

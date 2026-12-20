@@ -312,12 +312,15 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
       display closes first (a stream there disconnects; the game goes on, on the PC). A game
       streams in the same window: the stream activity is told the window's display
       (`Game.EXTRA_DISPLAY_ID`), so it asks the PC for the window's size and rate (1600x900 at the
-      glasses' rate) whatever Moonlight's settings say, and has no picture-in-picture. The space's
+      glasses' rate) whatever Moonlight's resolution and frame rate settings say, and has no
+      picture-in-picture; with Artemis' "Fully External Display Mode" on, which picks a display
+      itself, the library refuses to start a stream in a window and says why. The space's
       pointer moves the PC's pointer (an absolute position, also from an external mouse); an
       external keyboard goes to the stream while its window has the focus. The window does not
       turn upright, closes at once from its handle bar (no "Move to phone"), is not kept for
       Restore, and closes on an Exit: `MoonlightScreens` closes the task before its display goes,
-      and closes it if Android still puts it on the phone. A session restart ends the stream (the
+      and if the task still comes to the phone it closes there, and its window with it. Its task
+      is not in the phone's Recents. A session restart ends the stream (the
       stream activity does not outlive a display that is off); the library stays in its window.
     - The pointer (`space/input/SpacePointer`): while the space is open the trackpad drives it
       instead of the display's `PointerController` (both are a `PointerSink`), and the display's
@@ -355,7 +358,7 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
     move to the phone) and gives the glasses their own head tracking back. It can't open without head tracking
     (no motion sensor the app can read, the Wide canvas, no USB control link), or while HUD, the 3D
     desktop or a film runs. Diag `space:open`, `space:exit`, `space:state`; for the windows
-    `space:entry[:tap]`, `space:open:<app>`, `space:open:home`, `space:close`, `space:layout`, `space:resume`; for the
+    `space:entry[:tap]`, `space:open:<app>`, `space:open:home`, `space:open:moonlight`, `space:close`, `space:layout`, `space:resume`; for the
     pointer `space:where`, `space:move`, `space:click`, `space:drag`, `space:scroll`, `space:resize`,
     `space:key`, `space:type`, `space:grab`, `space:scale`, `space:rotate`; for the
     renderer `space:text`, `space:fov`, `space:perf`, `space:mtp`, `space:chrome`, `space:dock` ([SDK-VERIFICATION.md](SDK-VERIFICATION.md)).
