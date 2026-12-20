@@ -4,6 +4,7 @@ import dev.nargarnd.xrbuddy.space.render.SpaceCamera
 import dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas
 import dev.nargarnd.xrbuddy.space.tracking.Quat
 import dev.nargarnd.xrbuddy.space.windows.SpaceStore
+import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -103,6 +104,27 @@ class SpaceInputTest {
         val full = SpaceChromeAtlas.dockItems(6)
         assertEquals(6 + 1 + own.size, full.size)
         assertTrue(full.all { kotlin.math.abs(it.second) + 36 + SpaceChromeAtlas.DOCK_PAD_PX <= SpaceChromeAtlas.DOCK.width / 2 })
+    }
+
+    @Test fun `while paused the dock is at the bottom of the picture, under a window's handle bar`() {
+        // The Beast's picture; a window at scale 1 in its middle: its handle bar ends this low.
+        val w = 1920; val h = 1200
+        val barBottom = h / 2f + SpaceWindows.HEIGHT / 2f + SpaceChromeAtlas.BAR_GAP_PX + SpaceChromeAtlas.BAR.height
+        val s = SpaceChromeAtlas.PAUSED_DOCK_SCALE
+        val y = SpaceChromeAtlas.pausedDockY(h)
+        // The dock's pill (the buttons and their padding) is under the bar and inside the picture.
+        val pillHalf = (SpaceChromeAtlas.DOCK_BUTTON_PX / 2f + 18f) * s
+        assertTrue("pill top ${y - pillHalf} over the bar's bottom $barBottom", y - pillHalf >= barBottom)
+        assertTrue(y + SpaceChromeAtlas.DOCK.height * s / 2f <= h)
+        // Each button is found at its own place, and the gap between two buttons hits nothing.
+        val items = SpaceChromeAtlas.dockItems(2)
+        for ((item, cx) in items) {
+            assertEquals(item, SpaceChromeAtlas.pausedDockItemAt(w / 2f + cx * s, y, w, h, 2, 6f))
+        }
+        val between = (items[0].second + items[1].second) / 2f
+        assertEquals(null, SpaceChromeAtlas.pausedDockItemAt(w / 2f + between * s, y, w, h, 2, 6f))
+        // Above the dock (on the bar): no button.
+        assertEquals(null, SpaceChromeAtlas.pausedDockItemAt(w / 2f + items[0].second * s, barBottom - 10f, w, h, 2, 6f))
     }
 
     @Test fun `the store keeps whether a window is upright, and reads lines from before`() {

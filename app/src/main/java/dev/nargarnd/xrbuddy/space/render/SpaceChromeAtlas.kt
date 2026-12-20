@@ -111,6 +111,31 @@ object SpaceChromeAtlas {
     const val DOCK_PITCH_DEG = -17f
     const val DOCK_TILT_DEG = 24f
 
+    /**
+     * While tracking is paused the picture does not follow the head, and a dock fixed in the room
+     * can be out of it (#136): the dock is drawn fixed on the picture instead, centred at its
+     * bottom edge, at [PAUSED_DOCK_SCALE] and [PAUSED_DOCK_BOTTOM_PX] above the edge. At that size
+     * it fits under the handle bar of a window at scale 1 in the middle of the picture.
+     */
+    const val PAUSED_DOCK_SCALE = 0.6f
+    const val PAUSED_DOCK_BOTTOM_PX = 4f
+
+    /** The centre of the dock's part while paused, on a picture [viewW] x [viewH] pixels: x, then y from the top. */
+    fun pausedDockX(viewW: Int): Float = viewW / 2f
+    fun pausedDockY(viewH: Int): Float = viewH - PAUSED_DOCK_BOTTOM_PX - DOCK.height * PAUSED_DOCK_SCALE / 2f
+
+    /**
+     * The dock's button at the picture's pixel ([x], [y]) while paused, with [apps] favourites; a
+     * button is hit within [reachPx] of its square, in the dock's own pixels. Null for none.
+     */
+    fun pausedDockItemAt(x: Float, y: Float, viewW: Int, viewH: Int, apps: Int, reachPx: Float): DockItem? {
+        val lx = (x - pausedDockX(viewW)) / PAUSED_DOCK_SCALE
+        val ly = (y - pausedDockY(viewH)) / PAUSED_DOCK_SCALE
+        val half = DOCK_BUTTON_PX / 2f + reachPx
+        if (kotlin.math.abs(ly) > half) return null
+        return dockItems(apps).firstOrNull { (_, cx) -> kotlin.math.abs(lx - cx) <= half }?.first
+    }
+
     /** The handle bar of a window [width] x [height] pixels; [left]: its app left it. */
     fun barFor(width: Int, height: Int, left: Boolean = false): Part = when {
         left -> BAR_LEFT

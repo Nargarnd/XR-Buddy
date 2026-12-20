@@ -371,6 +371,10 @@ class SpacePointer(
                 }
             }
         }
+        // Paused, the dock is drawn on the picture, over the windows (#136).
+        if (controls && scene.paused) {
+            SpaceChromeAtlas.pausedDockItemAt(x, y, viewWidth, viewHeight, dockApps().size, DOCK_PAD_PX)?.let { return Hit.Dock(it) }
+        }
         for (w in scene.windows.sortedByDescending { it.order }) {
             val bar = SpaceChromeAtlas.barFor(w.width, w.height, w.left)
             if (controls && SpaceCamera.hitPlane(ray, w.yawDeg, w.pitchDeg, pxPerRad, local, 0f, -barBelow(w, bar))) {
@@ -396,7 +400,7 @@ class SpacePointer(
                 if (inside) return Hit.Content(w.id, ax, ay)
             }
         }
-        if (controls) {
+        if (controls && !scene.paused) {
             if (SpaceCamera.hitPlane(ray, 0f, scene.dockPitchDeg, pxPerRad, local, tiltDeg = SpaceChromeAtlas.DOCK_TILT_DEG)) {
                 val half = SpaceChromeAtlas.DOCK_BUTTON_PX / 2f + DOCK_PAD_PX
                 for ((item, cx) in SpaceChromeAtlas.dockItems(dockApps().size)) {
@@ -439,7 +443,10 @@ class SpacePointer(
         }
         if (scene.chrome) for ((item, cx) in SpaceChromeAtlas.dockItems(dockApps().size)) {
             val name = when (item) { is SpaceChromeAtlas.DockItem.App -> "dock.app${item.index}"; SpaceChromeAtlas.DockItem.Moonlight -> "dock.moonlight"; SpaceChromeAtlas.DockItem.Add -> "dock.add"; SpaceChromeAtlas.DockItem.Recenter -> "dock.recenter" }
-            at(name, 0f, scene.dockPitchDeg, cx, 0f, SpaceChromeAtlas.DOCK_TILT_DEG)
+            if (scene.paused) {
+                val px = SpaceChromeAtlas.pausedDockX(viewWidth) + cx * SpaceChromeAtlas.PAUSED_DOCK_SCALE
+                out += "$name %.0f,%.0f".format(px, SpaceChromeAtlas.pausedDockY(viewHeight))
+            } else at(name, 0f, scene.dockPitchDeg, cx, 0f, SpaceChromeAtlas.DOCK_TILT_DEG)
         }
         return out
     }
