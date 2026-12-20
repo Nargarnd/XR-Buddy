@@ -106,8 +106,20 @@ class MoonlightActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val app = XrBuddyApp.from(this)
         if (forWindow) {
-            // Its window's display went before it came up: Android put it on the phone.
-            if (display.displayId == Display.DEFAULT_DISPLAY) { finishAndRemoveTask(); return }
+            // Its window's display went before it came up (Android put it on the phone), or its task
+            // outlived the app's process and came back elsewhere: it is no window's library there.
+            if (MoonlightScreens.misplaced(windowDisplayId, display.displayId)) {
+                val here = display.displayId
+                app.log.log("Moonlight: a window's library on display $here, not its window's ($windowDisplayId); closed")
+                finishAndRemoveTask()
+                // Started on a display of the glasses (Glasses Home's row): the library opens there
+                // new, as Glasses Home's. Never on the phone.
+                if (here != Display.DEFAULT_DISPLAY) startActivity(
+                    Intent(this, MoonlightActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                    android.app.ActivityOptions.makeBasic().setLaunchDisplayId(here).toBundle(),
+                )
+                return
+            }
             app.log.log("XR Space: Moonlight on display ${display.displayId}")
             // Back does nothing: the window closes from its handle bar.
             onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = Unit })

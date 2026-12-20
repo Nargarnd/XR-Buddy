@@ -167,7 +167,8 @@ class GlassesHomeActivity : ComponentActivity() {
                         }
                     },
                     onMoonlight = {
-                        // Our built-in Moonlight (moonlight/MoonlightActivity), on this display.
+                        // Our built-in Moonlight (moonlight/MoonlightActivity), on this display. A task left by
+                        // a window of XR Space that outlived the app's process opens the library new here.
                         startActivity(
                             android.content.Intent(this, dev.nargarnd.xrbuddy.moonlight.MoonlightActivity::class.java).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
                             android.app.ActivityOptions.makeBasic().setLaunchDisplayId(displayId).toBundle(),

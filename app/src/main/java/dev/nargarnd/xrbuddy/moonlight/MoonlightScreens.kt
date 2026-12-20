@@ -94,7 +94,14 @@ object MoonlightScreens : Application.ActivityLifecycleCallbacks {
         windowLibrary = null
         windowDisplay = -1
         val tasks = app?.getSystemService(android.app.ActivityManager::class.java)?.appTasks.orEmpty()
-        tasks.firstOrNull { it.taskInfo.taskId == id }?.finishAndRemoveTask()
+        // A task can go between the list and the call (swiped away, trimmed): Android throws then.
+        val task = tasks.firstOrNull { t -> runCatching { t.taskInfo.taskId == id }.getOrDefault(false) } ?: return
+        try {
+            task.finishAndRemoveTask()
+            log("Moonlight: the window's task removed")
+        } catch (e: IllegalArgumentException) {
+            log("Moonlight: the window's task went before it was removed ($e)")
+        }
     }
 
     private fun finish(screens: List<Activity>) {
@@ -154,6 +161,14 @@ object MoonlightScreens : Application.ActivityLifecycleCallbacks {
         windowTask = -1
         windowDisplay = -1
     }
+
+    /**
+     * A library started for the window on [windowDisplayId] that runs on [displayId]: it is not
+     * where its window is (its display went and Android moved it, or a task of it that outlived the
+     * app's process was brought back elsewhere, by Glasses Home's start for example). It must not
+     * go on there as a window's library. False for a library from Glasses Home ([windowDisplayId] -1).
+     */
+    internal fun misplaced(windowDisplayId: Int, displayId: Int): Boolean = windowDisplayId >= 0 && displayId != windowDisplayId
 
     /** What the end of a library instance means for the space's Moonlight window. */
     internal enum class End {

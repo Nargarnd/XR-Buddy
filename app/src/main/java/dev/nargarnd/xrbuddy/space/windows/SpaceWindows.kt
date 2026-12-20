@@ -138,9 +138,9 @@ class SpaceWindows(
         MoonlightScreens.onGone = { displayId ->
             scope.launch {
                 locked {
-                    wins.values.firstOrNull { it.content == Content.Moonlight && it.displayId == displayId }?.let { w ->
-                        log("XR Space: Moonlight left window ${w.state.id}")
-                        close(w.state.id, Close.App)
+                    moonlightWindowOn(displayId, wins.values.map { Triple(it.state.id, it.content, it.displayId) })?.let { id ->
+                        log("XR Space: Moonlight left window $id")
+                        close(id, Close.App)
                     }
                 }
             }
@@ -786,6 +786,14 @@ class SpaceWindows(
     }
 
     companion object {
+        /**
+         * The window a report that Moonlight's library closed is about: the Moonlight window on
+         * [displayId], the display that library was started for; null when there is none (a newer
+         * Moonlight window has another display). [windows]: each window's id, content and display.
+         */
+        fun moonlightWindowOn(displayId: Int, windows: List<Triple<Int, Content, Int>>): Int? =
+            windows.firstOrNull { (_, content, display) -> content == Content.Moonlight && display == displayId }?.first
+
         /** The most windows the space holds: each display's buffers cost about 17 MB (the plan, 5.6). */
         const val MAX_WINDOWS = 6
         /** An app's display (the plan, 4.2 and 5.2): 1600 x 900 at 200 dpi, 1280 x 720 dp. */
