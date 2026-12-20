@@ -320,7 +320,11 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
       turn upright, closes at once from its handle bar (no "Move to phone"), is not kept for
       Restore, and closes on an Exit: `MoonlightScreens` closes the task before its display goes,
       and if the task still comes to the phone it closes there, and its window with it. Its task
-      is not in the phone's Recents. A session restart ends the stream (the
+      is not in the phone's Recents. A window is 914 to 1600 dp wide by Text size: below 1100 dp
+      the library has less margin, a narrower left column and as many tiles a row as fit. The
+      in-stream menu does not follow Text size in a window: it is laid out as on a screen 1280 dp
+      wide, the share of the picture it has in a full-screen stream (the stream's picture fills the
+      window at any Text size). A session restart ends the stream (the
       stream activity does not outlive a display that is off); the library stays in its window.
     - The pointer (`space/input/SpacePointer`): while the space is open the trackpad drives it
       instead of the display's `PointerController` (both are a `PointerSink`), and the display's

@@ -93,8 +93,14 @@ class MoonlightActivity : ComponentActivity() {
 
     private var model: MoonlightModel? = null
 
+    /**
+     * The display of the window of XR Space this library was started for ([EXTRA_WINDOW]); -1 from
+     * Glasses Home. It names the window, also after the library came to another display.
+     */
+    val windowDisplayId: Int get() = intent?.getStringExtra(EXTRA_WINDOW)?.toIntOrNull() ?: -1
+
     /** Started for a window of XR Space. */
-    val forWindow: Boolean get() = intent?.hasExtra(EXTRA_WINDOW) == true
+    val forWindow: Boolean get() = windowDisplayId >= 0
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -115,6 +121,7 @@ class MoonlightActivity : ComponentActivity() {
                     state = state,
                     model = model,
                     window = windowStream(),
+                    canPlay = { model.canPlayIn(windowStream()) },
                     onBack = if (forWindow) null else ({ finish() }),
                     onPlay = { pc, game -> model.play(this, pc, game, windowStream()) },
                     onAddComputer = { startActivity(Intent(this, AddComputerManually::class.java)) },
@@ -142,7 +149,7 @@ class MoonlightActivity : ComponentActivity() {
     }
 
     companion object {
-        /** Any value: the library runs in a window of XR Space. */
+        /** The library runs in a window of XR Space: the id of that window's display. */
         const val EXTRA_WINDOW = "dev.nargarnd.xrbuddy.moonlight.WINDOW"
     }
 }
@@ -160,6 +167,8 @@ private fun MoonlightScreen(
     window: MoonlightModel.WindowStream?,
     /** Back to Glasses Home; null where there is none to go back to (a window of XR Space). */
     onBack: (() -> Unit)?,
+    /** False when a stream can't start here; the model says why. Asked before a running game is quit for another. */
+    canPlay: () -> Boolean,
     onPlay: (MoonlightModel.Pc, NvApp) -> Unit,
     onAddComputer: () -> Unit,
     onSettings: () -> Unit,
@@ -170,7 +179,7 @@ private fun MoonlightScreen(
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Xr.Bg)) {
         // A window of XR Space at a large Text size is narrower than the glasses' own display: less
-        // margin, a narrower left column that scrolls, and as many game tiles a row as fit.
+        // margin, a narrower left column, and as many game tiles a row as fit.
         val compact = maxWidth < COMPACT_BELOW
         Row(
             Modifier.fillMaxSize().padding(horizontal = if (compact) 36.dp else 64.dp, vertical = if (compact) 32.dp else 56.dp),
@@ -178,7 +187,9 @@ private fun MoonlightScreen(
         ) {
             // ---- left column: PC, now playing, computers
             Column(
-                Modifier.width(if (compact) 280.dp else 347.dp).fillMaxHeight().then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                // It scrolls when it is too low for its content (a low window, a second PC, a message);
+                // when the content fits, the weight below still puts the computers at the bottom.
+                Modifier.width(if (compact) 280.dp else 347.dp).fillMaxHeight().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 if (onBack != null) Row(
@@ -218,8 +229,7 @@ private fun MoonlightScreen(
                 state.message?.let {
                     Text(it, color = Xr.Warn, fontSize = 15.sp, modifier = Modifier.clickable { model.dismissMessage() })
                 }
-                // The computers sit at the bottom; in a column that scrolls they follow the rest.
-                if (!compact) Spacer(Modifier.weight(1f))
+                Spacer(Modifier.weight(1f))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SectionLabel("Computers")
                     state.pcs.forEach { p ->
@@ -249,7 +259,7 @@ private fun MoonlightScreen(
                     !pc.online -> Centered { InfoCard(title = "Checking ${pc.name}", body = "Waiting for the PC to answer.") }
                     else -> Library(state, pc, model, compact, onPlay = { game ->
                         val running = state.running
-                        if (running != null && running.appId != game.appId) confirmSwitch = game else onPlay(pc, game)
+                        if (running != null && running.appId != game.appId) { if (canPlay()) confirmSwitch = game } else onPlay(pc, game)
                     })
                 }
             }

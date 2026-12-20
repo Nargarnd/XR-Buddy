@@ -134,12 +134,13 @@ class SpaceWindows(
     init {
         // Moonlight's library closed and the space did not ask (its task came to the phone and was
         // closed there, mostly): its window has nothing to show. After an open that is under way.
-        MoonlightScreens.onGone = {
+        // Only the window that library was started for: a newer Moonlight window has another display.
+        MoonlightScreens.onGone = { displayId ->
             scope.launch {
                 locked {
-                    idOf(Content.Moonlight)?.let { id ->
-                        log("XR Space: Moonlight left window $id")
-                        close(id, Close.App)
+                    wins.values.firstOrNull { it.content == Content.Moonlight && it.displayId == displayId }?.let { w ->
+                        log("XR Space: Moonlight left window ${w.state.id}")
+                        close(w.state.id, Close.App)
                     }
                 }
             }
@@ -211,7 +212,7 @@ class SpaceWindows(
                         // A task of it that outlived this process starts new too, with this intent;
                         // and the phone's Recents has no card that would bring the window's task to the phone.
                         startOwn(
-                            service, displayId, MoonlightActivity::class.java, mapOf(MoonlightActivity.EXTRA_WINDOW to "1"),
+                            service, displayId, MoonlightActivity::class.java, mapOf(MoonlightActivity.EXTRA_WINDOW to displayId.toString()),
                             Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS,
                         )
                     }

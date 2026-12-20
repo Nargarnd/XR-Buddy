@@ -156,7 +156,7 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
     @Composable
     private fun Sized(content: @Composable () -> Unit) {
         val widthPx = game.display?.mode?.physicalWidth
-        if (!game.intent.hasExtra(Game.EXTRA_DISPLAY_ID) || widthPx == null) { content(); return }
+        if (!MoonlightScreens.inWindow(game) || widthPx == null) { content(); return }
         val fontScale = LocalDensity.current.fontScale
         CompositionLocalProvider(LocalDensity provides Density(widthPx / DESIGN_WIDTH_DP, fontScale), content = content)
     }

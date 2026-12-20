@@ -239,6 +239,20 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
     data class WindowStream(val displayId: Int, val width: Int, val height: Int, val fps: Float)
 
     /**
+     * Whether a stream can start here; when it can't, the reason is the screen's message. In a
+     * [window] of XR Space it can't with Artemis' "Fully External Display Mode" on (see [play]).
+     */
+    fun canPlayIn(window: WindowStream?): Boolean {
+        if (window == null) return true
+        val on = com.limelight.preferences.PreferenceConfiguration.readPreferences(context).enableFullExDisplay
+        if (on) {
+            log("Moonlight: not started in a window of XR Space: Fully External Display Mode is on")
+            _state.update { it.copy(message = WINDOW_NEEDS_SETTING_OFF) }
+        }
+        return !on
+    }
+
+    /**
      * Starts (or resumes) [app] on [pc] in Moonlight's stream activity, on [activity]'s display.
      * In a [window] of XR Space the stream activity is told that display: it then asks the PC for
      * the display's size and rate and fills it (Artemis' path for an external display), with no
@@ -258,11 +272,7 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
             _state.update { it.copy(message = "${pc.name} is offline") }
             return
         }
-        if (prefs.enableFullExDisplay) {
-            log("Moonlight: not started in a window of XR Space: Fully External Display Mode is on")
-            _state.update { it.copy(message = WINDOW_NEEDS_SETTING_OFF) }
-            return
-        }
+        if (!canPlayIn(window)) return
         val intent = ServerHelper.createStartIntent(activity, app, pc.details, b, vDisplay)
         intent.putExtra(com.limelight.Game.EXTRA_DISPLAY_ID, window.displayId)
         log("Moonlight: start ${app.appName} on ${pc.name} in a window of XR Space, ${window.width}x${window.height} at ${window.fps.toInt()} Hz (display ${window.displayId})")

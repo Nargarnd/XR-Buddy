@@ -29,16 +29,24 @@ object MoonlightScreens : Application.ActivityLifecycleCallbacks {
     /** The library that [windowTask] was read from: only its end clears it. */
     private var windowLibrary: MoonlightActivity? = null
 
+    /** The display of the window that [windowTask] was started for; it names the window to the space. */
+    private var windowDisplay = -1
+
     /** Screens [finishOn] or [closeAll] closed: their end is not reported to [onGone]. */
     private val closing = HashSet<Activity>()
 
-    /** Called when the library of the space's Moonlight window closed, and the space did not ask for it. */
-    var onGone: (() -> Unit)? = null
+    /**
+     * Called when the library of a Moonlight window closed and the space did not ask for it, with
+     * the display of the window it was started for.
+     */
+    var onGone: ((windowDisplayId: Int) -> Unit)? = null
 
     private var log: (String) -> Unit = {}
+    private var app: Application? = null
 
     fun register(app: Application, log: (String) -> Unit) {
         this.log = log
+        this.app = app
         app.registerActivityLifecycleCallbacks(this)
     }
 
@@ -48,11 +56,16 @@ object MoonlightScreens : Application.ActivityLifecycleCallbacks {
     /** The display [a] is on now; -1 when it has none. */
     private fun displayOf(a: Activity): Int = a.display?.displayId ?: -1
 
-    /** [a] belongs to the task that was started for a window of XR Space. */
-    private fun inWindow(a: Activity): Boolean = windowTask != -1 && a.taskId == windowTask
+    /** [a] belongs to the task that was started for a window of XR Space (the stream activity asks, for its menu). */
+    fun inWindow(a: Activity): Boolean = windowTask != -1 && a.taskId == windowTask
 
     /** Closes Moonlight's screens on [displayId] (a stream there disconnects; the game goes on, on the PC). */
-    fun finishOn(displayId: Int) = finish(open.filter { displayOf(it) == displayId })
+    fun finishOn(displayId: Int) {
+        val screens = open.filter { displayOf(it) == displayId }
+        val window = displayId == windowDisplay || screens.any { inWindow(it) }
+        finish(screens)
+        if (window) removeWindowTask()
+    }
 
     /**
      * Closes every Moonlight screen, wherever it runs, and waits up to [WAIT_MS] for them to be
@@ -62,10 +75,26 @@ object MoonlightScreens : Application.ActivityLifecycleCallbacks {
     suspend fun closeAll(): Boolean {
         val running = open.filter { it !in closing }
         finish(running)
+        removeWindowTask()
         var waited = 0L
         while (open.isNotEmpty() && waited < WAIT_MS) { delay(STEP_MS); waited += STEP_MS }
         if (open.isNotEmpty()) log("Moonlight: ${open.size} screen(s) still closing after $WAIT_MS ms")
         return running.isNotEmpty()
+    }
+
+    /**
+     * Removes the window's task itself. Android can destroy the library under a stream and keep
+     * its record: no instance is left to finish then, and the record would be made again later (on
+     * the phone, or by Glasses Home's start, with the window's intent).
+     */
+    private fun removeWindowTask() {
+        val id = windowTask
+        if (id == -1) return
+        windowTask = -1
+        windowLibrary = null
+        windowDisplay = -1
+        val tasks = app?.getSystemService(android.app.ActivityManager::class.java)?.appTasks.orEmpty()
+        tasks.firstOrNull { it.taskInfo.taskId == id }?.finishAndRemoveTask()
     }
 
     private fun finish(screens: List<Activity>) {
@@ -82,14 +111,16 @@ object MoonlightScreens : Application.ActivityLifecycleCallbacks {
     private fun stray(a: Activity) {
         if (!inWindow(a) || displayOf(a) != Display.DEFAULT_DISPLAY || a.isFinishing) return
         log("Moonlight: its window's task came to the phone; closed")
+        val display = windowDisplay
         finish(open.filter { it.taskId == windowTask })
-        onGone?.invoke()
+        removeWindowTask()
+        onGone?.invoke(display)
     }
 
     override fun onActivityCreated(a: Activity, savedInstanceState: Bundle?) {
         if (!ours(a)) return
         open += a
-        if (a is MoonlightActivity && a.forWindow) { windowTask = a.taskId; windowLibrary = a }
+        if (a is MoonlightActivity && a.forWindow) { windowTask = a.taskId; windowLibrary = a; windowDisplay = a.windowDisplayId }
         // A move to another display comes as a configuration change (these activities handle it themselves).
         val w = object : ComponentCallbacks {
             override fun onConfigurationChanged(newConfig: Configuration) = stray(a)
@@ -108,12 +139,20 @@ object MoonlightScreens : Application.ActivityLifecycleCallbacks {
         if (a !is MoonlightActivity) return
         when (ended(a.forWindow, a.isFinishing, asked)) {
             End.Stays -> Unit
-            End.Closed -> if (windowLibrary === a) { windowLibrary = null; windowTask = -1 }
+            End.Closed -> forget(a)
             End.Gone -> {
-                if (windowLibrary === a) { windowLibrary = null; windowTask = -1 }
-                onGone?.invoke()
+                forget(a)
+                onGone?.invoke(a.windowDisplayId)
             }
         }
+    }
+
+    /** [a], the window's library, closed for good: its task is the window's no more. An older instance changes nothing. */
+    private fun forget(a: MoonlightActivity) {
+        if (windowLibrary !== a) return
+        windowLibrary = null
+        windowTask = -1
+        windowDisplay = -1
     }
 
     /** What the end of a library instance means for the space's Moonlight window. */
