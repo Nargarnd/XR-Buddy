@@ -32,7 +32,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ScreenRotation
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -273,7 +272,7 @@ class SpaceChrome(
         }
     }
 
-    /** Up to 6 favourites, a separator, then "+" (all apps), Recenter (2A) and the settings (#133). */
+    /** Up to 6 favourites, a separator, then "+" (all apps) and Recenter (2A). */
     @Composable
     private fun Dock() {
         val shape = RoundedCornerShape(px(30))
@@ -290,7 +289,6 @@ class SpaceChrome(
                 when (item) {
                     SpaceChromeAtlas.DockItem.Add -> DockButton(Icons.Filled.Add, "All apps", Xr.Accent)
                     SpaceChromeAtlas.DockItem.Recenter -> DockButton(Icons.Filled.CenterFocusStrong, "Recenter", Xr.TextMuted)
-                    SpaceChromeAtlas.DockItem.Settings -> DockButton(Icons.Filled.Settings, "XR Space settings", Xr.TextMuted)
                     is SpaceChromeAtlas.DockItem.App -> Unit
                 }
             }

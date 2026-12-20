@@ -108,9 +108,6 @@ class XrSpace(
         pointer?.speed = s.pointerSpeed
     }
 
-    /** The dock's settings button was clicked (main thread): the session opens Settings › XR Space on the phone. */
-    var onSettings: () -> Unit = {}
-
     /** Runs a change of the windows with the session's lock held ([SpacePointer]'s clicks). */
     var act: (String, suspend (SpaceWindows) -> Unit) -> Unit = { _, _ -> }
 
@@ -202,7 +199,7 @@ class XrSpace(
             pointer?.takeIf { it.viewWidth != width || it.viewHeight != height }?.let { it.release(); pointer = null }
             if (pointer == null) pointer = SpacePointer(
                 scene, windows, shell, width, height, fov(), { what, block -> act(what, block) },
-                { chrome.dockComponents() }, { recenter() }, { onSettings() },
+                { chrome.dockComponents() }, { recenter() },
                 { scene.chrome && surfaces[SpaceChromeAtlas.ID]?.framed == true }, log,
             ).also { it.speed = _settings.value.pointerSpeed }
             chrome.show(height)

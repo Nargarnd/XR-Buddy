@@ -192,6 +192,8 @@ class TrackpadActivity : ComponentActivity() {
                     startActivity(Intent(this, MainActivity::class.java))
                 }, onCalibrate = {
                     startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_SCREEN, MainActivity.SCREEN_SPACE_CALIBRATE))
+                }, onSpaceSettings = {
+                    startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_SCREEN, MainActivity.SCREEN_SPACE_SETTINGS))
                 })
             }
         }
@@ -272,7 +274,7 @@ private val dev.nargarnd.xrbuddy.media.SbsSession.State.isFilm: Boolean
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibrate: () -> Unit) {
+private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibrate: () -> Unit, onSpaceSettings: () -> Unit) {
     val session by app.session.state.collectAsStateWithLifecycle()
     val settings by app.session.settings.collectAsStateWithLifecycle()
     val glasses by app.glasses.state.collectAsStateWithLifecycle()
@@ -296,7 +298,7 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
         ) {
             // XR Space open: its own layout (mockup 3A), with the space's pointer.
             if (inSpace) Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                SpaceTrackpad(app, pointer, onType = { showTyping = true }, onCalibrate = onCalibrate)
+                SpaceTrackpad(app, pointer, onType = { showTyping = true }, onCalibrate = onCalibrate, onSettings = onSpaceSettings)
             } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 // ---- gesture surface with the status pill and lock on top
                 Box(Modifier.fillMaxWidth().weight(1f).tourAnchor("trackpad.surface")) {

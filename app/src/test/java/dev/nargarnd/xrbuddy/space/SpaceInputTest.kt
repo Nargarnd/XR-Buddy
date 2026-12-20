@@ -84,11 +84,11 @@ class SpaceInputTest {
     }
 
     @Test fun `the dock's buttons are centred, the separator skipped`() {
-        // "+" (all apps), Recenter, then the settings (#133): always there, also with no favourites.
-        val own = listOf(SpaceChromeAtlas.DockItem.Add, SpaceChromeAtlas.DockItem.Recenter, SpaceChromeAtlas.DockItem.Settings)
+        // "+" (all apps) and Recenter: always there, also with no favourites.
+        val own = listOf(SpaceChromeAtlas.DockItem.Add, SpaceChromeAtlas.DockItem.Recenter)
         val none = SpaceChromeAtlas.dockItems(0)
         assertEquals(own, none.map { it.first })
-        assertEquals(-90f, none[0].second, 0f); assertEquals(0f, none[1].second, 0f); assertEquals(90f, none[2].second, 0f)
+        assertEquals(-45f, none[0].second, 0f); assertEquals(45f, none[1].second, 0f)
         val two = SpaceChromeAtlas.dockItems(2)
         assertEquals(listOf(SpaceChromeAtlas.DockItem.App(0), SpaceChromeAtlas.DockItem.App(1)) + own, two.map { it.first })
         // 72-pixel buttons 18 apart; the 1-pixel separator takes one gap more.

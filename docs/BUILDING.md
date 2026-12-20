@@ -316,20 +316,16 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
       resize it meanwhile); on a corner, it resizes the window; Rotate turns its display between
       1600x900 and 900x1600; Close opens a menu: "Move to phone" or "Close app". The dock's apps
       open in windows, "+" opens the picker, Recenter recenters (also the notification's Recenter).
-      The dock's settings button opens Settings › XR Space on the phone
-      (`SessionManager.openSpaceSettings`): the trackpad comes to the front and the page opens above
-      it (`MainLaunch.Above`), so Back returns to the trackpad; a screen that shows above the
-      trackpad already shows the page instead of a second copy. The status line says "The settings
-      are on the phone"; with the phone locked nothing opens, and it says "Unlock the phone to see
-      the settings".
     - The way in (mockup 1C): Glasses Home shows Moonlight and XR Space as two rows of one stack
       (`LaunchStack`, `LaunchRow`). The XR Space row says "Ready" (with the windows the last space
       had), why it can't open (greyed), or "Running" (a tap brings the space back in front); a tap
       opens it (`SessionManager.spaceEntry`, `spaceEntryTapped`).
     - On the phone (mockups 3A, 4B, 5A): while the space is open the trackpad shows its own layout
       (`trackpad/SpaceTrackpad`): the tracking state, a chip per window (tap: focus; double tap:
-      bring it to where the head looks), the trackpad, Back / Recenter / Apps, and Keyboard / Lock
-      phone / Exit space; three fingers recenter. Settings › XR Space (`ui/SpaceSettingsScreen`,
+      bring it to where the head looks), the trackpad, Back / Recenter / Settings, and Keyboard /
+      Lock phone / Exit space; three fingers recenter. Settings opens Settings › XR Space above
+      the trackpad (`MainLaunch.Above`), so Back returns to the trackpad; windows open from the
+      dock on the glasses. Settings › XR Space (`ui/SpaceSettingsScreen`,
       `SpaceSettings` under `space_*` keys): Calibrate sensor (a three-step screen: the sensor's
       rate, 5 s of resting drift with a progress ring, then look ahead), Pause tracking (while the
       space is open; not kept), Text size (the windows' density, applied at once), Restore last

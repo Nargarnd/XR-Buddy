@@ -42,8 +42,6 @@ class SpacePointer(
     /** The dock's apps, in its order. */
     private val dockApps: () -> List<ComponentName>,
     private val recenter: () -> Unit,
-    /** The dock's settings button: Settings › XR Space on the phone. */
-    private val settings: () -> Unit,
     /** The controls (handle bars, close menu, dock) are drawn: only then can they be hit. */
     private val controlsDrawn: () -> Boolean,
     private val log: (String) -> Unit,
@@ -207,7 +205,6 @@ class SpacePointer(
                     }
                     SpaceChromeAtlas.DockItem.Add -> act("open") { it.open(SpaceWindows.Content.Home) }
                     SpaceChromeAtlas.DockItem.Recenter -> recenter()
-                    SpaceChromeAtlas.DockItem.Settings -> settings()
                 }
             }
             is Hit.Menu, Hit.Empty -> Unit
@@ -439,7 +436,7 @@ class SpacePointer(
             }
         }
         if (scene.chrome) for ((item, cx) in SpaceChromeAtlas.dockItems(dockApps().size)) {
-            val name = when (item) { is SpaceChromeAtlas.DockItem.App -> "dock.app${item.index}"; SpaceChromeAtlas.DockItem.Add -> "dock.add"; SpaceChromeAtlas.DockItem.Recenter -> "dock.recenter"; SpaceChromeAtlas.DockItem.Settings -> "dock.settings" }
+            val name = when (item) { is SpaceChromeAtlas.DockItem.App -> "dock.app${item.index}"; SpaceChromeAtlas.DockItem.Add -> "dock.add"; SpaceChromeAtlas.DockItem.Recenter -> "dock.recenter" }
             at(name, 0f, scene.dockPitchDeg, cx, 0f, SpaceChromeAtlas.DOCK_TILT_DEG)
         }
         return out

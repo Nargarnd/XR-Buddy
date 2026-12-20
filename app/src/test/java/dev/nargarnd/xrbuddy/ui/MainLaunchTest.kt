@@ -32,7 +32,7 @@ class MainLaunchTest {
     }
 
     @Test fun `a screen above the trackpad takes a request for another screen, and keeps its pages for its own`() {
-        // The calibration (the trackpad's suggestion) shows, and the dock asks for the settings: they replace it.
+        // The calibration (the trackpad's suggestion) shows, and the settings are asked for (diag): they replace it.
         assertEquals(Screen.SpaceSettings, aboveSwap(Screen.SpaceCalibrate, Screen.SpaceSettings))
         // The settings show (or the calibration opened from them): asked again, nothing changes.
         assertNull(aboveSwap(Screen.SpaceSettings, Screen.SpaceSettings))
@@ -45,7 +45,7 @@ class MainLaunchTest {
     @Test fun `the screen extras`() {
         assertEquals(Screen.Sbs, screenOf(MainActivity.SCREEN_SBS))
         assertEquals(Screen.SpaceCalibrate, screenOf(MainActivity.SCREEN_SPACE_CALIBRATE))
-        // The space's dock (#133): the page opens above the trackpad, and Back returns to it.
+        // The XR Space trackpad's settings button (#133): the page opens above the trackpad, and Back returns to it.
         assertEquals(Screen.SpaceSettings, screenOf(MainActivity.SCREEN_SPACE_SETTINGS))
         assertEquals(MainLaunch.Above(Screen.SpaceSettings), mainLaunch(isTaskRoot = false, action = null, launcher = false, screen = screenOf(MainActivity.SCREEN_SPACE_SETTINGS)))
         assertNull(screenOf(null))

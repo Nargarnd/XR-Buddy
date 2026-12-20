@@ -98,9 +98,11 @@ class MainActivity : ComponentActivity() {
             return
         }
         enableEdgeToEdge()
-        if (launch is MainLaunch.Above) {
-            // A screen that replaced the first one ([onNewIntent]) comes back after the activity is made again.
-            aboveScreen = savedInstanceState?.getString(STATE_ABOVE)?.let { name -> Screen.entries.firstOrNull { it.name == name } } ?: launch.screen
+        // An instance that was above the trackpad stays one when the activity is made again, also when
+        // the trackpad under it is gone meanwhile; and it keeps a screen that replaced its first one ([onNewIntent]).
+        val saved = savedInstanceState?.getString(STATE_ABOVE)?.let { name -> Screen.entries.firstOrNull { it.name == name } }
+        if (launch is MainLaunch.Above || saved != null) {
+            aboveScreen = saved ?: (launch as MainLaunch.Above).screen
             // A screen asked for later replaces the first one: the pages start again from it.
             setContent { XrTheme { aboveScreen?.let { s -> key(s) { Root(start = s, onExit = ::finish) } } } }
             return
@@ -133,7 +135,7 @@ class MainActivity : ComponentActivity() {
     /**
      * [EXTRA_SCREEN] "sbs": the SBS screen, as when a film stops on the film remote; "space_calibrate":
      * XR Space's calibration (the trackpad's suggestion); "space_settings": Settings › XR Space (the
-     * space's dock, #133).
+     * XR Space trackpad's settings button, #133).
      */
     private fun handleScreenIntent(intent: Intent?) {
         screenOf(intent?.getStringExtra(EXTRA_SCREEN))?.let { screenRequests.value = it }
@@ -145,23 +147,14 @@ class MainActivity : ComponentActivity() {
         const val SCREEN_SPACE_CALIBRATE = "space_calibrate"
         const val SCREEN_SPACE_SETTINGS = "space_settings"
         private const val STATE_ABOVE = "above_screen"
-        /** An instance above the trackpad ([MainLaunch.Above]) is in front on the phone. Main thread. */
-        @Volatile internal var aboveInFront = false
-            private set
         /** A screen to show, asked by an intent; Root shows it and clears it. */
         internal val screenRequests = kotlinx.coroutines.flow.MutableStateFlow<Screen?>(null)
     }
 
     override fun onResume() {
         super.onResume()
-        if (aboveScreen != null) aboveInFront = true
         XrBuddyApp.from(this).shell.refresh()
         XrBuddyApp.from(this).session.refreshSibling()
-    }
-
-    override fun onPause() {
-        super.onPause()
-        if (aboveScreen != null) aboveInFront = false
     }
 
     private fun handleUsbIntent(intent: Intent?) {

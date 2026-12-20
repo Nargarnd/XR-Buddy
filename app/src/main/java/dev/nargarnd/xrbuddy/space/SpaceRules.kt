@@ -21,43 +21,6 @@ object SpaceRules {
         else -> null
     }
 
-    /** The status line when the dock's settings button can't show its page on the phone (#133). */
-    const val SETTINGS_LOCKED = "Unlock the phone to see the settings (hold Volume Down)"
-    const val SETTINGS_KEYGUARD = "Unlock the phone to see the settings"
-
-    /**
-     * Why the dock's settings button opens nothing, for the status line; null when its page can open.
-     * [locked]: Lock phone is on (the phone's screen is dark, and a screen over the trackpad would end
-     * the lock); [keyguard]: Android's own lock screen is up, and the page would open behind it.
-     */
-    fun settingsRefusal(locked: Boolean, keyguard: Boolean): String? = when {
-        locked -> SETTINGS_LOCKED
-        keyguard -> SETTINGS_KEYGUARD
-        else -> null
-    }
-
-    /**
-     * The status line when the page opened: the glasses' picture does not change, and the phone no
-     * longer shows the trackpad, so the next touch on the phone is on the page.
-     */
-    const val SETTINGS_ON_PHONE = "The settings are on the phone"
-
-    /** What the dock's settings button does (#133). */
-    sealed interface SettingsOpen {
-        /** Nothing opens; [notice] goes to the status line. */
-        data class Refused(val notice: String) : SettingsOpen
-        /** A screen above the trackpad is in front on the phone: it shows the page itself, so no second copy opens. */
-        data object InShownScreen : SettingsOpen
-        /** The trackpad comes to the front (it closes the screens above it), and the page opens above it. */
-        data object AboveTrackpad : SettingsOpen
-    }
-
-    /** [settingsRefusal] first; then by whether a screen above the trackpad is in front on the phone ([aboveInFront]). */
-    fun settingsOpen(locked: Boolean, keyguard: Boolean, aboveInFront: Boolean): SettingsOpen {
-        settingsRefusal(locked, keyguard)?.let { return SettingsOpen.Refused(it) }
-        return if (aboveInFront) SettingsOpen.InShownScreen else SettingsOpen.AboveTrackpad
-    }
-
     /** What an open of the space does on the canvas the glasses are in (#102). */
     enum class On3D { Open, BackTo2D, GiveUp }
 

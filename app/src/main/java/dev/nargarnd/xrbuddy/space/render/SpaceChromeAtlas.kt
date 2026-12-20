@@ -71,12 +71,10 @@ object SpaceChromeAtlas {
         /** "+": all apps. */
         data object Add : DockItem
         data object Recenter : DockItem
-        /** Settings › XR Space, on the phone (#133). */
-        data object Settings : DockItem
     }
 
     /** The dock's own buttons, after the favourites, in their order (SpaceChrome's Dock draws them so). */
-    val DOCK_BUTTONS: List<DockItem> = listOf(DockItem.Add, DockItem.Recenter, DockItem.Settings)
+    val DOCK_BUTTONS: List<DockItem> = listOf(DockItem.Add, DockItem.Recenter)
 
     /** A dock button's size and the dock's layout (SpaceChrome's Dock). */
     const val DOCK_BUTTON_PX = 72

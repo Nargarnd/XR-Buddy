@@ -12,10 +12,7 @@ internal sealed interface MainLaunch {
     /** The main screen, as usual. */
     data object Main : MainLaunch
 
-    /**
-     * A screen opened above the trackpad, by the trackpad or by the session (the space's dock): Back
-     * past [screen] closes this instance, and the trackpad shows.
-     */
+    /** A screen opened from the trackpad, above it: Back past [screen] closes this instance, and the trackpad shows. */
     data class Above(val screen: Screen) : MainLaunch
 
     /**
