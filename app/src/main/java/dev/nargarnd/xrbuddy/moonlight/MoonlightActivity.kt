@@ -149,8 +149,8 @@ class MoonlightActivity : ComponentActivity() {
 
 /** Below this width the library is laid out for a narrow window (a window of XR Space at 220 dpi is 1164 dp wide, at 240 dpi 1067). */
 private val COMPACT_BELOW = 1100.dp
-/** The narrowest game tile in a narrow window: four a row at 260 dpi, three at 280. */
-private val COMPACT_TILE = 120.dp
+/** The narrowest game tile in a narrow window: five a row at 240 dpi, four at 260 and 280 (on the glasses' own display a tile is 132 dp). */
+private val COMPACT_TILE = 104.dp
 
 @Composable
 private fun MoonlightScreen(
