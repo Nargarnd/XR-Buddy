@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,8 +37,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -78,7 +81,7 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
         }
         d.setContentView(
             ComposeView(game).apply {
-                setContent { XrTheme { Panel(onClose = ::hideMenu) } }
+                setContent { XrTheme { Sized { Panel(onClose = ::hideMenu) } } }
             },
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
         )
@@ -143,6 +146,21 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
         Keys("Task Mgr", KeyboardTranslator.VK_LCONTROL.toShort(), KeyboardTranslator.VK_LSHIFT.toShort(), KeyboardTranslator.VK_ESCAPE.toShort()),
     )
 
+    /**
+     * In a window of XR Space the menu is laid out as on a screen [DESIGN_WIDTH_DP] wide, whatever
+     * the window's Text size is (Settings › XR Space): the stream's picture fills the window at any
+     * Text size, so a menu in the window's own dp would grow against it. This is the width of the
+     * glasses' own display at its default density, and of a window at the default Text size: the
+     * menu takes the same share of the picture as in a full-screen stream.
+     */
+    @Composable
+    private fun Sized(content: @Composable () -> Unit) {
+        val widthPx = game.display?.mode?.physicalWidth
+        if (!game.intent.hasExtra(Game.EXTRA_DISPLAY_ID) || widthPx == null) { content(); return }
+        val fontScale = LocalDensity.current.fontScale
+        CompositionLocalProvider(LocalDensity provides Density(widthPx / DESIGN_WIDTH_DP, fontScale), content = content)
+    }
+
     @Composable
     private fun Panel(onClose: () -> Unit) {
         val app = XrBuddyApp.from(game)
@@ -155,8 +173,8 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
         val stats = game.lastPerfText?.lineSequence()?.firstOrNull { it.isNotBlank() }
 
         BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x80000000)).clickable(onClick = onClose)) {
-            // A window of XR Space is lower than the glasses' own display (514 dp at the largest Text
-            // size): the panel's upper part scrolls, and Disconnect and Quit game stay in view.
+            // On a screen too low for the whole panel (the glasses' own display at a large density),
+            // its upper part scrolls, and Disconnect and Quit game stay in view.
             val low = maxHeight < LOW_BELOW
             val gap = if (low) 14.dp else 20.dp
             Column(
@@ -238,8 +256,10 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
     }
 
     private companion object {
-        /** Below this height the panel has less margin: a window of XR Space from 240 dpi up (600 dp and less). */
+        /** Below this height the panel has less margin. A window of XR Space is 720 dp tall for the menu ([Sized]). */
         val LOW_BELOW = 700.dp
+        /** The width the menu is laid out for in a window of XR Space ([Sized]). */
+        const val DESIGN_WIDTH_DP = 1280f
     }
 
     @Composable
