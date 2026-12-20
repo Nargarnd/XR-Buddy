@@ -13,6 +13,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,6 +27,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
@@ -144,6 +147,11 @@ class MoonlightActivity : ComponentActivity() {
     }
 }
 
+/** Below this width the library is laid out for a narrow window (a window of XR Space at 220 dpi is 1164 dp wide, at 240 dpi 1067). */
+private val COMPACT_BELOW = 1100.dp
+/** The narrowest game tile in a narrow window: four a row at 260 dpi, three at 280. */
+private val COMPACT_TILE = 120.dp
+
 @Composable
 private fun MoonlightScreen(
     state: MoonlightModel.State,
@@ -160,10 +168,19 @@ private fun MoonlightScreen(
     // Starting another game first quits the running one; ask before that.
     var confirmSwitch by remember { mutableStateOf<NvApp?>(null) }
 
-    Box(Modifier.fillMaxSize().background(Xr.Bg)) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 56.dp), horizontalArrangement = Arrangement.spacedBy(64.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Xr.Bg)) {
+        // A window of XR Space at a large Text size is narrower than the glasses' own display: less
+        // margin, a narrower left column that scrolls, and as many game tiles a row as fit.
+        val compact = maxWidth < COMPACT_BELOW
+        Row(
+            Modifier.fillMaxSize().padding(horizontal = if (compact) 36.dp else 64.dp, vertical = if (compact) 32.dp else 56.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 36.dp else 64.dp),
+        ) {
             // ---- left column: PC, now playing, computers
-            Column(Modifier.width(347.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
+            Column(
+                Modifier.width(if (compact) 280.dp else 347.dp).fillMaxHeight().then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
                 if (onBack != null) Row(
                     Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onBack).padding(end = 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -173,8 +190,8 @@ private fun MoonlightScreen(
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        pc?.name ?: "Moonlight", color = Xr.Text, fontSize = 44.sp, fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.03).em, lineHeight = 46.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        pc?.name ?: "Moonlight", color = Xr.Text, fontSize = if (compact) 34.sp else 44.sp, fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = (-0.03).em, lineHeight = if (compact) 36.sp else 46.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     val (dot, status) = statusOf(pc, state.ready)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -201,7 +218,8 @@ private fun MoonlightScreen(
                 state.message?.let {
                     Text(it, color = Xr.Warn, fontSize = 15.sp, modifier = Modifier.clickable { model.dismissMessage() })
                 }
-                Spacer(Modifier.weight(1f))
+                // The computers sit at the bottom; in a column that scrolls they follow the rest.
+                if (!compact) Spacer(Modifier.weight(1f))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     SectionLabel("Computers")
                     state.pcs.forEach { p ->
@@ -229,7 +247,7 @@ private fun MoonlightScreen(
                         InfoCard(title = "Pair with ${pc.name}", body = "Pairing is needed once. You'll get a PIN to type in Apollo on the PC.", action = "Pair") { model.pair(pc) }
                     }
                     !pc.online -> Centered { InfoCard(title = "Checking ${pc.name}", body = "Waiting for the PC to answer.") }
-                    else -> Library(state, pc, model, onPlay = { game ->
+                    else -> Library(state, pc, model, compact, onPlay = { game ->
                         val running = state.running
                         if (running != null && running.appId != game.appId) confirmSwitch = game else onPlay(pc, game)
                     })
@@ -355,20 +373,21 @@ private fun PairingCard(pairing: MoonlightModel.Pairing, onCancel: () -> Unit) {
 }
 
 @Composable
-private fun Library(state: MoonlightModel.State, pc: MoonlightModel.Pc, model: MoonlightModel, onPlay: (NvApp) -> Unit) {
+private fun Library(state: MoonlightModel.State, pc: MoonlightModel.Pc, model: MoonlightModel, compact: Boolean, onPlay: (NvApp) -> Unit) {
     var query by remember { mutableStateOf("") }
     val games = state.apps.filter { query.isBlank() || it.appName.contains(query.trim(), ignoreCase = true) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         SectionLabel(if (state.appsLoaded) "Library · ${state.apps.size} apps" else "Library")
+        Spacer(Modifier.width(16.dp))
         Spacer(Modifier.weight(1f))
-        SearchField(query, { query = it }, Modifier.width(360.dp))
+        SearchField(query, { query = it }, Modifier.width(if (compact) 220.dp else 360.dp))
     }
     if (!state.appsLoaded) {
         Text("Loading games…", color = Xr.TextDim, fontSize = 17.sp)
         return
     }
     LazyVerticalGrid(
-        columns = GridCells.Fixed(5),
+        columns = if (compact) GridCells.Adaptive(COMPACT_TILE) else GridCells.Fixed(5),
         horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalArrangement = Arrangement.spacedBy(24.dp),
         modifier = Modifier.fillMaxSize(),
