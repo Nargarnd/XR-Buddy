@@ -12,6 +12,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,7 +22,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -151,66 +154,70 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
         val appName = game.intent.getStringExtra(Game.EXTRA_APP_NAME) ?: "Stream"
         val stats = game.lastPerfText?.lineSequence()?.firstOrNull { it.isNotBlank() }
 
-        Box(Modifier.fillMaxSize().background(Color(0x80000000)).clickable(onClick = onClose)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x80000000)).clickable(onClick = onClose)) {
+            // A window of XR Space is lower than the glasses' own display (514 dp at the largest Text
+            // size): the panel's upper part scrolls, and Disconnect and Quit game stay in view.
+            val low = maxHeight < LOW_BELOW
+            val gap = if (low) 14.dp else 20.dp
             Column(
-                Modifier.align(Alignment.CenterEnd).padding(24.dp).width(400.dp).fillMaxHeight()
-                    .clip(RoundedCornerShape(28.dp)).background(Xr.Surface).clickable(enabled = false) {}.padding(26.dp),
-                verticalArrangement = Arrangement.spacedBy(20.dp),
+                Modifier.align(Alignment.CenterEnd).padding(if (low) 12.dp else 24.dp).width(400.dp).fillMaxHeight()
+                    .clip(RoundedCornerShape(28.dp)).background(Xr.Surface).clickable(enabled = false) {}.padding(if (low) 18.dp else 26.dp),
+                verticalArrangement = Arrangement.spacedBy(gap),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(appName, color = Xr.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(stats ?: "Stats overlay off", color = Xr.TextDim, fontSize = 13.sp, fontFamily = Xr.Mono, maxLines = 2)
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionLabel("Glasses show")
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Xr.Bg).padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        listOf(DisplayMode.Standard, DisplayMode.Wide, DisplayMode.Desktop3D, DisplayMode.Game3D).forEach { m ->
-                            val on = m == mode
-                            // Greyed when these glasses can't show it; tapping says why.
-                            val reason = app.session.unavailableReason(m)
-                            Box(
-                                Modifier.weight(1f).height(44.dp).alpha(if (reason != null && !on) 0.38f else 1f).clip(RoundedCornerShape(11.dp))
-                                    .background(if (on) Xr.Accent else Color.Transparent)
-                                    .clickable { if (reason != null) modeWhy = reason else switchMode(app, m) },
-                                contentAlignment = Alignment.Center,
-                            ) { Text(m.short, color = if (on) Xr.OnAccent else Xr.TextMuted, fontSize = 14.sp, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold) }
-                        }
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gap)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(appName, color = Xr.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(stats ?: "Stats overlay off", color = Xr.TextDim, fontSize = 13.sp, fontFamily = Xr.Mono, maxLines = 2)
                     }
-                    modeWhy?.let { Text(it, color = Xr.TextDim, fontSize = 13.sp) }
-                }
 
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SectionLabel("Send keys")
-                    keys.chunked(3).forEach { row ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            row.forEach { k ->
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SectionLabel("Glasses show")
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Xr.Bg).padding(4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            listOf(DisplayMode.Standard, DisplayMode.Wide, DisplayMode.Desktop3D, DisplayMode.Game3D).forEach { m ->
+                                val on = m == mode
+                                // Greyed when these glasses can't show it; tapping says why.
+                                val reason = app.session.unavailableReason(m)
                                 Box(
-                                    Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp)).background(Xr.SurfaceHi)
-                                        .clickable { thenInGame { XrBuddyApp.from(game).log.log("Moonlight: send ${k.label}"); game.sendKeys(k.codes) } },
+                                    Modifier.weight(1f).height(44.dp).alpha(if (reason != null && !on) 0.38f else 1f).clip(RoundedCornerShape(11.dp))
+                                        .background(if (on) Xr.Accent else Color.Transparent)
+                                        .clickable { if (reason != null) modeWhy = reason else switchMode(app, m) },
                                     contentAlignment = Alignment.Center,
-                                ) { Text(k.label, color = Xr.Text, fontSize = 14.sp, fontFamily = Xr.Mono) }
+                                ) { Text(m.short, color = if (on) Xr.OnAccent else Xr.TextMuted, fontSize = 14.sp, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold) }
+                            }
+                        }
+                        modeWhy?.let { Text(it, color = Xr.TextDim, fontSize = 13.sp) }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        SectionLabel("Send keys")
+                        keys.chunked(3).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { k ->
+                                    Box(
+                                        Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp)).background(Xr.SurfaceHi)
+                                            .clickable { thenInGame { XrBuddyApp.from(game).log.log("Moonlight: send ${k.label}"); game.sendKeys(k.codes) } },
+                                        contentAlignment = Alignment.Center,
+                                    ) { Text(k.label, color = Xr.Text, fontSize = 14.sp, fontFamily = Xr.Mono) }
+                                }
                             }
                         }
                     }
-                }
 
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Xr.Bg)) {
-                    MenuRow("Keyboard on the phone") { onClose(); app.session.openTrackpad() }
-                    val commands = game.serverCmds.orEmpty()
-                    if (commands.isNotEmpty()) {
-                        MenuRow("Server commands", trailing = if (showCommands) "Hide" else "${commands.size}") { showCommands = !showCommands }
-                        if (showCommands) commands.forEachIndexed { i, c ->
-                            MenuRow("  $c", trailing = "Run") { thenInGame { game.sendExecServerCmd(i) } }
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Xr.Bg)) {
+                        MenuRow("Keyboard on the phone") { onClose(); app.session.openTrackpad() }
+                        val commands = game.serverCmds.orEmpty()
+                        if (commands.isNotEmpty()) {
+                            MenuRow("Server commands", trailing = if (showCommands) "Hide" else "${commands.size}") { showCommands = !showCommands }
+                            if (showCommands) commands.forEachIndexed { i, c ->
+                                MenuRow("  $c", trailing = "Run") { thenInGame { game.sendExecServerCmd(i) } }
+                            }
                         }
+                        MenuRow("Stats overlay", trailing = if (stats != null) "On" else "Off", divider = false) { game.toggleHUD(); onClose() }
                     }
-                    MenuRow("Stats overlay", trailing = if (stats != null) "On" else "Off", divider = false) { game.toggleHUD(); onClose() }
                 }
-
-                Spacer(Modifier.weight(1f))
                 if (confirmQuit) {
                     Text("Quit $appName on the PC? Unsaved progress is lost.", color = Xr.TextMuted, fontSize = 14.sp)
                 }
@@ -228,6 +235,11 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
                 }
             }
         }
+    }
+
+    private companion object {
+        /** Below this height the panel has less margin: a window of XR Space from 240 dpi up (600 dp and less). */
+        val LOW_BELOW = 700.dp
     }
 
     @Composable
