@@ -191,7 +191,8 @@ class SpacePointer(
                 when (h.handle) {
                     Handle.Back -> windows.displayOf(h.window).takeIf { it >= 0 }?.let { d -> shellCall { it.injectKey(d, KeyEvent.KEYCODE_BACK) } }
                     Handle.Rotate -> act("rotate") { it.rotate(h.window) }
-                    Handle.Close -> scene.closeMenu = h.window
+                    // Moonlight's window holds no app to move to the phone: it closes at once.
+                    Handle.Close -> if (windows.closesAtOnce(h.window)) act("close") { it.close(h.window, SpaceWindows.Close.App) } else scene.closeMenu = h.window
                 }
             }
             is Hit.Bar -> windows.focus(h.window)
@@ -203,6 +204,7 @@ class SpacePointer(
                     is SpaceChromeAtlas.DockItem.App -> dockApps().getOrNull(item.index)?.let { c ->
                         act("open") { it.open(SpaceWindows.Content.App(c)) }
                     }
+                    SpaceChromeAtlas.DockItem.Moonlight -> act("open") { it.open(SpaceWindows.Content.Moonlight) }
                     SpaceChromeAtlas.DockItem.Add -> act("open") { it.open(SpaceWindows.Content.Home) }
                     SpaceChromeAtlas.DockItem.Recenter -> recenter()
                 }
@@ -436,7 +438,7 @@ class SpacePointer(
             }
         }
         if (scene.chrome) for ((item, cx) in SpaceChromeAtlas.dockItems(dockApps().size)) {
-            val name = when (item) { is SpaceChromeAtlas.DockItem.App -> "dock.app${item.index}"; SpaceChromeAtlas.DockItem.Add -> "dock.add"; SpaceChromeAtlas.DockItem.Recenter -> "dock.recenter" }
+            val name = when (item) { is SpaceChromeAtlas.DockItem.App -> "dock.app${item.index}"; SpaceChromeAtlas.DockItem.Moonlight -> "dock.moonlight"; SpaceChromeAtlas.DockItem.Add -> "dock.add"; SpaceChromeAtlas.DockItem.Recenter -> "dock.recenter" }
             at(name, 0f, scene.dockPitchDeg, cx, 0f, SpaceChromeAtlas.DOCK_TILT_DEG)
         }
         return out

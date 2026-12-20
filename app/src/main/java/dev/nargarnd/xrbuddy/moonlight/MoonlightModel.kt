@@ -232,13 +232,38 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
         }
     }
 
-    /** Starts (or resumes) [app] on [pc] in Moonlight's stream activity, on [activity]'s display. */
-    fun play(activity: android.app.Activity, pc: Pc, app: NvApp) {
+    /**
+     * A stream in a window of XR Space (#132): the window's display, and what the stream asks for
+     * there, the display's own size and rate, whatever Moonlight's settings say.
+     */
+    data class WindowStream(val displayId: Int, val width: Int, val height: Int, val fps: Float)
+
+    /**
+     * Starts (or resumes) [app] on [pc] in Moonlight's stream activity, on [activity]'s display.
+     * In a [window] of XR Space the stream activity is told that display: it then asks the PC for
+     * the display's size and rate and fills it (Artemis' path for an external display), with no
+     * picture-in-picture.
+     */
+    fun play(activity: android.app.Activity, pc: Pc, app: NvApp, window: WindowStream? = null) {
         val b = binder ?: return
         val prefs = com.limelight.preferences.PreferenceConfiguration.readPreferences(context)
         val vDisplay = prefs.useVirtualDisplay && pc.details.vDisplaySupported && pc.details.vDisplayDriverReady
-        log("Moonlight: start ${app.appName} on ${pc.name}")
-        ServerHelper.doStart(activity, app, pc.details, b, vDisplay)
+        if (window == null) {
+            log("Moonlight: start ${app.appName} on ${pc.name}")
+            ServerHelper.doStart(activity, app, pc.details, b, vDisplay)
+            return
+        }
+        if (pc.details.state == ComputerDetails.State.OFFLINE || pc.details.activeAddress == null) {
+            _state.update { it.copy(message = "${pc.name} is offline") }
+            return
+        }
+        val intent = ServerHelper.createStartIntent(activity, app, pc.details, b, vDisplay)
+        // Not Artemis' own second-screen control (its setting): that one picks its display itself.
+        val told = intent.component?.className == com.limelight.Game::class.java.name
+        if (told) intent.putExtra(com.limelight.Game.EXTRA_DISPLAY_ID, window.displayId)
+        log("Moonlight: start ${app.appName} on ${pc.name} in a window of XR Space" +
+            if (told) ", ${window.width}x${window.height} at ${window.fps.toInt()} Hz (display ${window.displayId})" else ", with Moonlight's own settings")
+        activity.startActivity(intent)
     }
 
     // ---- box art ----

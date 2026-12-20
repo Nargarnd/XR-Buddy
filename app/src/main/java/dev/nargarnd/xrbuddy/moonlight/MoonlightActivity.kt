@@ -2,7 +2,9 @@ package dev.nargarnd.xrbuddy.moonlight
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.Display
 import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
@@ -78,24 +80,45 @@ import dev.nargarnd.xrbuddy.ui.theme.XrTheme
  * like Glasses Home. Hosts, pairing and app lists come from Artemis' services ([MoonlightModel]);
  * a game starts in Artemis' own stream activity on this display. Its settings and "add by IP"
  * screens are still Artemis' own.
+ *
+ * It also runs in a window of XR Space ([EXTRA_WINDOW], #132), on that window's display: there is
+ * no way back to Glasses Home then (the window closes from its handle bar), and a stream asks for
+ * the window's own size and rate ([MoonlightModel.WindowStream]). [MoonlightScreens] closes it
+ * with its window, and never lets it stay on the phone.
  */
 class MoonlightActivity : ComponentActivity() {
 
-    private lateinit var model: MoonlightModel
+    private var model: MoonlightModel? = null
+
+    /** Started for a window of XR Space. */
+    val forWindow: Boolean get() = intent?.hasExtra(EXTRA_WINDOW) == true
+
+    /** The window's display, while [forWindow]; -1 otherwise. */
+    var windowDisplayId = -1
+        private set
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
         val app = XrBuddyApp.from(this)
-        model = MoonlightModel(applicationContext, lifecycleScope, app.log::log)
+        if (forWindow) {
+            // Its window's display went before it came up: Android put it on the phone.
+            if (display.displayId == Display.DEFAULT_DISPLAY) { finishAndRemoveTask(); return }
+            windowDisplayId = display.displayId
+            app.log.log("XR Space: Moonlight on display $windowDisplayId")
+            // Back does nothing: the window closes from its handle bar.
+            onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = Unit })
+        }
+        enableEdgeToEdge()
+        val model = MoonlightModel(applicationContext, lifecycleScope, app.log::log).also { model = it }
         setContent {
             XrTheme {
                 val state by model.state.collectAsStateWithLifecycle()
                 MoonlightScreen(
                     state = state,
                     model = model,
-                    onBack = { finish() },
-                    onPlay = { pc, game -> model.play(this, pc, game) },
+                    window = windowStream(),
+                    onBack = if (forWindow) null else ({ finish() }),
+                    onPlay = { pc, game -> model.play(this, pc, game, windowStream()) },
                     onAddComputer = { startActivity(Intent(this, AddComputerManually::class.java)) },
                     onSettings = { startActivity(Intent(this, StreamSettings::class.java)) },
                 )
@@ -103,14 +126,26 @@ class MoonlightActivity : ComponentActivity() {
         }
     }
 
+    /** What a stream from a window asks for: the size and rate of the window's display now; null outside XR Space. */
+    private fun windowStream(): MoonlightModel.WindowStream? {
+        if (!forWindow) return null
+        val mode = display.mode
+        return MoonlightModel.WindowStream(display.displayId, mode.physicalWidth, mode.physicalHeight, mode.refreshRate)
+    }
+
     override fun onStart() {
         super.onStart()
-        model.start()
+        model?.start()
     }
 
     override fun onStop() {
         super.onStop()
-        model.stop()
+        model?.stop()
+    }
+
+    companion object {
+        /** Any value: the library runs in a window of XR Space. */
+        const val EXTRA_WINDOW = "dev.nargarnd.xrbuddy.moonlight.WINDOW"
     }
 }
 
@@ -118,7 +153,10 @@ class MoonlightActivity : ComponentActivity() {
 private fun MoonlightScreen(
     state: MoonlightModel.State,
     model: MoonlightModel,
-    onBack: () -> Unit,
+    /** In a window of XR Space: what a stream asks for there. */
+    window: MoonlightModel.WindowStream?,
+    /** Back to Glasses Home; null where there is none to go back to (a window of XR Space). */
+    onBack: (() -> Unit)?,
     onPlay: (MoonlightModel.Pc, NvApp) -> Unit,
     onAddComputer: () -> Unit,
     onSettings: () -> Unit,
@@ -131,7 +169,7 @@ private fun MoonlightScreen(
         Row(Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 56.dp), horizontalArrangement = Arrangement.spacedBy(64.dp)) {
             // ---- left column: PC, now playing, computers
             Column(Modifier.width(347.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(24.dp)) {
-                Row(
+                if (onBack != null) Row(
                     Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onBack).padding(end = 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
@@ -148,7 +186,7 @@ private fun MoonlightScreen(
                         Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
                         Text(status, color = Xr.TextMuted, fontSize = 16.sp)
                     }
-                    StreamReadout()
+                    StreamReadout(window)
                 }
                 val running = state.running
                 if (pc != null && running != null) {
@@ -239,13 +277,14 @@ private fun statusOf(pc: MoonlightModel.Pc?, ready: Boolean): Pair<Color, String
     else -> Xr.Good to "Online · paired"
 }
 
-/** What a stream will ask for, from Moonlight's settings. */
+/** What a stream will ask for: Moonlight's settings, with the [window]'s size and rate in a window of XR Space. */
 @Composable
-private fun StreamReadout() {
+private fun StreamReadout(window: MoonlightModel.WindowStream?) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val text = remember {
+    val text = remember(window) {
         runCatching {
             val p = PreferenceConfiguration.readPreferences(context)
+            if (window != null) { p.width = window.width; p.height = window.height; p.fps = window.fps }
             val res = if (p.width > 0 && p.height > 0) "${p.width} × ${p.height}" else "Native"
             // The codec only when forced: "auto" doesn't fit on the line.
             val codec = when (p.videoFormat) {

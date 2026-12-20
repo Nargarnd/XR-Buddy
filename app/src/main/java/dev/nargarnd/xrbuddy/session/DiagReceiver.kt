@@ -292,6 +292,8 @@ class DiagReceiver : BroadcastReceiver() {
                         // The space without the stored windows Restore last space would reopen (the smoke test); windows kept since an Exit come back.
                         "bare" -> app.session.openSpace(restore = false)
                         "home" -> app.session.spaceOpen(SpaceWindows.Content.Home)
+                        // What the dock's Moonlight button does (#132): its library in a window, or the focus to the window it has.
+                        "moonlight" -> app.session.spaceOpen(SpaceWindows.Content.Moonlight)
                         // A package, or package/activity; class names keep their case: the raw argument.
                         // :move or :fresh brings an app that runs already in that way, without the question.
                         else -> {

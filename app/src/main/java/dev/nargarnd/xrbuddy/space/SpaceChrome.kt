@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ScreenRotation
+import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -272,7 +273,7 @@ class SpaceChrome(
         }
     }
 
-    /** Up to 6 favourites, a separator, then "+" (all apps) and Recenter (2A). */
+    /** Up to 6 favourites and Moonlight (#132), a separator, then "+" (all apps) and Recenter (2A). */
     @Composable
     private fun Dock() {
         val shape = RoundedCornerShape(px(30))
@@ -283,13 +284,17 @@ class SpaceChrome(
             dock.forEach { app ->
                 Image(app.icon, app.label, Modifier.size(px(72)).clip(RoundedCornerShape(px(20))))
             }
-            if (dock.isNotEmpty()) Box(Modifier.size(px(1), px(56)).background(Xr.Border))
+            // Moonlight, as Glasses Home's row shows it: the accent, with the game controller.
+            Box(Modifier.size(px(72)).clip(RoundedCornerShape(px(20))).background(Xr.Accent), contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.SportsEsports, "Moonlight", Modifier.size(px(40)), tint = Xr.OnAccent)
+            }
+            Box(Modifier.size(px(1), px(56)).background(Xr.Border))
             // In the atlas' order: the pointer finds each button by its place there.
             SpaceChromeAtlas.DOCK_BUTTONS.forEach { item ->
                 when (item) {
                     SpaceChromeAtlas.DockItem.Add -> DockButton(Icons.Filled.Add, "All apps", Xr.Accent)
                     SpaceChromeAtlas.DockItem.Recenter -> DockButton(Icons.Filled.CenterFocusStrong, "Recenter", Xr.TextMuted)
-                    is SpaceChromeAtlas.DockItem.App -> Unit
+                    is SpaceChromeAtlas.DockItem.App, SpaceChromeAtlas.DockItem.Moonlight -> Unit
                 }
             }
         }
