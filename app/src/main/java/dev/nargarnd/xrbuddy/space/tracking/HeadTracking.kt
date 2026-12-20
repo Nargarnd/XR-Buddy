@@ -36,8 +36,15 @@ class HeadTracking(
     private var key = ""
     private var stored: SpaceCalibrationStore.Bias? = null
 
+    /**
+     * Set while something else holds the motion sensor's stream (the head tracking check, #118):
+     * the tracker does not start meanwhile, and this is the reason it gives. The stream has one
+     * user at a time; a second request would take it from the first without a word.
+     */
+    @Volatile var heldBy: String? = null
+
     /** Why the head can't be tracked now, for a greyed-out control; null when it can. */
-    val unavailable: String? get() = glasses.hostImuUnavailable
+    val unavailable: String? get() = heldBy ?: glasses.hostImuUnavailable
 
     /** Users of [acquire]: the tracker runs while there is one. */
     private var users = 0
@@ -80,6 +87,7 @@ class HeadTracking(
 
     @Synchronized fun start(): Boolean {
         if (tracker != null) return true
+        heldBy?.let { log("Head tracking: not started ($it)"); return false }
         generation++
         val t = HeadTracker(if (gyroOnly) GyroOnly() else FusionAhrs())
         t.startCheck.fault = checkFault

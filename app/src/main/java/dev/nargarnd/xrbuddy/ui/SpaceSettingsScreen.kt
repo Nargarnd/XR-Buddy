@@ -84,7 +84,7 @@ internal fun SpaceSettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
         if (caps.hostImu && !caps.hostImuVerified) XrCard {
             Text(
                 "Head tracking is not verified on ${glasses.marketName.ifEmpty { "these glasses" }}. If the windows do not stay in their place when you turn your head, " +
-                    "send a report: Settings › Diagnostics & logs › Copy device report.",
+                    "run Settings › Diagnostics & logs › Check head tracking, and send its device report.",
                 color = Xr.Warn, fontSize = 14.sp,
             )
         }

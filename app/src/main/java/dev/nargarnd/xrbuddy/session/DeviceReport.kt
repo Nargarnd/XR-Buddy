@@ -56,6 +56,8 @@ object DeviceReport {
         appendLine("  by the app on these glasses: ${when { !caps.hostImu -> "no (${app.glasses.hostImuUnavailable ?: "not available"})"; caps.hostImuVerified -> "yes, verified on this model"; else -> "yes, NOT verified on this model" }}")
         viture?.hostImuReport()?.forEach { appendLine("  $it") }
         appendLine("  start check (XR Space): ${app.headTracking.lastCheck}")
+        // Diagnostics › Check head tracking (#118): what the owner's glasses showed, move by move.
+        app.headCheck.stored()?.forEach { appendLine("  $it") } ?: appendLine("  Check head tracking: not run yet (Diagnostics › Check head tracking)")
         appendLine("  stored bias: " + (app.headTracking.storedBias()?.let { b ->
             "%.4f %.4f %.4f rad/s at %.1f °C, %s, %d h old".format(java.util.Locale.US, b.x, b.y, b.z, b.tempC, if (b.manual) "measured by hand" else "learned", (System.currentTimeMillis() - b.atMs) / 3_600_000)
         } ?: "none"))

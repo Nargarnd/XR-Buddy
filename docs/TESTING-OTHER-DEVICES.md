@@ -104,5 +104,19 @@ What a warning means for the model table (`VitureModels.kt`):
   three numbers say which of the app's axes got gravity. Only on a model that is not verified.
 - "<n> samples a second arrive, <m> were asked for": the model does not keep that rate.
 
+**Check head tracking** (Diagnostics, every build; `space/tracking/HeadCheck.kt`) is what an owner
+runs. Its result is in the report under "Check head tracking on <model>: PASSED / FAILED":
+- Still part (the glasses lie still for 10 s; the first 2.5 s are not measured, so that the rate
+  is settled): 50 samples or more; a rate within 10 % of one the glasses offer; the accelerometer
+  within 0.2 g of 1 g; the gyroscope at rest under 0.05 rad/s.
+- Three moves with the glasses worn; for each, 2 s to look ahead after "Ready", then 4 s watched: turn left must be a positive turn about the app's
+  y, look up about x, tilt to the left shoulder about z, of 15° to 200°. A line that fails names
+  what turned ("It turned about -x (look up), expected +y: the axes are wrong in the model table")
+  or the sign that is wrong, and a turn of more than 200° says that the gyroscope is in another
+  unit. With these three lines the model's `ImuAxes` can be corrected from one report.
+- The check holds the motion sensor's stream: XR Space is greyed while it runs, and it does not
+  start while XR Space is open. A run whose samples stop (an unplug, a session stop) ends with
+  that reason and keeps no result.
+
 In a debug build on the Beast, diag `imu_fault:scale`, `imu_fault:axes`, `imu_fault:silent:<hz>`
 and `imu_garble:<n>` force these lines ([SDK-VERIFICATION.md](SDK-VERIFICATION.md)).

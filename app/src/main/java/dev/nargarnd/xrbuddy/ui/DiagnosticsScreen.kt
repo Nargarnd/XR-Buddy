@@ -53,7 +53,7 @@ import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun DiagnosticsScreen(onBack: () -> Unit) {
+internal fun DiagnosticsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     val context = LocalContext.current
     val app = XrBuddyApp.from(context)
     val scope = rememberCoroutineScope()
@@ -86,6 +86,16 @@ internal fun DiagnosticsScreen(onBack: () -> Unit) {
                     clip.setPrimaryClip(android.content.ClipData.newPlainText("XR Buddy device report", report))
                     app.log.log(report)
                 }
+            }
+        }
+        item {
+            // For the owner of glasses nobody here has: one check from the phone, and its result in the report (#118).
+            XrCard {
+                SectionLabel("Head tracking")
+                Spacer(Modifier.height(6.dp))
+                Text("Checks how XR Buddy reads the motion sensor of your glasses: lying still, then three head moves. The result goes into the device report.", color = Xr.TextMuted, fontSize = 13.sp)
+                Spacer(Modifier.height(10.dp))
+                Pill("Check head tracking", selected = true) { onOpen(Screen.HeadCheck) }
             }
         }
         item {
