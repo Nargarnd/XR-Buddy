@@ -55,15 +55,20 @@ object HeadCheck {
 
         /** The checks of the still part: enough samples, a rate the glasses offer, about 1 g, a gyroscope near zero. */
         fun lines(): List<Line> {
+            // With no stream there is nothing to measure: one finding, not three more guesses.
+            if (n < MIN_SAMPLES) return listOf(
+                Line(false, "$n samples: too few (the motion sensor does not stream, or stopped)"),
+                Line(false, "rate: not measured"), Line(false, "accelerometer: not measured"), Line(false, "gyroscope at rest: not measured"),
+            )
             val rate = hz
             val nominal = RATES.minByOrNull { abs(rate - it) } ?: 0
             val b = bias()
             val turn = sqrt((b[0] * b[0] + b[1] * b[1] + b[2] * b[2]).toDouble())
             return listOf(
-                Line(n >= MIN_SAMPLES, "$n samples" + if (n >= MIN_SAMPLES) "" else ": too few (the motion sensor does not stream, or stopped)"),
+                Line(true, "$n samples"),
                 Line(
-                    n >= MIN_SAMPLES && abs(rate / nominal - 1.0) <= RATE_TOLERANCE,
-                    us("%.1f samples a second", rate) + if (n >= MIN_SAMPLES && abs(rate / nominal - 1.0) <= RATE_TOLERANCE) " (the $nominal Hz rate)" else ": not one of the glasses' rates (60, 90, 120, 240, 500)",
+                    abs(rate / nominal - 1.0) <= RATE_TOLERANCE,
+                    us("%.1f samples a second", rate) + if (abs(rate / nominal - 1.0) <= RATE_TOLERANCE) " (the $nominal Hz rate)" else ": not one of the glasses' rates (60, 90, 120, 240, 500)",
                 ),
                 Line(
                     abs(g - 1.0) <= G_TOLERANCE,
@@ -136,7 +141,8 @@ object HeadCheck {
     private const val G = 9.80665
     /** The slowest rate brings this many in a second: fewer in the whole still part is no stream. */
     const val MIN_SAMPLES = 50L
-    private val RATES = listOf(60, 90, 120, 240, 500, 1000)
+    /** The rates the app asks for: 500 Hz at most. */
+    private val RATES = listOf(60, 90, 120, 240, 500)
     const val RATE_TOLERANCE = 0.10
     const val G_TOLERANCE = 0.2
     /** rad/s: a gyroscope at rest reads its bias, a few hundredths at most (3°/s here). */
@@ -149,4 +155,15 @@ object HeadCheck {
     /** How long the glasses lie still, and how long each move is watched. */
     const val STILL_MS = 10_000L
     const val MOVE_MS = 4_000L
+    /**
+     * The start of the still part that is not measured: the stream's rate is settled by then (a
+     * rate the glasses do not keep is given up after 2 s).
+     */
+    const val SETTLE_MS = 2_500L
+    /** After "Ready", before a move is watched: the wearer looks up from the phone first. */
+    const val LEAD_MS = 2_000L
+    /** With no sample for this long, the stream is gone (taken, unplugged, the session stopped). */
+    const val SILENT_MS = 2_500L
+    /** How long the check waits for "Ready" with the stream open (the glasses' own head tracking is off meanwhile). */
+    const val READY_WAIT_MS = 90_000L
 }

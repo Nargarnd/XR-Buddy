@@ -49,11 +49,20 @@ class HeadCheckTest {
         assertTrue(odd.text, "not one of the glasses' rates" in odd.text)
     }
 
-    @Test fun `no stream fails on its samples`() {
+    @Test fun `no stream is one finding, and the rest is not measured`() {
         val lines = HeadCheck.Still().lines()
-        assertFalse(lines[0].ok)
+        assertEquals(4, lines.size)
+        assertTrue(lines.none { it.ok })
         assertTrue(lines[0].text, "0 samples: too few" in lines[0].text)
-        assertFalse(lines[1].ok)
+        assertEquals(listOf("rate: not measured", "accelerometer: not measured", "gyroscope at rest: not measured"), lines.drop(1).map { it.text })
+    }
+
+    @Test fun `a gap between two samples counts for a tenth of a second at most`() {
+        // The stream stood still for 5 s in the middle of a move: that is not 5 s of turning.
+        val t = HeadCheck.Turn(FloatArray(3))
+        t.add(0L, 0f, 1f, 0f)
+        t.add(5_000_000_000L, 0f, 1f, 0f)
+        assertEquals(Math.toDegrees(0.1).toFloat(), t.degrees()[1], 0.01f)
     }
 
     @Test fun `an accelerometer in metres per second squared is named`() {
@@ -120,7 +129,7 @@ class HeadCheckTest {
     @Test fun `no move, and a move no head can make`() {
         val none = HeadCheck.judge(HeadCheck.Move.LookUp, turn(floatArrayOf(0.05f, 0f, 0f)))
         assertFalse(none.ok)
-        assertTrue(none.text, "no turn seen" in none.text)
+        assertTrue(none.text, "no turn seen (x +3°, y +0°, z +0°)" in none.text) // whole degrees, and no "-0"
         // A gyroscope in deg/s read as rad/s: a 30° look up reads 57 times too large.
         val degrees = HeadCheck.judge(HeadCheck.Move.LookUp, turn(floatArrayOf(30f, 0f, 0f)))
         assertFalse(degrees.ok)

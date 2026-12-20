@@ -10,7 +10,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.platform.LocalView
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -41,8 +45,16 @@ internal fun HeadCheckScreen(onBack: () -> Unit) {
     val app = XrBuddyApp.from(LocalContext.current)
     val check = app.headCheck
     val state by check.state.collectAsStateWithLifecycle()
-    // Leaving the screen ends a run: it holds the motion sensor's stream.
-    LifecycleStartEffect(Unit) { onStopOrDispose { check.cancel() } }
+    // Leaving the screen ends a run: it holds the motion sensor's stream. A rotation is not leaving:
+    // the phone turns in the hand while the head moves.
+    val activity = LocalContext.current as? android.app.Activity
+    LifecycleStartEffect(Unit) { onStopOrDispose { if (activity?.isChangingConfigurations != true) check.cancel() } }
+    // The screen stays on during a run: a screen that times out would end it.
+    val view = LocalView.current
+    val running = state is HeadCheckRunner.State.Still || state is HeadCheckRunner.State.Ready || state is HeadCheckRunner.State.Moving
+    DisposableEffect(running) { view.keepScreenOn = running; onDispose { view.keepScreenOn = false } }
+    // Why it can't start, read again each second: glasses plugged in, or XR Space closed, meanwhile.
+    val unavailable by produceState(check.unavailable, state) { while (true) { value = check.unavailable; delay(1_000) } }
 
     val lines: List<HeadCheck.Line> = when (val s = state) {
         is HeadCheckRunner.State.Ready -> s.lines
@@ -67,7 +79,7 @@ internal fun HeadCheckScreen(onBack: () -> Unit) {
         val still = state as? HeadCheckRunner.State.Still
         StepCard(
             1, "Glasses lying still", "Put the glasses on a table, the way you wear them, and do not touch them for ${HeadCheck.STILL_MS / 1000} s.",
-            done = stillLines.isNotEmpty(), current = idle || still != null,
+            done = stillLines.isNotEmpty() && stillLines.all { it.ok }, current = idle || still != null,
         ) {
             when {
                 still != null -> Progress(still.progress, HeadCheck.STILL_MS, "Keep them still")
@@ -75,7 +87,7 @@ internal fun HeadCheckScreen(onBack: () -> Unit) {
                 idle -> {
                     if (stillLines.isNotEmpty()) Lines(stillLines)
                     Box(Modifier.padding(top = 12.dp)) {
-                        AvailableWhen(check.unavailable) { PrimaryButton(if (state is HeadCheckRunner.State.Done) "Check again" else "Start") { check.start() } }
+                        AvailableWhen(unavailable) { PrimaryButton(if (state is HeadCheckRunner.State.Done) "Check again" else "Start") { check.start() } }
                     }
                 }
                 else -> Lines(stillLines)
@@ -86,11 +98,22 @@ internal fun HeadCheckScreen(onBack: () -> Unit) {
             val ready = (state as? HeadCheckRunner.State.Ready)?.takeIf { it.move == move }
             val moving = (state as? HeadCheckRunner.State.Moving)?.takeIf { it.move == move }
             val line = moveLines.getOrNull(i)
-            StepCard(i + 2, move.short.replaceFirstChar { it.uppercase() }, "Put the glasses on and look straight ahead. Tap Ready, then: " + move.ask.replaceFirstChar { it.lowercase() }, done = line != null, current = ready != null || moving != null) {
+            StepCard(i + 2, move.short.replaceFirstChar { it.uppercase() }, "Put the glasses on and look straight ahead. Tap Ready, then: " + move.ask.replaceFirstChar { it.lowercase() }, done = line?.ok == true, current = ready != null || moving != null) {
                 when {
-                    moving != null -> Progress(moving.progress, HeadCheck.MOVE_MS, "Make the move and hold it")
+                    moving != null && moving.leadIn -> Progress(moving.progress, HeadCheck.LEAD_MS, "Look straight ahead")
+                    moving != null -> Progress(moving.progress, HeadCheck.MOVE_MS, "Now: make the move and hold it")
                     ready != null -> PrimaryButton("Ready", modifier = Modifier.padding(top = 12.dp)) { check.go() }
                     line != null -> Lines(listOf(line))
+                }
+            }
+        }
+
+        // Not running, with a result from before: what the device report holds now.
+        (state as? HeadCheckRunner.State.Idle)?.last?.let { last ->
+            XrCard {
+                SectionLabel("Last result")
+                Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    last.forEachIndexed { i, l -> Text(l.trim(), color = if (i == 0) Xr.Text else Xr.TextDim, fontSize = 13.sp) }
                 }
             }
         }

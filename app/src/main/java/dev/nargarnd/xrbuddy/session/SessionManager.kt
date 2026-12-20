@@ -66,7 +66,7 @@ class SessionManager(
     /** The other XR Buddy build installed next to this one, if any ([SiblingBuild]). */
     private val siblingBuild: SiblingBuild,
     /** The head tracker on the glasses in use, for XR Space. */
-    headTracking: HeadTracking,
+    private val headTracking: HeadTracking,
     private val log: (String) -> Unit,
 ) {
     sealed interface State {
@@ -289,7 +289,8 @@ class SessionManager(
     /** Why XR Space can't open now ([SpaceRules.unavailable]); null when it can. */
     fun spaceUnavailable(): String? = SpaceRules.unavailable(
         active = _state.value is State.Active,
-        hostImu = glasses.hostImuUnavailable,
+        // Also while the head tracking check holds the motion sensor's stream (#118).
+        hostImu = headTracking.unavailable,
         sibling = if (!holding && sibling.holds.value) "Stop the session in ${sibling.name}, which has the glasses" else null,
         hud = _settings.value.hud,
         desktop3d = _settings.value.desktop3d,

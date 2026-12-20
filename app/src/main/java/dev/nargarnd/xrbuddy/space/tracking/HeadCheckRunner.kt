@@ -19,7 +19,10 @@ import kotlinx.coroutines.launch
  * and keeps the result for the log and the device report. Main thread, but for the samples, which
  * come on the link's thread.
  *
- * It takes the stream, so it does not run while XR Space (or its calibration) tracks the head.
+ * The stream has one user at a time. The check does not start while XR Space (or its calibration)
+ * tracks the head, and while it runs the head tracker does not start ([HeadTracking.heldBy]), so
+ * XR Space is greyed. Should the samples stop all the same (an unplug, a session stop), the run
+ * ends with that reason and no result: a result is only what the glasses showed.
  */
 class HeadCheckRunner(
     context: Context,
@@ -34,11 +37,14 @@ class HeadCheckRunner(
         data class Still(val progress: Float) : State
         /** The still part is done ([lines] so far): waiting for the user to be ready for [move]. */
         data class Ready(val move: HeadCheck.Move, val lines: List<HeadCheck.Line>) : State
-        /** [move] is being watched: [progress] 0..1 of [HeadCheck.MOVE_MS]. */
-        data class Moving(val move: HeadCheck.Move, val progress: Float, val lines: List<HeadCheck.Line>) : State
+        /**
+         * "Ready" was tapped for [move]. [leadIn]: the wearer looks ahead, nothing is measured yet;
+         * then the move is watched, [progress] 0..1 of [HeadCheck.MOVE_MS].
+         */
+        data class Moving(val move: HeadCheck.Move, val leadIn: Boolean, val progress: Float, val lines: List<HeadCheck.Line>) : State
         /** Finished: every line, and the summary that went to the log and the report. */
         data class Done(val lines: List<HeadCheck.Line>, val summary: List<String>) : State
-        /** It could not run or stopped: [reason]. */
+        /** It could not run or stopped: [reason]. No result is kept. */
         data class Stopped(val reason: String) : State
     }
 
@@ -48,10 +54,14 @@ class HeadCheckRunner(
     val state: StateFlow<State> = _state
 
     private var job: Job? = null
+    private var watchdog: Job? = null
     /** What the samples go to now: read on the link's thread. */
     @Volatile private var still: HeadCheck.Still? = null
     @Volatile private var turn: HeadCheck.Turn? = null
-    @Volatile private var open = false
+    /** Uptime of the last sample: the watchdog ends a run whose stream went silent. */
+    @Volatile private var lastSampleAt = 0L
+    /** This run, for its stream's callbacks: one that comes after the run ended is not the next run's. */
+    private var run: Any? = null
     private var bias = FloatArray(3)
     private var lines: List<HeadCheck.Line> = emptyList()
     private var stillCount = 0
@@ -59,6 +69,7 @@ class HeadCheckRunner(
     /** Why the check can't run now, for a greyed-out button; null when it can. */
     val unavailable: String?
         get() = when {
+            running -> null
             tracking.tracker != null -> "Exit XR Space first: it uses the motion sensor now"
             else -> glasses.hostImuUnavailable
         }
@@ -69,21 +80,38 @@ class HeadCheckRunner(
     fun start() {
         if (running) return
         unavailable?.let { _state.value = State.Stopped(it); log("Check head tracking: not started ($it)"); return }
-        val s = HeadCheck.Still()
-        still = s; turn = null; lines = emptyList()
+        val token = Any()
+        still = null; turn = null; lines = emptyList()
+        // From here XR Space's tracker does not start: it would take the stream.
+        tracking.heldBy = HELD
+        lastSampleAt = SystemClock.uptimeMillis()
         val opened = glasses.openImu(
             GlassesController.HOST_IMU_MAX_HZ,
             { tNs, gx, gy, gz, ax, ay, az, _, _, arrivedNs ->
+                lastSampleAt = SystemClock.uptimeMillis()
                 still?.add(arrivedNs, gx, gy, gz, ax, ay, az)
                 turn?.add(tNs, gx, gy, gz)
             },
-            onStopped = { reason -> scope.launch { if (open) stop("The motion sensor stopped: $reason") } },
+            onStopped = { reason -> scope.launch { if (run === token) stop("The motion sensor stopped: $reason") } },
         )
-        if (!opened) { still = null; _state.value = State.Stopped(glasses.hostImuUnavailable ?: "The motion sensor did not start"); return }
-        open = true
+        if (!opened) { tracking.heldBy = null; _state.value = State.Stopped(glasses.hostImuUnavailable ?: "The motion sensor did not start"); return }
+        run = token
         log("Check head tracking: started on ${model()}; the glasses lie still for ${HeadCheck.STILL_MS / 1000} s")
+        watchdog = scope.launch {
+            // Not before the still part is over: a start that never brings a sample is its finding, and is kept.
+            delay(HeadCheck.STILL_MS + 1_000)
+            while (true) {
+                if (SystemClock.uptimeMillis() - lastSampleAt > HeadCheck.SILENT_MS) { stop("The motion sensor stopped sending (the glasses were unplugged, or the session ended)"); return@launch }
+                delay(500)
+            }
+        }
         job = scope.launch {
-            progress(HeadCheck.STILL_MS) { _state.value = State.Still(it) }
+            val s = HeadCheck.Still()
+            progress(HeadCheck.STILL_MS) { p ->
+                // Measured once the stream's rate is settled.
+                if (still == null && p * HeadCheck.STILL_MS >= HeadCheck.SETTLE_MS) still = s
+                _state.value = State.Still(p)
+            }
             still = null
             bias = s.bias()
             lines = s.lines()
@@ -93,14 +121,27 @@ class HeadCheckRunner(
         }
     }
 
-    /** The user is ready for the move the state asks for: it is watched for [HeadCheck.MOVE_MS]. */
+    private fun ready(move: HeadCheck.Move) {
+        log("Check head tracking: waiting for \"Ready\", then: ${move.short}")
+        _state.value = State.Ready(move, lines)
+        // The stream is open, and the glasses' own head tracking off, while it waits: not for ever.
+        job = scope.launch {
+            delay(HeadCheck.READY_WAIT_MS)
+            stop("No move was started within ${HeadCheck.READY_WAIT_MS / 1000} s")
+        }
+    }
+
+    /** The user is ready for the move the state asks for: after a moment to look ahead, it is watched for [HeadCheck.MOVE_MS]. */
     fun go() {
         val ready = _state.value as? State.Ready ?: return
         val move = ready.move
-        val t = HeadCheck.Turn(bias)
-        turn = t
+        job?.cancel()
         job = scope.launch {
-            progress(HeadCheck.MOVE_MS) { _state.value = State.Moving(move, it, lines) }
+            // The wearer looks up from the phone: that is not part of the move.
+            progress(HeadCheck.LEAD_MS) { _state.value = State.Moving(move, leadIn = true, it, lines) }
+            val t = HeadCheck.Turn(bias)
+            turn = t
+            progress(HeadCheck.MOVE_MS) { _state.value = State.Moving(move, leadIn = false, it, lines) }
             turn = null
             lines = lines + HeadCheck.judge(move, t.degrees())
             val next = HeadCheck.Move.entries.getOrNull(move.ordinal + 1)
@@ -108,20 +149,16 @@ class HeadCheckRunner(
         }
     }
 
-    private fun ready(move: HeadCheck.Move) {
-        log("Check head tracking: waiting for \"Ready\", then: ${move.short}")
-        _state.value = State.Ready(move, lines)
-    }
-
-    /** Leaves the check: the stream closes, and nothing is kept. */
+    /** Leaves the check: the stream closes, and nothing is kept. A result on the screen goes back to "the last result". */
     fun cancel() {
-        if (!running) { if (_state.value is State.Stopped || _state.value is State.Done) _state.value = State.Idle(stored()); return }
+        if (!running) { if (_state.value !is State.Idle) _state.value = State.Idle(stored()); return }
         close()
         log("Check head tracking: left before its end")
         _state.value = State.Idle(stored())
     }
 
     private fun stop(reason: String) {
+        if (!running) return
         close()
         log("Check head tracking: stopped ($reason)")
         _state.value = State.Stopped(reason)
@@ -136,9 +173,13 @@ class HeadCheckRunner(
     }
 
     private fun close() {
+        val mine = run != null
+        run = null
         job?.cancel(); job = null
+        watchdog?.cancel(); watchdog = null
         still = null; turn = null
-        if (open) { open = false; glasses.closeImu() }
+        if (mine) glasses.closeImu()
+        tracking.heldBy = null
     }
 
     private suspend fun progress(ms: Long, show: (Float) -> Unit) {
@@ -163,5 +204,6 @@ class HeadCheckRunner(
     private companion object {
         const val KEY_RESULT = "result"
         const val KEY_AT = "at"
+        const val HELD = "The head tracking check is running: finish it first"
     }
 }
