@@ -248,6 +248,8 @@ class XrSpace(
     /** Straight ahead is where the head looks now (the dock's Recenter, the notification's). */
     fun recenter() {
         tracking.tracker?.recenter()
+        // Paused, the frozen picture shows the new straight ahead (the dock's Recenter is in reach then, #136).
+        if (scene.paused) scene.reposeOnce()
         log("XR Space: recentered")
     }
 

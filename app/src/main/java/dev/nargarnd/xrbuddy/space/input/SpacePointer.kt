@@ -371,8 +371,9 @@ class SpacePointer(
                 }
             }
         }
-        // Paused, the dock is drawn on the picture, over the windows (#136).
-        if (controls && scene.paused) {
+        // Paused, the dock is drawn on the picture, over the windows (#136); not while a close menu
+        // is open (it is drawn over the dock then, and a click anywhere closes it).
+        if (controls && scene.paused && scene.closeMenu == null) {
             SpaceChromeAtlas.pausedDockItemAt(x, y, viewWidth, viewHeight, dockApps().size, DOCK_PAD_PX)?.let { return Hit.Dock(it) }
         }
         for (w in scene.windows.sortedByDescending { it.order }) {
@@ -444,6 +445,7 @@ class SpacePointer(
         if (scene.chrome) for ((item, cx) in SpaceChromeAtlas.dockItems(dockApps().size)) {
             val name = when (item) { is SpaceChromeAtlas.DockItem.App -> "dock.app${item.index}"; SpaceChromeAtlas.DockItem.Moonlight -> "dock.moonlight"; SpaceChromeAtlas.DockItem.Add -> "dock.add"; SpaceChromeAtlas.DockItem.Recenter -> "dock.recenter" }
             if (scene.paused) {
+                if (scene.closeMenu != null) continue
                 val px = SpaceChromeAtlas.pausedDockX(viewWidth) + cx * SpaceChromeAtlas.PAUSED_DOCK_SCALE
                 out += "$name %.0f,%.0f".format(px, SpaceChromeAtlas.pausedDockY(viewHeight))
             } else at(name, 0f, scene.dockPitchDeg, cx, 0f, SpaceChromeAtlas.DOCK_TILT_DEG)

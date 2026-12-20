@@ -80,6 +80,14 @@ class SpaceScene {
     /** Tracking paused (Settings › XR Space): the picture stays as it was, as on a plain display. */
     @Volatile var paused = false
 
+    /** While paused, the next frame takes the head pose once more (a recenter: the picture shows straight ahead). */
+    @Volatile private var repose = false
+
+    fun reposeOnce() { repose = true }
+
+    /** The renderer: true once after [reposeOnce]. */
+    fun takeRepose(): Boolean = repose.also { if (it) repose = false }
+
     /** While the head is still, the focused window at scale 1 is put on whole pixels. */
     @Volatile var pixelSnap = true
 

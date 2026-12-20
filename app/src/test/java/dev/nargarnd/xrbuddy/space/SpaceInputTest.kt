@@ -127,6 +127,15 @@ class SpaceInputTest {
         assertEquals(null, SpaceChromeAtlas.pausedDockItemAt(w / 2f + items[0].second * s, barBottom - 10f, w, h, 2, 6f))
     }
 
+    @Test fun `a recenter while paused gives the frozen picture one new pose`() {
+        val scene = dev.nargarnd.xrbuddy.space.render.SpaceScene()
+        assertFalse(scene.takeRepose())
+        scene.reposeOnce()
+        assertTrue(scene.takeRepose())
+        // Once: the picture stays frozen after it.
+        assertFalse(scene.takeRepose())
+    }
+
     @Test fun `the store keeps whether a window is upright, and reads lines from before`() {
         val r = SpaceStore.Record("a/.A", 10f, 0f, 0.7f, 1, portrait = true)
         assertEquals(listOf(r), SpaceStore.decode(SpaceStore.encode(listOf(r))))
