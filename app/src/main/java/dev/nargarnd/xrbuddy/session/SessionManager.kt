@@ -846,7 +846,7 @@ class SessionManager(
         val name = glasses.state.value.marketName.ifEmpty { "the glasses" }
         return when (canvas) {
             Canvas.Standard -> "Switch to 2D with the buttons on $name"
-            Canvas.UltraWide -> "Ultrawide is set with the buttons on $name"
+            Canvas.UltraWide -> "Wide is set with the buttons on $name"
             Canvas.Sbs3D -> "Switch to 3D (side by side) with the buttons on $name"
         }
     }

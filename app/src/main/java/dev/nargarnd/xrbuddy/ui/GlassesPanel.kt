@@ -226,8 +226,9 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
                     GlassesController.Phase.WaitingPermission -> "Waiting for USB permission…"
                     GlassesController.Phase.Connecting -> "Connecting…"
                     GlassesController.Phase.Error -> "Link error"
-                    // The link opens when a control is used: nothing is wrong (#153).
-                    GlassesController.Phase.Disconnected -> "Ready"
+                    // The link opens when a control is used: nothing is wrong (#153). With no glasses
+                    // or no permission the reason shows under it, so this does not say "Ready".
+                    GlassesController.Phase.Disconnected -> if (noControl == null) "Ready" else "Not connected"
                 },
                 color = if (s.phase == GlassesController.Phase.Error) Xr.Bad else Xr.TextDim, fontSize = XrType.Small,
             )
@@ -266,7 +267,8 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
                     ) { glasses.setDof(it) }
                     IconSquare(Icons.Filled.CenterFocusStrong, "Recenter") { glasses.recenter() }
                 } }
-                Text("Anchor: the screen stays where it is. Follow: it moves smoothly with your head. Off: it stays fixed in front of your eyes.", color = Xr.TextDim, fontSize = XrType.Caption)
+                // Where the choice is greyed, its reason says enough.
+                if (caps.dof) Text("Anchor: the screen stays where it is. Follow: it moves smoothly with your head. Off: it stays fixed in front of your eyes.", color = Xr.TextDim, fontSize = XrType.Caption)
                 if (Canvas.of(s.displayMode) == Canvas.UltraWide) {
                     Text("Wide works with Anchor only. Switch to Standard for Follow or Off.", color = Xr.TextDim, fontSize = XrType.Caption)
                 }

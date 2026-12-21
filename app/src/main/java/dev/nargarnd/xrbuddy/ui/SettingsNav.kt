@@ -25,7 +25,7 @@ internal val SETTINGS_SECTIONS = listOf(
     SettingsSection(Screen.Diagnostics, "Diagnostics & logs", "Log, tools"),
     SettingsSection(Screen.SettingsDisplay, "Display", "120 Hz, density, cursor"),
     SettingsSection(Screen.SettingsHud, "HUD", "Colour, fill, glow, strokes"),
-    SettingsSection(Screen.SettingsSession, "Session", "Start, trackpad, 3DoF, app"),
+    SettingsSection(Screen.SettingsSession, "Session", "Start, trackpad, head tracking, app"),
     SettingsSection(Screen.SettingsSound, "Sound", "Display link audio"),
     SettingsSection(Screen.SettingsTrackpad, "Trackpad", "Pointer, scroll, mouse"),
     SettingsSection(Screen.SpaceSettings, "XR Space", "Calibrate, text size"),
