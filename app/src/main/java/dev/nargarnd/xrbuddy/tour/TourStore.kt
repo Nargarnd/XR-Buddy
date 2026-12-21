@@ -38,6 +38,12 @@ class TourStore(context: Context, private val log: (String) -> Unit) {
     /** Diag: [tour] shows again from its first step, and the tours are on. */
     fun reset(tour: Tour) = save(_state.value.let { it.copy(seen = it.seen - tour.ids.toSet(), skipAll = false) })
 
+    /** Diag `tour:coach`: Glasses Home's coach card shows again, and the tours are on. */
+    fun showHomeCoach() {
+        save(_state.value.let { it.copy(seen = it.seen - Tours.HOME_COACH, skipAll = false) })
+        log("Tour: the Glasses Home coach card shows again")
+    }
+
     fun setLockExplained(explained: Boolean) = save(_state.value.copy(lockExplained = explained))
 
     private fun save(s: TourPrefs) {
@@ -50,7 +56,7 @@ class TourStore(context: Context, private val log: (String) -> Unit) {
         val s = _state.value
         val steps = Tours.all.flatMap { it.ids }
         return "Tour: ${steps.count { it in s.seen }} of ${steps.size} steps seen, skip all ${if (s.skipAll) "on" else "off"}, " +
-            "unlock explained ${if (s.lockExplained) "yes" else "no"}; " +
+            "unlock explained ${if (s.lockExplained) "yes" else "no"}, Glasses Home coach ${if (Tours.HOME_COACH in s.seen) "seen" else "not seen"}; " +
             Tours.all.joinToString(", ") { t -> "${t.key} ${t.ids.count { it in s.seen }}/${t.ids.size}" }
     }
 

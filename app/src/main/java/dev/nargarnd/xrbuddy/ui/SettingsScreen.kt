@@ -331,12 +331,12 @@ internal fun TourSettingsScreen(onBack: () -> Unit) {
         }
         XrCard {
             Text("Skip all remaining tours", color = Xr.Text, fontSize = XrType.Body)
-            Text("No popup shows again, also after an update.", color = Xr.TextDim, fontSize = XrType.Caption, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
+            Text("No popup shows again, also after an update, nor the card on Glasses Home.", color = Xr.TextDim, fontSize = XrType.Caption, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
             Pill(if (tours.skipAll) "Skipped" else "Skip all", selected = !tours.skipAll) { if (!tours.skipAll) app.tours.skipAll() }
             Divider(Modifier.padding(vertical = 14.dp))
             Text("Reset all tours", color = Xr.Text, fontSize = XrType.Body)
             Text(
-                "Every popup shows again, and the unlock explanation before the next lock.",
+                "Every popup shows again, the card on Glasses Home, and the unlock explanation before the next lock.",
                 color = Xr.TextDim, fontSize = XrType.Caption, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
             )
             Pill("Reset all", selected = true) { app.tours.resetAll() }
