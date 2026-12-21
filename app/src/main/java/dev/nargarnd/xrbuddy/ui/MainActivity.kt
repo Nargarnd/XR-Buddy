@@ -266,6 +266,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
     val display by app.displays.display.collectAsStateWithLifecycle()
     val unknownDisplay by app.displays.unknown.collectAsStateWithLifecycle()
     val session by app.session.state.collectAsStateWithLifecycle()
+    val shellState by app.shell.state.collectAsStateWithLifecycle()
     val glasses by app.glasses.state.collectAsStateWithLifecycle()
     // The release doesn't take the glasses from a debug build that holds them.
     val siblingHolds by app.session.sibling.holds.collectAsStateWithLifecycle()
@@ -348,9 +349,25 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
             if (!setup.shizuku || !setup.overlay || !setup.keys) {
                 Spacer(Modifier.height(14.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!setup.shizuku) StatusChip("Shizuku", false) { onOpen(Screen.Setup) }
-                    if (!setup.overlay) StatusChip("Overlay", false) { onOpen(Screen.Setup) }
-                    if (!setup.keys) StatusChip("Volume keys", false) { onOpen(Screen.Setup) }
+                    // Each chip goes to its fix (#147); a fix of more than one step is on the Setup page.
+                    if (!setup.shizuku) {
+                        // Shizuku stops at each restart of the phone: the chip users see most.
+                        val shizukuApp = remember { context.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE) }
+                        val stopped = shellState == ShellClient.State.Unavailable && shizukuApp != null
+                        StatusChip(if (stopped) "Shizuku stopped · Start it" else "Shizuku", false) {
+                            when {
+                                stopped -> context.startActivity(shizukuApp)
+                                shellState == ShellClient.State.NeedsPermission -> app.shell.requestPermission()
+                                else -> onOpen(Screen.Setup)
+                            }
+                        }
+                    }
+                    if (!setup.overlay) StatusChip("Overlay", false) {
+                        context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${context.packageName}")))
+                    }
+                    if (!setup.keys) StatusChip("Volume keys", false) {
+                        SetupModel.manualIntent(context, SetupModel.Item.Keys)?.let { context.startActivity(it) } ?: onOpen(Screen.Setup)
+                    }
                 }
             }
             Spacer(Modifier.height(16.dp))
@@ -463,3 +480,6 @@ private fun StatusChip(label: String, ok: Boolean, onClick: () -> Unit) {
         Text(label, color = Xr.TextMuted, fontSize = XrType.Caption)
     }
 }
+
+/** The Shizuku app, which the "Shizuku stopped" chip opens (#147). */
+private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"

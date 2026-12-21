@@ -307,6 +307,9 @@ class SpaceSessionTest {
         // Why the last open was refused (#101) goes with Ready; a reason the space is unavailable wins.
         assertEquals(SpaceEntryState.Ready(3, "Didn't open: x"), SpaceRules.entry(false, false, 0, false, null, true, 3, refused = "Didn't open: x"))
         assertEquals(SpaceEntryState.Unavailable("Turn off HUD first"), SpaceRules.entry(false, false, 0, false, "Turn off HUD first", true, 3, refused = "Didn't open: x"))
+        // Only the mode in the way (#147): the row switches to Standard, then opens; other reasons stay greyed.
+        assertEquals(SpaceEntryState.ViaStandard("Turn off HUD first"), SpaceRules.entry(false, false, 0, false, "Turn off HUD first", true, 3, viaStandard = true))
+        assertEquals(SpaceEntryState.Unavailable("The session is starting"), SpaceRules.entry(false, false, 0, true, "Turn off HUD first", true, 3, viaStandard = true))
     }
 
     @Test fun `the lead follows the display's rate`() {

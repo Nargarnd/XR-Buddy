@@ -343,7 +343,9 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
     - The way in (mockup 1C): Glasses Home shows Moonlight and XR Space as two rows of one stack
       (`LaunchStack`, `LaunchRow`). The XR Space row says "Ready" (with the windows the last space
       had), why it can't open (greyed), or "Running" (a tap brings the space back in front); a tap
-      opens it (`SessionManager.spaceEntry`, `spaceEntryTapped`).
+      opens it (`SessionManager.spaceEntry`, `spaceEntryTapped`). When only the display mode is in
+      the way (HUD, the 3D desktop, the Wide canvas) and Standard can be shown, the row says
+      "Switches to Standard, then opens" and a tap does both (#147).
     - On the phone (mockups 3A, 4B, 5A): while the space is open the trackpad shows its own layout
       (`trackpad/SpaceTrackpad`): the tracking state, a chip per window (tap: focus; double tap:
       bring it to where the head looks), the trackpad, Back / Recenter / Settings, and Keyboard /
