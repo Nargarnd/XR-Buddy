@@ -76,10 +76,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
+import androidx.compose.ui.layout.onSizeChanged
 
 /**
  * The space's own controls (mockup 2A): the head-locked status line, the handle bar under each
- * window and the dock. Compose draws them, with the app's theme, on a small display of the app's
+ * window, the dock and the hint of an empty space. Compose draws them, with the app's theme, on a small display of the app's
  * own ([SpaceChromeAtlas.WIDTH] x [SpaceChromeAtlas.HEIGHT]); its frames go into the texture
  * [SpaceChromeAtlas.ID] of [surfaces], and the renderer draws each part at its place.
  *
@@ -88,6 +89,8 @@ import kotlin.math.roundToInt
 class SpaceChrome(
     private val context: Context,
     private val surfaces: SpaceSurfaces,
+    /** The renderer's state: the status line's width and whether it shows a notice (#151). */
+    private val scene: dev.nargarnd.xrbuddy.space.render.SpaceScene,
     /** Glasses Home's layout: the dock shows its favourites. Asked for at [show] (null: an empty dock). */
     private val homeLayout: () -> StateFlow<HomeLayout>?,
     private val log: (String) -> Unit,
@@ -156,12 +159,13 @@ class SpaceChrome(
     /** Shows [text] in the status line for a few seconds ("Close a window first"). */
     fun notice(text: String) {
         notice = text
+        scene.statusNotice = true
         noticeJob?.cancel()
-        noticeJob = scope?.launch { kotlinx.coroutines.delay(NOTICE_MS); notice = null }
+        noticeJob = scope?.launch { kotlinx.coroutines.delay(NOTICE_MS); notice = null; scene.statusNotice = false }
     }
 
     fun release() {
-        noticeJob = null; notice = null
+        noticeJob = null; notice = null; scene.statusNotice = false
         scope?.cancel(); scope = null
         presentation?.let { runCatching { it.dismiss() } }; presentation = null
         owner?.destroy(); owner = null
@@ -215,7 +219,8 @@ class SpaceChrome(
     @Composable
     private fun StatusLine() {
         Row(
-            Modifier.clip(CircleShape).background(Xr.Bg).padding(horizontal = px(14), vertical = px(4)),
+            Modifier.onSizeChanged { scene.statusWidthPx = it.width.toFloat() }
+                .clip(CircleShape).background(Xr.Bg).padding(horizontal = px(14), vertical = px(4)),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             StatusDot(if (tracking) Xr.Good else Xr.TextFaint, px(9))
