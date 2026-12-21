@@ -52,6 +52,10 @@ import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.XrBuddyApp
+import dev.nargarnd.xrbuddy.media.SbsSession
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import dev.nargarnd.xrbuddy.session.KeyAccessibilityService
 import dev.nargarnd.xrbuddy.session.PeekLayout
 import dev.nargarnd.xrbuddy.session.SessionManager
@@ -285,12 +289,12 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
         Row(verticalAlignment = Alignment.Bottom) {
             Text("XR Buddy", Modifier.weight(1f), color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
             Text(
-                when {
-                    glasses.phase == dev.nargarnd.xrbuddy.glasses.GlassesController.Phase.Connected ->
-                        glasses.marketName.ifEmpty { display?.productName?.ifEmpty { null } ?: "Glasses" } + if (glasses.firmware.isNotEmpty()) " · fw ${glasses.firmware}" else ""
-                    display != null -> display?.productName?.ifEmpty { display?.name } ?: ""
-                    else -> "No glasses"
-                },
+                // The name of the glasses, the same with and without a session (#145); the firmware is
+                // in the glasses' controls sheet and in the device report.
+                display?.productName?.ifEmpty { null }
+                    ?: glasses.marketName.takeIf { it.isNotEmpty() && glasses.phase == dev.nargarnd.xrbuddy.glasses.GlassesController.Phase.Connected }
+                    ?: display?.name
+                    ?: "No glasses",
                 color = Xr.TextDim, fontSize = XrType.Small,
             )
         }
@@ -307,6 +311,21 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                 PrimaryButton("Use as XR glasses") { app.glassesStore.accept(d.key) }
                 Spacer(Modifier.height(4.dp))
                 QuietButton("Not glasses", Modifier.fillMaxWidth()) { app.glassesStore.reject(d.key) }
+            }
+        }
+
+        // ---- what the glasses show (#145), for the hero card
+        val sbsNow by app.sbs.state.collectAsStateWithLifecycle()
+        val stream by dev.nargarnd.xrbuddy.moonlight.MoonlightScreens.stream.collectAsStateWithLifecycle()
+        val windows by app.session.space.windows.chips.collectAsStateWithLifecycle()
+        val filmOn = session is SessionManager.State.Active && (sbsNow is SbsSession.State.Playing || sbsNow is SbsSession.State.Preparing)
+        val spaceOn = (session as? SessionManager.State.Active)?.space != null
+        val onGlasses: String? = if (session !is SessionManager.State.Active) null else when (val f = sbsNow) {
+            is SbsSession.State.Playing -> "a film, " + if (f.paused) "paused" else "playing"
+            is SbsSession.State.Preparing -> "a film, starting"
+            else -> when {
+                spaceOn -> "XR Space · " + when (windows.size) { 0 -> "no windows"; 1 -> "1 window"; else -> "${windows.size} windows" }
+                else -> stream?.let { "Moonlight · " + it.pc.ifEmpty { it.app.ifEmpty { "stream" } } } ?: "Glasses Home"
             }
         }
 
@@ -337,6 +356,17 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                 },
                 color = if (session is SessionManager.State.Error) Xr.Bad else Xr.TextMuted, fontSize = XrType.Body,
             )
+            // What the glasses show now (#145): a film, XR Space, a stream, or Glasses Home.
+            onGlasses?.let { what ->
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    buildAnnotatedString {
+                        append("On the glasses: ")
+                        withStyle(SpanStyle(color = Xr.Text, fontWeight = FontWeight.Bold)) { append(what) }
+                    },
+                    color = Xr.TextMuted, fontSize = XrType.Body,
+                )
+            }
             // What the glasses show, changed here too (#144): the same control as the trackpad's Mode panel.
             if (session is SessionManager.State.Active) {
                 Spacer(Modifier.height(14.dp))
@@ -355,7 +385,10 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
             }
             Spacer(Modifier.height(16.dp))
             when (session) {
-                is SessionManager.State.Active -> PrimaryButton("Open trackpad", Icons.Filled.TouchApp) { app.session.openTrackpad() }
+                // The trackpad's screen is the film's or the space's remote while they run: say which (#145).
+                is SessionManager.State.Active -> PrimaryButton(
+                    when { filmOn -> "Open film remote"; spaceOn -> "Open XR Space remote"; else -> "Open trackpad" }, Icons.Filled.TouchApp,
+                ) { app.session.openTrackpad() }
                 is SessionManager.State.Starting, SessionManager.State.Restoring -> PrimaryButton("Working…", enabled = false) {}
                 else -> PrimaryButton(if (display != null) "Start session" else "Plug in the glasses", enabled = display != null && heldBy == null) { app.session.requestStart() }
             }

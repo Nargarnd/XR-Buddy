@@ -7,6 +7,8 @@ import android.content.res.Configuration
 import android.os.Bundle
 import android.view.Display
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Moonlight's screens that are open now: the library ([MoonlightActivity]) and Artemis' own (the
@@ -43,6 +45,18 @@ object MoonlightScreens : Application.ActivityLifecycleCallbacks {
 
     private var log: (String) -> Unit = {}
     private var app: Application? = null
+
+    /** A stream that runs now (#145): the names of its PC and of its app, as Moonlight passed them. */
+    data class Stream(val pc: String, val app: String)
+
+    private val _stream = MutableStateFlow<Stream?>(null)
+    /** The stream that runs now, for the main screen's "On the glasses" line (#145); null when none. */
+    val stream: StateFlow<Stream?> = _stream
+
+    private fun updateStream() {
+        val game = open.lastOrNull { it is com.limelight.Game && it !in closing }
+        _stream.value = game?.intent?.let { Stream(it.getStringExtra(com.limelight.Game.EXTRA_PC_NAME).orEmpty(), it.getStringExtra(com.limelight.Game.EXTRA_APP_NAME).orEmpty()) }
+    }
 
     fun register(app: Application, log: (String) -> Unit) {
         this.log = log
@@ -135,6 +149,7 @@ object MoonlightScreens : Application.ActivityLifecycleCallbacks {
         }
         watchers[a] = w
         a.registerComponentCallbacks(w)
+        updateStream()
     }
 
     override fun onActivityResumed(a: Activity) { if (ours(a)) stray(a) }
@@ -143,6 +158,7 @@ object MoonlightScreens : Application.ActivityLifecycleCallbacks {
         if (!open.remove(a)) return
         watchers.remove(a)?.let { a.unregisterComponentCallbacks(it) }
         val asked = closing.remove(a)
+        updateStream()
         if (a !is MoonlightActivity) return
         when (ended(a.forWindow, a.isFinishing, asked)) {
             End.Stays -> Unit
