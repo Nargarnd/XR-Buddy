@@ -34,9 +34,19 @@ private fun tour(key: String, vararg steps: Pair<String, String>) = Tour(key, st
  * The phone screens' tours. A step says what its screen does not say already: a control with no
  * label, a gesture, an effect that is hard to guess. A step that only repeats a label or a caption
  * does not belong here, and a screen whose controls all explain themselves has no tour. The
- * screens on the glasses (Glasses Home, XR Space) have none.
+ * screens on the glasses have none; Glasses Home has one coach card at the first session instead
+ * ([HOME_COACH]).
  */
 object Tours {
+    /**
+     * Glasses Home's coach card (#152): how the phone moves the pointer. Kept with the tours' seen
+     * steps, so Skip all stops it and Reset all brings it back; not a step of a phone screen's tour.
+     */
+    const val HOME_COACH = "home.coach"
+
+    /** Whether Glasses Home shows its coach card. */
+    fun homeCoachPending(prefs: TourPrefs): Boolean = !prefs.skipAll && HOME_COACH !in prefs.seen
+
     val Main = tour(
         "main",
         "session" to "Start a session here. During a session, this button opens the trackpad.",
