@@ -115,6 +115,12 @@ uses them and defines none of its own.
   closes a dialog is a button labelled "Close"; a dialog's card keeps taps from reaching the dim
   layer with `Modifier.consumeTaps()`, which is no control and keeps the card's text out of that
   button. A control greyed out by `AvailableWhen` is one disabled item that says why.
+- **Choices of different lengths** (`ChoiceRow`): each option is as wide as its label and the rest
+  of the row is shared out. A label breaks only at a space; when the options still don't fit, they
+  wrap onto a second row. An option that can't be picked is greyed, a tap shows why under the row,
+  and TalkBack reads the reason as its state. The display modes use it (`DisplayModeSelector`, on
+  the trackpad's Mode panel and on the main screen's session card); `Segmented` stays for options
+  of equal weight.
 - **Page changes**: the main screen's pages change with a 150 ms cross-fade. A one-frame swap after
   the phone's Back button made the POCO F8 Ultra's panel flash between the two pages for about a
   second. The flash is below the composed picture (a screen recording does not show it) and is not
