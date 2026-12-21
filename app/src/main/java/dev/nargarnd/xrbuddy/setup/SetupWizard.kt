@@ -102,7 +102,7 @@ fun SetupWizard(onFinish: () -> Unit) {
     var wasOk by remember(step) { mutableStateOf(ok(step)) }
     val nowOk = ok(step)
     LaunchedEffect(step, nowOk) {
-        if (nowOk && !wasOk && step in setOf(Step.Install, Step.Start, Step.Allow)) { delay(700); go(+1) }
+        if (nowOk && !wasOk && step in setOf(Step.Install, Step.Start, Step.Allow)) { delay(STEP_DONE_MS); go(+1) }
         wasOk = nowOk
     }
 
@@ -427,3 +427,9 @@ private fun ItemRow(item: Item, ok: Boolean, showManual: Boolean, last: Boolean,
 private fun Hint(text: String) {
     Text(text, color = Xr.TextDim, fontSize = XrType.Small, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 4.dp))
 }
+
+/**
+ * How long a step shows its done state before the next one (#154): long enough to see that it
+ * passed after coming back from a system page.
+ */
+private const val STEP_DONE_MS = 1_500L

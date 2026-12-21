@@ -178,9 +178,9 @@ internal fun SbsScreen(onBack: () -> Unit) {
                     Spacer(Modifier.height(6.dp))
                     SeekBar(s.positionMs, s.durationMs) { sbs.seekTo(it) }
                     Row(Modifier.fillMaxWidth()) {
-                        Text(clock(s.positionMs), color = Xr.TextDim, fontSize = XrType.Caption, fontFamily = Xr.Mono)
+                        Text(clock(s.positionMs), color = Xr.TextDim, fontSize = XrType.Caption, fontFamily = XrType.Readout)
                         Spacer(Modifier.weight(1f))
-                        Text("−" + clock((s.durationMs - s.positionMs).coerceAtLeast(0)), color = Xr.TextDim, fontSize = XrType.Caption, fontFamily = Xr.Mono)
+                        Text("−" + clock((s.durationMs - s.positionMs).coerceAtLeast(0)), color = Xr.TextDim, fontSize = XrType.Caption, fontFamily = XrType.Readout)
                     }
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -241,7 +241,7 @@ internal fun SbsScreen(onBack: () -> Unit) {
                     Text("Crops into the picture; 1.0× shows all of it", color = Xr.TextDim, fontSize = XrType.Caption)
                 }
                 Pill("−") { sbs.setZoom(zoom - 0.1f) }
-                Text("%.1f×".format(zoom), color = Xr.Text, fontSize = XrType.Body, fontFamily = Xr.Mono, modifier = Modifier.padding(horizontal = 10.dp))
+                Text("%.1f×".format(zoom), color = Xr.Text, fontSize = XrType.Body, fontFamily = XrType.Readout, modifier = Modifier.padding(horizontal = 10.dp))
                 Pill("+") { sbs.setZoom(zoom + 0.1f) }
             }
             Divider()

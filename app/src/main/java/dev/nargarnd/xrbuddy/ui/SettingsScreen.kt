@@ -251,14 +251,8 @@ internal fun AdvancedSettingsScreen(onBack: () -> Unit) {
             // The USB link and SDK log are VITURE's.
             val vitureOnly = if (app.viture != null) null else "VITURE glasses only"
             AvailableWhen(vitureOnly) { Column {
-            ValueRow(
-                "Glasses USB link",
-                when (settings.linkPolicy) {
-                    SessionManager.LinkPolicy.OnDemand -> "On demand"
-                    SessionManager.LinkPolicy.DuringSession -> "Held in session"
-                    SessionManager.LinkPolicy.Always -> "Always held"
-                },
-            )
+            // The selector under a row says its value: the row does not say it again (#154).
+            ValueRow("Glasses USB link", "")
             Segmented(
                 SessionManager.LinkPolicy.entries.map { it.ordinal to when (it) { SessionManager.LinkPolicy.OnDemand -> "On demand"; SessionManager.LinkPolicy.DuringSession -> "In session"; SessionManager.LinkPolicy.Always -> "Always" } },
                 selected = settings.linkPolicy.ordinal,
@@ -268,7 +262,7 @@ internal fun AdvancedSettingsScreen(onBack: () -> Unit) {
                 color = Xr.TextDim, fontSize = XrType.Caption, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
             )
             Divider()
-            ValueRow("Glasses SDK log", listOf("Off", "Errors", "Info", "Debug").getOrElse(settings.sdkLogLevel) { "?" })
+            ValueRow("Glasses SDK log", "")
             Segmented(
                 listOf(0 to "Off", 1 to "Errors", 2 to "Info", 3 to "Debug"),
                 selected = settings.sdkLogLevel,
@@ -276,7 +270,7 @@ internal fun AdvancedSettingsScreen(onBack: () -> Unit) {
             ) { v -> app.session.updateSettings { it.copy(sdkLogLevel = v) } }
             } }
             Divider()
-            ValueRow("Glasses picture", pictureLabel(settings.picturePath))
+            ValueRow("Glasses picture", "")
             // Up to Android 16 apps run on the glasses display itself; the work display there was only
             // tried through diag `workdisplay:on`, never tested as a setting.
             AvailableWhen(if (android.os.Build.VERSION.SDK_INT >= 37) null else "Android 17 and later") {

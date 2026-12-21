@@ -1729,7 +1729,7 @@ class SessionManager(
                 onHome = { hideRunningOverlay(); goHome() },
                 onDismiss = { hideRunningOverlay() },
             ).also { runningOverlay = it }
-            runCatching { overlay.show(cards, wide = canvasNow() == Canvas.UltraWide) }.onFailure { log("Running overlay failed: $it") }
+            runCatching { overlay.show(cards, wide = canvasNow() == Canvas.UltraWide, hud = _settings.value.hud) }.onFailure { log("Running overlay failed: $it") }
             this@SessionManager.overlay?.bringToFront()
         }
     }

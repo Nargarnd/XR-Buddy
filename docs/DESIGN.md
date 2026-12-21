@@ -107,6 +107,12 @@ uses them and defines none of its own.
   thing each on the glasses: the PC's name in Moonlight (44), the pairing PIN (56) and Glasses Home's
   clock (88). The weight, letter spacing and colour stay with each use. XR Space's own controls are
   drawn in pixels of the glasses (`SpaceChrome.textPx`), not on this scale.
+- **Readouts** (`XrType.Readout`): numbers that change in place are in the fixed-width font, so
+  their digits do not shift: a slider's value, a clock, Glasses Home's and Moonlight's readouts, a
+  stream's statistics, the pairing PIN. Words use the main font, also short ones ("Tracking",
+  "1 of 6", a key's name). Two lines keep the style whole although they hold a word or two:
+  Glasses Home's readout ("Anchor · Wide · 3840 × 1200 · 60 Hz") and a stream's statistics, where
+  the numbers are the point. The log lines of Diagnostics stay in the fixed-width font: they are a log.
 - **Colours** (`Xr`): the palette, plus the dim layer behind a dialog (`Scrim`, and `ScrimLight` over
   a stream), the background gradient's centre (`Glow`), pure black (`Black`: see-through on the
   glasses) and the subtitles' text, shadow and box.

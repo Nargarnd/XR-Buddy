@@ -9,6 +9,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -144,13 +146,18 @@ private fun SbsPlayerScreen(sbs: SbsSession) {
             Row(Modifier.fillMaxSize()) {
                 repeat(2) {
                     Box(Modifier.weight(1f).fillMaxSize().padding(bottom = 48.dp), contentAlignment = Alignment.BottomCenter) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        // On a dark pill, as the subtitles have a box: a bright scene must not hide them (#154).
+                        Column(
+                            Modifier.clip(RoundedCornerShape(16.dp)).background(Xr.Scrim).padding(horizontal = 20.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
                             when (val s = state) {
                                 is SbsSession.State.Playing -> {
-                                    Text(s.title, color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.SemiBold)
+                                    Text(s.title, color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    // No "tap to play": the glasses show no pointer during a film, the phone is the remote.
                                     Text(
-                                        "${clock(s.positionMs)} / ${clock(s.durationMs)}" + if (s.paused) "  ·  paused, tap to play" else "",
-                                        color = Xr.TextDim, fontSize = XrType.Body,
+                                        "${clock(s.positionMs)} / ${clock(s.durationMs)}" + if (s.paused) "  ·  paused" else "",
+                                        color = Xr.TextMuted, fontSize = XrType.BodyLarge,
                                     )
                                 }
                                 is SbsSession.State.Preparing -> Text(s.step.replaceFirstChar { it.uppercase() } + "…", color = Xr.TextDim, fontSize = XrType.BodyLarge)
@@ -176,7 +183,7 @@ private fun Subtitles(sbs: SbsSession, raised: Boolean) {
     val (top, bottom) = cues.partition { it.line != Cue.DIMEN_UNSET && it.lineType == Cue.LINE_TYPE_FRACTION && it.line < 0.5f }
     Row(Modifier.fillMaxSize()) {
         repeat(2) {
-            BoxWithConstraints(Modifier.weight(1f).fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 56.dp, bottom = if (raised) 132.dp else 56.dp)) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 56.dp, bottom = if (raised) 156.dp else 56.dp)) {
                 val eyeWidth = maxWidth
                 if (top.isNotEmpty()) CueStack(top, eyeWidth, Modifier.align(Alignment.TopCenter))
                 if (bottom.isNotEmpty()) CueStack(bottom, eyeWidth, Modifier.align(Alignment.BottomCenter))

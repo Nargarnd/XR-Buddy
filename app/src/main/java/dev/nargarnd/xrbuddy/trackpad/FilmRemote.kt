@@ -247,9 +247,9 @@ internal fun FilmRemote(app: XrBuddyApp) {
                         Column {
                             SeekBar(playing?.positionMs ?: 0L, playing?.durationMs ?: 0L) { sbs.seekTo(it) }
                             Row(Modifier.fillMaxWidth()) {
-                                Text(clock(playing?.positionMs ?: 0L), color = Xr.TextDim, fontSize = XrType.Caption, fontFamily = Xr.Mono)
+                                Text(clock(playing?.positionMs ?: 0L), color = Xr.TextDim, fontSize = XrType.Caption, fontFamily = XrType.Readout)
                                 Spacer(Modifier.weight(1f))
-                                Text("−" + clock(((playing?.durationMs ?: 0L) - (playing?.positionMs ?: 0L)).coerceAtLeast(0)), color = Xr.TextDim, fontSize = XrType.Caption, fontFamily = Xr.Mono)
+                                Text("−" + clock(((playing?.durationMs ?: 0L) - (playing?.positionMs ?: 0L)).coerceAtLeast(0)), color = Xr.TextDim, fontSize = XrType.Caption, fontFamily = XrType.Readout)
                             }
                         }
                     }
