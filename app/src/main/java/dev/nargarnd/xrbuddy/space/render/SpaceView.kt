@@ -23,7 +23,7 @@ import kotlin.math.roundToInt
  * What the glasses show while XR Space is open, drawn at the display's rate and turned by the head
  * pose predicted for the moment the frame is shown: the windows of [scene] (their textures from
  * [surfaces]), the controls of mockup 2A ([SpaceChromeAtlas]: dock, handle bars, status line), the
- * cursor, and the grid when there is no window (or diag `space:fov` asks for it).
+ * cursor, and the grid and the hint when there is no window (or diag `space:fov` asks for the grid).
  *
  * [tracker] is read on every frame (null while head tracking is not running: the view holds still).
  * [refreshHz] is the display's rate, for the prediction.
@@ -104,6 +104,8 @@ class SpaceView(
         private val lastQ = FloatArray(4).also { Quat.identity(it) }
         private val step = FloatArray(4)
         private val m = FloatArray(16)
+        // A window's or the dock's matrix for a test on the picture, not for drawing (#151).
+        private val box = FloatArray(16)
         private val p2 = FloatArray(2)
         private val uv = FloatArray(4)
         private val dir = FloatArray(3)
@@ -222,7 +224,13 @@ class SpaceView(
             if (!paused) chrome?.let { drawDock(it) }
             windows.forEach { drawWindow(it, chrome) }
             if (paused && scene.closeMenu == null) chrome?.let { drawPausedDock(it) }
-            chrome?.let { drawStatus(it) }
+            // An empty space says how to open a window (#151); the hint goes with the first one.
+            // It gives way to the dock when the head looks down at it.
+            val hint = chrome != null && windows.isEmpty() && scene.fovOverrideDeg == null && !(!paused && hintOverDock())
+            if (hint) drawHint(chrome!!)
+            val faded = chrome != null && !scene.statusNotice && statusOverWindow(windows)
+            chrome?.let { drawStatus(it, faded) }
+            scene.hintDrawn = hint; scene.statusFaded = faded
             scene.cursor?.let { drawCursor(it) }
             GLES30.glDisable(GLES30.GL_BLEND)
             timer.end()
@@ -364,11 +372,63 @@ class SpaceView(
             drawPart(chrome, p, m, 1f)
         }
 
-        /** The status line, fixed on the picture: it does not move with the head (2A). */
-        private fun drawStatus(chrome: SpaceSurfaces.Entry) {
+        /**
+         * The status line, fixed on the picture: it does not move with the head (2A). Faint while a
+         * window lies under it ([covering]), so that it does not cover the window's content (#151).
+         */
+        private fun drawStatus(chrome: SpaceSurfaces.Entry, covering: Boolean) {
             val p = SpaceChromeAtlas.STATUS
             camera.screenMatrix(SpaceChromeAtlas.STATUS_LEFT_PX, SpaceChromeAtlas.STATUS_TOP_PX, p.width.toFloat(), p.height.toFloat(), m)
+            drawPart(chrome, p, m, if (covering) SpaceChromeAtlas.STATUS_OVER_WINDOW_OPACITY else 1f)
+        }
+
+        /** The hint of an empty space, fixed on the picture above its middle (#151), on whole pixels. */
+        private fun drawHint(chrome: SpaceSurfaces.Entry) {
+            val p = SpaceChromeAtlas.HINT
+            camera.screenMatrix(hintLeft(), hintTop(), p.width.toFloat(), p.height.toFloat(), m)
             drawPart(chrome, p, m, 1f)
+        }
+
+        private fun hintLeft() = ((viewW - SpaceChromeAtlas.HINT.width) / 2f).roundToInt().toFloat()
+        private fun hintTop() = (viewH * SpaceChromeAtlas.HINT_Y_SHARE - SpaceChromeAtlas.HINT.height / 2f).roundToInt().toFloat()
+
+        /** Whether the dock comes up into the hint's place on the picture: the head looks down at it. */
+        private fun hintOverDock(): Boolean {
+            val p = SpaceChromeAtlas.DOCK
+            camera.windowMatrix(0f, scene.dockPitchDeg, p.width.toFloat(), p.height.toFloat(), box, tiltDeg = SpaceChromeAtlas.DOCK_TILT_DEG)
+            return onPicture(box, hintLeft(), hintTop(), hintLeft() + SpaceChromeAtlas.HINT.width, hintTop() + SpaceChromeAtlas.HINT.height)
+        }
+
+        /** Whether a window's picture lies under the status line's pill now (#151). */
+        private fun statusOverWindow(windows: List<SpaceScene.Window>): Boolean {
+            val left = SpaceChromeAtlas.STATUS_LEFT_PX
+            val top = SpaceChromeAtlas.STATUS_TOP_PX
+            val right = left + scene.statusWidthPx
+            val bottom = top + SpaceChromeAtlas.STATUS.height
+            for (w in windows) {
+                camera.windowMatrix(w.yawDeg, w.pitchDeg, w.width * w.scale, w.height * w.scale, box)
+                if (onPicture(box, left, top, right, bottom)) return true
+            }
+            return false
+        }
+
+        /**
+         * Whether the square drawn through [matrix] covers part of the picture's rectangle
+         * ([left], [top]) to ([right], [bottom]), in pixels: the box around its four corners as
+         * projected, so a window turned away from the middle of the view or with the head tilted
+         * is tested at its real place. A square with a corner behind the wearer is not.
+         */
+        private fun onPicture(matrix: FloatArray, left: Float, top: Float, right: Float, bottom: Float): Boolean {
+            var x0 = Float.MAX_VALUE; var y0 = Float.MAX_VALUE; var x1 = -Float.MAX_VALUE; var y1 = -Float.MAX_VALUE
+            for (c in 0 until 4) {
+                val sx = if (c and 1 == 0) -1f else 1f
+                val sy = if (c and 2 == 0) -1f else 1f
+                if (!SpaceCamera.projectWith(matrix, sx, sy, 0f, 1f, p2)) return false
+                val x = (p2[0] + 1f) / 2f * viewW
+                val y = (1f - p2[1]) / 2f * viewH
+                x0 = minOf(x0, x); x1 = maxOf(x1, x); y0 = minOf(y0, y); y1 = maxOf(y1, y)
+            }
+            return x0 < right && x1 > left && y0 < bottom && y1 > top
         }
 
         /** [part] of the chrome's texture through [matrix], with the texture's own alpha. */

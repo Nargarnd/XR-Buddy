@@ -100,6 +100,16 @@ class SpaceScene {
     /** The controls (status line, handle bars, dock) are drawn; diag `space:chrome` turns them off to compare. */
     @Volatile var chrome = true
 
+    /** The status line's pill as Compose laid it out, in pixels (#151): what can lie over a window. */
+    @Volatile var statusWidthPx = SpaceChromeAtlas.STATUS_TEXT_PX
+
+    /** A notice is on the status line ("Close a window first"): it stays at full opacity, to be read. */
+    @Volatile var statusNotice = false
+
+    /** What the last frame drew, for diag `space:state` (#151): the empty space's hint, a faded status line. */
+    @Volatile var hintDrawn = false
+    @Volatile var statusFaded = false
+
     /** How far below the horizon the dock is; diag `space:dock:<deg>` sets it to tune. */
     @Volatile var dockPitchDeg = SpaceChromeAtlas.DOCK_PITCH_DEG
 
