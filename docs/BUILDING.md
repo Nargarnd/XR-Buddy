@@ -279,8 +279,11 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
       the dock, with `XrTheme`, on a small virtual display of the app's own; its texture holds the
       parts (`SpaceChromeAtlas`), drawn with the texture's alpha. A handle bar lies in its
       window's plane, under it; the dock is world-anchored 17° below the horizon straight ahead and
-      shows Glasses Home's favourites, Moonlight, then "+", Recenter and the settings; the status
-      line is fixed on the picture.
+      shows Glasses Home's favourites, Moonlight, then "+" and Recenter; the status line is fixed on
+      the picture. While tracking is paused the dock is fixed on the picture too, at its bottom
+      edge, at 0.6 of its size and over the windows (not while a close menu is open): the frozen
+      picture can leave the dock out of reach otherwise. Recenter while paused shows the new
+      straight ahead in the frozen picture.
     - Windows (`space/windows/`): `SpaceWindows` opens an app in a window: a display at 200 dpi,
       no soft keyboard there, kept awake; the app's picture-in-picture off (`PipGuard`: the value it
       had goes to a journal first and comes back when the window closes, or at the next start after a

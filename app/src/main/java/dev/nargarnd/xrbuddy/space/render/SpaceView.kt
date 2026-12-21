@@ -191,8 +191,8 @@ class SpaceView(
             if (fov != fovNow) { camera.setLens(fov, viewW, viewH); fovNow = fov }
             val now = SystemClock.elapsedRealtimeNanos()
             val t = tracker()
-            // Paused: the pose the last frame drew stays.
-            if (!scene.paused) {
+            // Paused: the pose the last frame drew stays, unless a recenter asks for the new one once.
+            if (!scene.paused || scene.takeRepose()) {
                 if (t == null || !t.predictedPose(now + leadNs, q, step)) Quat.identity(q)
                 deadZone()
             }
@@ -216,8 +216,12 @@ class SpaceView(
             // The controls (2A), once their display drew a frame: the dock under everything, a
             // handle bar with each window, the status line over them.
             val chrome = surfaces.mine(SpaceChromeAtlas.ID, this)?.takeIf { it.framed && scene.chrome }
-            chrome?.let { drawDock(it) }
+            // Paused, the dock is on the picture (#136), over the windows as the pointer finds it; it
+            // gives way to an open close menu, which can be where it is (the menu takes the clicks).
+            val paused = scene.paused
+            if (!paused) chrome?.let { drawDock(it) }
             windows.forEach { drawWindow(it, chrome) }
+            if (paused && scene.closeMenu == null) chrome?.let { drawPausedDock(it) }
             chrome?.let { drawStatus(it) }
             scene.cursor?.let { drawCursor(it) }
             GLES30.glDisable(GLES30.GL_BLEND)
@@ -348,6 +352,15 @@ class SpaceView(
         private fun drawDock(chrome: SpaceSurfaces.Entry) {
             val p = SpaceChromeAtlas.DOCK
             camera.windowMatrix(0f, scene.dockPitchDeg, p.width.toFloat(), p.height.toFloat(), m, tiltDeg = SpaceChromeAtlas.DOCK_TILT_DEG)
+            drawPart(chrome, p, m, 1f)
+        }
+
+        /** The dock while tracking is paused: fixed on the picture, at its bottom edge, smaller (#136). */
+        private fun drawPausedDock(chrome: SpaceSurfaces.Entry) {
+            val p = SpaceChromeAtlas.DOCK
+            val s = SpaceChromeAtlas.PAUSED_DOCK_SCALE
+            val w = p.width * s; val h = p.height * s
+            camera.screenMatrix(SpaceChromeAtlas.pausedDockX(viewW) - w / 2f, SpaceChromeAtlas.pausedDockY(viewH) - h / 2f, w, h, m)
             drawPart(chrome, p, m, 1f)
         }
 
