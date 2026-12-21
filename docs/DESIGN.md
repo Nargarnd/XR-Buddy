@@ -95,6 +95,31 @@ Home, raises the foreground service, builds the pointer and cursor overlay.
 | Multi-window | XR Space: a compositor with host IMU (one VD per app), not HyperOS freeform windows |
 | Not planned | Browser shortcuts, Remote Stream, notification mirroring |
 
+## Type, colour and controls
+
+The palette, the type scale and the shared controls are in `app/.../ui/theme/XrTheme.kt`; a screen
+uses them and defines none of its own.
+
+- **Type scale** (`XrType`): Caption 12 sp (section labels, hints), Small 13 (a row's value, a status
+  line), Body 15 (body text and buttons on the phone), BodyLarge 17 (body text on the glasses, a
+  phone card's title), TitleSmall 20, Title 24 (a title on the glasses), Headline 28 (a phone
+  screen's title, the film's subtitles), Display 34 (the hero card's state). Three sizes serve one
+  thing each on the glasses: the PC's name in Moonlight (44), the pairing PIN (56) and Glasses Home's
+  clock (88). The weight, letter spacing and colour stay with each use. XR Space's own controls are
+  drawn in pixels of the glasses (`SpaceChrome.textPx`), not on this scale.
+- **Colours** (`Xr`): the palette, plus the dim layer behind a dialog (`Scrim`, and `ScrimLight` over
+  a stream), the background gradient's centre (`Glow`), pure black (`Black`: see-through on the
+  glasses) and the subtitles' text, shadow and box.
+- **Controls for TalkBack**: a control made with `Modifier.clickable` gives `role = Role.Button`; a
+  choice of one among several uses `Modifier.selectable` with `Role.RadioButton`; a dim layer that
+  closes a dialog is a button labelled "Close"; a dialog's card keeps taps from reaching the dim
+  layer with `Modifier.consumeTaps()`, which is no control and keeps the card's text out of that
+  button. A control greyed out by `AvailableWhen` is one disabled item that says why.
+- **Page changes**: the main screen's pages change with a 150 ms cross-fade. A one-frame swap after
+  the phone's Back button made the POCO F8 Ultra's panel flash between the two pages for about a
+  second. The flash is below the composed picture (a screen recording does not show it) and is not
+  the refresh rate, the predictive-back path or the hardware overlays; the fade stops it.
+
 ## Debugging
 
 - Settings › Diagnostics & logs › Glasses SDK checks on the phone, or the debug-only `DiagReceiver` over adb

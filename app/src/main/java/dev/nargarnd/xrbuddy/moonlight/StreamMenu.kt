@@ -43,7 +43,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.limelight.Game
 import com.limelight.binding.input.GameInputDevice
@@ -60,6 +59,10 @@ import dev.nargarnd.xrbuddy.ui.theme.SectionLabel
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
 import androidx.compose.ui.draw.alpha
+import dev.nargarnd.xrbuddy.ui.theme.XrType
+import dev.nargarnd.xrbuddy.ui.theme.consumeTaps
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 
 /**
  * The in-stream menu (design canvas, "Moonlight · In-stream menu"), replacing Artemis' list
@@ -172,20 +175,20 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
         val appName = game.intent.getStringExtra(Game.EXTRA_APP_NAME) ?: "Stream"
         val stats = game.lastPerfText?.lineSequence()?.firstOrNull { it.isNotBlank() }
 
-        BoxWithConstraints(Modifier.fillMaxSize().background(Color(0x80000000)).clickable(onClick = onClose)) {
+        BoxWithConstraints(Modifier.fillMaxSize().background(Xr.ScrimLight).clickable(role = Role.Button, onClickLabel = "Close", onClick = onClose)) {
             // On a screen too low for the whole panel (the glasses' own display at a large density),
             // its upper part scrolls, and Disconnect and Quit game stay in view.
             val low = maxHeight < LOW_BELOW
             val gap = if (low) 14.dp else 20.dp
             Column(
                 Modifier.align(Alignment.CenterEnd).padding(if (low) 12.dp else 24.dp).width(400.dp).fillMaxHeight()
-                    .clip(RoundedCornerShape(28.dp)).background(Xr.Surface).clickable(enabled = false) {}.padding(if (low) 18.dp else 26.dp),
+                    .clip(RoundedCornerShape(28.dp)).background(Xr.Surface).consumeTaps().padding(if (low) 18.dp else 26.dp),
                 verticalArrangement = Arrangement.spacedBy(gap),
             ) {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gap)) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(appName, color = Xr.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(stats ?: "Stats overlay off", color = Xr.TextDim, fontSize = 13.sp, fontFamily = Xr.Mono, maxLines = 2)
+                        Text(appName, color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(stats ?: "Stats overlay off", color = Xr.TextDim, fontSize = XrType.Small, fontFamily = Xr.Mono, maxLines = 2)
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -201,12 +204,12 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
                                 Box(
                                     Modifier.weight(1f).height(44.dp).alpha(if (reason != null && !on) 0.38f else 1f).clip(RoundedCornerShape(11.dp))
                                         .background(if (on) Xr.Accent else Color.Transparent)
-                                        .clickable { if (reason != null) modeWhy = reason else switchMode(app, m) },
+                                        .selectable(selected = on, role = Role.RadioButton) { if (reason != null) modeWhy = reason else switchMode(app, m) },
                                     contentAlignment = Alignment.Center,
-                                ) { Text(m.short, color = if (on) Xr.OnAccent else Xr.TextMuted, fontSize = 14.sp, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold) }
+                                ) { Text(m.short, color = if (on) Xr.OnAccent else Xr.TextMuted, fontSize = XrType.Body, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold) }
                             }
                         }
-                        modeWhy?.let { Text(it, color = Xr.TextDim, fontSize = 13.sp) }
+                        modeWhy?.let { Text(it, color = Xr.TextDim, fontSize = XrType.Small) }
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -216,9 +219,9 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
                                 row.forEach { k ->
                                     Box(
                                         Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp)).background(Xr.SurfaceHi)
-                                            .clickable { thenInGame { XrBuddyApp.from(game).log.log("Moonlight: send ${k.label}"); game.sendKeys(k.codes) } },
+                                            .clickable(role = Role.Button) { thenInGame { XrBuddyApp.from(game).log.log("Moonlight: send ${k.label}"); game.sendKeys(k.codes) } },
                                         contentAlignment = Alignment.Center,
-                                    ) { Text(k.label, color = Xr.Text, fontSize = 14.sp, fontFamily = Xr.Mono) }
+                                    ) { Text(k.label, color = Xr.Text, fontSize = XrType.Body, fontFamily = Xr.Mono) }
                                 }
                             }
                         }
@@ -237,19 +240,19 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
                     }
                 }
                 if (confirmQuit) {
-                    Text("Quit $appName on the PC? Unsaved progress is lost.", color = Xr.TextMuted, fontSize = 14.sp)
+                    Text("Quit $appName on the PC? Unsaved progress is lost.", color = Xr.TextMuted, fontSize = XrType.Body)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(
                         Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp)).background(Xr.SurfaceHi)
-                            .clickable { if (confirmQuit) confirmQuit = false else { hideMenu(); game.disconnect() } },
+                            .clickable(role = Role.Button) { if (confirmQuit) confirmQuit = false else { hideMenu(); game.disconnect() } },
                         contentAlignment = Alignment.Center,
-                    ) { Text(if (confirmQuit) "Keep playing" else "Disconnect", color = Xr.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold) }
+                    ) { Text(if (confirmQuit) "Keep playing" else "Disconnect", color = Xr.Text, fontSize = XrType.Body, fontWeight = FontWeight.Bold) }
                     Box(
                         Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp)).background(if (confirmQuit) Xr.Bad else Xr.Bad.copy(alpha = 0.16f))
-                            .clickable { if (confirmQuit) { hideMenu(); game.quitNow() } else confirmQuit = true },
+                            .clickable(role = Role.Button) { if (confirmQuit) { hideMenu(); game.quitNow() } else confirmQuit = true },
                         contentAlignment = Alignment.Center,
-                    ) { Text(if (confirmQuit) "Quit" else "Quit game", color = if (confirmQuit) Xr.OnAccent else Xr.Bad, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold) }
+                    ) { Text(if (confirmQuit) "Quit" else "Quit game", color = if (confirmQuit) Xr.OnAccent else Xr.Bad, fontSize = XrType.Body, fontWeight = FontWeight.ExtraBold) }
                 }
             }
         }
@@ -266,11 +269,11 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
     private fun MenuRow(text: String, trailing: String? = null, divider: Boolean = true, onClick: () -> Unit) {
         Column {
             Row(
-                Modifier.fillMaxWidth().height(52.dp).clickable(onClick = onClick).padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().height(52.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(text, color = Xr.Text, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(trailing?.let { "$it ›" } ?: "›", color = Xr.TextDim, fontSize = 14.sp)
+                Text(text, color = Xr.Text, fontSize = XrType.Body, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(trailing?.let { "$it ›" } ?: "›", color = Xr.TextDim, fontSize = XrType.Body)
             }
             if (divider) Box(Modifier.fillMaxWidth().height(1.dp).background(Xr.Line))
         }

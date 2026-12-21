@@ -60,6 +60,7 @@ import dev.nargarnd.xrbuddy.ui.theme.SecondaryButton
 import dev.nargarnd.xrbuddy.ui.theme.StatusDot
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import kotlinx.coroutines.delay
+import dev.nargarnd.xrbuddy.ui.theme.XrType
 
 /**
  * The trackpad while XR Space is open (mockup 3A): a header with the tracking state, one chip per
@@ -81,9 +82,9 @@ internal fun SpaceTrackpad(app: XrBuddyApp, pointer: PointerSink?, onType: () ->
     Column(Modifier.fillMaxSize().padding(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 26.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Column {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("XR Space", color = Xr.Text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                Text("XR Space", color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 StatusDot(if (tracking) Xr.Good else Xr.TextFaint)
-                Text(if (space.paused) "Paused" else if (tracking) "Tracking" else "Not tracking", color = Xr.TextDim, fontFamily = Xr.Mono, fontSize = 13.sp)
+                Text(if (space.paused) "Paused" else if (tracking) "Tracking" else "Not tracking", color = Xr.TextDim, fontFamily = Xr.Mono, fontSize = XrType.Small)
             }
             if (suggest) QuietButton("Windows drifting? Calibrate", Modifier.padding(top = 2.dp), color = Xr.Accent, onClick = onCalibrate)
         }
@@ -109,7 +110,7 @@ internal fun SpaceTrackpad(app: XrBuddyApp, pointer: PointerSink?, onType: () ->
                 Icon(Icons.Filled.TouchApp, null, Modifier.size(40.dp), tint = Xr.Border)
                 Text(
                     "tap to click · hold a window's bar to move it\ntwo fingers scroll\nwhile moving, two fingers resize",
-                    color = Xr.TextFaint, fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 20.sp,
+                    color = Xr.TextFaint, fontSize = XrType.Body, textAlign = TextAlign.Center, lineHeight = 21.sp,
                 )
             }
         }
@@ -131,7 +132,7 @@ internal fun SpaceTrackpad(app: XrBuddyApp, pointer: PointerSink?, onType: () ->
 private fun WindowStrip(app: XrBuddyApp, chips: List<SpaceWindows.Chip>) {
     if (chips.isEmpty()) {
         Box(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(14.dp)).background(Xr.Surface), contentAlignment = Alignment.Center) {
-            Text("No windows yet · + in the dock opens one", color = Xr.TextFaint, fontSize = 13.sp)
+            Text("No windows yet · + in the dock opens one", color = Xr.TextFaint, fontSize = XrType.Small)
         }
         return
     }

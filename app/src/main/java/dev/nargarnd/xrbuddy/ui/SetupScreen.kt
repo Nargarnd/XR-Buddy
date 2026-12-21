@@ -28,7 +28,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.tour.tourAnchor
@@ -42,6 +41,7 @@ import dev.nargarnd.xrbuddy.ui.theme.StatusDot
 import dev.nargarnd.xrbuddy.ui.theme.SubScreenHeader
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
+import dev.nargarnd.xrbuddy.ui.theme.XrType
 
 @Composable
 internal fun SetupScreen(onBack: () -> Unit, onWizard: () -> Unit) {
@@ -56,7 +56,7 @@ internal fun SetupScreen(onBack: () -> Unit, onWizard: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         SubScreenHeader("Setup & permissions", onBack)
         XrCard {
-            Text("New phone, or something stopped working? The guided setup walks through Shizuku and grants every permission in one tap.", color = Xr.TextMuted, fontSize = 14.sp)
+            Text("New phone, or something stopped working? The guided setup walks through Shizuku and grants every permission in one tap.", color = Xr.TextMuted, fontSize = XrType.Body)
             Spacer(Modifier.height(12.dp))
             Pill("Run guided setup", selected = true, onClick = onWizard)
         }
@@ -103,7 +103,7 @@ internal fun SetupScreen(onBack: () -> Unit, onWizard: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Text(
                 display?.let { "Display ${it.displayId} · ${it.productName.ifEmpty { it.name }} · ${it.width} × ${it.height}" } ?: "No external display. Plug in the glasses.",
-                color = Xr.TextMuted, fontSize = 14.sp,
+                color = Xr.TextMuted, fontSize = XrType.Body,
             )
         }
 
@@ -121,7 +121,7 @@ internal fun SetupScreen(onBack: () -> Unit, onWizard: () -> Unit) {
 
         Text(
             "When Android asks which app should open the VITURE glasses, pick XR Buddy and tick Always.",
-            color = Xr.TextDim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp),
+            color = Xr.TextDim, fontSize = XrType.Small, modifier = Modifier.padding(horizontal = 4.dp),
         )
     }
 }
@@ -133,8 +133,8 @@ private fun SetupItem(title: String, ok: Boolean, detail: String, action: String
             StatusDot(if (ok) Xr.Good else Xr.Bad)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(title, color = Xr.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(detail, color = Xr.TextDim, fontSize = 13.sp)
+                Text(title, color = Xr.Text, fontSize = XrType.Body, fontWeight = FontWeight.SemiBold)
+                Text(detail, color = Xr.TextDim, fontSize = XrType.Small)
             }
             if (!ok) { Spacer(Modifier.width(10.dp)); Pill(action, selected = true, onClick = onAction) }
         }

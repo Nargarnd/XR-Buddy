@@ -54,7 +54,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
 import dev.nargarnd.xrbuddy.XrBuddyApp
@@ -77,6 +76,8 @@ import dev.nargarnd.xrbuddy.ui.theme.StatusDot
 import dev.nargarnd.xrbuddy.ui.theme.ValueSlider
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
+import dev.nargarnd.xrbuddy.ui.theme.XrType
+import androidx.compose.ui.semantics.Role
 
 private enum class Panel { Volume, Tracks }
 
@@ -139,7 +140,7 @@ internal fun FilmRemote(app: XrBuddyApp) {
 
     TourHost(tour, enabled = playing?.paused == true && !locked, modifier = Modifier.fillMaxSize()) {
         Box(
-            Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Color(0xFF0F161E), Xr.BgDeep), center = Offset.Unspecified, radius = 1400f)),
+            Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Xr.Glow, Xr.BgDeep), center = Offset.Unspecified, radius = 1400f)),
         ) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 28.dp)) {
                 // ---- status pill and lock, as on the trackpad
@@ -149,12 +150,12 @@ internal fun FilmRemote(app: XrBuddyApp) {
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         StatusDot(if (playing != null) Xr.Good else Xr.TextDim)
-                        Text(pill, color = Xr.TextMuted, fontSize = 13.sp)
+                        Text(pill, color = Xr.TextMuted, fontSize = XrType.Small)
                     }
                     Spacer(Modifier.weight(1f))
                     val canLock = session is SessionManager.State.Active
                     Box(
-                        Modifier.tourAnchor("film.lock").size(44.dp).clip(CircleShape).background(Xr.SurfaceHi.copy(alpha = 0.9f)).clickable(enabled = canLock) { app.session.lockRequested(onTrackpad = true) },
+                        Modifier.tourAnchor("film.lock").size(44.dp).clip(CircleShape).background(Xr.SurfaceHi.copy(alpha = 0.9f)).clickable(role = Role.Button, enabled = canLock) { app.session.lockRequested(onTrackpad = true) },
                         contentAlignment = Alignment.Center,
                     ) { Icon(Icons.Filled.Lock, "Turn the phone screen off", Modifier.size(22.dp), tint = if (canLock) Xr.TextMuted else Xr.TextFaint) }
                 }
@@ -164,7 +165,7 @@ internal fun FilmRemote(app: XrBuddyApp) {
                     Column(Modifier.align(Alignment.Center).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(28.dp)) {
                         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                playing?.title ?: sbs.lastTitle.value, color = Xr.Text, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                                playing?.title ?: sbs.lastTitle.value, color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.Bold,
                                 maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, letterSpacing = (-0.01).em,
                             )
                             Text(
@@ -173,15 +174,15 @@ internal fun FilmRemote(app: XrBuddyApp) {
                                     is SbsSession.State.Preparing -> s.step.replaceFirstChar { it.uppercase() } + "…"
                                     else -> ""
                                 },
-                                color = Xr.TextDim, fontSize = 13.sp, textAlign = TextAlign.Center,
+                                color = Xr.TextDim, fontSize = XrType.Small, textAlign = TextAlign.Center,
                             )
                         }
                         Column {
                             SeekBar(playing?.positionMs ?: 0L, playing?.durationMs ?: 0L) { sbs.seekTo(it) }
                             Row(Modifier.fillMaxWidth()) {
-                                Text(clock(playing?.positionMs ?: 0L), color = Xr.TextDim, fontSize = 12.sp, fontFamily = Xr.Mono)
+                                Text(clock(playing?.positionMs ?: 0L), color = Xr.TextDim, fontSize = XrType.Caption, fontFamily = Xr.Mono)
                                 Spacer(Modifier.weight(1f))
-                                Text("−" + clock(((playing?.durationMs ?: 0L) - (playing?.positionMs ?: 0L)).coerceAtLeast(0)), color = Xr.TextDim, fontSize = 12.sp, fontFamily = Xr.Mono)
+                                Text("−" + clock(((playing?.durationMs ?: 0L) - (playing?.positionMs ?: 0L)).coerceAtLeast(0)), color = Xr.TextDim, fontSize = XrType.Caption, fontFamily = Xr.Mono)
                             }
                         }
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
@@ -227,20 +228,20 @@ internal fun FilmRemote(app: XrBuddyApp) {
                                 Row(
                                     Modifier.fillMaxWidth().padding(top = 4.dp).heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp))
                                         .border(1.dp, Xr.Border, RoundedCornerShape(12.dp))
-                                        .clickable { note = null; pickSubtitles.launch(arrayOf("*/*")) }
+                                        .clickable(role = Role.Button) { note = null; pickSubtitles.launch(arrayOf("*/*")) }
                                         .padding(horizontal = 12.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 ) {
                                     Icon(Icons.Filled.CreateNewFolder, null, Modifier.size(20.dp), tint = Xr.Accent)
                                     Column {
-                                        Text("Load subtitles from a file", color = Xr.Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-                                        Text(".srt, .vtt or .ass, from the phone", color = Xr.TextDim, fontSize = 12.sp)
+                                        Text("Load subtitles from a file", color = Xr.Accent, fontSize = XrType.Body, fontWeight = FontWeight.Medium)
+                                        Text(".srt, .vtt or .ass, from the phone", color = Xr.TextDim, fontSize = XrType.Caption)
                                     }
                                 }
-                                note?.let { Text(it, color = Xr.Warn, fontSize = 13.sp, modifier = Modifier.padding(top = 8.dp, start = 4.dp)) }
+                                note?.let { Text(it, color = Xr.Warn, fontSize = XrType.Small, modifier = Modifier.padding(top = 8.dp, start = 4.dp)) }
                             }
                         }
-                        null -> note?.let { Text(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp), color = Xr.TextDim, fontSize = 13.sp, textAlign = TextAlign.Center) }
+                        null -> note?.let { Text(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp), color = Xr.TextDim, fontSize = XrType.Small, textAlign = TextAlign.Center) }
                     }
                 }
 
@@ -264,8 +265,8 @@ internal fun FilmRemote(app: XrBuddyApp) {
             }
 
             if (locked) {
-                Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-                    Text("Locked. Hold Volume Down to unlock.", color = Color.DarkGray)
+                Box(Modifier.fillMaxSize().background(Xr.Black), contentAlignment = Alignment.Center) {
+                    Text("Locked. Hold Volume Down to unlock.", color = Xr.LockText)
                 }
             }
         }

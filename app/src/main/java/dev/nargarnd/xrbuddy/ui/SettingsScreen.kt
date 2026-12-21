@@ -19,7 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.unit.sp
 import dev.nargarnd.xrbuddy.session.PicturePath
 import dev.nargarnd.xrbuddy.session.SessionManager
 import dev.nargarnd.xrbuddy.ui.theme.Xr
@@ -51,6 +50,8 @@ import dev.nargarnd.xrbuddy.ui.theme.AvailableWhen
 import dev.nargarnd.xrbuddy.tour.Tours
 import dev.nargarnd.xrbuddy.tour.tourAnchor
 import dev.nargarnd.xrbuddy.ui.theme.Pill
+import dev.nargarnd.xrbuddy.ui.theme.XrType
+import androidx.compose.ui.semantics.Role
 
 /** Glasses display densities worth offering; 240 is the "Calm cockpit" design density. */
 private val DENSITIES = listOf(200, 240, 280, 320)
@@ -188,12 +189,12 @@ internal fun SessionSettingsScreen(onBack: () -> Unit) {
             text = {
                 LazyColumn(Modifier.height(400.dp)) {
                     item {
-                        Text("Nothing", Modifier.fillMaxWidth().padding(vertical = 12.dp).clickable {
+                        Text("Nothing", Modifier.fillMaxWidth().padding(vertical = 12.dp).clickable(role = Role.Button) {
                             app.session.updateSettings { it.copy(launchOnConnect = null) }; pickApp = false
                         })
                     }
                     items(apps) { a ->
-                        Text(a.label, Modifier.fillMaxWidth().padding(vertical = 12.dp).clickable {
+                        Text(a.label, Modifier.fillMaxWidth().padding(vertical = 12.dp).clickable(role = Role.Button) {
                             app.session.updateSettings { it.copy(launchOnConnect = a.component.flattenToString()) }; pickApp = false
                         })
                     }
@@ -264,7 +265,7 @@ internal fun AdvancedSettingsScreen(onBack: () -> Unit) {
             ) { i -> app.session.updateSettings { it.copy(linkPolicy = SessionManager.LinkPolicy.entries[i]) } }
             Text(
                 "Button changes and the wear sensor only reach the app while the link is held.",
-                color = Xr.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
+                color = Xr.TextDim, fontSize = XrType.Caption, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
             )
             Divider()
             ValueRow("Glasses SDK log", listOf("Off", "Errors", "Info", "Debug").getOrElse(settings.sdkLogLevel) { "?" })
@@ -286,7 +287,7 @@ internal fun AdvancedSettingsScreen(onBack: () -> Unit) {
                     ) { i -> app.session.setPicturePath(PicturePath.entries[i]) }
                     Text(
                         pictureCaption(settings.picturePath),
-                        color = Xr.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
+                        color = Xr.TextDim, fontSize = XrType.Caption, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
                     )
                 }
             }
@@ -320,23 +321,23 @@ internal fun TourSettingsScreen(onBack: () -> Unit) {
         XrCard {
             Text(
                 "Popups that point at a screen's controls, the first time the screen opens.",
-                color = Xr.TextMuted, fontSize = 14.sp,
+                color = Xr.TextMuted, fontSize = XrType.Body,
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 if (tours.skipAll) "The tours are off." else "${steps.count { it in tours.seen }} of ${steps.size} popups seen.",
-                color = Xr.TextDim, fontSize = 13.sp,
+                color = Xr.TextDim, fontSize = XrType.Small,
             )
         }
         XrCard {
-            Text("Skip all remaining tours", color = Xr.Text, fontSize = 15.sp)
-            Text("No popup shows again, also after an update.", color = Xr.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
+            Text("Skip all remaining tours", color = Xr.Text, fontSize = XrType.Body)
+            Text("No popup shows again, also after an update.", color = Xr.TextDim, fontSize = XrType.Caption, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp))
             Pill(if (tours.skipAll) "Skipped" else "Skip all", selected = !tours.skipAll) { if (!tours.skipAll) app.tours.skipAll() }
             Divider(Modifier.padding(vertical = 14.dp))
-            Text("Reset all tours", color = Xr.Text, fontSize = 15.sp)
+            Text("Reset all tours", color = Xr.Text, fontSize = XrType.Body)
             Text(
                 "Every popup shows again, and the unlock explanation before the next lock.",
-                color = Xr.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
+                color = Xr.TextDim, fontSize = XrType.Caption, modifier = Modifier.padding(top = 2.dp, bottom = 10.dp),
             )
             Pill("Reset all", selected = true) { app.tours.resetAll() }
         }

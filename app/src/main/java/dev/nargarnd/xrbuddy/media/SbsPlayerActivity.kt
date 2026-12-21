@@ -25,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -50,6 +49,7 @@ import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
 import kotlinx.coroutines.delay
+import dev.nargarnd.xrbuddy.ui.theme.XrType
 
 /**
  * The screen half of the SBS player: a black fullscreen activity on the glasses display holding
@@ -127,7 +127,7 @@ private fun SbsPlayerScreen(sbs: SbsSession) {
     }
 
     Box(
-        Modifier.fillMaxSize().background(Color.Black)
+        Modifier.fillMaxSize().background(Xr.Black)
             .pointerInput(Unit) { detectTapGestures { sbs.togglePause(); overlay = true } },
     ) {
         AndroidView(
@@ -147,14 +147,14 @@ private fun SbsPlayerScreen(sbs: SbsSession) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             when (val s = state) {
                                 is SbsSession.State.Playing -> {
-                                    Text(s.title, color = Xr.Text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(s.title, color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.SemiBold)
                                     Text(
                                         "${clock(s.positionMs)} / ${clock(s.durationMs)}" + if (s.paused) "  ·  paused, tap to play" else "",
-                                        color = Xr.TextDim, fontSize = 15.sp,
+                                        color = Xr.TextDim, fontSize = XrType.Body,
                                     )
                                 }
-                                is SbsSession.State.Preparing -> Text(s.step.replaceFirstChar { it.uppercase() } + "…", color = Xr.TextDim, fontSize = 16.sp)
-                                else -> Text("Loading…", color = Xr.TextDim, fontSize = 16.sp)
+                                is SbsSession.State.Preparing -> Text(s.step.replaceFirstChar { it.uppercase() } + "…", color = Xr.TextDim, fontSize = XrType.BodyLarge)
+                                else -> Text("Loading…", color = Xr.TextDim, fontSize = XrType.BodyLarge)
                             }
                         }
                     }
@@ -188,8 +188,8 @@ private fun Subtitles(sbs: SbsSession, raised: Boolean) {
 @Composable
 private fun CueStack(cues: List<Cue>, eyeWidth: androidx.compose.ui.unit.Dp, modifier: Modifier) {
     val style = TextStyle(
-        color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, lineHeight = 32.sp,
-        shadow = Shadow(Color.Black, Offset(0f, 2f), blurRadius = 6f),
+        color = Xr.SubtitleText, fontSize = XrType.Headline, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center, lineHeight = 34.sp,
+        shadow = Shadow(Xr.SubtitleShadow, Offset(0f, 2f), blurRadius = 6f),
     )
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         cues.forEach { cue ->
@@ -199,7 +199,7 @@ private fun CueStack(cues: List<Cue>, eyeWidth: androidx.compose.ui.unit.Dp, mod
                 val width = if (cue.size != Cue.DIMEN_UNSET) eyeWidth * cue.size else with(LocalDensity.current) { bitmap.width.toDp() }
                 Image(bitmap.asImageBitmap(), null, Modifier.width(width))
             } else if (!text.isNullOrBlank()) {
-                Text(text.toString(), style = style, modifier = Modifier.background(Color.Black.copy(alpha = 0.35f)).padding(horizontal = 8.dp, vertical = 2.dp))
+                Text(text.toString(), style = style, modifier = Modifier.background(Xr.SubtitleBox).padding(horizontal = 8.dp, vertical = 2.dp))
             }
         }
     }

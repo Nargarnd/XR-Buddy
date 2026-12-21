@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -19,6 +18,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.media.StereoView
+import dev.nargarnd.xrbuddy.ui.theme.Xr
 
 /**
  * The glasses side of the 3D desktop: a black fullscreen activity on the glasses display whose
@@ -60,7 +60,7 @@ class Desktop3DActivity : ComponentActivity() {
                 // Depth only while visible: under the SBS player there is no point running the model.
                 update = { v -> v.frame = frame; v.depth = if (visible) depth else null },
                 onRelease = { v -> v.release() },
-                modifier = Modifier.fillMaxSize().background(Color.Black),
+                modifier = Modifier.fillMaxSize().background(Xr.Black),
             )
         }
     }

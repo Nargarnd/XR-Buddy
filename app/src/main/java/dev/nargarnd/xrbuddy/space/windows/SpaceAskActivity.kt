@@ -28,13 +28,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.ui.theme.LaunchRow
 import dev.nargarnd.xrbuddy.ui.theme.LaunchStack
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
+import dev.nargarnd.xrbuddy.ui.theme.XrType
 
 /**
  * The question in a new window of XR Space whose app runs already, on the phone, on the glasses' own
@@ -81,8 +81,8 @@ class SpaceAskActivity : ComponentActivity() {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                             if (icon != null) Image(icon, null, Modifier.size(56.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(label, color = Xr.Text, fontSize = 24.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                                Text("is open $where", color = Xr.TextMuted, fontSize = 16.sp)
+                                Text(label, color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.Bold, maxLines = 1)
+                                Text("is open $where", color = Xr.TextMuted, fontSize = XrType.BodyLarge)
                             }
                         }
                         LaunchStack {
@@ -106,7 +106,7 @@ class SpaceAskActivity : ComponentActivity() {
                         }
                         Text(
                             "To leave it $where, close this window.",
-                            color = Xr.TextDim, fontSize = 14.sp,
+                            color = Xr.TextDim, fontSize = XrType.Body,
                         )
                     }
                 }

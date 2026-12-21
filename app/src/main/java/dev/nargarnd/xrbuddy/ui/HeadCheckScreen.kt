@@ -19,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.XrBuddyApp
@@ -34,6 +33,7 @@ import dev.nargarnd.xrbuddy.ui.theme.StepCard
 import dev.nargarnd.xrbuddy.ui.theme.SubScreenHeader
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
+import dev.nargarnd.xrbuddy.ui.theme.XrType
 
 /**
  * Diagnostics › Check head tracking (#118): four steps, each with its result. For the owner of a
@@ -72,9 +72,9 @@ internal fun HeadCheckScreen(onBack: () -> Unit) {
         SubScreenHeader("Check head tracking", onBack)
         Text(
             "Checks how XR Buddy reads the motion sensor of your glasses. It takes about a minute. The result goes into the device report.",
-            color = Xr.TextMuted, fontSize = 14.sp,
+            color = Xr.TextMuted, fontSize = XrType.Body,
         )
-        (state as? HeadCheckRunner.State.Stopped)?.let { Text(it.reason, color = Xr.Warn, fontSize = 14.sp) }
+        (state as? HeadCheckRunner.State.Stopped)?.let { Text(it.reason, color = Xr.Warn, fontSize = XrType.Body) }
 
         val still = state as? HeadCheckRunner.State.Still
         StepCard(
@@ -113,7 +113,7 @@ internal fun HeadCheckScreen(onBack: () -> Unit) {
             XrCard {
                 SectionLabel("Last result")
                 Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    last.forEachIndexed { i, l -> Text(l.trim(), color = if (i == 0) Xr.Text else Xr.TextDim, fontSize = 13.sp) }
+                    last.forEachIndexed { i, l -> Text(l.trim(), color = if (i == 0) Xr.Text else Xr.TextDim, fontSize = XrType.Small) }
                 }
             }
         }
@@ -124,11 +124,11 @@ internal fun HeadCheckScreen(onBack: () -> Unit) {
                 SectionLabel("Result")
                 Text(
                     if (passed) "Passed: the app reads this motion sensor as it should." else "Failed: ${done.lines.count { !it.ok }} of ${done.lines.size} checks. The lines above say what is wrong.",
-                    color = if (passed) Xr.Good else Xr.Warn, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp),
+                    color = if (passed) Xr.Good else Xr.Warn, fontSize = XrType.Body, modifier = Modifier.padding(top = 8.dp),
                 )
                 Text(
                     "To send it: go back, tap \"Copy device report\", and paste it into a device report on GitHub.",
-                    color = Xr.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp),
+                    color = Xr.TextDim, fontSize = XrType.Small, modifier = Modifier.padding(top = 6.dp),
                 )
             }
         }
@@ -143,7 +143,7 @@ private fun Progress(progress: Float, ms: Long, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 12.dp)) {
         val left = ((1f - progress) * ms / 1000).toInt() + 1
         ProgressRing(progress, "$left s")
-        Text(text, color = Xr.TextMuted, fontSize = 14.sp)
+        Text(text, color = Xr.TextMuted, fontSize = XrType.Body)
     }
 }
 
@@ -153,7 +153,7 @@ private fun Lines(lines: List<HeadCheck.Line>) {
         lines.forEach { l ->
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.padding(top = 5.dp)) { StatusDot(if (l.ok) Xr.Good else Xr.Bad) }
-                Text(l.text, color = if (l.ok) Xr.TextMuted else Xr.Text, fontSize = 13.sp)
+                Text(l.text, color = if (l.ok) Xr.TextMuted else Xr.Text, fontSize = XrType.Small)
             }
         }
     }

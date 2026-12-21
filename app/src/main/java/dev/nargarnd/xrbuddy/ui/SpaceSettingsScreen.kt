@@ -62,6 +62,7 @@ import dev.nargarnd.xrbuddy.ui.theme.ValueSlider
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
 import kotlinx.coroutines.delay
+import dev.nargarnd.xrbuddy.ui.theme.XrType
 
 /**
  * Settings › XR Space (mockup 5A): tracking, windows, and the advanced choices. The mockup opens
@@ -85,7 +86,7 @@ internal fun SpaceSettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
             Text(
                 "Head tracking is not verified on ${glasses.marketName.ifEmpty { "these glasses" }}. If the windows do not stay in their place when you turn your head, " +
                     "run Settings › Diagnostics & logs › Check head tracking, and send its device report.",
-                color = Xr.Warn, fontSize = 14.sp,
+                color = Xr.Warn, fontSize = XrType.Body,
             )
         }
         SectionLabel("Tracking")
@@ -122,21 +123,21 @@ internal fun SpaceSettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
             ValueSlider("Ring height", 0f - s.pitchOffsetDeg, -p..p, (2 * p).toInt() / 5 - 1, { "%+.0f°".format(it + 0f) }) { v ->
                 app.session.space.updateSettings { it.copy(pitchOffsetDeg = 0f - v) }
             }
-            Text("Higher for reading reclined, lower to look down at the windows.", color = Xr.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+            Text("Higher for reading reclined, lower to look down at the windows.", color = Xr.TextDim, fontSize = XrType.Caption, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
             Divider()
             Spacer(Modifier.height(12.dp))
             val r = SpaceSettings.MAX_ROLL_OFFSET_DEG
             ValueSlider("Tilt", s.rollOffsetDeg, -r..r, (2 * r).toInt() - 1, { "%+.0f°".format(it) }) { v ->
                 app.session.space.updateSettings { it.copy(rollOffsetDeg = v) }
             }
-            Text("For glasses that sit tilted on the head.", color = Xr.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+            Text("For glasses that sit tilted on the head.", color = Xr.TextDim, fontSize = XrType.Caption, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
             Divider()
             Spacer(Modifier.height(12.dp))
             val sp = SpaceSettings.POINTER_SPEED_RANGE
             ValueSlider("Pointer speed in the space", s.pointerSpeed, sp, 14, { "%.1f×".format(it) }) { v ->
                 app.session.space.updateSettings { it.copy(pointerSpeed = v) }
             }
-            Text("On top of the trackpad's own pointer speed.", color = Xr.TextDim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            Text("On top of the trackpad's own pointer speed.", color = Xr.TextDim, fontSize = XrType.Caption, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }
@@ -192,7 +193,7 @@ internal fun SpaceCalibrationScreen(onDone: () -> Unit) {
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 26.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         SectionLabel("XR Space · Calibrate")
-        Text("Three steps, once per pair of glasses", color = Xr.Text, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp, letterSpacing = (-0.02).em)
+        Text("Three steps, once per pair of glasses", color = Xr.Text, fontSize = XrType.Headline, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp, letterSpacing = (-0.02).em)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val connected = lease?.alive == true && hz > 0
             StepCard(1, "Glasses connected", if (connected) "Motion sensor answers at $hz Hz" else why ?: "Waiting for the motion sensor", done = connected, current = false)
@@ -203,7 +204,7 @@ internal fun SpaceCalibrationScreen(onDone: () -> Unit) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             StatusDot(if (moving) Xr.Warn else Xr.Good, 10.dp)
                             val left = ((1f - progress) * CAPTURE_S).toInt() + 1
-                            Text(if (moving) "Moving · starts again" else "Still · $left s left", color = Xr.TextMuted, fontSize = 14.sp)
+                            Text(if (moving) "Moving · starts again" else "Still · $left s left", color = Xr.TextMuted, fontSize = XrType.Body)
                         }
                     }
                     !measured -> Box(Modifier.padding(top = 12.dp)) {
@@ -224,7 +225,7 @@ internal fun SpaceCalibrationScreen(onDone: () -> Unit) {
             }
         }
         Spacer(Modifier.weight(1f))
-        Text("Optional · also in Settings › XR Space › Calibrate sensor", color = Xr.TextDim, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        Text("Optional · also in Settings › XR Space › Calibrate sensor", color = Xr.TextDim, fontSize = XrType.Small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
         SecondaryButton(if (measured) "Close" else "Cancel", modifier = Modifier.fillMaxWidth(), onClick = onDone)
     }
 }

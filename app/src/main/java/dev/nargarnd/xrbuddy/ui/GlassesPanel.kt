@@ -49,7 +49,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.glasses.Canvas
 import dev.nargarnd.xrbuddy.glasses.GlassesController
@@ -68,6 +67,11 @@ import dev.nargarnd.xrbuddy.glasses.GlassesState
 import dev.nargarnd.xrbuddy.glasses.XrGlasses
 import dev.nargarnd.xrbuddy.ui.theme.AvailableWhen
 import kotlin.math.roundToInt
+import dev.nargarnd.xrbuddy.ui.theme.XrType
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 
 fun sizeName(size: Int) = when (size) {
     Viture.SIZE_SMALL -> "Small"; Viture.SIZE_MEDIUM -> "Medium"; Viture.SIZE_LARGE -> "Large"
@@ -160,11 +164,11 @@ fun GlassesSheet(app: XrBuddyApp, onDismiss: () -> Unit) {
 fun DepthControls(app: XrBuddyApp) {
     val settings by app.session.settings.collectAsStateWithLifecycle()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("3D depth", color = Xr.Text, fontSize = 15.sp)
+        Text("3D depth", color = Xr.Text, fontSize = XrType.Body)
         Segmented(SbsSession.Strength.entries.map { it.ordinal to it.label }, selected = settings.desktopStrength.ordinal) { i ->
             app.setDepthStrength(SbsSession.Strength.entries[i])
         }
-        Text("For the 3D desktop and AI 3D video alike.", color = Xr.TextDim, fontSize = 12.sp)
+        Text("For the 3D desktop and AI 3D video alike.", color = Xr.TextDim, fontSize = XrType.Caption)
     }
 }
 
@@ -173,7 +177,7 @@ fun DepthControls(app: XrBuddyApp) {
 fun HudControls(app: XrBuddyApp) {
     val settings by app.session.settings.collectAsStateWithLifecycle()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("HUD colour", color = Xr.Text, fontSize = 15.sp)
+        Text("HUD colour", color = Xr.Text, fontSize = XrType.Body)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             SessionManager.HUD_COLORS.forEach { (name, argb) ->
                 val selected = settings.hudColor == argb
@@ -181,14 +185,15 @@ fun HudControls(app: XrBuddyApp) {
                     Modifier.size(36.dp).clip(CircleShape)
                         .background(Color(argb))
                         .then(if (selected) Modifier.border(BorderStroke(3.dp, Xr.Text), CircleShape) else Modifier)
-                        .clickable(onClickLabel = name) { app.session.setHudStyle(color = argb) },
+                        .selectable(selected = selected, role = Role.RadioButton) { app.session.setHudStyle(color = argb) }
+                        .semantics { contentDescription = name },
                 )
             }
         }
         ValueSlider("Fill", settings.hudFill, 0f..0.3f, 5, { v -> "${(v * 100).toInt()} %" }) { app.session.setHudStyle(fill = it) }
         ValueSlider("Glow", settings.hudGlow, 0f..1f, 9, { v -> "${(v * 100).toInt()} %" }) { app.session.setHudStyle(glow = it) }
         ValueSlider("Thick strokes", settings.hudStroke, 0f..1f, 19, { v -> "${(v * 100).roundToInt()} %" }) { app.session.setHudStyle(stroke = it) }
-        Text("How solid headlines and big digits are: 0 % leaves them as outlines.", color = Xr.TextDim, fontSize = 12.sp)
+        Text("How solid headlines and big digits are: 0 % leaves them as outlines.", color = Xr.TextDim, fontSize = XrType.Caption)
     }
 }
 
@@ -214,7 +219,7 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text("Glasses", Modifier.weight(1f), color = Xr.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
+            Text("Glasses", Modifier.weight(1f), color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
             Text(
                 when (s.phase) {
                     GlassesController.Phase.Connected -> s.marketName.ifEmpty { "Glasses" } + if (s.firmware.isNotEmpty()) " · fw ${s.firmware}" else ""
@@ -223,24 +228,24 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
                     GlassesController.Phase.Error -> "Link error"
                     GlassesController.Phase.Disconnected -> "Link idle"
                 },
-                color = if (s.phase == GlassesController.Phase.Error) Xr.Bad else Xr.TextDim, fontSize = 13.sp,
+                color = if (s.phase == GlassesController.Phase.Error) Xr.Bad else Xr.TextDim, fontSize = XrType.Small,
             )
         }
         if (displayOnly) {
-            Text("$name are display-only: XR Buddy can't change their settings. Use the buttons on the glasses.", color = Xr.TextMuted, fontSize = 13.sp)
+            Text("$name are display-only: XR Buddy can't change their settings. Use the buttons on the glasses.", color = Xr.TextMuted, fontSize = XrType.Small)
         }
         // Why the link can't open (no USB control, a permission not given): the modes and controls
         // that need it do nothing until then. Connect asks for the permission again.
         if (noControl != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(noControl, Modifier.weight(1f), color = Xr.Warn, fontSize = 13.sp)
+                Text(noControl, Modifier.weight(1f), color = Xr.Warn, fontSize = XrType.Small)
                 QuietButton("Connect", color = Xr.Accent, onClick = onConnect)
             }
         } else if (!connected) {
             Text(
                 if (s.phase == GlassesController.Phase.Error && s.lastError.isNotEmpty()) s.lastError
                 else "Values refresh when a control is used; the USB link opens on demand.",
-                color = Xr.TextDim, fontSize = 13.sp,
+                color = Xr.TextDim, fontSize = XrType.Small,
             )
         }
 
@@ -265,7 +270,7 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
                     IconSquare(Icons.Filled.CenterFocusStrong, "Recenter") { glasses.recenter() }
                 } }
                 if (Canvas.of(s.displayMode) == Canvas.UltraWide) {
-                    Text("UltraWide is Anchor-only. Switch to the Standard canvas for Follow or Off.", color = Xr.TextDim, fontSize = 12.sp)
+                    Text("UltraWide is Anchor-only. Switch to the Standard canvas for Follow or Off.", color = Xr.TextDim, fontSize = XrType.Caption)
                 }
             }
         }
@@ -299,7 +304,7 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
                 }
             }
         }
-        if (connected && s.lastError.isNotEmpty()) Text("Last error: ${s.lastError}", color = Xr.Bad, fontSize = 12.sp)
+        if (connected && s.lastError.isNotEmpty()) Text("Last error: ${s.lastError}", color = Xr.Bad, fontSize = XrType.Caption)
         Spacer(Modifier.height(4.dp))
     }
 

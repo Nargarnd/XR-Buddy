@@ -13,7 +13,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -101,6 +100,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import dev.nargarnd.xrbuddy.session.PhoneProfile
+import dev.nargarnd.xrbuddy.ui.theme.XrType
+import dev.nargarnd.xrbuddy.ui.theme.consumeTaps
+import androidx.compose.ui.semantics.Role
 
 /**
  * The launcher shown on the glasses display. It must stay resident as the root task of that
@@ -340,8 +342,8 @@ private fun HomeContent(
             // ---- left column: clock, readout, Moonlight, running
             Column(Modifier.width(347.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(28.dp)) {
                 Column {
-                    Text(clock.first, color = Xr.Text, fontSize = 88.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.04).em, lineHeight = 88.sp)
-                    Text(clock.second, color = Xr.TextDim, fontSize = 20.sp, modifier = Modifier.padding(top = 6.dp))
+                    Text(clock.first, color = Xr.Text, fontSize = XrType.Clock, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.04).em, lineHeight = 88.sp)
+                    Text(clock.second, color = Xr.TextDim, fontSize = XrType.TitleSmall, modifier = Modifier.padding(top = 6.dp))
                     val dof = dofName(glasses.dof)
                     // On the 3D desktop / HUD this screen lives on the virtual display: name the mode
                     // instead of the physical canvas, and give the virtual display's own size.
@@ -357,10 +359,10 @@ private fun HomeContent(
                         runCatching { context.display.refreshRate.toInt() }.getOrNull()?.let { "$it Hz" },
                     ).joinToString(" · ")
                     // In a window of XR Space the glasses' display is not this screen's.
-                    if (readout.isNotEmpty() && !picker) Text(readout, color = Xr.TextFaint, fontSize = 15.sp, fontFamily = Xr.Mono, modifier = Modifier.padding(top = 8.dp))
+                    if (readout.isNotEmpty() && !picker) Text(readout, color = Xr.TextFaint, fontSize = XrType.Body, fontFamily = Xr.Mono, modifier = Modifier.padding(top = 8.dp))
                 }
                 if (picker) {
-                    Text("Pick an app to open it in a window.", color = Xr.TextDim, fontSize = 20.sp)
+                    Text("Pick an app to open it in a window.", color = Xr.TextDim, fontSize = XrType.TitleSmall)
                 } else LaunchStack {
                     // Mockup 1C: Moonlight over the XR Space entry.
                     LaunchRow("Moonlight stream", Icons.Filled.SportsEsports, primary = true, onClick = onMoonlight)
@@ -369,7 +371,7 @@ private fun HomeContent(
                 if (!picker) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionLabel("Running")
                     if (running.isEmpty()) {
-                        Text("Nothing running yet", color = Xr.TextFaint, fontSize = 17.sp, modifier = Modifier.padding(top = 6.dp))
+                        Text("Nothing running yet", color = Xr.TextFaint, fontSize = XrType.BodyLarge, modifier = Modifier.padding(top = 6.dp))
                     } else {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(running, key = { it.task.taskId }) { r ->
@@ -548,16 +550,16 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
     ) {
         Icon(Icons.Filled.Search, null, Modifier.size(20.dp), tint = Xr.TextDim)
         Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text("Search apps", color = Xr.TextDim, fontSize = 16.sp)
+            if (value.isEmpty()) Text("Search apps", color = Xr.TextDim, fontSize = XrType.BodyLarge)
             BasicTextField(
                 value = value, onValueChange = onChange, singleLine = true,
-                textStyle = TextStyle(color = Xr.Text, fontSize = 16.sp),
+                textStyle = TextStyle(color = Xr.Text, fontSize = XrType.BodyLarge),
                 cursorBrush = SolidColor(Xr.Accent),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
         if (value.isNotEmpty()) {
-            Box(Modifier.size(32.dp).clip(CircleShape).clickable { onChange("") }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button) { onChange("") }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.Close, "Clear", Modifier.size(16.dp), tint = Xr.TextDim)
             }
         }
@@ -567,12 +569,12 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
 @Composable
 private fun RunningRow(r: RunningEntry, onOpen: () -> Unit, onClose: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(62.dp).clip(RoundedCornerShape(15.dp)).background(Xr.SurfaceHi).clickable(onClick = onOpen).padding(start = 14.dp, end = 6.dp),
+        Modifier.fillMaxWidth().height(62.dp).clip(RoundedCornerShape(15.dp)).background(Xr.SurfaceHi).clickable(role = Role.Button, onClick = onOpen).padding(start = 14.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Image(bitmap = r.icon, contentDescription = r.label, modifier = Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)))
-        Text(r.label, Modifier.weight(1f), color = Xr.Text, fontSize = 19.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
+        Text(r.label, Modifier.weight(1f), color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
             Icon(Icons.Filled.Close, "Close ${r.label}", Modifier.size(20.dp), tint = Xr.TextMuted)
         }
     }
@@ -609,13 +611,13 @@ private fun Tile(label: String, onLongClick: () -> Unit, onClick: () -> Unit, ic
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick).padding(vertical = 10.dp, horizontal = 4.dp),
+            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick).padding(vertical = 10.dp, horizontal = 4.dp),
     ) {
         icon()
         Spacer(Modifier.height(9.dp))
         Text(
             // Regular in HUD mode: SemiBold labels came out heavier than the date line there.
-            label, color = Xr.Text, fontSize = 16.sp, fontWeight = if (LocalHudLook.current) FontWeight.Normal else FontWeight.SemiBold, maxLines = 1,
+            label, color = Xr.Text, fontSize = XrType.BodyLarge, fontWeight = if (LocalHudLook.current) FontWeight.Normal else FontWeight.SemiBold, maxLines = 1,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
     }
@@ -624,9 +626,9 @@ private fun Tile(label: String, onLongClick: () -> Unit, onClick: () -> Unit, ic
 /** Dimmed full-screen scrim; a tap outside [content] dismisses. */
 @Composable
 private fun Scrim(onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Color(0xCC05070A)).clickable(onClick = onDismiss), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Xr.Scrim).clickable(role = Role.Button, onClickLabel = "Close", onClick = onDismiss), contentAlignment = Alignment.Center) {
         // Taps on the card itself must not reach the scrim.
-        Box(Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}) { content() }
+        Box(Modifier.consumeTaps()) { content() }
     }
 }
 
@@ -642,11 +644,11 @@ private fun Card(width: Dp, content: @Composable () -> Unit) {
 private fun MenuRow(text: String, enabled: Boolean = true, icon: ImageVector? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(14.dp)).background(Xr.SurfaceHi)
-            .clickable(enabled = enabled, onClick = onClick).padding(horizontal = 18.dp),
+            .clickable(role = Role.Button, enabled = enabled, onClick = onClick).padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         if (icon != null) Icon(icon, null, Modifier.size(22.dp), tint = if (enabled) Xr.Accent else Xr.TextFaint)
-        Text(text, color = if (enabled) Xr.Text else Xr.TextFaint, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, color = if (enabled) Xr.Text else Xr.TextFaint, fontSize = XrType.TitleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -666,7 +668,7 @@ private fun AppMenu(
         Card(440.dp) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(bottom = 8.dp)) {
                 Image(bitmap = entry.icon, contentDescription = null, modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)))
-                Text(entry.label, color = Xr.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(entry.label, color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             if (!choosingFolder) {
                 val fav = entry.key in layout.favourites
@@ -697,9 +699,9 @@ private fun AppMenu(
 private fun FolderMenu(folder: AppFolder, onDismiss: () -> Unit, onRename: () -> Unit, onDelete: () -> Unit) {
     Scrim(onDismiss) {
         Card(440.dp) {
-            Text(folder.name, color = Xr.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 8.dp))
+            Text(folder.name, color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 8.dp))
             MenuRow("Rename", icon = Icons.Filled.Folder, onClick = onRename)
-            MenuRow("Delete folder (apps go back to the grid)", icon = Icons.Filled.Close, onClick = onDelete)
+            MenuRow("Delete folder, keep its apps", icon = Icons.Filled.Close, onClick = onDelete)
         }
     }
 }
@@ -709,7 +711,7 @@ private fun FolderMenu(folder: AppFolder, onDismiss: () -> Unit, onRename: () ->
 private fun FolderPanel(folder: AppFolder, entries: List<AppEntry>, onOpen: (AppEntry) -> Unit, onLongClick: (AppEntry) -> Unit, onDismiss: () -> Unit) {
     Scrim(onDismiss) {
         Card(820.dp) {
-            Text(folder.name, color = Xr.Text, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 8.dp))
+            Text(folder.name, color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 8.dp))
             LazyVerticalGrid(
                 columns = GridCells.Fixed(5),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -730,16 +732,16 @@ private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, on
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Scrim(onDismiss) {
         Card(520.dp) {
-            Text(title, color = Xr.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Type the name with the trackpad keyboard.", color = Xr.TextDim, fontSize = 15.sp)
+            Text(title, color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold)
+            Text("Type the name with the trackpad keyboard.", color = Xr.TextDim, fontSize = XrType.Body)
             Box(
                 Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(Xr.SurfaceHi).padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (name.isEmpty()) Text("Folder name", color = Xr.TextDim, fontSize = 18.sp)
+                if (name.isEmpty()) Text("Folder name", color = Xr.TextDim, fontSize = XrType.TitleSmall)
                 BasicTextField(
                     value = name, onValueChange = { name = it.take(30) }, singleLine = true,
-                    textStyle = TextStyle(color = Xr.Text, fontSize = 18.sp),
+                    textStyle = TextStyle(color = Xr.Text, fontSize = XrType.TitleSmall),
                     cursorBrush = SolidColor(Xr.Accent),
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                 )
@@ -761,11 +763,11 @@ private fun RunningPanel(
     onDismiss: () -> Unit,
 ) {
     Box(
-        Modifier.fillMaxSize().background(Color(0xCC05070A)).clickable(onClick = onDismiss),
+        Modifier.fillMaxSize().background(Xr.Scrim).clickable(role = Role.Button, onClickLabel = "Close", onClick = onDismiss),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Running on the glasses", color = Xr.Text, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Running on the glasses", color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(24.dp))
             if (running.isEmpty()) {
                 Text("Nothing running. Tap anywhere to go back.", color = Xr.TextDim)
@@ -774,13 +776,13 @@ private fun RunningPanel(
                     items(running, key = { it.task.taskId }) { r ->
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Xr.SurfaceHi).clickable { onOpen(r) }.padding(20.dp),
+                            modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Xr.SurfaceHi).clickable(role = Role.Button) { onOpen(r) }.padding(20.dp),
                         ) {
                             Image(bitmap = r.icon, contentDescription = r.label, modifier = Modifier.size(96.dp))
                             Spacer(Modifier.height(12.dp))
-                            Text(r.label, color = Xr.Text, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(r.label, color = Xr.Text, fontSize = XrType.BodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(8.dp))
-                            Box(Modifier.size(48.dp).clip(CircleShape).clickable { onClose(r) }, contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { onClose(r) }, contentAlignment = Alignment.Center) {
                                 Icon(Icons.Filled.Close, contentDescription = "Close " + r.label, tint = Xr.TextMuted)
                             }
                         }
