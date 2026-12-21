@@ -26,6 +26,7 @@ import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.glasses.Canvas
 import dev.nargarnd.xrbuddy.media.depth.DepthEngine
 import dev.nargarnd.xrbuddy.session.SessionManager
+import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegLibrary
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -170,6 +171,36 @@ class SbsSession(private val app: XrBuddyApp) {
     /** Main thread only. */
     var player: ExoPlayer? = null
         private set
+
+
+    /** The decoders that play [player]'s video and audio: a phone decoder (`c2.…`) or FFmpeg's (`ffmpeg…`). Main thread. */
+    private var videoDecoder: String? = null
+    private var audioDecoder: String? = null
+
+    private val decoderListener = object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+        override fun onVideoDecoderInitialized(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+            videoDecoder = decoderName
+            log("SBS: decoder for the video: $decoderName")
+        }
+        override fun onAudioDecoderInitialized(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
+            audioDecoder = decoderName
+            log("SBS: decoder for the audio: $decoderName")
+        }
+    }
+
+    /** For diag `sbs:decoders`: the decoders in use, the tracks they play and the video frames shown and dropped. Main thread. */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    fun decoderReport(): String {
+        val p = player ?: return "SBS decoders: no player"
+        val v = p.videoFormat
+        val a = p.audioFormat
+        val frames = p.videoDecoderCounters?.let { c ->
+            c.ensureUpdated()
+            "; frames shown ${c.renderedOutputBufferCount}, dropped ${c.droppedBufferCount}"
+        }.orEmpty()
+        return "SBS decoders: video ${videoDecoder ?: "none"} (${v?.sampleMimeType} ${v?.codecs}), " +
+            "audio ${audioDecoder ?: "none"} (${a?.sampleMimeType})$frames; FFmpeg ${FfmpegLibrary.getVersion() ?: "not loaded"}"
+    }
     private var title = ""
     /** The file in [player], for saving where it was left. */
     private var playingUri: Uri? = null
@@ -531,9 +562,10 @@ class SbsSession(private val app: XrBuddyApp) {
     }
 
     /**
-     * What to tell the user when no decoder of this phone plays the film's video, or null when one
-     * does (or the film has no video). Only what is sure is refused: a codec with no decoder at all,
-     * and an H.264 profile that no decoder lists (10-bit, 4:2:2, 4:4:4). Any other track that
+     * What to tell the user when no decoder plays the film's video, or null when one does (or the
+     * film has no video). FFmpeg's decoder ([SbsRenderers]) reports H.264 10-bit, 4:2:2 and 4:4:4 as
+     * handled, so these come here only when FFmpeg can't load. Only what is sure is refused: a codec
+     * with no decoder at all, and an H.264 profile that no decoder lists. Any other track that
      * exceeds a decoder's stated limits (a level, a size, an HDR variant of a profile) is tried, as
      * the player does: many such films play.
      */
@@ -663,9 +695,12 @@ class SbsSession(private val app: XrBuddyApp) {
         val resumeAt = recent?.resumeAtMs ?: 0L
         if (resumeAt > 0) log("SBS: resuming at ${resumeAt / 1000} s")
         val subtitle = savedSubtitle(uri)
-        player = ExoPlayer.Builder(app).build().apply {
+        videoDecoder = null
+        audioDecoder = null
+        player = ExoPlayer.Builder(app, SbsRenderers(app)).build().apply {
             setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             addListener(listener)
+            addAnalyticsListener(decoderListener)
             setMediaItem(mediaItem(uri, subtitle), resumeAt)
             playWhenReady = false // starts when the glasses surface is attached
             prepare()
