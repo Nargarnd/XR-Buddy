@@ -35,7 +35,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -356,13 +355,18 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
             title = {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Text("Type on the glasses", Modifier.weight(1f))
-                    dev.nargarnd.xrbuddy.ui.theme.IconSquare(Icons.Filled.Close, "Close", size = 44.dp) { showTyping = false }
+                    dev.nargarnd.xrbuddy.ui.theme.IconSquare(Icons.Filled.Close, "Close", size = 48.dp) { showTyping = false }
                 }
             },
             text = {
                 androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-                        OutlinedTextField(value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f), label = { Text("Text") }, singleLine = true)
+                        OutlinedTextField(
+                            value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f), label = { Text("Text") }, singleLine = true,
+                            // The keyboard's action key sends, as the Send button does.
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
+                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { if (text.isNotEmpty()) { pointer?.typeText(text); text = "" } }),
+                        )
                         dev.nargarnd.xrbuddy.ui.theme.PrimaryButton("Send", enabled = text.isNotEmpty(), modifier = Modifier.width(96.dp)) { pointer?.typeText(text); text = "" }
                     }
                     Text("It goes to the field that has the focus on the glasses.", color = Xr.TextDim, fontSize = dev.nargarnd.xrbuddy.ui.theme.XrType.Small)

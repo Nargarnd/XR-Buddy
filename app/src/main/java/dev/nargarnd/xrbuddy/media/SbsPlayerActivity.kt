@@ -153,7 +153,7 @@ private fun SbsPlayerScreen(sbs: SbsSession) {
                         ) {
                             when (val s = state) {
                                 is SbsSession.State.Playing -> {
-                                    Text(s.title, color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.SemiBold)
+                                    Text(s.title, color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     // No "tap to play": the glasses show no pointer during a film, the phone is the remote.
                                     Text(
                                         "${clock(s.positionMs)} / ${clock(s.durationMs)}" + if (s.paused) "  ·  paused" else "",
@@ -183,7 +183,7 @@ private fun Subtitles(sbs: SbsSession, raised: Boolean) {
     val (top, bottom) = cues.partition { it.line != Cue.DIMEN_UNSET && it.lineType == Cue.LINE_TYPE_FRACTION && it.line < 0.5f }
     Row(Modifier.fillMaxSize()) {
         repeat(2) {
-            BoxWithConstraints(Modifier.weight(1f).fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 56.dp, bottom = if (raised) 132.dp else 56.dp)) {
+            BoxWithConstraints(Modifier.weight(1f).fillMaxSize().padding(start = 48.dp, end = 48.dp, top = 56.dp, bottom = if (raised) 156.dp else 56.dp)) {
                 val eyeWidth = maxWidth
                 if (top.isNotEmpty()) CueStack(top, eyeWidth, Modifier.align(Alignment.TopCenter))
                 if (bottom.isNotEmpty()) CueStack(bottom, eyeWidth, Modifier.align(Alignment.BottomCenter))
