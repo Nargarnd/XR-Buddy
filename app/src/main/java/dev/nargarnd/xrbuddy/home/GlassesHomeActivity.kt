@@ -342,7 +342,8 @@ private fun HomeContent(
     BoxWithConstraints(Modifier.fillMaxSize().background(Xr.Bg)) {
         // On the Wide canvas the layout keeps the Standard view's width, in the centre where the
         // user looks; the sides stay black, which is see-through on the glasses (#148).
-        val viewWidth = glassesViewWidth(maxWidth, maxHeight)
+        // Only on the Wide canvas: the 3D SBS canvas is as wide, but it is two eyes, not one view.
+        val viewWidth = if (Canvas.of(glasses.displayMode) == Canvas.UltraWide) glassesViewWidth(maxWidth, maxHeight) else maxWidth
         Row(
             Modifier.align(Alignment.Center).width(viewWidth).fillMaxHeight().padding(horizontal = 64.dp, vertical = 56.dp),
             horizontalArrangement = Arrangement.spacedBy(64.dp),

@@ -1,5 +1,7 @@
 package dev.nargarnd.xrbuddy.session
 
+import dev.nargarnd.xrbuddy.ui.theme.glassesViewWidth
+
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -58,11 +60,16 @@ class RunningAppsOverlay(
         }
     }
 
-    fun show(cards: List<Card>) {
+    /** [wide]: the glasses show the Wide canvas; the cards stay in its centre, where the user looks (#148). */
+    fun show(cards: List<Card>, wide: Boolean = false) {
         hide()
         val backdrop = LinearLayout(windowContext).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
+            if (wide) windowContext.resources.displayMetrics.let { m ->
+                val side = (m.widthPixels - glassesViewWidth(m.widthPixels, m.heightPixels)) / 2
+                setPadding(side, 0, side, 0)
+            }
             setBackgroundColor(Color.argb(200, 5, 7, 10))
             setOnClickListener { onDismiss() }
         }

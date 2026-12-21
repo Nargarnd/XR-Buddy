@@ -115,6 +115,11 @@ uses them and defines none of its own.
   closes a dialog is a button labelled "Close"; a dialog's card keeps taps from reaching the dim
   layer with `Modifier.consumeTaps()`, which is no control and keeps the card's text out of that
   button. A control greyed out by `AvailableWhen` is one disabled item that says why.
+- **The Wide canvas** (`glassesViewWidth`, `ui/theme/GlassesView.kt`): the glasses pan its 3840 px
+  with head tracking, so looking ahead shows its centre half. XR Buddy's screens on it (Glasses
+  Home, the Moonlight library, the running-apps overlay, the small camera peek) keep the Standard
+  width in that centre; the sides stay black, which is see-through. The 3D SBS canvas is as wide but
+  is two eyes, so the rule is for the Wide canvas only.
 - **Page changes**: the main screen's pages change with a 150 ms cross-fade. A one-frame swap after
   the phone's Back button made the POCO F8 Ultra's panel flash between the two pages for about a
   second. The flash is below the composed picture (a screen recording does not show it) and is not

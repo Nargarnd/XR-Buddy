@@ -14,7 +14,7 @@ object PeekLayout {
 
     data class Box(val left: Int, val top: Int, val width: Int, val height: Int)
 
-    /** The small window is this share of one eye's width, and this far from the corner. */
+    /** The small window is this share of the width of the view (one eye, or the Wide canvas's centre), and this far from its corner. */
     private const val SMALL_SHARE = 0.4f
     private const val MARGIN_SHARE = 0.03f
 
