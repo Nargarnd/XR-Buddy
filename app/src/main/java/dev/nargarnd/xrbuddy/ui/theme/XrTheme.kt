@@ -70,6 +70,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -513,18 +514,7 @@ fun AvailableWhen(reason: String?, showReason: Boolean = true, content: @Composa
     }
 }
 
-/** Round icon button: the film remote's transport (−10 s, play/pause, +10 s); [primary] fills it with the accent. */
-@Composable
-fun RoundIconButton(icon: ImageVector, description: String, size: Dp, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(
-        Modifier.size(size).clip(CircleShape).background(if (primary && enabled) Xr.Accent else Xr.SurfaceHi).clickable(role = Role.Button, enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, description, Modifier.size(if (primary) size * 0.45f else size * 0.44f), tint = when { !enabled -> Xr.TextFaint; primary -> Xr.OnAccent; else -> Xr.Text })
-    }
-}
-
-/** Outlined full-height button next to a row of icon squares (the film remote's Stop and exit). */
+/** Outlined full-height button, with an icon before its label. */
 @Composable
 fun SecondaryButton(text: String, icon: ImageVector? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
@@ -629,7 +619,9 @@ fun AppChip(
 ) {
     val shape = RoundedCornerShape(14.dp)
     Row(
-        modifier.height(54.dp).clip(shape).background(Xr.SurfaceHi).border(1.5.dp, if (selected) Xr.Accent else Xr.Line, shape)
+        // Selected: a fill and a mark as well as the border, not the colour alone (#143).
+        modifier.height(54.dp).clip(shape).background(if (selected) Xr.AccentSoft else Xr.SurfaceHi).border(1.5.dp, if (selected) Xr.Accent else Xr.Line, shape)
+            .semantics { this.selected = selected }
             .combinedClickable(role = Role.Button, onClickLabel = label, onDoubleClick = onDoubleClick, onClick = onClick)
             .padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
@@ -637,6 +629,7 @@ fun AppChip(
         if (icon != null) androidx.compose.foundation.Image(icon, null, Modifier.size(20.dp).clip(RoundedCornerShape(6.dp)))
         else Icon(glyph, null, Modifier.size(20.dp), tint = Xr.TextMuted)
         Text(label, color = Xr.Text, fontSize = XrType.Small, fontWeight = FontWeight.Bold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        if (selected) Icon(Icons.Filled.Check, null, Modifier.size(16.dp), tint = Xr.Accent)
     }
 }
 

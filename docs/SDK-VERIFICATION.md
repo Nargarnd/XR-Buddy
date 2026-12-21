@@ -233,7 +233,7 @@ timestamps is more than a period and a half, and no sample stamped out of order 
     keeps them; a kept place that a window took since goes to the next free place beside it.
   - The shell service's process killed with two windows open: the session restarts on the new
     service and both windows are back in their places 3.4 s later.
-  - The app picker (`space:open:home`): Glasses Home's screen in a window; a tap on an app closes
+  - The app picker (`space:open:home`): the apps in a window, laid out for it; a tap on an app closes
     the picker and opens the app in its place.
   - An app that leaves its window (Back): started there once more; when it leaves again, its handle
     bar says "App left the window" and its last picture is drawn faint. Opening that app again
