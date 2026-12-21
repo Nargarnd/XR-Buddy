@@ -286,15 +286,20 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        val connected = glasses.phase == dev.nargarnd.xrbuddy.glasses.GlassesController.Phase.Connected
+        var lastName by remember { mutableStateOf<String?>(null) }
+        display?.productName?.ifEmpty { null }?.let { if (it != lastName) lastName = it }
         Row(verticalAlignment = Alignment.Bottom) {
             Text("XR Buddy", Modifier.weight(1f), color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
             Text(
                 // The name of the glasses, the same with and without a session (#145); the firmware is
                 // in the glasses' controls sheet and in the device report.
                 display?.productName?.ifEmpty { null }
-                    ?: glasses.marketName.takeIf { it.isNotEmpty() && glasses.phase == dev.nargarnd.xrbuddy.glasses.GlassesController.Phase.Connected }
+                    // While the display re-plugs for a mode change: the name it had, not a shorter one.
+                    ?: lastName.takeIf { connected }
+                    ?: glasses.marketName.ifEmpty { null }?.takeIf { connected }
                     ?: display?.name
-                    ?: "No glasses",
+                    ?: if (connected) "Glasses" else "No glasses",
                 color = Xr.TextDim, fontSize = XrType.Small,
             )
         }
@@ -318,16 +323,8 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
         val sbsNow by app.sbs.state.collectAsStateWithLifecycle()
         val stream by dev.nargarnd.xrbuddy.moonlight.MoonlightScreens.stream.collectAsStateWithLifecycle()
         val windows by app.session.space.windows.chips.collectAsStateWithLifecycle()
-        val filmOn = session is SessionManager.State.Active && (sbsNow is SbsSession.State.Playing || sbsNow is SbsSession.State.Preparing)
-        val spaceOn = (session as? SessionManager.State.Active)?.space != null
-        val onGlasses: String? = if (session !is SessionManager.State.Active) null else when (val f = sbsNow) {
-            is SbsSession.State.Playing -> "a film, " + if (f.paused) "paused" else "playing"
-            is SbsSession.State.Preparing -> "a film, starting"
-            else -> when {
-                spaceOn -> "XR Space · " + when (windows.size) { 0 -> "no windows"; 1 -> "1 window"; else -> "${windows.size} windows" }
-                else -> stream?.let { "Moonlight · " + it.pc.ifEmpty { it.app.ifEmpty { "stream" } } } ?: "Glasses Home"
-            }
-        }
+        // Read from the flows above, so that it changes with them.
+        val onGlasses = remember(sbsNow, stream, windows, session) { onGlassesNow(app) }
 
         // ---- hero card
         XrCard(Modifier.tourAnchor("main.session"), raised = true, radius = 24.dp, padding = 22.dp) {
@@ -357,7 +354,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                 color = if (session is SessionManager.State.Error) Xr.Bad else Xr.TextMuted, fontSize = XrType.Body,
             )
             // What the glasses show now (#145): a film, XR Space, a stream, or Glasses Home.
-            onGlasses?.let { what ->
+            onGlasses?.line?.let { what ->
                 Spacer(Modifier.height(6.dp))
                 Text(
                     buildAnnotatedString {
@@ -387,7 +384,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
             when (session) {
                 // The trackpad's screen is the film's or the space's remote while they run: say which (#145).
                 is SessionManager.State.Active -> PrimaryButton(
-                    when { filmOn -> "Open film remote"; spaceOn -> "Open XR Space remote"; else -> "Open trackpad" }, Icons.Filled.TouchApp,
+                    onGlasses?.button ?: "Open trackpad", Icons.Filled.TouchApp,
                 ) { app.session.openTrackpad() }
                 is SessionManager.State.Starting, SessionManager.State.Restoring -> PrimaryButton("Working…", enabled = false) {}
                 else -> PrimaryButton(if (display != null) "Start session" else "Plug in the glasses", enabled = display != null && heldBy == null) { app.session.requestStart() }
@@ -403,7 +400,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
         }
 
         // ---- video and camera
-        val sbsState by app.sbs.state.collectAsStateWithLifecycle()
+        val sbsState = sbsNow
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ActionTile(
                 Icons.Filled.PlayCircle, "Play a video",

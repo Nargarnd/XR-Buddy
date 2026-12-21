@@ -121,6 +121,8 @@ object MoonlightScreens : Application.ActivityLifecycleCallbacks {
     private fun finish(screens: List<Activity>) {
         if (screens.isEmpty()) return
         closing += screens
+        // The stream counts as ended from here: the main screen's line goes at once (#145).
+        updateStream()
         // From the top: the stream first, so that it disconnects; then the library takes its task with it.
         screens.asReversed().forEach { a -> if (a is MoonlightActivity) a.finishAndRemoveTask() else a.finish() }
     }
