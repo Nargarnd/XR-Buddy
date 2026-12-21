@@ -19,7 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.unit.sp
 import dev.nargarnd.xrbuddy.session.PicturePath
 import dev.nargarnd.xrbuddy.session.SessionManager
 import dev.nargarnd.xrbuddy.ui.theme.Xr

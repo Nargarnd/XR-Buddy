@@ -113,7 +113,8 @@ uses them and defines none of its own.
 - **Controls for TalkBack**: a control made with `Modifier.clickable` gives `role = Role.Button`; a
   choice of one among several uses `Modifier.selectable` with `Role.RadioButton`; a dim layer that
   closes a dialog is a button labelled "Close"; a dialog's card keeps taps from reaching the dim
-  layer with `Modifier.consumeTaps()`, which is no control.
+  layer with `Modifier.consumeTaps()`, which is no control and keeps the card's text out of that
+  button. A control greyed out by `AvailableWhen` is one disabled item that says why.
 
 ## Debugging
 

@@ -701,7 +701,7 @@ private fun FolderMenu(folder: AppFolder, onDismiss: () -> Unit, onRename: () ->
         Card(440.dp) {
             Text(folder.name, color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 8.dp))
             MenuRow("Rename", icon = Icons.Filled.Folder, onClick = onRename)
-            MenuRow("Delete folder (apps go back to the grid)", icon = Icons.Filled.Close, onClick = onDelete)
+            MenuRow("Delete folder, keep its apps", icon = Icons.Filled.Close, onClick = onDelete)
         }
     }
 }

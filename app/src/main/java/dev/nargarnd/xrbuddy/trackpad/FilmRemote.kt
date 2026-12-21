@@ -54,7 +54,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.C
 import dev.nargarnd.xrbuddy.XrBuddyApp
@@ -267,7 +266,7 @@ internal fun FilmRemote(app: XrBuddyApp) {
 
             if (locked) {
                 Box(Modifier.fillMaxSize().background(Xr.Black), contentAlignment = Alignment.Center) {
-                    Text("Locked. Hold Volume Down to unlock.", color = Color.DarkGray)
+                    Text("Locked. Hold Volume Down to unlock.", color = Xr.LockText)
                 }
             }
         }

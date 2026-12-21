@@ -64,6 +64,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 
 /** Palette of the "Calm cockpit" design (docs/design/Main.dc.html and siblings). */
 object Xr {
@@ -83,6 +88,8 @@ object Xr {
     val Good = Color(0xFF6FD3A3)
     val Warn = Color(0xFFE0B45C)
     val Bad = Color(0xFFE06C6C)
+    /** The one line on the black screen of a locked phone: just visible, not bright. */
+    val LockText = Color(0xFF444444)
 
     /** The dim layer behind a dialog or a sheet; [ScrimLight] where the stream must stay visible behind it. */
     val Scrim = Color(0xCC05070A)
@@ -169,16 +176,14 @@ fun XrTheme(content: @Composable () -> Unit) {
 
 /**
  * Keeps a tap on this element (a dialog's card) from reaching what is under it (the dim layer that
- * closes the dialog). Unlike an empty `clickable`, it adds no click semantics: TalkBack does not
- * read the card as a control.
+ * closes the dialog). Unlike an empty `clickable`, it adds no click action: TalkBack reads the card
+ * as a group, not as a control, and its text does not merge into the dim layer's "Close" button.
+ * Only the press and the release are consumed: a drag still scrolls a list in the card.
  */
-fun Modifier.consumeTaps(): Modifier = pointerInput(Unit) {
+fun Modifier.consumeTaps(): Modifier = semantics(mergeDescendants = true) {}.pointerInput(Unit) {
     awaitEachGesture {
         awaitFirstDown().consume()
-        do {
-            val event = awaitPointerEvent()
-            event.changes.forEach { it.consume() }
-        } while (event.changes.any { it.pressed })
+        waitForUpOrCancellation()?.consume()
     }
 }
 
@@ -476,7 +481,8 @@ fun AvailableWhen(reason: String?, showReason: Boolean = true, content: @Composa
     if (reason == null) { content(); return }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (showReason) Text(reason, color = Xr.TextDim, fontSize = XrType.Caption)
-        Box(Modifier.alpha(0.38f)) {
+        // TalkBack: one item that says why, and is disabled; the controls under it take no action.
+        Box(Modifier.alpha(0.38f).clearAndSetSemantics { contentDescription = reason; disabled() }) {
             content()
             Box(
                 Modifier.matchParentSize().pointerInput(Unit) {

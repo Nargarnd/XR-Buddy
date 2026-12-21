@@ -77,6 +77,7 @@ import dev.nargarnd.xrbuddy.ui.theme.XrTheme
 import androidx.compose.ui.draw.alpha
 import dev.nargarnd.xrbuddy.ui.theme.XrType
 import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
 
 /**
  * Fullscreen trackpad on the phone. Drives the [PointerController] owned by the session and hosts
@@ -370,7 +371,7 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
                                     Box(
                                         Modifier.weight(1f).height(48.dp).alpha(if (reason != null && !selected) 0.38f else 1f).clip(RoundedCornerShape(12.dp))
                                             .background(if (selected) Xr.Accent else Xr.Surface)
-                                            .clickable(role = Role.Button) {
+                                            .selectable(selected = selected, role = Role.RadioButton) {
                                                 if (reason != null) why = reason
                                                 else { showModes = false; why = null; app.session.setDisplayMode(m) }
                                             },
@@ -380,7 +381,7 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
                                             m.short, color = if (selected) Xr.OnAccent else Xr.TextMuted, fontSize = XrType.Body,
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                                             // Five to a row: "3D Game" may need two lines.
-                                            maxLines = 2, lineHeight = 16.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                            maxLines = 2, lineHeight = 17.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                         )
                                     }
                                 }
@@ -414,7 +415,7 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
 
             if (locked) {
                 Box(Modifier.fillMaxSize().background(Xr.Black), contentAlignment = Alignment.Center) {
-                    Text("Locked. Hold Volume Down to unlock.", color = Color.DarkGray)
+                    Text("Locked. Hold Volume Down to unlock.", color = Xr.LockText)
                 }
             }
         }
