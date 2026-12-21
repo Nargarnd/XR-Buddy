@@ -349,7 +349,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                     is SessionManager.State.Error -> s.message
                     else -> display?.let { d ->
                         val hz = runCatching { context.getSystemService(DisplayManager::class.java).getDisplay(d.displayId)?.refreshRate }.getOrNull()
-                        "Glasses display ${d.displayId} · ${d.width} × ${d.height}" + (hz?.let { " · ${it.toInt()} Hz" } ?: "")
+                        "Glasses connected · ${d.width} × ${d.height}" + (hz?.let { " · ${it.toInt()} Hz" } ?: "")
                     } ?: if (app.session.hasPendingRestore) "Plug in the glasses · display settings pending restore" else "Plug in the glasses to start"
                 },
                 color = if (session is SessionManager.State.Error) Xr.Bad else Xr.TextMuted, fontSize = XrType.Body,

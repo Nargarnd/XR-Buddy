@@ -226,7 +226,8 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
                     GlassesController.Phase.WaitingPermission -> "Waiting for USB permission…"
                     GlassesController.Phase.Connecting -> "Connecting…"
                     GlassesController.Phase.Error -> "Link error"
-                    GlassesController.Phase.Disconnected -> "Link idle"
+                    // The link opens when a control is used: nothing is wrong (#153).
+                    GlassesController.Phase.Disconnected -> "Ready"
                 },
                 color = if (s.phase == GlassesController.Phase.Error) Xr.Bad else Xr.TextDim, fontSize = XrType.Small,
             )
@@ -241,12 +242,8 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
                 Text(noControl, Modifier.weight(1f), color = Xr.Warn, fontSize = XrType.Small)
                 QuietButton("Connect", color = Xr.Accent, onClick = onConnect)
             }
-        } else if (!connected) {
-            Text(
-                if (s.phase == GlassesController.Phase.Error && s.lastError.isNotEmpty()) s.lastError
-                else "Values refresh when a control is used; the USB link opens on demand.",
-                color = Xr.TextDim, fontSize = XrType.Small,
-            )
+        } else if (!connected && s.phase == GlassesController.Phase.Error && s.lastError.isNotEmpty()) {
+            Text(s.lastError, color = Xr.TextDim, fontSize = XrType.Small)
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -269,8 +266,9 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
                     ) { glasses.setDof(it) }
                     IconSquare(Icons.Filled.CenterFocusStrong, "Recenter") { glasses.recenter() }
                 } }
+                Text("Anchor: the screen stays where it is. Follow: it moves smoothly with your head. Off: it stays fixed in front of your eyes.", color = Xr.TextDim, fontSize = XrType.Caption)
                 if (Canvas.of(s.displayMode) == Canvas.UltraWide) {
-                    Text("UltraWide is Anchor-only. Switch to the Standard canvas for Follow or Off.", color = Xr.TextDim, fontSize = XrType.Caption)
+                    Text("Wide works with Anchor only. Switch to Standard for Follow or Off.", color = Xr.TextDim, fontSize = XrType.Caption)
                 }
             }
         }

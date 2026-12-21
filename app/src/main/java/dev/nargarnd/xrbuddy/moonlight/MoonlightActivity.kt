@@ -257,7 +257,7 @@ private fun MoonlightScreen(
                         Box(
                             Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp)).background(Xr.SurfaceHi).clickable(role = Role.Button) { model.quit(pc) },
                             contentAlignment = Alignment.Center,
-                        ) { Text("Quit game", color = Xr.TextMuted, fontSize = XrType.Body, fontWeight = FontWeight.SemiBold) }
+                        ) { Text("Quit ${running.appName}", color = Xr.TextMuted, fontSize = XrType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp)) }
                     }
                 }
                 state.message?.let {

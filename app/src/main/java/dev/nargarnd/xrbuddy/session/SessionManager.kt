@@ -418,7 +418,7 @@ class SessionManager(
             SpaceRules.On3D.GiveUp -> {
                 // Asked already, and the glasses are still in 3D: no loop of re-plugs.
                 log("XR Space: not opened (the glasses stay in 3D SBS)")
-                closeSpaceLocked("the glasses stay in 3D SBS", report = false, keepWindows = true)
+                closeSpaceLocked("the glasses stay in 3D", report = false, keepWindows = true)
                 return
             }
             SpaceRules.On3D.BackTo2D -> {

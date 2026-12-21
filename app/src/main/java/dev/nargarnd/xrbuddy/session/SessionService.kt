@@ -98,7 +98,7 @@ class SessionService : Service() {
             .setContentIntent(trackpad)
             .setOngoing(true)
         // Android shows three actions at most. In a session: Lock, Recenter, then Stop; while a
-        // 3D SBS or UltraWide canvas is active the third slot goes to "Standard canvas" instead, so
+        // 3D SBS or UltraWide canvas is active the third slot goes to "Back to Standard" instead, so
         // that desktop is never a trap (Stop stays in the app, and unplugging stops too).
         fun action(title: Int, act: String, req: Int) =
             builder.addAction(Notification.Action.Builder(null, getString(title), svc(act, req)).build())
