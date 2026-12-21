@@ -47,6 +47,22 @@ object SpaceChromeAtlas {
      * the order the windows opened: a circle with the app's icon.
      */
     val MARKERS = List(6) { Part(it * (SpaceMarkers.SIZE_PX + 8), 520, SpaceMarkers.SIZE_PX, SpaceMarkers.SIZE_PX) }
+    /**
+     * The windows in the marker slots after a change: [slots] held these window ids (null: free),
+     * [windows] are open now. A window keeps its slot; a closed one frees it; a new one takes the
+     * lowest free slot. Windows past the slots get none.
+     */
+    fun markerSlots(slots: List<Int?>, windows: List<Int>): List<Int?> {
+        val out = slots.map { id -> id?.takeIf { it in windows } }.toMutableList()
+        for (id in windows) {
+            if (id in out) continue
+            val free = out.indexOf(null)
+            if (free < 0) break
+            out[free] = id
+        }
+        return out
+    }
+
     /** A marker's arrow, pointing right; drawn turned toward its window. */
     val ARROW = Part(496, 392, SpaceMarkers.ARROW_PX, SpaceMarkers.ARROW_PX)
 

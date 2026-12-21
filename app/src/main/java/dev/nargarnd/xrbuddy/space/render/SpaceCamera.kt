@@ -254,6 +254,40 @@ class SpaceCamera {
             }
         }
 
+        /**
+         * Whether the square (-1..1, -1..1) drawn through [m] covers part of the rectangle ([left],
+         * [top]) to ([right], [bottom]) of a picture [viewW] x [viewH] pixels: the box around the
+         * square as projected. The part of the square behind the wearer is cut off first, so a
+         * window with a far corner behind and a strip in view still counts as in view.
+         */
+        fun quadOverlaps(m: FloatArray, viewW: Int, viewH: Int, left: Float, top: Float, right: Float, bottom: Float): Boolean {
+            var x0 = Float.MAX_VALUE; var y0 = Float.MAX_VALUE; var x1 = -Float.MAX_VALUE; var y1 = -Float.MAX_VALUE
+            var any = false
+            fun add(cx: Float, cy: Float, cw: Float) {
+                val x = (cx / cw + 1f) / 2f * viewW
+                val y = (1f - cy / cw) / 2f * viewH
+                x0 = minOf(x0, x); x1 = maxOf(x1, x); y0 = minOf(y0, y); y1 = maxOf(y1, y)
+                any = true
+            }
+            // The corners in order around the square; each edge from one to the next.
+            for (k in 0 until 4) {
+                val ax = QUAD_X[k]; val ay = QUAD_Y[k]; val bx = QUAD_X[(k + 1) % 4]; val by = QUAD_Y[(k + 1) % 4]
+                val acx = m[0] * ax + m[4] * ay + m[12]; val acy = m[1] * ax + m[5] * ay + m[13]; val acw = m[3] * ax + m[7] * ay + m[15]
+                val bcx = m[0] * bx + m[4] * by + m[12]; val bcy = m[1] * bx + m[5] * by + m[13]; val bcw = m[3] * bx + m[7] * by + m[15]
+                if (acw > NEAR_W) add(acx, acy, acw)
+                if ((acw > NEAR_W) != (bcw > NEAR_W)) {
+                    val t = (NEAR_W - acw) / (bcw - acw)
+                    add(acx + (bcx - acx) * t, acy + (bcy - acy) * t, NEAR_W)
+                }
+            }
+            return any && x0 < right && x1 > left && y0 < bottom && y1 > top
+        }
+
+        private val QUAD_X = floatArrayOf(-1f, 1f, 1f, -1f)
+        private val QUAD_Y = floatArrayOf(-1f, -1f, 1f, 1f)
+        /** Where a square is cut off in front of the wearer, in clip space's w. */
+        private const val NEAR_W = 1e-4f
+
         /** The point ([x], [y], [z], [w]) through [m], in normalised device coordinates; false behind the camera. */
         fun projectWith(m: FloatArray, x: Float, y: Float, z: Float, w: Float, out: FloatArray): Boolean {
             val cx = m[0] * x + m[4] * y + m[8] * z + m[12] * w

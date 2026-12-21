@@ -356,8 +356,9 @@ class SpacePointer(
     private fun window(id: Int): SpaceScene.Window? = scene.windows.firstOrNull { it.id == id }
 
     /**
-     * What the cursor points at: the close menu if open, then for each window from the top, its
-     * handles, its bar, its corners and its content; then the dock (the plan, 6.2).
+     * What the cursor points at: the close menu if open, the dock while paused, the markers of
+     * windows out of view, then for each window from the top, its handles, its bar, its corners and
+     * its content; then the dock (the plan, 6.2).
      */
     fun hit(): Hit {
         aim()

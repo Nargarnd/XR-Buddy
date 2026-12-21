@@ -114,8 +114,12 @@ class SpaceChrome(
     private var notice by mutableStateOf<String?>(null)
     /** A window's marker (#151): its app's icon, or a glyph for Moonlight's window and the app picker's. */
     private data class MarkerIcon(val windowId: Int, val icon: ImageBitmap?, val moonlight: Boolean)
-    private var markers by mutableStateOf<List<MarkerIcon>>(emptyList())
-    private val icons = HashMap<String, ImageBitmap?>()
+    /**
+     * The marker slots: each window keeps the slot it got (the lowest free one) until it closes, so
+     * a window that closes never moves the others' icons to other slots under the renderer.
+     */
+    private var markers by mutableStateOf<List<MarkerIcon?>>(List(SpaceChromeAtlas.MARKERS.size) { null })
+    private val icons = java.util.concurrent.ConcurrentHashMap<String, java.util.Optional<ImageBitmap>>()
     private var noticeJob: kotlinx.coroutines.Job? = null
 
     val shown: Boolean get() = presentation != null
@@ -190,16 +194,19 @@ class SpaceChrome(
         val s = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { scope = it }
         s.launch {
             chips.collect { list ->
-                markers = withContext(Dispatchers.IO) {
-                    list.take(SpaceChromeAtlas.MARKERS.size).map { c ->
+                val loaded = withContext(Dispatchers.IO) {
+                    list.associate { c ->
                         val icon = c.packageName?.let { p ->
                             icons.getOrPut(p) {
-                                runCatching { context.packageManager.getApplicationIcon(p).toBitmap(MARKER_ICON_PX, MARKER_ICON_PX).asImageBitmap() }.getOrNull()
-                            }
+                                java.util.Optional.ofNullable(
+                                    runCatching { context.packageManager.getApplicationIcon(p).toBitmap(MARKER_ICON_PX, MARKER_ICON_PX).asImageBitmap() }.getOrNull(),
+                                )
+                            }.orElse(null)
                         }
-                        MarkerIcon(c.id, icon, c.moonlight)
+                        c.id to MarkerIcon(c.id, icon, c.moonlight)
                     }
                 }
+                markers = SpaceChromeAtlas.markerSlots(markers.map { it?.windowId }, list.map { it.id }).map { id -> id?.let { loaded[it] } }
             }
         }
         val layout = homeLayout() ?: return
@@ -223,10 +230,10 @@ class SpaceChrome(
             Part(SpaceChromeAtlas.RESIZE, Alignment.Center) { ResizeMarker() }
             Part(SpaceChromeAtlas.HINT, Alignment.Center) { Hint() }
             Part(SpaceChromeAtlas.ARROW, Alignment.Center) { MarkerArrow() }
-            markers.forEachIndexed { i, m -> Part(SpaceChromeAtlas.MARKERS[i], Alignment.Center) { Marker(m) } }
+            markers.forEachIndexed { i, m -> if (m != null) Part(SpaceChromeAtlas.MARKERS[i], Alignment.Center) { Marker(m) } }
         }
         // The renderer draws a window's marker from its slot once it is composed here.
-        val slots = markers.mapIndexed { i, m -> m.windowId to i }.toMap()
+        val slots = buildMap { markers.forEachIndexed { i, m -> if (m != null) put(m.windowId, i) } }
         SideEffect { scene.markerSlots = slots }
     }
 
