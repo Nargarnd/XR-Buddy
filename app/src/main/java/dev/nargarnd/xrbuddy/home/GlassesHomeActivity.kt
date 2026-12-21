@@ -561,6 +561,8 @@ private fun SpaceEntryRow(app: XrBuddyApp) {
                 SpaceRules.readyStatus(e.lastWindows, unverified) to if (unverified) Xr.Warn else Xr.Good
             }
         is SpaceEntryState.Unavailable -> e.reason to Xr.TextDim
+        // Only the mode is in the way: the row does both steps (#147).
+        is SpaceEntryState.ViaStandard -> "Switches to Standard, then opens" to Xr.Accent
         is SpaceEntryState.Running -> "Running · ${windows(e.windows)}" to Xr.Accent
     }
     LaunchRow(

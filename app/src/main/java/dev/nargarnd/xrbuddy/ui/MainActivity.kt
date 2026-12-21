@@ -52,6 +52,10 @@ import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.XrBuddyApp
+import dev.nargarnd.xrbuddy.media.SbsSession
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import dev.nargarnd.xrbuddy.session.KeyAccessibilityService
 import dev.nargarnd.xrbuddy.session.PeekLayout
 import dev.nargarnd.xrbuddy.session.SessionManager
@@ -266,6 +270,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
     val display by app.displays.display.collectAsStateWithLifecycle()
     val unknownDisplay by app.displays.unknown.collectAsStateWithLifecycle()
     val session by app.session.state.collectAsStateWithLifecycle()
+    val shellState by app.shell.state.collectAsStateWithLifecycle()
     val glasses by app.glasses.state.collectAsStateWithLifecycle()
     // The release doesn't take the glasses from a debug build that holds them.
     val siblingHolds by app.session.sibling.holds.collectAsStateWithLifecycle()
@@ -282,15 +287,20 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(top = 12.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        val connected = glasses.phase == dev.nargarnd.xrbuddy.glasses.GlassesController.Phase.Connected
+        var lastName by remember { mutableStateOf<String?>(null) }
+        display?.productName?.ifEmpty { null }?.let { if (it != lastName) lastName = it }
         Row(verticalAlignment = Alignment.Bottom) {
             Text("XR Buddy", Modifier.weight(1f), color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
             Text(
-                when {
-                    glasses.phase == dev.nargarnd.xrbuddy.glasses.GlassesController.Phase.Connected ->
-                        glasses.marketName.ifEmpty { display?.productName?.ifEmpty { null } ?: "Glasses" } + if (glasses.firmware.isNotEmpty()) " · fw ${glasses.firmware}" else ""
-                    display != null -> display?.productName?.ifEmpty { display?.name } ?: ""
-                    else -> "No glasses"
-                },
+                // The name of the glasses, the same with and without a session (#145); the firmware is
+                // in the glasses' controls sheet and in the device report.
+                display?.productName?.ifEmpty { null }
+                    // While the display re-plugs for a mode change: the name it had, not a shorter one.
+                    ?: lastName.takeIf { connected }
+                    ?: glasses.marketName.ifEmpty { null }?.takeIf { connected }
+                    ?: display?.name
+                    ?: if (connected) "Glasses" else "No glasses",
                 color = Xr.TextDim, fontSize = XrType.Small,
             )
         }
@@ -309,6 +319,13 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                 QuietButton("Not glasses", Modifier.fillMaxWidth()) { app.glassesStore.reject(d.key) }
             }
         }
+
+        // ---- what the glasses show (#145), for the hero card
+        val sbsNow by app.sbs.state.collectAsStateWithLifecycle()
+        val stream by dev.nargarnd.xrbuddy.moonlight.MoonlightScreens.stream.collectAsStateWithLifecycle()
+        val windows by app.session.space.windows.chips.collectAsStateWithLifecycle()
+        // Read from the flows above, so that it changes with them.
+        val onGlasses = remember(sbsNow, stream, windows, session) { onGlassesNow(app) }
 
         // ---- hero card
         XrCard(Modifier.tourAnchor("main.session"), raised = true, radius = 24.dp, padding = 22.dp) {
@@ -337,6 +354,17 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                 },
                 color = if (session is SessionManager.State.Error) Xr.Bad else Xr.TextMuted, fontSize = XrType.Body,
             )
+            // What the glasses show now (#145): a film, XR Space, a stream, or Glasses Home.
+            onGlasses?.line?.let { what ->
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    buildAnnotatedString {
+                        append("On the glasses: ")
+                        withStyle(SpanStyle(color = Xr.Text, fontWeight = FontWeight.Bold)) { append(what) }
+                    },
+                    color = Xr.TextMuted, fontSize = XrType.Body,
+                )
+            }
             // What the glasses show, changed here too (#144): the same control as the trackpad's Mode panel.
             if (session is SessionManager.State.Active) {
                 Spacer(Modifier.height(14.dp))
@@ -348,14 +376,34 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
             if (!setup.shizuku || !setup.overlay || !setup.keys) {
                 Spacer(Modifier.height(14.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!setup.shizuku) StatusChip("Shizuku", false) { onOpen(Screen.Setup) }
-                    if (!setup.overlay) StatusChip("Overlay", false) { onOpen(Screen.Setup) }
-                    if (!setup.keys) StatusChip("Volume keys", false) { onOpen(Screen.Setup) }
+                    // Each chip goes to its fix (#147); a fix of more than one step is on the Setup page.
+                    if (!setup.shizuku) {
+                        // Shizuku stops at each restart of the phone: the chip users see most.
+                        val shizukuApp = remember { context.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE) }
+                        val stopped = shellState == ShellClient.State.Unavailable && shizukuApp != null
+                        StatusChip(if (stopped) "Shizuku stopped · Start it" else "Shizuku", false, if (stopped) "Open the Shizuku app" else "Fix Shizuku") {
+                            when {
+                                stopped -> context.startActivity(shizukuApp)
+                                shellState == ShellClient.State.NeedsPermission -> app.shell.requestPermission()
+                                else -> onOpen(Screen.Setup)
+                            }
+                        }
+                    }
+                    // The system page where each is given, as the Setup page's own buttons open.
+                    if (!setup.overlay) StatusChip("Overlay", false, "Allow drawing over other apps") {
+                        SetupModel.manualIntent(context, SetupModel.Item.Overlay)?.let { context.startActivity(it) }
+                    }
+                    if (!setup.keys) StatusChip("Volume keys", false, "Open the accessibility settings") {
+                        SetupModel.manualIntent(context, SetupModel.Item.Keys)?.let { context.startActivity(it) }
+                    }
                 }
             }
             Spacer(Modifier.height(16.dp))
             when (session) {
-                is SessionManager.State.Active -> PrimaryButton("Open trackpad", Icons.Filled.TouchApp) { app.session.openTrackpad() }
+                // The trackpad's screen is the film's or the space's remote while they run: say which (#145).
+                is SessionManager.State.Active -> PrimaryButton(
+                    onGlasses?.button ?: "Open trackpad", Icons.Filled.TouchApp,
+                ) { app.session.openTrackpad() }
                 is SessionManager.State.Starting, SessionManager.State.Restoring -> PrimaryButton("Working…", enabled = false) {}
                 else -> PrimaryButton(if (display != null) "Start session" else "Plug in the glasses", enabled = display != null && heldBy == null) { app.session.requestStart() }
             }
@@ -370,7 +418,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
         }
 
         // ---- video and camera
-        val sbsState by app.sbs.state.collectAsStateWithLifecycle()
+        val sbsState = sbsNow
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             ActionTile(
                 Icons.Filled.PlayCircle, "Play a video",
@@ -454,12 +502,16 @@ private fun ActionTile(
 }
 
 @Composable
-private fun StatusChip(label: String, ok: Boolean, onClick: () -> Unit) {
+private fun StatusChip(label: String, ok: Boolean, action: String? = null, onClick: () -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(999.dp)).background(Xr.Surface).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        // [action]: what a tap does, for TalkBack (#147).
+        Modifier.clip(RoundedCornerShape(999.dp)).background(Xr.Surface).clickable(role = Role.Button, onClickLabel = action, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         StatusDot(if (ok) Xr.Good else Xr.Bad)
         Text(label, color = Xr.TextMuted, fontSize = XrType.Caption)
     }
 }
+
+/** The Shizuku app, which the "Shizuku stopped" chip opens (#147). */
+private const val SHIZUKU_PACKAGE = "moe.shizuku.privileged.api"
