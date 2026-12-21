@@ -32,6 +32,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -72,6 +75,13 @@ class SbsSession(private val app: XrBuddyApp) {
         const val MAX_RECENT = 12
         /** How long [start] waits for the film to be read before the glasses switch. */
         const val GATE_MS = 8_000L
+        /**
+         * How long [startWithSession] waits for its session: a start takes 1-3 s, more when Android
+         * first asks for the glasses' USB permission and the user answers.
+         */
+        const val SESSION_FOR_FILM_MS = 45_000L
+        /** How long [startWithSession] lets a film kept from before an unplug finish coming back. */
+        const val SBS_IDLE_MS = 15_000L
         /** [FilmHold] of the film that runs, while it runs. */
         const val KEY_HOLD = "filmHold"
         /** Glasses back with no session: how long a session that starts by itself is given first. */
@@ -80,7 +90,11 @@ class SbsSession(private val app: XrBuddyApp) {
         const val END_MARGIN_MS = 10_000L
     }
 
-    enum class Format(val label: String) { Auto("Auto"), Full("Full"), Half("Half"), TopBottom("T-B"), Mono("2D"), Immersive("AI 3D") }
+    /** [label]: the plain name on the video page (#146); [short]: the usual name, as its hint and on the film remote. */
+    enum class Format(val label: String, val short: String) {
+        Auto("Detect for me", "Auto SBS"), Full("Side by side", "Full SBS"), Half("Squeezed side by side", "Half SBS"),
+        TopBottom("Top and bottom", "T-B"), Mono("Normal 2D", "2D"), Immersive("Make it 3D", "AI 3D"),
+    }
 
     /**
      * Immersive 3D depth strength: how far (fraction of the picture width) the nearest and farthest
@@ -512,6 +526,57 @@ class SbsSession(private val app: XrBuddyApp) {
             }
         }.getOrNull() ?: uri.lastPathSegment ?: uri.toString()
     }
+
+    private val _startingSession = MutableStateFlow(false)
+    /** [startWithSession] waits for the session it asked for; the video page shows it on its button. */
+    val startingSession: StateFlow<Boolean> = _startingSession
+
+    /**
+     * One tap from the video page with no session (#146): starts a session, then the film. The film
+     * starts only once the session is Active: a film started against a session that fails would
+     * switch the glasses to 3D SBS and back for nothing. A session that fails says why where a
+     * film's failure shows.
+     */
+    fun startWithSession(uri: Uri? = null) {
+        val session = app.session
+        if (session.state.value is SessionManager.State.Active) { start(uri ?: _lastUri.value); return }
+        if ((uri ?: _lastUri.value) == null) { log("SBS: no video chosen"); return }
+        if (_startingSession.value || _state.value !is State.Idle) return
+        _failure.value = null
+        _startingSession.value = true
+        log("SBS: starting a session for the film")
+        // An Error left from an earlier try must not end the wait at once: only a new state counts.
+        val before = session.state.value
+        // A start that is refused before it begins (the other build keeps the glasses) leaves no state to wait for.
+        val refused = CompletableDeferred<String>()
+        if (before !is SessionManager.State.Starting) session.requestStart { refused.complete(it) }
+        scope.launch {
+            val s: Any? = withTimeoutOrNull(SESSION_FOR_FILM_MS) {
+                coroutineScope {
+                    // requestStart can settle with the other build first: Idle until the session starts.
+                    val up = async { session.state.first { it !== before && (it is SessionManager.State.Active || it is SessionManager.State.Error) } }
+                    val no = async { refused.await() }
+                    select<Any> { up.onAwait { it }; no.onAwait { it } }.also { up.cancel(); no.cancel() }
+                }
+            }
+            if (s is SessionManager.State.Active) {
+                // A film kept from before an unplug comes back when the session does: this film
+                // takes over from it, as start() does for a hold (#146).
+                recoverJob?.cancel()
+                if (_state.value !is State.Idle) withTimeoutOrNull(SBS_IDLE_MS) { _state.first { it is State.Idle } }
+            }
+            _startingSession.value = false
+            when {
+                s is SessionManager.State.Active && _state.value is State.Idle -> start(uri ?: _lastUri.value)
+                s is SessionManager.State.Active -> { log("SBS: the player is busy (${_state.value::class.simpleName}); not starting"); _failure.value = "The player was busy. Try again." }
+                s is SessionManager.State.Error -> fail("The session did not start: ${s.message}")
+                s is String -> fail("The session did not start: ${s.replaceFirstChar { it.lowercase() }}")
+                else -> fail("The session did not start in ${SESSION_FOR_FILM_MS / 1000} s.")
+            }
+        }
+    }
+
+    private fun fail(why: String) { log("SBS: $why"); _failure.value = why }
 
     /** Starts the whole flow for [uri] (default: the remembered file). */
     fun start(uri: Uri? = _lastUri.value) {

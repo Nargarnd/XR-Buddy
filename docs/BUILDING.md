@@ -425,11 +425,15 @@ subtitle renderer with its own. Diag
 `sbs:decoders` logs the decoders that play a film. The measurements (CPU, battery, heat on the
 POCO F8 Ultra) are on issue #89.
 
+With no session, the video page's "Start session and play" (`SbsSession.startWithSession`, diag
+`sbs:startplay[:<path>]`) starts one first, and the film only once the session is Active; a session
+that fails to start says why on the video page, and the glasses stay as they are.
+
 A film starts in this order (`media/SbsSession`): the player reads the file's header and lists its
 tracks; when no decoder plays the video's codec (the phone's or FFmpeg's), or the player fails, the
-SBS screen says why and nothing else happens. A film chosen while another plays is checked in the same way, and stops. Only then do the glasses switch to 3D SBS
+video page ("Play a video") says why and nothing else happens. A film chosen while another plays is checked in the same way, and stops. Only then do the glasses switch to 3D SBS
 and does the AI 3D depth engine start. A player error after that stops the film, puts the canvas
-back and says why on the SBS screen. The glasses get only the newest of several canvas requests
+back and says why on the video page. The glasses get only the newest of several canvas requests
 (`GlassesController.setCanvas`): an older one is skipped, also when it asks for the same canvas.
 
 ## Debugging over adb (debug builds)
@@ -461,7 +465,7 @@ XR Buddy card; the activities on the glasses have tasks of their own and are not
 from the trackpad shows the main screen, and the trackpad closes when the session ends. The
 trackpad is `singleTask`: it opens once, and opening it closes the screens above it. `MainActivity` is `singleTop`, because a `singleTask` start would close
 the trackpad above it (`ui/MainLaunch.kt`):
-- A screen that the trackpad opens (XR Buddy app, Calibrate, the SBS screen when a film stops) is
+- A screen that the trackpad opens (XR Buddy app, Calibrate, the video page when a film stops) is
   a new `MainActivity` above the trackpad. Back from that screen closes it.
 - The launcher icon or a USB attach into the running task brings the task to the front as it was.
   When the task's first start was another intent (a USB attach, the tile), Android starts a

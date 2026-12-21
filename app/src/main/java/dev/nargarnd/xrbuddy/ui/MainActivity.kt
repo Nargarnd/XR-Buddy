@@ -377,7 +377,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                 when (sbsState) {
                     is dev.nargarnd.xrbuddy.media.SbsSession.State.Playing -> "Playing"
                     is dev.nargarnd.xrbuddy.media.SbsSession.State.Preparing -> "Starting…"
-                    else -> "SBS, 2D or AI 3D"
+                    else -> "3D films, or make one 3D"
                 },
                 Modifier.weight(1f).tourAnchor("main.video"),
             ) { onOpen(Screen.Sbs) }

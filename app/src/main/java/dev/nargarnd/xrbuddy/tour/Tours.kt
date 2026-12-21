@@ -40,7 +40,7 @@ object Tours {
     val Main = tour(
         "main",
         "session" to "Start a session here. During a session, this button opens the trackpad.",
-        "video" to "Play a film on the glasses. AI 3D makes a normal film into 3D.",
+        "video" to "Play a film on the glasses. Make it 3D turns a normal film into 3D.",
         "camera" to "Shows the room on the glasses. Each tap: small, full, off.",
         "glasses" to "Tap a preset to use it. Hold it to update or delete it.",
     )
@@ -78,7 +78,7 @@ object Tours {
     val Sbs = tour(
         "sbs",
         "video" to "The film to play. The button on the right changes it.",
-        "format" to "Auto is for side-by-side 3D films. For a normal film, pick 2D or AI 3D.",
+        "format" to "Detect for me is for side-by-side 3D films. For a normal film, pick Normal 2D or Make it 3D.",
     )
 
     val Setup = tour("setup", "items" to "A red dot shows an item to fix. Its button fixes it.")
