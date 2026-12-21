@@ -15,6 +15,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -344,7 +347,40 @@ private fun HomeContent(
         // user looks; the sides stay black, which is see-through on the glasses (#148).
         // Only on the Wide canvas: the 3D SBS canvas is as wide, but it is two eyes, not one view.
         val viewWidth = if (Canvas.of(glasses.displayMode) == Canvas.UltraWide) glassesViewWidth(maxWidth, maxHeight) else maxWidth
-        Row(
+        val screenWidth = maxWidth
+        // XR Space's app picker (#150): a layout for its window, with no clock and full app names.
+        if (picker) CompositionLocalProvider(LocalTileLines provides 2) {
+            Column(Modifier.fillMaxSize().padding(horizontal = PICKER_PAD, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                    Text("Pick an app to open it in a window.", Modifier.weight(1f), color = Xr.TextDim, fontSize = XrType.TitleSmall)
+                    SearchField(query, onChange = { query = it }, modifier = Modifier.widthIn(max = 373.dp).weight(1f))
+                }
+                if (apps.isEmpty()) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Loading apps…", color = Xr.TextDim) }
+                } else {
+                    // As many columns as tiles of PICKER_TILE fit: the window's size and Text size vary.
+                    val columns = pickerColumns((screenWidth - PICKER_PAD * 2).value)
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(columns),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(PICKER_GAP),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        if (favourites.isNotEmpty()) {
+                            item(key = "favourites", span = { GridItemSpan(maxLineSpan) }) { SectionLabel("Favourites") }
+                            items(favourites, key = { "fav:" + it.key }) { e -> AppTile(e, onLongClick = { tileMenu(e) }) { onLaunch(e.component, e.label) } }
+                            item(key = "apps", span = { GridItemSpan(maxLineSpan) }) { SectionLabel("Apps", Modifier.padding(top = 8.dp)) }
+                        }
+                        items(gridItems, key = { it.key }) { item ->
+                            when (item) {
+                                is GridItem.App -> AppTile(item.entry, onLongClick = { tileMenu(item.entry) }) { onLaunch(item.entry.component, item.entry.label) }
+                                is GridItem.Folder -> FolderTile(item.folder, item.entries, onLongClick = { menuFolder = item.folder }) { openFolderId = item.folder.id }
+                            }
+                        }
+                    }
+                }
+            }
+        } else Row(
             Modifier.align(Alignment.Center).width(viewWidth).fillMaxHeight().padding(horizontal = 64.dp, vertical = 56.dp),
             horizontalArrangement = Arrangement.spacedBy(64.dp),
         ) {
@@ -367,21 +403,18 @@ private fun HomeContent(
                         size,
                         runCatching { context.display.refreshRate.toInt() }.getOrNull()?.let { "$it Hz" },
                     ).joinToString(" · ")
-                    // In a window of XR Space the glasses' display is not this screen's.
                     // One line in every mode, readable on the glasses (#148): it wrapped on Wide, faint.
-                    if (readout.isNotEmpty() && !picker) Text(
+                    if (readout.isNotEmpty()) Text(
                         readout, color = Xr.TextDim, fontSize = XrType.Small, fontFamily = Xr.Mono, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
                     )
                 }
-                if (picker) {
-                    Text("Pick an app to open it in a window.", color = Xr.TextDim, fontSize = XrType.TitleSmall)
-                } else LaunchStack {
+                LaunchStack {
                     // Mockup 1C: Moonlight over the XR Space entry.
                     LaunchRow("Moonlight stream", Icons.Filled.SportsEsports, primary = true, onClick = onMoonlight)
                     SpaceEntryRow(app)
                 }
-                if (!picker) Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionLabel("Running")
                     if (running.isEmpty()) {
                         Text("Nothing running yet", color = Xr.TextFaint, fontSize = XrType.BodyLarge, modifier = Modifier.padding(top = 6.dp))
@@ -630,7 +663,7 @@ private fun Tile(label: String, onLongClick: () -> Unit, onClick: () -> Unit, ic
         Spacer(Modifier.height(9.dp))
         Text(
             // Regular in HUD mode: SemiBold labels came out heavier than the date line there.
-            label, color = Xr.Text, fontSize = XrType.BodyLarge, fontWeight = if (LocalHudLook.current) FontWeight.Normal else FontWeight.SemiBold, maxLines = 1,
+            label, color = Xr.Text, fontSize = XrType.BodyLarge, fontWeight = if (LocalHudLook.current) FontWeight.Normal else FontWeight.SemiBold, maxLines = LocalTileLines.current,
             overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
         )
     }
@@ -641,14 +674,15 @@ private fun Tile(label: String, onLongClick: () -> Unit, onClick: () -> Unit, ic
 private fun Scrim(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().background(Xr.Scrim).clickable(role = Role.Button, onClickLabel = "Close", onClick = onDismiss), contentAlignment = Alignment.Center) {
         // Taps on the card itself must not reach the scrim.
-        Box(Modifier.consumeTaps()) { content() }
+        Box(Modifier.padding(16.dp).consumeTaps()) { content() }
     }
 }
 
 @Composable
 private fun Card(width: Dp, content: @Composable () -> Unit) {
     Column(
-        Modifier.width(width).clip(RoundedCornerShape(24.dp)).background(Xr.Surface).padding(24.dp),
+        // At most [width]; narrower in a small window of XR Space (#150).
+        Modifier.widthIn(max = width).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Xr.Surface).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) { content() }
 }
@@ -805,3 +839,14 @@ private fun RunningPanel(
         }
     }
 }
+
+/** Lines an app's label may take: one on Glasses Home, two in XR Space's app picker (#150). */
+private val LocalTileLines = staticCompositionLocalOf { 1 }
+
+/** The narrowest tile of the app picker: a 12-letter name fits on its two lines (#150). */
+internal const val PICKER_TILE_DP = 120f
+private val PICKER_GAP = 12.dp
+private val PICKER_PAD = 32.dp
+
+/** The app picker's columns in [widthDp] of grid: as many tiles of [PICKER_TILE_DP] as fit, at least two. */
+internal fun pickerColumns(widthDp: Float): Int = ((widthDp + PICKER_GAP.value) / (PICKER_TILE_DP + PICKER_GAP.value)).toInt().coerceAtLeast(2)
