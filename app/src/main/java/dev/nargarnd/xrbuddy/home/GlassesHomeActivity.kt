@@ -109,6 +109,7 @@ import java.util.Locale
 import dev.nargarnd.xrbuddy.session.PhoneProfile
 import dev.nargarnd.xrbuddy.ui.theme.XrType
 import dev.nargarnd.xrbuddy.ui.theme.consumeTaps
+import dev.nargarnd.xrbuddy.tour.Tours
 import androidx.compose.ui.semantics.Role
 
 /**
@@ -337,8 +338,14 @@ private fun HomeContent(
     var naming by remember { mutableStateOf<NameRequest?>(null) }
     val openFolder = gridItems.firstOrNull { it is GridItem.Folder && it.folder.id == openFolderId } as? GridItem.Folder
     val tileMenu: (AppEntry) -> Unit = { menuApp = it }
+    // The coach card of the first session (#152): not in XR Space's app picker.
+    val tourPrefs by app.tours.state.collectAsState()
+    val coach = !picker && Tours.homeCoachPending(tourPrefs)
+    val coachSeen = remember(app) {
+        { if (Tours.homeCoachPending(app.tours.state.value)) { app.tours.markSeen(listOf(Tours.HOME_COACH)); app.log.log("Tour: home.coach seen") } }
+    }
 
-    BoxWithConstraints(Modifier.fillMaxSize().background(Xr.Bg)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Xr.Bg).then(if (coach) Modifier.closeOnFirstPress(coachSeen) else Modifier)) {
         // On the Wide canvas the layout keeps the Standard view's width, in the centre where the
         // user looks; the sides stay black, which is see-through on the glasses (#148).
         // Only on the Wide canvas: the 3D SBS canvas is as wide, but it is two eyes, not one view.
@@ -470,6 +477,9 @@ private fun HomeContent(
                     }
                 }
             }
+        }
+        if (coach) HomeCoach(Modifier.align(Alignment.TopCenter).padding(top = maxHeight / 2 + COACH_BELOW_POINTER)) {
+            app.log.log("Tour: home shows ${Tours.HOME_COACH}")
         }
         if (showRunningPanel.value) {
             RunningPanel(
@@ -853,3 +863,6 @@ private val PICKER_PAD = 32.dp
 
 /** The app picker's columns in [widthDp] of grid: as many tiles of [PICKER_TILE_DP] as fit, at least two. */
 internal fun pickerColumns(widthDp: Float): Int = ((widthDp + PICKER_GAP.value) / (PICKER_TILE_DP + PICKER_GAP.value)).toInt().coerceAtLeast(2)
+
+/** The coach card's top under the pointer's start, the middle of the display (#152). */
+private val COACH_BELOW_POINTER = 28.dp

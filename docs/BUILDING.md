@@ -503,6 +503,11 @@ in 120 characters at most. A screen whose controls all explain themselves has no
 - The film remote's tour pauses the film when the film starts, and plays it again when the tour
   ends or is skipped.
 - Settings › App tour: Skip all remaining tours, Reset all tours.
+- The screens on the glasses have no tour. Glasses Home shows one coach card at the first session
+  (`HomeCoach`, kept as `Tours.HOME_COACH` with the seen steps): how the phone moves the pointer,
+  under the pointer's start, clear of the launch rows. The first click on anything closes it for
+  good; Skip all stops it and Reset all brings it back. It does not show in XR Space's app picker.
+  In the HUD look it has a frame on the background colour.
 
 The first lock explains the unlock first (`LockExplainDialog`): the phone locks on "Got it". The
 notification and the tile open the trackpad for that (`TrackpadActivity.lockIntent`). Only Reset all

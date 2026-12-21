@@ -115,6 +115,7 @@ class DiagReceiver : BroadcastReceiver() {
                 arg == null -> app.log.log(app.tours.report())
                 arg == "reset" -> app.tours.resetAll()
                 arg == "skipall" -> app.tours.skipAll()
+                arg == "coach" -> app.tours.showHomeCoach()
                 arg == "lock" -> { app.tours.setLockExplained(false); app.log.log("Tour: the unlock is explained before the next lock") }
                 arg.startsWith("show:") -> {
                     val key = arg.removePrefix("show:")
