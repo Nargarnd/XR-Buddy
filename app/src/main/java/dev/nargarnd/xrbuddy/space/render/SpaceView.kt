@@ -106,6 +106,10 @@ class SpaceView(
         private val m = FloatArray(16)
         // A window's or the dock's matrix for a test on the picture, not for drawing (#151).
         private val box = FloatArray(16)
+        // The windows out of view this frame and the last one whose markers were placed (#151):
+        // while they stay the same, the markers are not placed again.
+        private val offView = ArrayList<SpaceMarkers.Off>(SpaceChromeAtlas.MARKERS.size)
+        private val lastOff = ArrayList<SpaceMarkers.Off>(SpaceChromeAtlas.MARKERS.size)
         private val p2 = FloatArray(2)
         private val uv = FloatArray(4)
         private val dir = FloatArray(3)
@@ -228,6 +232,11 @@ class SpaceView(
             // It gives way to the dock when the head looks down at it.
             val hint = chrome != null && windows.isEmpty() && scene.fovOverrideDeg == null && !(!paused && hintOverDock())
             if (hint) drawHint(chrome!!)
+            // A marker at the edge for each window out of view (#151); not while paused, when the
+            // picture holds still as on a plain display.
+            val markers = if (chrome != null && !paused) markers(windows) else emptyList()
+            if (markers.isNotEmpty()) markers.forEach { drawMarker(chrome!!, it) }
+            scene.markers = markers
             val faded = chrome != null && !scene.statusNotice && statusOverWindow(windows)
             chrome?.let { drawStatus(it, faded) }
             scene.hintDrawn = hint; scene.statusFaded = faded
@@ -392,6 +401,44 @@ class SpaceView(
         private fun hintLeft() = ((viewW - SpaceChromeAtlas.HINT.width) / 2f).roundToInt().toFloat()
         private fun hintTop() = (viewH * SpaceChromeAtlas.HINT_Y_SHARE - SpaceChromeAtlas.HINT.height / 2f).roundToInt().toFloat()
 
+        /**
+         * The markers of the windows whose picture is off the view now (#151), placed at the edge
+         * toward each. The window's centre through the camera (its matrix's last column) gives the
+         * way to turn, also for a window behind the wearer.
+         */
+        private fun markers(windows: List<SpaceScene.Window>): List<SpaceScene.Marker> {
+            val slots = scene.markerSlots
+            offView.clear()
+            for (w in windows) {
+                if (w.id !in slots) continue
+                camera.windowMatrix(w.yawDeg, w.pitchDeg, w.width * w.scale, w.height * w.scale, box)
+                if (onPicture(box, 0f, 0f, viewW.toFloat(), viewH.toFloat())) continue
+                offView += SpaceMarkers.off(w.id, box, viewW, viewH)
+            }
+            if (offView.isEmpty()) return emptyList()
+            // The same windows in the same places as the last frame: its markers stand.
+            val last = scene.markers
+            if (offView == lastOff && last.size == offView.size) return last
+            lastOff.clear(); lastOff.addAll(offView)
+            return SpaceMarkers.place(offView, viewW, viewH)
+        }
+
+        /** A window's marker: its app's icon in a circle, and the arrow beside it toward the window. */
+        private fun drawMarker(chrome: SpaceSurfaces.Entry, mk: SpaceScene.Marker) {
+            val slot = scene.markerSlots[mk.windowId] ?: return
+            val p = SpaceChromeAtlas.MARKERS.getOrNull(slot) ?: return
+            val s = SpaceMarkers.SIZE_PX.toFloat()
+            camera.screenMatrix((mk.x - s / 2f).roundToInt().toFloat(), (mk.y - s / 2f).roundToInt().toFloat(), s, s, m)
+            drawPart(chrome, p, m, 1f)
+            val a = SpaceChromeAtlas.ARROW
+            val d = SpaceMarkers.ARROW_OFFSET_PX
+            camera.screenMatrixTurned(
+                mk.x + kotlin.math.cos(mk.angleRad) * d, mk.y - kotlin.math.sin(mk.angleRad) * d,
+                a.width.toFloat(), a.height.toFloat(), mk.angleRad, m,
+            )
+            drawPart(chrome, a, m, 1f)
+        }
+
         /** Whether the dock comes up into the hint's place on the picture: the head looks down at it. */
         private fun hintOverDock(): Boolean {
             val p = SpaceChromeAtlas.DOCK
@@ -414,22 +461,11 @@ class SpaceView(
 
         /**
          * Whether the square drawn through [matrix] covers part of the picture's rectangle
-         * ([left], [top]) to ([right], [bottom]), in pixels: the box around its four corners as
-         * projected, so a window turned away from the middle of the view or with the head tilted
-         * is tested at its real place. A square with a corner behind the wearer is not.
+         * ([left], [top]) to ([right], [bottom]), in pixels, as projected: a window turned away
+         * from the middle of the view or with the head tilted is tested at its real place.
          */
-        private fun onPicture(matrix: FloatArray, left: Float, top: Float, right: Float, bottom: Float): Boolean {
-            var x0 = Float.MAX_VALUE; var y0 = Float.MAX_VALUE; var x1 = -Float.MAX_VALUE; var y1 = -Float.MAX_VALUE
-            for (c in 0 until 4) {
-                val sx = if (c and 1 == 0) -1f else 1f
-                val sy = if (c and 2 == 0) -1f else 1f
-                if (!SpaceCamera.projectWith(matrix, sx, sy, 0f, 1f, p2)) return false
-                val x = (p2[0] + 1f) / 2f * viewW
-                val y = (1f - p2[1]) / 2f * viewH
-                x0 = minOf(x0, x); x1 = maxOf(x1, x); y0 = minOf(y0, y); y1 = maxOf(y1, y)
-            }
-            return x0 < right && x1 > left && y0 < bottom && y1 > top
-        }
+        private fun onPicture(matrix: FloatArray, left: Float, top: Float, right: Float, bottom: Float): Boolean =
+            SpaceCamera.quadOverlaps(matrix, viewW, viewH, left, top, right, bottom)
 
         /** [part] of the chrome's texture through [matrix], with the texture's own alpha. */
         private fun drawPart(chrome: SpaceSurfaces.Entry, part: SpaceChromeAtlas.Part, matrix: FloatArray, opacity: Float, radiusPx: Float = 0f) {

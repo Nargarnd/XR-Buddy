@@ -287,7 +287,10 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
       projected) lies under the status line's pill, the line is drawn at 30 % opacity; a notice
       ("Close a window first") stays at full opacity. An empty space shows the hint "Open an app
       from the dock below, or with +" above the middle of the picture; it gives way to the dock
-      when the head looks down at it.
+      when the head looks down at it. Each window whose picture is out of view has a marker at the
+      edge toward it (`SpaceMarkers`): its app's icon in a circle and an arrow, moved apart when
+      two point the same way, not while tracking is paused. A click on a marker brings its window
+      to where the head looks, as a double tap on its chip does.
     - Windows (`space/windows/`): `SpaceWindows` opens an app in a window: a display at 200 dpi,
       no soft keyboard there, kept awake; the app's picture-in-picture off (`PipGuard`: the value it
       had goes to a journal first and comes back when the window closes, or at the next start after a
