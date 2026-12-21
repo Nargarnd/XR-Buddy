@@ -110,10 +110,15 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
   hand, "Open settings" opens Accessibility: the service is "XR Buddy keys and mouse", under
   Downloaded apps (Installed apps on Samsung). Android lets no app open its own entry there directly.
 - **A video does not play.** The SBS screen says why, in red under the video's name. "This video
-  is H.264 10-bit, which this phone can't decode" means the file itself: phone decoders don't play
-  H.264 10-bit ("Hi10P"). An 8-bit H.264 or an HEVC file of the same film plays. XR Buddy checks a
-  video before the glasses switch to 3D SBS, so a video that can't play leaves the glasses as they
-  are.
+  is VC-1, which this phone can't decode" means the file itself: neither the phone's decoders nor
+  the FFmpeg decoder in XR Buddy play it. A file of the same film in H.264 or HEVC plays. XR Buddy
+  checks a video before the glasses switch to 3D SBS, so a video that can't play leaves the glasses
+  as they are.
+- **A video uses more battery than others.** The phone's decoders don't play H.264 10-bit
+  ("Hi10P"), H.264 4:2:2 or 4:4:4, MPEG-2 video, DTS, TrueHD or ALAC. XR Buddy plays these with
+  FFmpeg on the CPU. On the POCO F8 Ultra, a 1080p Hi10P film uses approximately one CPU core and
+  5 % more battery current than the same film in 8-bit H.264. An 8-bit H.264 or an HEVC file of
+  the same film uses less.
 - **Sound through the glasses crackles.** Glasses such as the VITURE Beast have two sound outputs:
   their USB audio and DisplayPort audio over the display link. On the POCO F8 Ultra the Beast's USB
   audio crackles, with or without XR Buddy; its DisplayPort audio is clean. Android plays on the

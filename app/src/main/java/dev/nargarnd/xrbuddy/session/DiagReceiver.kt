@@ -174,6 +174,8 @@ class DiagReceiver : BroadcastReceiver() {
                     // Like picking a file in the change-video sheet: replaces the film that plays.
                     "switch" -> value?.let { app.sbs.choose(android.net.Uri.fromFile(java.io.File(it))) }
                     "pause" -> app.sbs.togglePause()
+                    // Which decoders play the film (a phone decoder, or FFmpeg's for what the phone refuses, #89).
+                    "decoders" -> app.log.log(app.sbs.decoderReport())
                     "seek" -> app.sbs.seekBy(value?.toLongOrNull() ?: 10_000)
                     "stop" -> app.sbs.stop()
                     // The film remote's tracks (#36): list them, pick one, subtitles off, or a subtitle file the app can read.
@@ -222,7 +224,7 @@ class DiagReceiver : BroadcastReceiver() {
                         if (value == null || id == null) app.log.log("diag: sbs:preview needs a path and a second display")
                         else app.sbs.preview(android.net.Uri.fromFile(java.io.File(value)), id)
                     }
-                    else -> app.log.log("diag: sbs needs play|file:<path>|preview:<path>|pause|seek:<ms>|stop|format:<auto|full|half|topbottom|mono|immersive>|zoom:<1.0-2.0>|strength:<weak|medium|strong>|depthinvert:<0|1>")
+                    else -> app.log.log("diag: sbs needs play|file:<path>|preview:<path>|pause|seek:<ms>|stop|decoders|format:<auto|full|half|topbottom|mono|immersive>|zoom:<1.0-2.0>|strength:<weak|medium|strong>|depthinvert:<0|1>")
                 }
             }
             "desktop3d" -> when (arg) {

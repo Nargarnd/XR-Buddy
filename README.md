@@ -108,6 +108,8 @@ smaller for it.
 - **SBS video player**: full and half side-by-side files, or any 2D video turned into 3D. While a film
   plays the phone is its remote: timeline, ±10 s, the AI 3D strength, the glasses' volume, audio
   tracks, and subtitles (the film's own, or an .srt, .vtt or .ass file), drawn in both eyes.
+  Formats that phones don't decode, such as H.264 10-bit ("Hi10P"), MPEG-2, DTS and TrueHD, play
+  with FFmpeg.
 - **Camera peek**: see the room through the glasses' camera without taking them off, in a corner
   window over the desktop or across the whole view.
 - **Head tracking**: Anchor, Follow or Off, and recenter from the phone or the notification.
@@ -190,7 +192,11 @@ XR Buddy is released under the [GPL-3.0](LICENSE). Its Moonlight module is built
 VITURE's SDK (`libglasses.so`) is optional, belongs to VITURE and is not redistributed; camera peek
 uses XR Buddy's own UVC capture. The head tracker's attitude filter is the algorithm of
 [Fusion](https://github.com/xioTechnologies/Fusion) by x-io Technologies (MIT), written again in
-Kotlin; its licence is in `FusionAhrs.kt`.
+Kotlin; its licence is in `FusionAhrs.kt`. The SBS player decodes with
+[NextLib](https://github.com/anilbeesetti/nextlib) (GPL-3.0), which contains
+[FFmpeg](https://ffmpeg.org) built as LGPL-3.0+, and libass, FreeType, HarfBuzz, FriBidi,
+fontconfig, expat and libunibreak; their source is at those links, and their licences are in the
+APK under `assets/native-dependencies/`.
 
 ## Support
 

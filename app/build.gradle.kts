@@ -103,6 +103,7 @@ dependencies {
 
     // SBS video on the glasses (ExoPlayer into our own GL renderer, media/StereoView).
     implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.nextlib.media3ext)
     // Immersive 3D depth models (LiteRT, GPU), bundled in assets/models (Git LFS; see PackDepthModels below).
     implementation(libs.litert)
     implementation(libs.litert.gpu)
