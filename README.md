@@ -194,7 +194,9 @@ uses XR Buddy's own UVC capture. The head tracker's attitude filter is the algor
 [Fusion](https://github.com/xioTechnologies/Fusion) by x-io Technologies (MIT), written again in
 Kotlin; its licence is in `FusionAhrs.kt`. The SBS player decodes with
 [NextLib](https://github.com/anilbeesetti/nextlib) (GPL-3.0), which contains
-[FFmpeg](https://ffmpeg.org) built as LGPL-3.0+; their source is at those links.
+[FFmpeg](https://ffmpeg.org) built as LGPL-3.0+, and libass, FreeType, HarfBuzz, FriBidi,
+fontconfig, expat and libunibreak; their source is at those links, and their licences are in the
+APK under `assets/native-dependencies/`.
 
 ## Support
 

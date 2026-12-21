@@ -172,11 +172,11 @@ class SbsSession(private val app: XrBuddyApp) {
     var player: ExoPlayer? = null
         private set
 
-
     /** The decoders that play [player]'s video and audio: a phone decoder (`c2.…`) or FFmpeg's (`ffmpeg…`). Main thread. */
     private var videoDecoder: String? = null
     private var audioDecoder: String? = null
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private val decoderListener = object : androidx.media3.exoplayer.analytics.AnalyticsListener {
         override fun onVideoDecoderInitialized(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
             videoDecoder = decoderName
@@ -579,7 +579,7 @@ class SbsSession(private val app: XrBuddyApp) {
                 if (first == null) first = f
                 when (g.getTrackSupport(i)) {
                     C.FORMAT_HANDLED -> return null
-                    C.FORMAT_EXCEEDS_CAPABILITIES -> if (f.sampleMimeType != androidx.media3.common.MimeTypes.VIDEO_H264 || profileOffered(f)) return null
+                    C.FORMAT_EXCEEDS_CAPABILITIES -> if (f.sampleMimeType != androidx.media3.common.MimeTypes.VIDEO_H264 || SbsRenderers.phoneLists(f)) return null
                 }
             }
         }
@@ -587,15 +587,6 @@ class SbsSession(private val app: XrBuddyApp) {
         log("SBS: no decoder for ${f.sampleMimeType} ${f.codecs} ${f.width}x${f.height}")
         return PlaybackFailure.undecodable(f.sampleMimeType, f.codecs)
     }
-
-    /** Whether a decoder of this phone lists the codec profile of [f]; true when that can't be told. */
-    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-    private fun profileOffered(f: androidx.media3.common.Format): Boolean = runCatching {
-        val mime = f.sampleMimeType ?: return true
-        val profile = androidx.media3.common.util.CodecSpecificDataUtil.getCodecProfileAndLevel(f)?.first ?: return true
-        val decoders = androidx.media3.exoplayer.mediacodec.MediaCodecUtil.getDecoderInfos(mime, false, false)
-        decoders.any { d -> d.profileLevels.any { it.profile == profile } }
-    }.getOrDefault(true)
 
     /** The rest of [start], once the session is not starting: leave a desktop, switch the canvas, open the player. */
     private fun begin() {
@@ -682,6 +673,7 @@ class SbsSession(private val app: XrBuddyApp) {
         launchPlayer(displayId)
     }
 
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun createPlayer(uri: Uri) {
         title = if (uri == _lastUri.value) _lastTitle.value.ifEmpty { displayName(uri) } else displayName(uri)
         videoSize = VideoSize.UNKNOWN
