@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -439,13 +440,18 @@ fun Segmented(
     }
 }
 
-/** [Segmented] wrapped onto rows of [columns] items, for option sets too long for one row. */
+/**
+ * [Segmented] wrapped onto rows of [columns] items, for option sets too long for one row. [hints]
+ * (by key) puts a second, smaller line under an option's label: a plain name with its usual name
+ * under it (#146). The items of a row share the row's height.
+ */
 @Composable
 fun SegmentedGrid(
     options: List<Pair<Int, String>>,
     selected: Int,
     columns: Int,
     modifier: Modifier = Modifier,
+    hints: Map<Int, String> = emptyMap(),
     onSelect: (Int) -> Unit,
 ) {
     Column(
@@ -453,16 +459,22 @@ fun SegmentedGrid(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         options.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { (key, label) ->
                     val on = key == selected
-                    Box(
-                        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(10.dp))
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp))
                             .background(if (on) Xr.Accent else Color.Transparent)
-                            .selectable(selected = on, role = Role.RadioButton) { onSelect(key) },
-                        contentAlignment = Alignment.Center,
+                            .selectable(selected = on, role = Role.RadioButton) { onSelect(key) }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
-                        Text(label, color = if (on) Xr.OnAccent else Xr.TextMuted, fontSize = XrType.Body, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold)
+                        Text(
+                            label, color = if (on) Xr.OnAccent else Xr.TextMuted, fontSize = XrType.Body,
+                            fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            lineHeight = 18.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                        hints[key]?.let { Text(it, color = if (on) Xr.OnAccent.copy(alpha = 0.75f) else Xr.TextDim, fontSize = XrType.Caption) }
                     }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }

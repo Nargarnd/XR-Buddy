@@ -78,7 +78,7 @@ object Tours {
     val Sbs = tour(
         "sbs",
         "video" to "The film to play. The button on the right changes it.",
-        "format" to "Auto is for side-by-side 3D films. For a normal film, pick 2D or AI 3D.",
+        "format" to "Detect for me is for side-by-side 3D films. For a normal film, pick Normal 2D or Make it 3D.",
     )
 
     val Setup = tour("setup", "items" to "A red dot shows an item to fix. Its button fixes it.")

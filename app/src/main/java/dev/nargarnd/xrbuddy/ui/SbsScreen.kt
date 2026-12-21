@@ -95,6 +95,12 @@ internal fun SbsScreen(onBack: () -> Unit) {
     val strength by sbs.strength.collectAsStateWithLifecycle()
     val session by app.session.state.collectAsStateWithLifecycle()
     val sessionActive = session is SessionManager.State.Active
+    val startingSession by sbs.startingSession.collectAsStateWithLifecycle()
+    val display by app.displays.display.collectAsStateWithLifecycle()
+    // The release doesn't take the glasses from a debug build that holds them (as on the main screen).
+    val siblingHolds by app.session.sibling.holds.collectAsStateWithLifecycle()
+    val siblingName = remember { app.session.sibling.name }
+    val heldBy = if (siblingHolds && !app.session.sibling.takesOver) siblingName else null
     var sheet by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let { sbs.choose(it) } }
     val browse = { picker.launch(arrayOf("video/*")) }
@@ -102,7 +108,8 @@ internal fun SbsScreen(onBack: () -> Unit) {
     val change = { if (recent.isEmpty()) browse() else sheet = true }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SubScreenHeader("SBS video", onBack)
+        // The tile's name on the main screen too (#146).
+        SubScreenHeader("Play a video", onBack)
 
         XrCard(Modifier.tourAnchor("sbs.video"), raised = true, radius = 24.dp, padding = 18.dp) {
             val playing = state as? SbsSession.State.Playing
@@ -145,11 +152,21 @@ internal fun SbsScreen(onBack: () -> Unit) {
                     // Why the last try did not play (#90): without it the user tries again and again.
                     failure?.let { Text(it, color = Xr.Bad, fontSize = XrType.Body, modifier = Modifier.padding(top = 12.dp)) }
                     Spacer(Modifier.height(14.dp))
-                    if (lastUri == null) {
-                        PrimaryButton("Choose a video", Icons.Filled.FolderOpen) { change() }
-                    } else {
-                        PrimaryButton("Play on the glasses", Icons.Filled.PlayArrow, enabled = sessionActive) { sbs.start() }
-                        if (!sessionActive) Text("Start a session first.", color = Xr.TextDim, fontSize = XrType.Small, modifier = Modifier.padding(top = 8.dp))
+                    when {
+                        lastUri == null -> PrimaryButton("Choose a video", Icons.Filled.FolderOpen) { change() }
+                        sessionActive -> PrimaryButton("Play on the glasses", Icons.Filled.PlayArrow) { sbs.start() }
+                        // No session (#146): one tap starts it and then the film.
+                        startingSession || session is SessionManager.State.Starting || session == SessionManager.State.Restoring ->
+                            PrimaryButton("Starting the session…", enabled = false) {}
+                        display == null -> PrimaryButton("Plug in the glasses", enabled = false) {}
+                        heldBy != null -> {
+                            PrimaryButton("Start session and play", Icons.Filled.PlayArrow, enabled = false) {}
+                            Text("The glasses are in use by $heldBy. Stop its session there to start here.", color = Xr.TextDim, fontSize = XrType.Small, modifier = Modifier.padding(top = 8.dp))
+                        }
+                        else -> {
+                            PrimaryButton("Start session and play", Icons.Filled.PlayArrow) { sbs.startWithSession() }
+                            Text("The glasses blink for a few seconds while they switch.", color = Xr.TextDim, fontSize = XrType.Small, modifier = Modifier.padding(top = 8.dp))
+                        }
                     }
                 }
                 is SbsSession.State.Preparing -> {
@@ -180,11 +197,15 @@ internal fun SbsScreen(onBack: () -> Unit) {
         XrCard(Modifier.tourAnchor("sbs.format")) {
             SectionLabel("Format")
             Spacer(Modifier.height(10.dp))
-            SegmentedGrid(SbsSession.Format.entries.map { it.ordinal to it.label }, selected = format.ordinal, columns = 3) { i -> sbs.setFormat(SbsSession.Format.entries[i]) }
+            // Plain names, with the usual name as a hint under each (#146).
+            SegmentedGrid(
+                SbsSession.Format.entries.map { it.ordinal to it.label }, selected = format.ordinal, columns = 2,
+                hints = SbsSession.Format.entries.associate { it.ordinal to it.short },
+            ) { i -> sbs.setFormat(SbsSession.Format.entries[i]) }
             val playing = state as? SbsSession.State.Playing
             Text(
                 when (format) {
-                    SbsSession.Format.Auto -> "Side by side, told apart by shape: 32:9 and wider plays as full SBS, anything else as half SBS. Pick T-B or 2D yourself." +
+                    SbsSession.Format.Auto -> "Side by side, told apart by shape: 32:9 and wider plays as full SBS, anything else as half SBS. Pick Top and bottom or Normal 2D yourself." +
                         (playing?.takeIf { it.videoWidth > 0 }?.let { " This one: ${it.videoWidth} × ${it.videoHeight} → ${if (it.videoWidth.toFloat() / it.videoHeight >= 3f) "full" else "half"} SBS." } ?: "")
                     SbsSession.Format.Full -> "Full SBS: two full-width views side by side (3840 × 1080 or similar). Shown as is."
                     SbsSession.Format.Half -> "Half SBS: both views squeezed into a normal frame. Each half is stretched back to its true width."

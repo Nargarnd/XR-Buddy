@@ -129,14 +129,8 @@ internal fun FilmRemote(app: XrBuddyApp) {
     }
 
     val volumeReason = if (caps.volume) null else "XR Buddy can't set the volume of ${glasses.marketName.ifEmpty { "these glasses" }}: use their buttons"
-    val pill = when (format) {
-        SbsSession.Format.Immersive -> "AI 3D · ${strength.label}"
-        SbsSession.Format.Auto -> "SBS (auto)"
-        SbsSession.Format.Full -> "Full SBS"
-        SbsSession.Format.Half -> "Half SBS"
-        SbsSession.Format.TopBottom -> "Top-bottom"
-        SbsSession.Format.Mono -> "2D"
-    }
+    // The format's usual name, as the video page shows it under the plain name (#146).
+    val pill = if (format == SbsSession.Format.Immersive) "${format.short} · ${strength.label}" else format.short
 
     TourHost(tour, enabled = playing?.paused == true && !locked, modifier = Modifier.fillMaxSize()) {
         Box(
