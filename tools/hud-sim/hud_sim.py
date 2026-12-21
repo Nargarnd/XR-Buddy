@@ -30,6 +30,7 @@ STEREO_VIEW = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/StereoView.kt
 # Glasses Home's colours (ui/theme/XrTheme.kt), for the synthetic pages.
 BG, SURFACE_HI, TEXT, TEXT_DIM, TEXT_FAINT, ACCENT, ON_ACCENT = (
     "#0B0F14", "#16202B", "#E6EDF3", "#8A97A6", "#55636F", "#7CC7FF", "#06131F")
+LINE = "#1F2B38"
 
 
 def kotlin_shaders(path: Path) -> dict:
@@ -308,10 +309,18 @@ def demo_controls(w=1920, h=1200):
 
     for col, hud in ((px(64), False), (px(704), True)):
         d.text((col, px(24)), "HUD form" if hud else "Normal form", font=font(px(15), bold=True), fill=TEXT_DIM)
-        # The Moonlight stream row (LaunchRow, primary) over the XR Space row, in their stack.
-        rowbox(col, px(70), px(347), px(152), px(17), fill=SURFACE_HI, outline=muted if hud else None, width=px(1.5) if hud else 0)
-        if hud: rowbox(col, px(70), px(347), px(69), px(17), outline=TEXT, width=px(2))
-        else: rowbox(col, px(70), px(347), px(69), px(17), fill=ACCENT)
+        # The Moonlight stream row (LaunchRow, primary) over the XR Space row, in their stack
+        # (LaunchStack), drawn in Compose's order: the rows, clipped to the stack's rounded shape,
+        # then the stack's frame over them.
+        sw, sh = px(347), px(152)
+        layer = Image.new("RGB", (sw, sh), SURFACE_HI)
+        ld = ImageDraw.Draw(layer)
+        if hud: ld.rectangle([0, 0, sw - 1, px(69) - 1], outline=TEXT, width=px(2))
+        else: ld.rectangle([0, 0, sw, px(69)], fill=ACCENT)
+        mask = Image.new("L", (sw, sh), 0)
+        ImageDraw.Draw(mask).rounded_rectangle([0, 0, sw - 1, sh - 1], radius=px(17), fill=255)
+        img.paste(layer, (col, px(70)), mask)
+        rowbox(col, px(70), sw - 1, sh - 1, px(17), outline=muted if hud else LINE, width=px(1.5) if hud else px(1))
         d.text((col + px(56), px(92)), "Moonlight stream", font=font(px(20), bold=True), fill=TEXT if hud else ON_ACCENT)
         d.text((col + px(56), px(160)), "XR Space", font=font(px(20), bold=True), fill=TEXT)
         d.text((col + px(56), px(190)), "Ready", font=font(px(13)), fill=TEXT_DIM)

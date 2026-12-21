@@ -2165,6 +2165,14 @@ class SessionManager(
 
     companion object {
         /**
+         * Whether a screen on [displayId] is drawn through the HUD shader: the HUD is on and the
+         * screen is on the virtual display the 3D desktop shows. Its controls then take their HUD
+         * forms (`LocalHudLook`, #149).
+         */
+        fun hudLook(settings: Settings, state: State, displayId: Int?): Boolean =
+            settings.hud && (state as? State.Active)?.let { it.desktop3d && it.workDisplayId == displayId } == true
+
+        /**
          * Whether the glasses display shows [canvas], for glasses the app can't ask: the width
          * settles 2D against 3840 wide (the controller's last canvas can be stale without the link),
          * and a 3840-wide output is what the controller last read, else what [wide] says it means.

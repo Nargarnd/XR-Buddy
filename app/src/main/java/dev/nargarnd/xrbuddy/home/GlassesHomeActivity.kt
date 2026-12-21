@@ -228,7 +228,7 @@ internal fun HomeScreen(
     val app = XrBuddyApp.from(LocalContext.current)
     val session by app.session.state.collectAsState()
     val settings by app.session.settings.collectAsState()
-    val hud = settings.hud && (session as? SessionManager.State.Active)?.let { it.desktop3d && it.workDisplayId == displayId } == true
+    val hud = SessionManager.hudLook(settings, session, displayId)
     CompositionLocalProvider(LocalHudLook provides hud) {
         HomeContent(displayId, showRunningPanel, onLaunch, onMoonlight, onClose, picker)
     }

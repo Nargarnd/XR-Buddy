@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -82,6 +83,8 @@ import dev.nargarnd.xrbuddy.ui.theme.glassesViewWidth
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
 import dev.nargarnd.xrbuddy.ui.theme.XrType
 import dev.nargarnd.xrbuddy.ui.theme.consumeTaps
+import dev.nargarnd.xrbuddy.ui.theme.LocalHudLook
+import dev.nargarnd.xrbuddy.session.SessionManager
 import androidx.compose.ui.semantics.Role
 
 /**
@@ -140,19 +143,18 @@ class MoonlightActivity : ComponentActivity() {
                 // take their HUD forms (#149), as Glasses Home's do.
                 val session by app.session.state.collectAsStateWithLifecycle()
                 val settings by app.session.settings.collectAsStateWithLifecycle()
-                val hud = settings.hud && (session as? dev.nargarnd.xrbuddy.session.SessionManager.State.Active)
-                    ?.let { it.desktop3d && it.workDisplayId == display?.displayId } == true
-                androidx.compose.runtime.CompositionLocalProvider(dev.nargarnd.xrbuddy.ui.theme.LocalHudLook provides hud) {
-                MoonlightScreen(
-                    state = state,
-                    model = model,
-                    window = windowStream(),
-                    canPlay = { model.canPlayIn(windowStream()) },
-                    onBack = if (forWindow) null else ({ finish() }),
-                    onPlay = { pc, game -> model.play(this, pc, game, windowStream()) },
-                    onAddComputer = { startActivity(Intent(this, AddComputerManually::class.java)) },
-                    onSettings = { startActivity(Intent(this, StreamSettings::class.java)) },
-                )
+                val hud = SessionManager.hudLook(settings, session, display?.displayId)
+                CompositionLocalProvider(LocalHudLook provides hud) {
+                    MoonlightScreen(
+                        state = state,
+                        model = model,
+                        window = windowStream(),
+                        canPlay = { model.canPlayIn(windowStream()) },
+                        onBack = if (forWindow) null else ({ finish() }),
+                        onPlay = { pc, game -> model.play(this, pc, game, windowStream()) },
+                        onAddComputer = { startActivity(Intent(this, AddComputerManually::class.java)) },
+                        onSettings = { startActivity(Intent(this, StreamSettings::class.java)) },
+                    )
                 }
             }
         }

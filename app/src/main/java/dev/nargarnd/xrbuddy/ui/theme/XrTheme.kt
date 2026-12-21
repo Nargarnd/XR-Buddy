@@ -43,10 +43,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
@@ -671,10 +673,10 @@ fun LaunchRow(
     val fg = if (filled) Xr.OnAccent else Xr.Text
     Row(
         Modifier.fillMaxWidth().height(if (status != null) 83.dp else 69.dp)
-            .then(
-                if (primary && hud) Modifier.border(HUD_OUTLINE, Xr.Text, RoundedCornerShape(17.dp))
-                else Modifier.background(if (primary) Xr.Accent else Xr.SurfaceHi),
-            )
+            .background(if (filled) Xr.Accent else Xr.SurfaceHi)
+            // The stack clips the row's outer corners and draws its frame over the outer edges, so
+            // the outline is a plain rectangle and sits on the same fill as the rows under it.
+            .then(if (primary && hud) Modifier.border(HUD_OUTLINE, if (enabled) Xr.Text else Xr.TextDim, RectangleShape) else Modifier)
             .clickable(role = Role.Button, enabled = enabled, onClickLabel = title, onClick = onClick)
             .padding(horizontal = 19.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -905,5 +907,4 @@ val LocalHudLook = compositionLocalOf { false }
 val HUD_OUTLINE = 2.dp
 
 /** In the HUD look, a frame the shader keeps around a container (a field, a card, a row); none elsewhere. */
-@Composable
-fun Modifier.hudFrame(shape: Shape): Modifier = if (LocalHudLook.current) border(1.5.dp, Xr.TextMuted, shape) else this
+fun Modifier.hudFrame(shape: Shape): Modifier = composed { if (LocalHudLook.current) border(1.5.dp, Xr.TextMuted, shape) else this }
