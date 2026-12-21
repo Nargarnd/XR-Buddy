@@ -156,8 +156,9 @@ internal fun SbsScreen(onBack: () -> Unit) {
                         lastUri == null -> PrimaryButton("Choose a video", Icons.Filled.FolderOpen) { change() }
                         sessionActive -> PrimaryButton("Play on the glasses", Icons.Filled.PlayArrow) { sbs.start() }
                         // No session (#146): one tap starts it and then the film.
-                        startingSession || session is SessionManager.State.Starting || session == SessionManager.State.Restoring ->
-                            PrimaryButton("Starting the session…", enabled = false) {}
+                        startingSession || session is SessionManager.State.Starting -> PrimaryButton("Starting the session…", enabled = false) {}
+                        // The session is stopping: as on the main screen.
+                        session == SessionManager.State.Restoring -> PrimaryButton("Working…", enabled = false) {}
                         display == null -> PrimaryButton("Plug in the glasses", enabled = false) {}
                         heldBy != null -> {
                             PrimaryButton("Start session and play", Icons.Filled.PlayArrow, enabled = false) {}
