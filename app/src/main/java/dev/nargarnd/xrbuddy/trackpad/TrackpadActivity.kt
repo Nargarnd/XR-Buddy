@@ -49,7 +49,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -77,7 +76,6 @@ import dev.nargarnd.xrbuddy.ui.theme.XrTheme
 import androidx.compose.ui.draw.alpha
 import dev.nargarnd.xrbuddy.ui.theme.XrType
 import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.selection.selectable
 
 /**
  * Fullscreen trackpad on the phone. Drives the [PointerController] owned by the session and hosts
@@ -359,34 +357,8 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
                             verticalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
                             SectionLabel("Glasses show")
-                            // Modes these glasses can't show are greyed; tapping one says why.
-                            val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
-                            val glassesDisplay by app.displays.display.collectAsStateWithLifecycle()
-                            val link = dev.nargarnd.xrbuddy.ui.glassesControlInputs(app)
-                            var why by remember { mutableStateOf<String?>(null) }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                SessionManager.DisplayMode.entries.forEach { m ->
-                                    val selected = m == mode
-                                    val reason = remember(caps, glassesDisplay, session, *link) { app.session.unavailableReason(m) }
-                                    Box(
-                                        Modifier.weight(1f).height(48.dp).alpha(if (reason != null && !selected) 0.38f else 1f).clip(RoundedCornerShape(12.dp))
-                                            .background(if (selected) Xr.Accent else Xr.Surface)
-                                            .selectable(selected = selected, role = Role.RadioButton) {
-                                                if (reason != null) why = reason
-                                                else { showModes = false; why = null; app.session.setDisplayMode(m) }
-                                            },
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Text(
-                                            m.short, color = if (selected) Xr.OnAccent else Xr.TextMuted, fontSize = XrType.Body,
-                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                            // Five to a row: "3D Game" may need two lines.
-                                            maxLines = 2, lineHeight = 17.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                                        )
-                                    }
-                                }
-                            }
-                            why?.let { Text(it, color = Xr.TextDim, fontSize = XrType.Small) }
+                            // Modes these glasses can't show are greyed; tapping one says why (#144).
+                            dev.nargarnd.xrbuddy.ui.DisplayModeSelector(app) { showModes = false }
                         }
                     }
                 }

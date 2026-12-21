@@ -46,16 +46,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.XrBuddyApp
-import dev.nargarnd.xrbuddy.glasses.Canvas
 import dev.nargarnd.xrbuddy.session.KeyAccessibilityService
 import dev.nargarnd.xrbuddy.session.PeekLayout
 import dev.nargarnd.xrbuddy.session.SessionManager
@@ -342,18 +338,12 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                 },
                 color = if (session is SessionManager.State.Error) Xr.Bad else Xr.TextMuted, fontSize = XrType.Body,
             )
+            // What the glasses show, changed here too (#144): the same control as the trackpad's Mode panel.
             if (session is SessionManager.State.Active) {
-                Spacer(Modifier.height(6.dp))
-                Text(
-                    buildAnnotatedString {
-                        append("Glasses show ")
-                        withStyle(SpanStyle(color = Xr.Text, fontWeight = FontWeight.Bold)) {
-                            append(app.session.displayMode(settings, Canvas.of(glasses.displayMode)).label)
-                        }
-                        append(" · change it from the trackpad")
-                    },
-                    color = Xr.TextMuted, fontSize = XrType.Body,
-                )
+                Spacer(Modifier.height(14.dp))
+                SectionLabel("Glasses show")
+                Spacer(Modifier.height(8.dp))
+                DisplayModeSelector(app)
             }
             // Only what still needs fixing; all of it lives under Setup.
             if (!setup.shizuku || !setup.overlay || !setup.keys) {

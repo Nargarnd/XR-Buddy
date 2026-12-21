@@ -197,6 +197,8 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
                             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Xr.Bg).padding(4.dp),
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
+                            // No HUD here, on purpose (#144): its one-colour line drawing is not clear
+                            // enough for a game, so a stream is never offered in it.
                             listOf(DisplayMode.Standard, DisplayMode.Wide, DisplayMode.Desktop3D, DisplayMode.Game3D).forEach { m ->
                                 val on = m == mode
                                 // Greyed when these glasses can't show it; tapping says why.
