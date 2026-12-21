@@ -307,8 +307,9 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
       nothing for 2 s is checked: an app that left is started there once more, then its handle bar
       says "App left the window". The app windows of each pair of glasses are kept (`SpaceStore`)
       for "Resume"; if the shell service's process dies, the windows are made again in their places.
-      The dock's "+" opens the app picker in a window (`SpaceHomeActivity`: Glasses Home's screen,
-      a task of its own), and a pick opens the app in its place.
+      The dock's "+" opens the app picker in a window (`SpaceHomeActivity`, a task of its own): the
+      search and one grid of the apps across the window, with as many 120 dp columns as fit and
+      names on two lines (#150); a pick opens the app in its place.
     - Moonlight in a window (`SpaceWindows.Content.Moonlight`): the dock's Moonlight button opens
       XR Buddy's Moonlight library (`MoonlightActivity`) on a window's display, or gives its window
       the focus. Moonlight's screens are one task, so a Moonlight that runs on the glasses' own
