@@ -27,9 +27,11 @@ internal fun DisplayModeSelector(app: XrBuddyApp, modifier: Modifier = Modifier,
     val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
     val glassesDisplay by app.displays.display.collectAsStateWithLifecycle()
     val link = glassesControlInputs(app)
+    // The 3D modes also wait on the phone's depth speed, measured during a session.
+    val depth by dev.nargarnd.xrbuddy.media.depth.DepthPerf.measures.collectAsStateWithLifecycle()
     val modes = SessionManager.DisplayMode.entries
     val mode = app.session.displayMode(settings, Canvas.of(glasses.displayMode))
-    val reasons = remember(caps, glassesDisplay, session, settings, *link) { modes.map { app.session.unavailableReason(it) } }
+    val reasons = remember(caps, glassesDisplay, session, settings, depth, *link) { modes.map { app.session.unavailableReason(it) } }
     ChoiceRow(
         modes.mapIndexed { i, m -> Choice(m.short, reasons[i]) },
         selected = modes.indexOf(mode), modifier = modifier, track = track,

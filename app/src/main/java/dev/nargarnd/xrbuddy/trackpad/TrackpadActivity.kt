@@ -73,7 +73,6 @@ import dev.nargarnd.xrbuddy.ui.theme.SectionLabel
 import dev.nargarnd.xrbuddy.ui.theme.StatusDot
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
-import androidx.compose.ui.draw.alpha
 import dev.nargarnd.xrbuddy.ui.theme.XrType
 import androidx.compose.ui.semantics.Role
 

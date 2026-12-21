@@ -267,7 +267,6 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
     val unknownDisplay by app.displays.unknown.collectAsStateWithLifecycle()
     val session by app.session.state.collectAsStateWithLifecycle()
     val glasses by app.glasses.state.collectAsStateWithLifecycle()
-    val settings by app.session.settings.collectAsStateWithLifecycle()
     // The release doesn't take the glasses from a debug build that holds them.
     val siblingHolds by app.session.sibling.holds.collectAsStateWithLifecycle()
     val siblingName = remember { app.session.sibling.name }

@@ -61,6 +61,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -775,8 +776,9 @@ data class Choice(val label: String, val unavailable: String? = null)
  * One choice among several (#144), for option sets whose labels differ in length: each option is as
  * wide as its label, and the room left is shared out. Never a break inside a word: when the labels
  * don't fit on one row, a label may break at a space ("3D / Game"); when that is not enough either,
- * the options wrap onto a second row. An option that can't be picked is greyed; a tap on it shows
- * why under the row, and TalkBack reads the reason as its state.
+ * the options wrap onto a second row, and the options of a row share its height. An option that
+ * can't be picked is greyed; a tap on it shows why under the row, and TalkBack reads the reason as
+ * its state. It is not marked disabled (unlike [AvailableWhen]): a double tap must still show why.
  */
 @Composable
 fun ChoiceRow(
@@ -786,6 +788,7 @@ fun ChoiceRow(
     track: Color = Xr.Surface,
     onSelect: (Int) -> Unit,
 ) {
+    if (choices.isEmpty()) return
     var why by remember { mutableStateOf<String?>(null) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Layout(
@@ -811,22 +814,23 @@ fun ChoiceRow(
                     }
                 }
             },
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(track).padding(4.dp),
+            modifier = Modifier.fillMaxWidth().selectableGroup().clip(RoundedCornerShape(14.dp)).background(track).padding(4.dp),
         ) { items, constraints ->
             val gap = 4.dp.roundToPx()
-            val width = constraints.maxWidth
             val h = CHOICE_H.roundToPx()
             val wide = items.map { it.maxIntrinsicWidth(h) }
             val narrow = items.map { it.minIntrinsicWidth(h) }
+            // With no bound (a scrolling parent, an intrinsic measure), as wide as the labels on one row.
+            val width = if (constraints.hasBoundedWidth) constraints.maxWidth else wide.sum() + gap * (items.size - 1)
             // Rows of item indexes, and the width each item starts from before the rest is shared out.
             val (rows, base) = choiceRows(wide, narrow, width, gap)
             val placeables = rows.map { row ->
                 val used = row.sumOf { base[it] } + gap * (row.size - 1)
                 val extra = (width - used).coerceAtLeast(0)
-                row.mapIndexed { k, i ->
-                    val w = (base[i] + extra / row.size + if (k < extra % row.size) 1 else 0).coerceAtMost(width)
-                    items[i].measure(Constraints(minWidth = w, maxWidth = w, minHeight = h))
-                }
+                val widths = row.mapIndexed { k, i -> (base[i] + extra / row.size + if (k < extra % row.size) 1 else 0).coerceAtMost(width) }
+                // One height for the row: a label on two lines makes its neighbours as tall.
+                val rowH = row.indices.maxOf { k -> items[row[k]].minIntrinsicHeight(widths[k]) }.coerceAtLeast(h)
+                row.mapIndexed { k, i -> items[i].measure(Constraints(minWidth = widths[k], maxWidth = widths[k], minHeight = rowH)) }
             }
             val heights = placeables.map { r -> r.maxOf { it.height } }
             layout(width, heights.sum() + gap * (heights.size - 1)) {
@@ -838,7 +842,8 @@ fun ChoiceRow(
                 }
             }
         }
-        why?.let { Text(it, color = Xr.TextDim, fontSize = XrType.Small) }
+        // Only while it still holds: a reason that went away (XR Space closed) is not left under the row.
+        why?.takeIf { w -> choices.any { it.unavailable == w } }?.let { Text(it, color = Xr.TextDim, fontSize = XrType.Small) }
     }
 }
 
