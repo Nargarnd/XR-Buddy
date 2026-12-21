@@ -12,6 +12,7 @@ import dev.nargarnd.xrbuddy.shell.IShellService
 import dev.nargarnd.xrbuddy.space.render.SpaceCamera
 import dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas
 import dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas.Handle
+import dev.nargarnd.xrbuddy.space.render.SpaceMarkers
 import dev.nargarnd.xrbuddy.space.render.SpaceScene
 import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
 import dev.nargarnd.xrbuddy.trackpad.PointerSink
@@ -61,6 +62,8 @@ class SpacePointer(
         data class Content(val window: Int, val ax: Float, val ay: Float) : Hit
         data class Menu(val window: Int, val how: SpaceWindows.Close) : Hit
         data class Dock(val item: SpaceChromeAtlas.DockItem) : Hit
+        /** The marker at the picture's edge of a window out of view (#151): brings it here. */
+        data class Marker(val window: Int) : Hit
         data object Empty : Hit
     }
 
@@ -208,6 +211,9 @@ class SpacePointer(
                     SpaceChromeAtlas.DockItem.Add -> act("open") { it.open(SpaceWindows.Content.Home) }
                     SpaceChromeAtlas.DockItem.Recenter -> recenter()
                 }
+            }
+            is Hit.Marker -> {
+                log("XR Space: the marker of window ${h.window}: ${if (windows.bringHere(h.window)) "brought here" else "gone"}")
             }
             is Hit.Menu, Hit.Empty -> Unit
         }
@@ -376,6 +382,8 @@ class SpacePointer(
         if (controls && scene.paused && scene.closeMenu == null) {
             SpaceChromeAtlas.pausedDockItemAt(x, y, viewWidth, viewHeight, dockApps().size, DOCK_PAD_PX)?.let { return Hit.Dock(it) }
         }
+        // The markers of windows out of view lie over the picture, where the last frame drew them.
+        if (controls && !scene.paused) SpaceMarkers.at(scene.markers, x, y)?.let { return Hit.Marker(it.windowId) }
         for (w in scene.windows.sortedByDescending { it.order }) {
             val bar = SpaceChromeAtlas.barFor(w.width, w.height, w.left)
             if (controls && SpaceCamera.hitPlane(ray, w.yawDeg, w.pitchDeg, pxPerRad, local, 0f, -barBelow(w, bar))) {
@@ -414,8 +422,8 @@ class SpacePointer(
 
     /**
      * Where the things the pointer can hit are on the picture now, as `name x,y` (diag
-     * `space:where`): each window's centre, grab bar, handles and bottom-right corner, and the dock's
-     * buttons. Off-picture ones are left out.
+     * `space:where`): each window's centre, grab bar, handles and bottom-right corner, the dock's
+     * buttons and the markers of windows out of view. Off-picture ones are left out.
      */
     fun where(): List<String> {
         aim()
@@ -442,6 +450,7 @@ class SpacePointer(
                 at("w${w.id}.app", w.yawDeg, w.pitchDeg, ox + menu.width / 4f * w.scale, -oy)
             }
         }
+        for (mk in scene.markers) out += "marker.w${mk.windowId} %.0f,%.0f".format(mk.x, mk.y)
         if (scene.chrome) for ((item, cx) in SpaceChromeAtlas.dockItems(dockApps().size)) {
             val name = when (item) { is SpaceChromeAtlas.DockItem.App -> "dock.app${item.index}"; SpaceChromeAtlas.DockItem.Moonlight -> "dock.moonlight"; SpaceChromeAtlas.DockItem.Add -> "dock.add"; SpaceChromeAtlas.DockItem.Recenter -> "dock.recenter" }
             if (scene.paused) {
@@ -465,7 +474,7 @@ class SpacePointer(
         val kind = when {
             m is Mode.Grab || m is Mode.Resize -> SpaceScene.CursorKind.Grabbing
             m is Mode.Drag -> SpaceScene.CursorKind.Window
-            h is Hit.Handle || h is Hit.Bar || h is Hit.Corner || h is Hit.Menu || h is Hit.Dock -> SpaceScene.CursorKind.Handle
+            h is Hit.Handle || h is Hit.Bar || h is Hit.Corner || h is Hit.Menu || h is Hit.Dock || h is Hit.Marker -> SpaceScene.CursorKind.Handle
             h is Hit.Content -> SpaceScene.CursorKind.Window
             else -> SpaceScene.CursorKind.Empty
         }

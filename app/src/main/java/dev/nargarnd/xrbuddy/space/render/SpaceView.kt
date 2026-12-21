@@ -228,6 +228,11 @@ class SpaceView(
             // It gives way to the dock when the head looks down at it.
             val hint = chrome != null && windows.isEmpty() && scene.fovOverrideDeg == null && !(!paused && hintOverDock())
             if (hint) drawHint(chrome!!)
+            // A marker at the edge for each window out of view (#151); not while paused, when the
+            // picture holds still as on a plain display.
+            val markers = if (chrome != null && !paused) markers(windows) else emptyList()
+            if (markers.isNotEmpty()) markers.forEach { drawMarker(chrome!!, it) }
+            scene.markers = markers
             val faded = chrome != null && !scene.statusNotice && statusOverWindow(windows)
             chrome?.let { drawStatus(it, faded) }
             scene.hintDrawn = hint; scene.statusFaded = faded
@@ -391,6 +396,39 @@ class SpaceView(
 
         private fun hintLeft() = ((viewW - SpaceChromeAtlas.HINT.width) / 2f).roundToInt().toFloat()
         private fun hintTop() = (viewH * SpaceChromeAtlas.HINT_Y_SHARE - SpaceChromeAtlas.HINT.height / 2f).roundToInt().toFloat()
+
+        /**
+         * The markers of the windows whose picture is off the view now (#151), placed at the edge
+         * toward each. The window's centre through the camera (its matrix's last column) gives the
+         * way to turn, also for a window behind the wearer.
+         */
+        private fun markers(windows: List<SpaceScene.Window>): List<SpaceScene.Marker> {
+            val slots = scene.markerSlots
+            var off: ArrayList<SpaceMarkers.Off>? = null
+            for (w in windows) {
+                if (w.id !in slots) continue
+                camera.windowMatrix(w.yawDeg, w.pitchDeg, w.width * w.scale, w.height * w.scale, box)
+                if (onPicture(box, 0f, 0f, viewW.toFloat(), viewH.toFloat())) continue
+                (off ?: ArrayList<SpaceMarkers.Off>(4).also { off = it }) += SpaceMarkers.Off(w.id, box[12] * viewW, box[13] * viewH)
+            }
+            return off?.let { SpaceMarkers.place(it, viewW, viewH) } ?: emptyList()
+        }
+
+        /** A window's marker: its app's icon in a circle, and the arrow beside it toward the window. */
+        private fun drawMarker(chrome: SpaceSurfaces.Entry, mk: SpaceScene.Marker) {
+            val slot = scene.markerSlots[mk.windowId] ?: return
+            val p = SpaceChromeAtlas.MARKERS.getOrNull(slot) ?: return
+            val s = SpaceMarkers.SIZE_PX.toFloat()
+            camera.screenMatrix((mk.x - s / 2f).roundToInt().toFloat(), (mk.y - s / 2f).roundToInt().toFloat(), s, s, m)
+            drawPart(chrome, p, m, 1f)
+            val a = SpaceChromeAtlas.ARROW
+            val d = SpaceMarkers.ARROW_OFFSET_PX
+            camera.screenMatrixTurned(
+                mk.x + kotlin.math.cos(mk.angleRad) * d, mk.y - kotlin.math.sin(mk.angleRad) * d,
+                a.width.toFloat(), a.height.toFloat(), mk.angleRad, m,
+            )
+            drawPart(chrome, a, m, 1f)
+        }
 
         /** Whether the dock comes up into the hint's place on the picture: the head looks down at it. */
         private fun hintOverDock(): Boolean {

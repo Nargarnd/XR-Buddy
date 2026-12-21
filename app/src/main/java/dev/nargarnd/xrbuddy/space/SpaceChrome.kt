@@ -28,6 +28,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CenterFocusStrong
 import androidx.compose.material.icons.filled.Close
@@ -36,6 +38,7 @@ import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +47,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
@@ -91,6 +97,8 @@ class SpaceChrome(
     private val surfaces: SpaceSurfaces,
     /** The renderer's state: the status line's width and whether it shows a notice (#151). */
     private val scene: dev.nargarnd.xrbuddy.space.render.SpaceScene,
+    /** The windows, in the order they opened: each gets a marker slot with its app's icon (#151). */
+    private val chips: StateFlow<List<dev.nargarnd.xrbuddy.space.windows.SpaceWindows.Chip>>,
     /** Glasses Home's layout: the dock shows its favourites. Asked for at [show] (null: an empty dock). */
     private val homeLayout: () -> StateFlow<HomeLayout>?,
     private val log: (String) -> Unit,
@@ -104,6 +112,10 @@ class SpaceChrome(
     private var tracking by mutableStateOf(true)
     private var dock by mutableStateOf<List<AppEntry>>(emptyList())
     private var notice by mutableStateOf<String?>(null)
+    /** A window's marker (#151): its app's icon, or a glyph for Moonlight's window and the app picker's. */
+    private data class MarkerIcon(val windowId: Int, val icon: ImageBitmap?, val moonlight: Boolean)
+    private var markers by mutableStateOf<List<MarkerIcon>>(emptyList())
+    private val icons = HashMap<String, ImageBitmap?>()
     private var noticeJob: kotlinx.coroutines.Job? = null
 
     val shown: Boolean get() = presentation != null
@@ -176,6 +188,20 @@ class SpaceChrome(
     /** The dock follows Glasses Home's favourites, in the order of the app list. */
     private fun watchDock() {
         val s = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { scope = it }
+        s.launch {
+            chips.collect { list ->
+                markers = withContext(Dispatchers.IO) {
+                    list.take(SpaceChromeAtlas.MARKERS.size).map { c ->
+                        val icon = c.packageName?.let { p ->
+                            icons.getOrPut(p) {
+                                runCatching { context.packageManager.getApplicationIcon(p).toBitmap(MARKER_ICON_PX, MARKER_ICON_PX).asImageBitmap() }.getOrNull()
+                            }
+                        }
+                        MarkerIcon(c.id, icon, c.moonlight)
+                    }
+                }
+            }
+        }
         val layout = homeLayout() ?: return
         s.launch {
             combine(layout, AppCatalog.version) { l, _ -> l }.collect { l ->
@@ -196,6 +222,34 @@ class SpaceChrome(
             Part(SpaceChromeAtlas.CLOSE_MENU, Alignment.Center) { CloseMenu() }
             Part(SpaceChromeAtlas.RESIZE, Alignment.Center) { ResizeMarker() }
             Part(SpaceChromeAtlas.HINT, Alignment.Center) { Hint() }
+            Part(SpaceChromeAtlas.ARROW, Alignment.Center) { MarkerArrow() }
+            markers.forEachIndexed { i, m -> Part(SpaceChromeAtlas.MARKERS[i], Alignment.Center) { Marker(m) } }
+        }
+        // The renderer draws a window's marker from its slot once it is composed here.
+        val slots = markers.mapIndexed { i, m -> m.windowId to i }.toMap()
+        SideEffect { scene.markerSlots = slots }
+    }
+
+    /** A window out of view (#151): its app's icon in a raised circle, as the dock shows apps. */
+    @Composable
+    private fun Marker(m: MarkerIcon) {
+        Box(
+            Modifier.fillMaxSize().clip(CircleShape).background(Xr.SurfaceHi).border(px(2), Xr.Border, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            when {
+                m.icon != null -> Image(m.icon, null, Modifier.size(px(MARKER_ICON_PX)).clip(CircleShape))
+                m.moonlight -> Icon(Icons.Filled.SportsEsports, "Moonlight", Modifier.size(px(34)), tint = Xr.Accent)
+                else -> Icon(Icons.Filled.Apps, "Apps", Modifier.size(px(34)), tint = Xr.TextMuted)
+            }
+        }
+    }
+
+    /** The arrow beside a marker, pointing right: the renderer turns it toward the window. */
+    @Composable
+    private fun MarkerArrow() {
+        Box(Modifier.fillMaxSize().clip(CircleShape).background(Xr.Bg), contentAlignment = Alignment.Center) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(px(26)), tint = Xr.Accent)
         }
     }
 
@@ -347,6 +401,7 @@ class SpaceChrome(
 
     private companion object {
         const val MAX_DOCK_APPS = 6
+        const val MARKER_ICON_PX = 44
         const val NOTICE_MS = 4_000L
     }
 }

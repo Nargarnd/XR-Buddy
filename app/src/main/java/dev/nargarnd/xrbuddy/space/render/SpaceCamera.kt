@@ -156,6 +156,21 @@ class SpaceCamera {
     }
 
     /**
+     * Into [out]: as [screenMatrix], a rectangle [widthPx] x [heightPx] fixed on the picture, with
+     * its centre at ([centerX], [centerY]) and turned [angleRad] counterclockwise (a marker's arrow).
+     */
+    fun screenMatrixTurned(centerX: Float, centerY: Float, widthPx: Float, heightPx: Float, angleRad: Float, out: FloatArray) {
+        val c = kotlin.math.cos(angleRad); val s = kotlin.math.sin(angleRad)
+        out.fill(0f)
+        out[0] = c * widthPx / width; out[1] = s * widthPx / height
+        out[4] = -s * heightPx / width; out[5] = c * heightPx / height
+        out[10] = 1f
+        out[12] = centerX / width * 2f - 1f
+        out[13] = 1f - centerY / height * 2f
+        out[15] = 1f
+    }
+
+    /**
      * Into [out]: the world direction (unit length) of the picture's pixel ([px], [py]) from its
      * top-left corner, as the last [setPose] and [setShift] draw it: where a cursor there points.
      */
