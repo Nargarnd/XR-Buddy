@@ -36,16 +36,19 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
@@ -255,13 +258,16 @@ fun Pill(
 /** Filled primary action, 56 dp tall. */
 @Composable
 fun PrimaryButton(text: String, icon: ImageVector? = null, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    // In the HUD look an outline: the shader breaks a filled shape with dark text in it (#149).
+    val hud = LocalHudLook.current
+    val shape = RoundedCornerShape(16.dp)
     Row(
-        modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(16.dp))
-            .background(if (enabled) Xr.Accent else Xr.SurfaceHi)
+        modifier.fillMaxWidth().height(56.dp).clip(shape)
+            .then(if (hud) Modifier.border(HUD_OUTLINE, if (enabled) Xr.Text else Xr.TextDim, shape) else Modifier.background(if (enabled) Xr.Accent else Xr.SurfaceHi))
             .clickable(role = Role.Button, enabled = enabled, onClick = onClick),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
-        val tint = if (enabled) Xr.OnAccent else Xr.TextDim
+        val tint = if (hud) (if (enabled) Xr.Text else Xr.TextDim) else if (enabled) Xr.OnAccent else Xr.TextDim
         if (icon != null) { Icon(icon, null, Modifier.size(22.dp), tint = tint); Spacer(Modifier.width(10.dp)) }
         Text(text, color = tint, fontSize = XrType.BodyLarge, fontWeight = FontWeight.ExtraBold)
     }
@@ -634,7 +640,8 @@ fun AppChip(
 @Composable
 fun LaunchStack(modifier: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
     val shape = RoundedCornerShape(17.dp)
-    Column(modifier.fillMaxWidth().clip(shape).background(Xr.Surface).border(1.dp, Xr.Line, shape), content = content)
+    // In the HUD look the line must be one the shader keeps (#149).
+    Column(modifier.fillMaxWidth().clip(shape).background(Xr.Surface).then(if (LocalHudLook.current) Modifier.hudFrame(shape) else Modifier.border(1.dp, Xr.Line, shape)), content = content)
 }
 
 /**
@@ -653,15 +660,21 @@ fun LaunchRow(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    val fg = if (primary) Xr.OnAccent else Xr.Text
+    // In the HUD look the primary row is an outline with light text, not an accent fill (#149).
+    val hud = LocalHudLook.current
+    val filled = primary && !hud
+    val fg = if (filled) Xr.OnAccent else Xr.Text
     Row(
         Modifier.fillMaxWidth().height(if (status != null) 83.dp else 69.dp)
-            .background(if (primary) Xr.Accent else Xr.SurfaceHi)
+            .background(if (filled) Xr.Accent else Xr.SurfaceHi)
+            // The stack clips the row's outer corners and draws its frame over the outer edges, so
+            // the outline is a plain rectangle and sits on the same fill as the rows under it.
+            .then(if (primary && hud) Modifier.border(HUD_OUTLINE, if (enabled) Xr.Text else Xr.TextDim, RectangleShape) else Modifier)
             .clickable(role = Role.Button, enabled = enabled, onClickLabel = title, onClick = onClick)
             .padding(horizontal = 19.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(icon, null, Modifier.size(25.dp), tint = if (primary) Xr.OnAccent else if (enabled) Xr.Accent else Xr.TextFaint)
+        Icon(icon, null, Modifier.size(25.dp), tint = if (filled) Xr.OnAccent else if (enabled) Xr.Accent else Xr.TextFaint)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, color = if (enabled) fg else Xr.TextDim, fontSize = XrType.TitleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
             if (status != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -669,7 +682,7 @@ fun LaunchRow(
                 Text(status, color = statusColor, fontSize = XrType.Small, maxLines = 2, lineHeight = 16.sp, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(19.dp), tint = if (primary) Xr.OnAccent else Xr.TextMuted)
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(19.dp), tint = if (filled) Xr.OnAccent else Xr.TextMuted)
     }
 }
 
@@ -872,3 +885,19 @@ internal fun choiceRows(wide: List<Int>, narrow: List<Int>, width: Int, gap: Int
 }
 
 private val CHOICE_H = 44.dp
+
+/**
+ * The screen is drawn through the HUD shader (#149): Glasses Home and the Moonlight library on the
+ * HUD's display. The shader draws the picture again as one-colour line art from its edges, so a
+ * control takes a form that it keeps: a filled shape with dark text in it becomes an outline with
+ * light text ([PrimaryButton], [LaunchRow]), and a container keeps a frame ([hudFrame]).
+ * The HUD has one brightness, so weight is all that sets text apart there: what is quietly bold on
+ * a normal screen comes out heavy.
+ */
+val LocalHudLook = compositionLocalOf { false }
+
+/** An outline in the HUD look, for a control that is filled elsewhere. */
+val HUD_OUTLINE = 2.dp
+
+/** In the HUD look, a frame the shader keeps around a container (a field, a card, a row); none elsewhere. */
+fun Modifier.hudFrame(shape: Shape): Modifier = composed { if (LocalHudLook.current) border(1.5.dp, Xr.TextMuted, shape) else this }

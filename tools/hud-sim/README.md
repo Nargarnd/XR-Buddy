@@ -26,6 +26,9 @@ Built-in pages (`--demo`), all synthetic:
 - `buttons`: filled buttons and chips from 48 to 96 px tall with a label, in the combinations
   that matter: dark text on a light button and light text on a dark or coloured one, each on a
   dark and on a white page.
+- `controls`: XR Buddy's own controls on the glasses (#149), each in its normal form and in the
+  form it takes in HUD mode: the Moonlight stream row and a primary button (filled, then an
+  outline), the search field and a running app's row (filled, then with a frame).
 
 For your own input use a picture of a screen at the panel's size (1920 x 1200). Keep real
 screenshots out of the repository.

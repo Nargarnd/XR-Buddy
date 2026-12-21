@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -77,10 +78,13 @@ import dev.nargarnd.xrbuddy.glasses.Canvas
 import dev.nargarnd.xrbuddy.ui.theme.PrimaryButton
 import dev.nargarnd.xrbuddy.ui.theme.SectionLabel
 import dev.nargarnd.xrbuddy.ui.theme.Xr
+import dev.nargarnd.xrbuddy.ui.theme.hudFrame
 import dev.nargarnd.xrbuddy.ui.theme.glassesViewWidth
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
 import dev.nargarnd.xrbuddy.ui.theme.XrType
 import dev.nargarnd.xrbuddy.ui.theme.consumeTaps
+import dev.nargarnd.xrbuddy.ui.theme.LocalHudLook
+import dev.nargarnd.xrbuddy.session.SessionManager
 import androidx.compose.ui.semantics.Role
 
 /**
@@ -135,16 +139,23 @@ class MoonlightActivity : ComponentActivity() {
         setContent {
             XrTheme {
                 val state by model.state.collectAsStateWithLifecycle()
-                MoonlightScreen(
-                    state = state,
-                    model = model,
-                    window = windowStream(),
-                    canPlay = { model.canPlayIn(windowStream()) },
-                    onBack = if (forWindow) null else ({ finish() }),
-                    onPlay = { pc, game -> model.play(this, pc, game, windowStream()) },
-                    onAddComputer = { startActivity(Intent(this, AddComputerManually::class.java)) },
-                    onSettings = { startActivity(Intent(this, StreamSettings::class.java)) },
-                )
+                // On the HUD's display the library goes through the HUD shader too: its controls
+                // take their HUD forms (#149), as Glasses Home's do.
+                val session by app.session.state.collectAsStateWithLifecycle()
+                val settings by app.session.settings.collectAsStateWithLifecycle()
+                val hud = SessionManager.hudLook(settings, session, display?.displayId)
+                CompositionLocalProvider(LocalHudLook provides hud) {
+                    MoonlightScreen(
+                        state = state,
+                        model = model,
+                        window = windowStream(),
+                        canPlay = { model.canPlayIn(windowStream()) },
+                        onBack = if (forWindow) null else ({ finish() }),
+                        onPlay = { pc, game -> model.play(this, pc, game, windowStream()) },
+                        onAddComputer = { startActivity(Intent(this, AddComputerManually::class.java)) },
+                        onSettings = { startActivity(Intent(this, StreamSettings::class.java)) },
+                    )
+                }
             }
         }
     }
@@ -349,7 +360,9 @@ private fun StreamReadout(window: MoonlightModel.WindowStream?) {
 private fun NavRow(text: String, icon: ImageVector, selected: Boolean = false, trailing: String? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp))
-            .background(if (selected) Xr.AccentSoft else Color.Transparent).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
+            // Selected: in the HUD look a frame, which the shader keeps where it loses the soft fill (#149).
+            .background(if (selected) Xr.AccentSoft else Color.Transparent).then(if (selected) Modifier.hudFrame(RoundedCornerShape(14.dp)) else Modifier)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val tint = if (selected) Xr.Accent else Xr.TextMuted
@@ -465,7 +478,7 @@ private fun initials(name: String) = name.split(' ', ':', '-').filter { it.isNot
 @Composable
 private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.height(46.dp).clip(RoundedCornerShape(14.dp)).background(Xr.SurfaceHi).padding(horizontal = 16.dp),
+        modifier.height(46.dp).clip(RoundedCornerShape(14.dp)).background(Xr.SurfaceHi).hudFrame(RoundedCornerShape(14.dp)).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(Icons.Filled.Search, null, Modifier.size(20.dp), tint = Xr.TextDim)
