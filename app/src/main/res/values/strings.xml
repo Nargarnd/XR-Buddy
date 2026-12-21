@@ -8,7 +8,7 @@
     <string name="notification_stop">Stop session</string>
     <string name="notification_lock">Lock phone</string>
     <string name="notification_unlock">Unlock phone</string>
-    <string name="notification_canvas_standard">Standard canvas</string>
+    <string name="notification_canvas_standard">Back to Standard</string>
     <string name="notification_recenter">Recenter</string>
     <string name="key_service_label">XR Buddy keys and mouse</string>
     <string name="key_service_description">Lets XR Buddy react to the volume buttons while the phone screen is off in glasses mode: hold Volume Down to unlock, hold Volume Up to answer a call. During a session it also sends an external mouse and keyboard to the glasses (Ctrl+Alt+Esc gives them back to the phone). It does not read screen content.</string>

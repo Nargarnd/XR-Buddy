@@ -130,7 +130,7 @@ internal fun SbsScreen(onBack: () -> Unit) {
                                 s.frame?.hdr?.takeIf { it != HdrTransfer.None }?.let { "${it.label} → SDR" },
                             ).joinToString(" · ")
                             is SbsSession.State.Preparing -> s.step.replaceFirstChar { it.uppercase() } + "…"
-                            SbsSession.State.Restoring -> "Restoring the canvas…"
+                            SbsSession.State.Restoring -> "Restoring the display mode…"
                             SbsSession.State.Idle -> when {
                                 lastUri == null -> "Pick a file to play on the glasses"
                                 // The reason is under it, in red (#90): not "Ready".
@@ -245,11 +245,11 @@ internal fun SbsScreen(onBack: () -> Unit) {
                 Pill("+") { sbs.setZoom(zoom + 0.1f) }
             }
             Divider()
-            ToggleRow("Back to the Standard canvas when it ends", autoRevert, caption = "Off keeps the glasses in 3D SBS; the notification has a Standard canvas action") { sbs.setAutoRevert(it) }
+            ToggleRow("Back to Standard when it ends", autoRevert, caption = "Off keeps the glasses in 3D; the notification has a Back to Standard button") { sbs.setAutoRevert(it) }
         }
 
         Text(
-            "Playing switches the glasses to the 3D SBS canvas (the display blinks, the session restarts) and switches back when done. Meanwhile the phone is the film's remote, and the glasses show no cursor.",
+            "Playing switches the glasses to 3D (the display blinks, the session restarts) and switches back when done. Meanwhile the phone is the film's remote, and the glasses show no cursor.",
             color = Xr.TextDim, fontSize = XrType.Small, modifier = Modifier.padding(horizontal = 4.dp),
         )
     }
@@ -280,7 +280,7 @@ private fun ChangeVideoSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = Xr.Surface) {
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
             Text(if (playing) "Change video" else "Choose a video", color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.ExtraBold)
-            if (playing) Text("The new one replaces the film that plays; the glasses stay in 3D SBS.", color = Xr.TextDim, fontSize = XrType.Small, modifier = Modifier.padding(top = 4.dp))
+            if (playing) Text("The new one replaces the film that plays; the glasses stay in 3D.", color = Xr.TextDim, fontSize = XrType.Small, modifier = Modifier.padding(top = 4.dp))
             Spacer(Modifier.height(12.dp))
             recent.forEach { r ->
                 val isCurrent = r.uri == current

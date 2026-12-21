@@ -177,7 +177,7 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
 
         BoxWithConstraints(Modifier.fillMaxSize().background(Xr.ScrimLight).clickable(role = Role.Button, onClickLabel = "Close", onClick = onClose)) {
             // On a screen too low for the whole panel (the glasses' own display at a large density),
-            // its upper part scrolls, and Disconnect and Quit game stay in view.
+            // its upper part scrolls, and Disconnect and Quit stay in view.
             val low = maxHeight < LOW_BELOW
             val gap = if (low) 14.dp else 20.dp
             Column(
@@ -254,7 +254,7 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
                         Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp)).background(if (confirmQuit) Xr.Bad else Xr.Bad.copy(alpha = 0.16f))
                             .clickable(role = Role.Button) { if (confirmQuit) { hideMenu(); game.quitNow() } else confirmQuit = true },
                         contentAlignment = Alignment.Center,
-                    ) { Text(if (confirmQuit) "Quit" else "Quit game", color = if (confirmQuit) Xr.OnAccent else Xr.Bad, fontSize = XrType.Body, fontWeight = FontWeight.ExtraBold) }
+                    ) { Text(if (confirmQuit) "Quit" else "Quit $appName", color = if (confirmQuit) Xr.OnAccent else Xr.Bad, fontSize = XrType.Body, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp)) }
                 }
             }
         }
