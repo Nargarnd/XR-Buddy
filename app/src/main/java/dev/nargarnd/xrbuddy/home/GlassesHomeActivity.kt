@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -353,7 +354,8 @@ private fun HomeContent(
             Column(Modifier.fillMaxSize().padding(horizontal = PICKER_PAD, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     Text("Pick an app to open it in a window.", Modifier.weight(1f), color = Xr.TextDim, fontSize = XrType.TitleSmall)
-                    SearchField(query, onChange = { query = it }, modifier = Modifier.widthIn(max = 373.dp).weight(1f))
+                    // Up to Glasses Home's width; narrower when the window is (fill = false lets the cap hold).
+                    SearchField(query, onChange = { query = it }, modifier = Modifier.weight(1f, fill = false).widthIn(max = 373.dp))
                 }
                 if (apps.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Loading apps…", color = Xr.TextDim) }
@@ -484,12 +486,15 @@ private fun HomeContent(
         }
         openFolder?.let { f ->
             BackHandler { openFolderId = null }
-            FolderPanel(
-                f.folder, f.entries,
-                onOpen = { e -> openFolderId = null; onLaunch(e.component, e.label) },
-                onLongClick = tileMenu,
-                onDismiss = { openFolderId = null },
-            )
+            // In the picker, a folder's names take two lines and its columns follow the window (#150).
+            CompositionLocalProvider(LocalTileLines provides if (picker) 2 else 1) {
+                FolderPanel(
+                    f.folder, f.entries, adaptive = picker,
+                    onOpen = { e -> openFolderId = null; onLaunch(e.component, e.label) },
+                    onLongClick = tileMenu,
+                    onDismiss = { openFolderId = null },
+                )
+            }
         }
         menuApp?.let { e ->
             BackHandler { menuApp = null }
@@ -755,15 +760,16 @@ private fun FolderMenu(folder: AppFolder, onDismiss: () -> Unit, onRename: () ->
 
 /** An open folder: its apps in the same tiles, over the home screen. */
 @Composable
-private fun FolderPanel(folder: AppFolder, entries: List<AppEntry>, onOpen: (AppEntry) -> Unit, onLongClick: (AppEntry) -> Unit, onDismiss: () -> Unit) {
+private fun FolderPanel(folder: AppFolder, entries: List<AppEntry>, adaptive: Boolean = false, onOpen: (AppEntry) -> Unit, onLongClick: (AppEntry) -> Unit, onDismiss: () -> Unit) {
     Scrim(onDismiss) {
         Card(820.dp) {
             Text(folder.name, color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 8.dp))
             LazyVerticalGrid(
-                columns = GridCells.Fixed(5),
+                // Five on Glasses Home; in the picker, as many of its tiles as the card's width takes.
+                columns = if (adaptive) GridCells.Adaptive(PICKER_TILE_DP.dp) else GridCells.Fixed(5),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.height(130.dp * minOf(3, (entries.size + 4) / 5)),
+                modifier = if (adaptive) Modifier.heightIn(max = 150.dp * 3) else Modifier.height(130.dp * minOf(3, (entries.size + 4) / 5)),
             ) {
                 items(entries, key = { it.key }) { e -> AppTile(e, onLongClick = { onLongClick(e) }) { onOpen(e) } }
             }
