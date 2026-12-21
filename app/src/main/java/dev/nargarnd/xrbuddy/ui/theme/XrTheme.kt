@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -61,11 +62,13 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -439,13 +442,18 @@ fun Segmented(
     }
 }
 
-/** [Segmented] wrapped onto rows of [columns] items, for option sets too long for one row. */
+/**
+ * [Segmented] wrapped onto rows of [columns] items, for option sets too long for one row. [hints]
+ * (by key) puts a second, smaller line under an option's label: a plain name with its usual name
+ * under it (#146). The items of a row share the row's height.
+ */
 @Composable
 fun SegmentedGrid(
     options: List<Pair<Int, String>>,
     selected: Int,
     columns: Int,
     modifier: Modifier = Modifier,
+    hints: Map<Int, String> = emptyMap(),
     onSelect: (Int) -> Unit,
 ) {
     Column(
@@ -453,16 +461,22 @@ fun SegmentedGrid(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         options.chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 row.forEach { (key, label) ->
                     val on = key == selected
-                    Box(
-                        Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(10.dp))
+                    Column(
+                        Modifier.weight(1f).fillMaxHeight().heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp))
                             .background(if (on) Xr.Accent else Color.Transparent)
-                            .selectable(selected = on, role = Role.RadioButton) { onSelect(key) },
-                        contentAlignment = Alignment.Center,
+                            .selectable(selected = on, role = Role.RadioButton) { onSelect(key) }
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
-                        Text(label, color = if (on) Xr.OnAccent else Xr.TextMuted, fontSize = XrType.Body, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold)
+                        Text(
+                            label, color = if (on) Xr.OnAccent else Xr.TextMuted, fontSize = XrType.Body,
+                            fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            lineHeight = 18.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                        hints[key]?.let { Text(it, color = if (on) Xr.OnAccent.copy(alpha = 0.75f) else Xr.TextDim, fontSize = XrType.Caption) }
                     }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -766,3 +780,102 @@ private val TOUR_DIM = Xr.BgDeep.copy(alpha = 0.8f)
 private val TOUR_HOLE_PAD = 6.dp
 
 val HeroNumber = TextStyle(fontSize = XrType.Display, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.03).em, color = Xr.Text)
+
+/** One option of a [ChoiceRow]: its label, and why it can't be picked now (null when it can). */
+data class Choice(val label: String, val unavailable: String? = null)
+
+/**
+ * One choice among several (#144), for option sets whose labels differ in length: each option is as
+ * wide as its label, and the room left is shared out. Never a break inside a word: when the labels
+ * don't fit on one row, a label may break at a space ("3D / Game"); when that is not enough either,
+ * the options wrap onto a second row, and the options of a row share its height. An option that
+ * can't be picked is greyed; a tap on it shows why under the row, and TalkBack reads the reason as
+ * its state. It is not marked disabled (unlike [AvailableWhen]): a double tap must still show why.
+ */
+@Composable
+fun ChoiceRow(
+    choices: List<Choice>,
+    selected: Int,
+    modifier: Modifier = Modifier,
+    track: Color = Xr.Surface,
+    onSelect: (Int) -> Unit,
+) {
+    if (choices.isEmpty()) return
+    var why by remember { mutableStateOf<String?>(null) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Layout(
+            content = {
+                choices.forEachIndexed { i, c ->
+                    val on = i == selected
+                    val reason = c.unavailable.takeIf { !on }
+                    Box(
+                        Modifier.heightIn(min = CHOICE_H).clip(RoundedCornerShape(10.dp)).alpha(if (reason != null) 0.38f else 1f)
+                            .background(if (on) Xr.Accent else Color.Transparent)
+                            .semantics { if (reason != null) stateDescription = reason }
+                            .selectable(selected = on, role = Role.RadioButton) {
+                                if (reason != null) why = reason else { why = null; onSelect(i) }
+                            }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            c.label, color = if (on) Xr.OnAccent else Xr.TextMuted, fontSize = XrType.Body,
+                            fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold,
+                            lineHeight = 17.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        )
+                    }
+                }
+            },
+            modifier = Modifier.fillMaxWidth().selectableGroup().clip(RoundedCornerShape(14.dp)).background(track).padding(4.dp),
+        ) { items, constraints ->
+            val gap = 4.dp.roundToPx()
+            val h = CHOICE_H.roundToPx()
+            val wide = items.map { it.maxIntrinsicWidth(h) }
+            val narrow = items.map { it.minIntrinsicWidth(h) }
+            // With no bound (a scrolling parent, an intrinsic measure), as wide as the labels on one row.
+            val width = if (constraints.hasBoundedWidth) constraints.maxWidth else wide.sum() + gap * (items.size - 1)
+            // Rows of item indexes, and the width each item starts from before the rest is shared out.
+            val (rows, base) = choiceRows(wide, narrow, width, gap)
+            val placeables = rows.map { row ->
+                val used = row.sumOf { base[it] } + gap * (row.size - 1)
+                val extra = (width - used).coerceAtLeast(0)
+                val widths = row.mapIndexed { k, i -> (base[i] + extra / row.size + if (k < extra % row.size) 1 else 0).coerceAtMost(width) }
+                // One height for the row: a label on two lines makes its neighbours as tall.
+                val rowH = row.indices.maxOf { k -> items[row[k]].minIntrinsicHeight(widths[k]) }.coerceAtLeast(h)
+                row.mapIndexed { k, i -> items[i].measure(Constraints(minWidth = widths[k], maxWidth = widths[k], minHeight = rowH)) }
+            }
+            val heights = placeables.map { r -> r.maxOf { it.height } }
+            layout(width, heights.sum() + gap * (heights.size - 1)) {
+                var y = 0
+                placeables.forEachIndexed { r, row ->
+                    var x = 0
+                    row.forEach { p -> p.placeRelative(x, y + (heights[r] - p.height) / 2); x += p.width + gap }
+                    y += heights[r] + gap
+                }
+            }
+        }
+        // Only while it still holds: a reason that went away (XR Space closed) is not left under the row.
+        why?.takeIf { w -> choices.any { it.unavailable == w } }?.let { Text(it, color = Xr.TextDim, fontSize = XrType.Small) }
+    }
+}
+
+/**
+ * How [ChoiceRow] lays out items of [wide] (one line) and [narrow] (broken at spaces only) widths in
+ * [width]: one row at the wide widths if they fit, else one row at the narrow widths, else rows filled
+ * in order at the wide widths. Returns the rows (item indexes) and the base width of each item.
+ */
+internal fun choiceRows(wide: List<Int>, narrow: List<Int>, width: Int, gap: Int): Pair<List<List<Int>>, List<Int>> {
+    val all = wide.indices.toList()
+    fun fits(w: List<Int>) = w.sum() + gap * (w.size - 1) <= width
+    if (fits(wide)) return listOf(all) to wide
+    if (fits(narrow)) return listOf(all) to narrow
+    val rows = mutableListOf<MutableList<Int>>()
+    var used = 0
+    for (i in all) {
+        val w = wide[i]
+        if (rows.isEmpty() || used + gap + w > width) { rows += mutableListOf(i); used = w } else { rows.last() += i; used += gap + w }
+    }
+    return rows to wide
+}
+
+private val CHOICE_H = 44.dp

@@ -109,7 +109,7 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
   the Play Store, open App info › ⋮ › Allow restricted settings, then try again. To turn it on by
   hand, "Open settings" opens Accessibility: the service is "XR Buddy keys and mouse", under
   Downloaded apps (Installed apps on Samsung). Android lets no app open its own entry there directly.
-- **A video does not play.** The SBS screen says why, in red under the video's name. "This video
+- **A video does not play.** The video page ("Play a video") says why, in red under the video's name. "This video
   is VC-1, which this phone can't decode" means the file itself: neither the phone's decoders nor
   the FFmpeg decoder in XR Buddy play it. A file of the same film in H.264 or HEVC plays. XR Buddy
   checks a video before the glasses switch to 3D SBS, so a video that can't play leaves the glasses

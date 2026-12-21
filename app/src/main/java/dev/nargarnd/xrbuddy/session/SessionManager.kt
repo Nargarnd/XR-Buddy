@@ -1486,14 +1486,20 @@ class SessionManager(
     /** How often [reenableDisplay] ran and what it found (diag `recovery`, device report). */
     val recovery = DisplayRecovery(context.getSharedPreferences("display_recovery", Context.MODE_PRIVATE))
 
-    fun requestStart() {
+    /**
+     * Starts a session by hand. [onRefused] gets the reason when no session comes of it before it
+     * starts: no glasses display, the other build keeps the glasses, Stop pressed while waiting for it
+     * (the video page's one-tap start says it, #146). A session that starts and then fails goes to Error.
+     */
+    fun requestStart(onRefused: (String) -> Unit = {}) {
         val info = displays.display.value
         if (info == null) {
             _state.value = State.Error("Glasses display not connected")
+            onRefused("Glasses display not connected")
             return
         }
         scope.launch {
-            if (!takeGlasses(info)) return@launch
+            takeGlasses(info)?.let { onRefused(it); return@launch }
             startSession(displays.display.value ?: info)
         }
     }
@@ -1509,20 +1515,20 @@ class SessionManager(
 
     /**
      * Settles with the other build ([SiblingBuild], [SiblingBuild.Rules.startByHand]) before a
-     * requested start; false when this one may not start. The release doesn't start while the debug
+     * requested start; null when this one may start, else why not. The release doesn't start while the debug
      * build holds the glasses; the debug build asks the release to stop its session and waits for it.
      * The hold is claimed before asking, so the other build sees it while the two settle.
      */
-    private suspend fun takeGlasses(info: GlassesDisplayMonitor.Info): Boolean {
+    private suspend fun takeGlasses(info: GlassesDisplayMonitor.Info): String? {
         val had = holding
         holding = true
         val other = withContext(siblingIo) { sibling.state() }
         when (SiblingBuild.Rules.startByHand(sibling.takesOver, other)) {
-            SiblingBuild.Start.Go -> return true
+            SiblingBuild.Start.Go -> return null
             SiblingBuild.Start.Refuse -> {
                 holding = had
                 log("Not starting: the glasses are in use by ${sibling.name}; stop its session there first")
-                return false
+                return "The glasses are in use by ${sibling.name}. Stop its session there first."
             }
             SiblingBuild.Start.TakeOver -> Unit
         }
@@ -1538,9 +1544,9 @@ class SessionManager(
         }
         if (_state.value == waiting) _state.value = State.Idle
         // Stop pressed while waiting: it dropped the hold.
-        if (!holding) { log("Start cancelled"); return false }
+        if (!holding) { log("Start cancelled"); return "The start was cancelled." }
         if (!stopped) log("${sibling.name} didn't stop its session; starting anyway")
-        return true
+        return null
     }
 
     /**

@@ -173,6 +173,8 @@ class DiagReceiver : BroadcastReceiver() {
                     "file" -> value?.let { app.sbs.start(android.net.Uri.fromFile(java.io.File(it))) }
                     // Like picking a file in the change-video sheet: replaces the film that plays.
                     "switch" -> value?.let { app.sbs.choose(android.net.Uri.fromFile(java.io.File(it))) }
+                    // The video page's "Start session and play" (#146): a session if there is none, then the film.
+                    "startplay" -> app.sbs.startWithSession(value?.let { android.net.Uri.fromFile(java.io.File(it)) } ?: app.sbs.lastUri.value)
                     "pause" -> app.sbs.togglePause()
                     // Which decoders play the film (a phone decoder, or FFmpeg's for what the phone refuses, #89).
                     "decoders" -> app.log.log(app.sbs.decoderReport())
@@ -224,7 +226,7 @@ class DiagReceiver : BroadcastReceiver() {
                         if (value == null || id == null) app.log.log("diag: sbs:preview needs a path and a second display")
                         else app.sbs.preview(android.net.Uri.fromFile(java.io.File(value)), id)
                     }
-                    else -> app.log.log("diag: sbs needs play|file:<path>|preview:<path>|pause|seek:<ms>|stop|decoders|format:<auto|full|half|topbottom|mono|immersive>|zoom:<1.0-2.0>|strength:<weak|medium|strong>|depthinvert:<0|1>")
+                    else -> app.log.log("diag: sbs needs play|file:<path>|startplay[:<path>]|preview:<path>|pause|seek:<ms>|stop|decoders|format:<auto|full|half|topbottom|mono|immersive>|zoom:<1.0-2.0>|strength:<weak|medium|strong>|depthinvert:<0|1>")
                 }
             }
             "desktop3d" -> when (arg) {
