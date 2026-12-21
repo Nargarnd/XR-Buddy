@@ -354,7 +354,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                         // Shizuku stops at each restart of the phone: the chip users see most.
                         val shizukuApp = remember { context.packageManager.getLaunchIntentForPackage(SHIZUKU_PACKAGE) }
                         val stopped = shellState == ShellClient.State.Unavailable && shizukuApp != null
-                        StatusChip(if (stopped) "Shizuku stopped · Start it" else "Shizuku", false) {
+                        StatusChip(if (stopped) "Shizuku stopped · Start it" else "Shizuku", false, if (stopped) "Open the Shizuku app" else "Fix Shizuku") {
                             when {
                                 stopped -> context.startActivity(shizukuApp)
                                 shellState == ShellClient.State.NeedsPermission -> app.shell.requestPermission()
@@ -362,11 +362,12 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                             }
                         }
                     }
-                    if (!setup.overlay) StatusChip("Overlay", false) {
-                        context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:${context.packageName}")))
+                    // The system page where each is given, as the Setup page's own buttons open.
+                    if (!setup.overlay) StatusChip("Overlay", false, "Allow drawing over other apps") {
+                        SetupModel.manualIntent(context, SetupModel.Item.Overlay)?.let { context.startActivity(it) }
                     }
-                    if (!setup.keys) StatusChip("Volume keys", false) {
-                        SetupModel.manualIntent(context, SetupModel.Item.Keys)?.let { context.startActivity(it) } ?: onOpen(Screen.Setup)
+                    if (!setup.keys) StatusChip("Volume keys", false, "Open the accessibility settings") {
+                        SetupModel.manualIntent(context, SetupModel.Item.Keys)?.let { context.startActivity(it) }
                     }
                 }
             }
@@ -471,9 +472,10 @@ private fun ActionTile(
 }
 
 @Composable
-private fun StatusChip(label: String, ok: Boolean, onClick: () -> Unit) {
+private fun StatusChip(label: String, ok: Boolean, action: String? = null, onClick: () -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(999.dp)).background(Xr.Surface).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        // [action]: what a tap does, for TalkBack (#147).
+        Modifier.clip(RoundedCornerShape(999.dp)).background(Xr.Surface).clickable(role = Role.Button, onClickLabel = action, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         StatusDot(if (ok) Xr.Good else Xr.Bad)

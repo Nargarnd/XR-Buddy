@@ -21,6 +21,7 @@ import dev.nargarnd.xrbuddy.trackpad.PointerController
 import dev.nargarnd.xrbuddy.trackpad.TrackpadActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.NonCancellable
@@ -310,26 +311,35 @@ class SessionManager(
         val trackingInStandard = glasses.capabilities.value.hostImu && glasses.controlUnavailable == null
         return SpaceRules.unavailable(
             active = true,
-            hostImu = if (wide && trackingInStandard) null else headTracking.unavailable,
+            // Only the canvas's reason is set aside: the head tracking check can hold the sensor too.
+            hostImu = if (wide && trackingInStandard) headTracking.heldBy else headTracking.unavailable,
             sibling = if (!holding && sibling.holds.value) "held" else null,
             hud = false, desktop3d = false,
             film = dev.nargarnd.xrbuddy.media.SbsPlayerActivity.current != null,
         ) == null
     }
 
-    /** Glasses Home's row when only the mode is in the way (#147): Standard first, then the space. */
+    /** The wait of [openSpaceViaStandard]; another pick of the mode or a stop ends it. */
+    private var viaStandard: Job? = null
+
+    /**
+     * Glasses Home's row when only the mode is in the way (#147): Standard first, then the space.
+     * The switch restarts the session: the space opens on the session that comes back (a new
+     * Active), and only if it can open at once there. A user who did something else meanwhile (a
+     * film, another mode, a stop) does not get a space later.
+     */
     private fun openSpaceViaStandard() {
         log("XR Space: switching to Standard first (Glasses Home)")
+        val before = _state.value
         setDisplayMode(DisplayMode.Standard)
-        scope.launch {
-            // The switch restarts the session: wait for it to go, then for the space to be possible.
-            withTimeoutOrNull(VIA_STANDARD_DOWN_MS) { _state.first { it !is State.Active } }
-            val ready = withTimeoutOrNull(VIA_STANDARD_UP_MS) {
-                _state.first { it is State.Active }
+        viaStandard = scope.launch {
+            val back = withTimeoutOrNull(VIA_STANDARD_UP_MS) { _state.first { it !== before && it is State.Active } }
+            if (back == null) { log("XR Space: not opened; the session did not come back"); return@launch }
+            val ready = withTimeoutOrNull(VIA_STANDARD_SETTLE_MS) {
                 while (spaceUnavailable() != null || displayMode() != DisplayMode.Standard) delay(250)
                 true
             }
-            if (ready == null) { log("XR Space: not opened; ${spaceUnavailable() ?: "the glasses did not come back in Standard"}"); return@launch }
+            if (ready == null) { log("XR Space: not opened; ${spaceUnavailable() ?: "the glasses are not in Standard"}"); return@launch }
             openSpace()
         }
     }
@@ -843,6 +853,8 @@ class SessionManager(
 
     /** Switches to [mode]; the canvas, 3D desktop and HUD follow (the session restarts as needed). */
     fun setDisplayMode(mode: DisplayMode) {
+        // A pick of the mode ends a wait of Glasses Home's row to open XR Space after its own (#147).
+        viaStandard?.cancel()
         if (mode == displayMode()) return
         unavailableReason(mode)?.let { log("${mode.label} not available: $it"); return }
         when (mode) {
@@ -1544,6 +1556,7 @@ class SessionManager(
     }
 
     fun requestStop() {
+        viaStandard?.cancel()
         holding = false
         scope.launch {
             stopSession(userRequested = true)
@@ -2222,9 +2235,9 @@ class SessionManager(
         const val TRACKPAD_HOLD_MS = 20_000L
         /** Longest the debug build waits for the release to stop its session ([takeGlasses]). */
         const val SIBLING_STOP_MS = 30_000L
-        /** Glasses Home's row via Standard (#147): how long the switch is given to take the session down, then to bring it back. */
-        const val VIA_STANDARD_DOWN_MS = 5_000L
+        /** Glasses Home's row via Standard (#147): how long the session is given to come back, then the space to be possible on it. */
         const val VIA_STANDARD_UP_MS = 45_000L
+        const val VIA_STANDARD_SETTLE_MS = 3_000L
         /** Longest a build waits for its USB link to close when the other build takes the glasses ([closeLinkForSibling]). */
         const val LINK_CLOSE_MS = 3_000L
         /** Glasses gone (no display, not on USB) this long: unplugged, the hold goes. */
