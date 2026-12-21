@@ -24,6 +24,7 @@ import dev.nargarnd.xrbuddy.tour.Tours
 import dev.nargarnd.xrbuddy.ui.theme.LocalHudLook
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrType
+import dev.nargarnd.xrbuddy.ui.theme.consumeTaps
 import dev.nargarnd.xrbuddy.ui.theme.hudFrame
 
 /**
@@ -42,8 +43,10 @@ internal fun HomeCoach(modifier: Modifier = Modifier, onShown: () -> Unit) {
             // In the HUD look a frame the shader keeps, on the background colour, which it draws
             // black: the tiles under the card must not show through its text (#149).
             .then(if (hud) Modifier.background(Xr.Bg).hudFrame(shape) else Modifier.background(Xr.SurfaceHi).border(1.dp, Xr.Border, shape))
+            // A click on the card closes it and goes no further: the tile under it is hidden.
+            .consumeTaps()
             .padding(horizontal = 22.dp, vertical = 18.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite },
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
@@ -54,6 +57,16 @@ internal fun HomeCoach(modifier: Modifier = Modifier, onShown: () -> Unit) {
     }
 }
 
+/**
+ * Where the card's left edge goes in a view [viewWidth] wide, centred in a box [boxWidth] wide (the
+ * Wide canvas centres the view): under the middle, but never over the left column, which a higher
+ * text size (density) makes take more of the width.
+ */
+internal fun coachStart(boxWidth: Float, viewWidth: Float): Float {
+    val viewLeft = (boxWidth - viewWidth) / 2f
+    return maxOf((boxWidth - COACH_WIDTH_DP) / 2f, viewLeft + LEFT_COLUMN_END_DP + 24f)
+}
+
 /** Calls [onPress] at the first press anywhere under it, without taking the press from what is under the pointer. */
 internal fun Modifier.closeOnFirstPress(onPress: () -> Unit): Modifier = pointerInput(onPress) {
     awaitEachGesture {
@@ -62,4 +75,7 @@ internal fun Modifier.closeOnFirstPress(onPress: () -> Unit): Modifier = pointer
     }
 }
 
-private val COACH_WIDTH = 360.dp
+private const val COACH_WIDTH_DP = 360f
+private val COACH_WIDTH = COACH_WIDTH_DP.dp
+/** Glasses Home's left column ends here, from the view's left edge: its 64 dp padding and 347 dp width. */
+private const val LEFT_COLUMN_END_DP = 64f + 347f

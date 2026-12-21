@@ -67,6 +67,15 @@ class ToursTest {
         assertTrue(Tours.all.none { Tours.HOME_COACH in it.ids })
     }
 
+    @Test fun `the coach card stays clear of Glasses Home's left column`() {
+        // Standard at the default text size: centred (1280 dp wide).
+        assertEquals(460f, dev.nargarnd.xrbuddy.home.coachStart(1280f, 1280f), 0.01f)
+        // The largest text size (960 dp wide): after the left column, not centred over it.
+        assertEquals(435f, dev.nargarnd.xrbuddy.home.coachStart(960f, 960f), 0.01f)
+        // Wide: the view in the middle of a box twice as wide.
+        assertEquals(1100f, dev.nargarnd.xrbuddy.home.coachStart(2560f, 1280f), 0.01f)
+    }
+
     @Test fun `Tours of finds each tour by its key`() {
         Tours.all.forEach { assertEquals(it, Tours.of(it.key)) }
         assertEquals(null, Tours.of("nothing"))

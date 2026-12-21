@@ -478,7 +478,9 @@ private fun HomeContent(
                 }
             }
         }
-        if (coach) HomeCoach(Modifier.align(Alignment.TopCenter).padding(top = maxHeight / 2 + COACH_BELOW_POINTER)) {
+        if (coach) HomeCoach(
+            Modifier.align(Alignment.TopStart).padding(start = coachStart(maxWidth.value, viewWidth.value).dp, top = maxHeight / 2 + COACH_BELOW_POINTER),
+        ) {
             app.log.log("Tour: home shows ${Tours.HOME_COACH}")
         }
         if (showRunningPanel.value) {
