@@ -77,14 +77,29 @@ import dev.nargarnd.xrbuddy.ui.theme.ValueSlider
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
 import dev.nargarnd.xrbuddy.ui.theme.XrType
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import dev.nargarnd.xrbuddy.ui.theme.consumeTaps
+import kotlinx.coroutines.delay
 
 private enum class Panel { Volume, Tracks }
+
+/** How long the film remote waits for the second Back that stops the film (#142). */
+private const val BACK_AGAIN_MS = 3_000L
+
+/** While [open], a tap that no control takes closes the open panel (#142). */
+private fun Modifier.tapToClose(open: Boolean, close: () -> Unit): Modifier =
+    if (!open) this else pointerInput(Unit) { detectTapGestures { close() } }
 
 /**
  * The phone while a film plays in the SBS player (#36), in place of the trackpad: the media
  * controls, the AI 3D strength (AI 3D only), the glasses' own volume, the audio and subtitle tracks
- * (and a subtitle file), and Stop and exit. Back stops too. No cursor on the glasses meanwhile.
+ * (and a subtitle file), and Stop and exit. Back closes an open panel, else a second Back stops
+ * (#142). No cursor on the glasses meanwhile.
  */
 @Composable
 internal fun FilmRemote(app: XrBuddyApp) {
@@ -103,7 +118,18 @@ internal fun FilmRemote(app: XrBuddyApp) {
     val pickSubtitles = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) note = sbs.loadSubtitles(uri)
     }
-    BackHandler { sbs.stop() }
+    // Back closes an open panel first (#142). With no panel, the first Back only asks: a Back meant
+    // for a panel, or a stray press on a phone held without a look, must not end the film. A second
+    // Back within BACK_AGAIN_MS stops it (the position is kept for Resume).
+    var backArmed by remember { mutableStateOf(false) }
+    LaunchedEffect(backArmed) { if (backArmed) { delay(BACK_AGAIN_MS); backArmed = false } }
+    BackHandler {
+        when {
+            panel != null -> { app.log.log("Film remote: Back closes the ${panel!!.name.lowercase()} panel"); panel = null }
+            backArmed -> { app.log.log("Film remote: Back again; stopping the film"); backArmed = false; sbs.stop() }
+            else -> { app.log.log("Film remote: Back once; press again to stop the film"); backArmed = true }
+        }
+    }
     // The remote's tour (#122): the film pauses for it, so that the user looks at the phone, and
     // plays again when the tour ends (or is skipped). It does not pause while the phone is locked
     // or a dialog has the focus.
@@ -160,54 +186,56 @@ internal fun FilmRemote(app: XrBuddyApp) {
                     ) { Icon(Icons.Filled.Lock, "Turn the phone screen off", Modifier.size(22.dp), tint = if (canLock) Xr.TextMuted else Xr.TextFaint) }
                 }
 
-                // ---- the film: title, timeline, transport, AI 3D strength; panels open over it
-                Box(Modifier.fillMaxWidth().weight(1f)) {
-                    Column(Modifier.align(Alignment.Center).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(28.dp)) {
-                        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                playing?.title ?: sbs.lastTitle.value, color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.Bold,
-                                maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, letterSpacing = (-0.01).em,
-                            )
-                            Text(
-                                when (val s = state) {
-                                    is SbsSession.State.Playing -> if (s.paused) "Paused" else "Playing on the glasses"
-                                    is SbsSession.State.Preparing -> s.step.replaceFirstChar { it.uppercase() } + "…"
-                                    else -> ""
-                                },
-                                color = Xr.TextDim, fontSize = XrType.Small, textAlign = TextAlign.Center,
-                            )
+                // ---- the film: title, timeline, transport, AI 3D strength. Centred when no panel is
+                // open; with a panel, at the top, and the panel docks above the bottom row in the room
+                // that is left (it scrolls), so it never covers Play or the seek bar (#142).
+                if (panel == null) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(20.dp))
+                Column(Modifier.fillMaxWidth().tapToClose(panel != null) { panel = null }, verticalArrangement = Arrangement.spacedBy(28.dp)) {
+                    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(
+                            playing?.title ?: sbs.lastTitle.value, color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.Bold,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, letterSpacing = (-0.01).em,
+                        )
+                        Text(
+                            when (val s = state) {
+                                is SbsSession.State.Playing -> if (s.paused) "Paused" else "Playing on the glasses"
+                                is SbsSession.State.Preparing -> s.step.replaceFirstChar { it.uppercase() } + "…"
+                                else -> ""
+                            },
+                            color = Xr.TextDim, fontSize = XrType.Small, textAlign = TextAlign.Center,
+                        )
+                    }
+                    Column {
+                        SeekBar(playing?.positionMs ?: 0L, playing?.durationMs ?: 0L) { sbs.seekTo(it) }
+                        Row(Modifier.fillMaxWidth()) {
+                            Text(clock(playing?.positionMs ?: 0L), color = Xr.TextDim, fontSize = XrType.Caption, fontFamily = Xr.Mono)
+                            Spacer(Modifier.weight(1f))
+                            Text("−" + clock(((playing?.durationMs ?: 0L) - (playing?.positionMs ?: 0L)).coerceAtLeast(0)), color = Xr.TextDim, fontSize = XrType.Caption, fontFamily = Xr.Mono)
                         }
-                        Column {
-                            SeekBar(playing?.positionMs ?: 0L, playing?.durationMs ?: 0L) { sbs.seekTo(it) }
-                            Row(Modifier.fillMaxWidth()) {
-                                Text(clock(playing?.positionMs ?: 0L), color = Xr.TextDim, fontSize = XrType.Caption, fontFamily = Xr.Mono)
-                                Spacer(Modifier.weight(1f))
-                                Text("−" + clock(((playing?.durationMs ?: 0L) - (playing?.positionMs ?: 0L)).coerceAtLeast(0)), color = Xr.TextDim, fontSize = XrType.Caption, fontFamily = Xr.Mono)
-                            }
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                        RoundIconButton(Icons.Filled.Replay10, "Back 10 seconds", 64.dp, enabled = playing != null) { sbs.seekBy(-10_000) }
+                        Box(Modifier.tourAnchor("film.play")) {
+                            RoundIconButton(
+                                if (playing?.paused == false) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                if (playing?.paused == false) "Pause" else "Play", 88.dp, primary = true, enabled = playing != null,
+                            ) { sbs.togglePause() }
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                            RoundIconButton(Icons.Filled.Replay10, "Back 10 seconds", 64.dp, enabled = playing != null) { sbs.seekBy(-10_000) }
-                            Box(Modifier.tourAnchor("film.play")) {
-                                RoundIconButton(
-                                    if (playing?.paused == false) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                    if (playing?.paused == false) "Pause" else "Play", 88.dp, primary = true, enabled = playing != null,
-                                ) { sbs.togglePause() }
-                            }
-                            RoundIconButton(Icons.Filled.Forward10, "Forward 10 seconds", 64.dp, enabled = playing != null) { sbs.seekBy(10_000) }
-                        }
-                        // Strength means something only when the film is turned into 3D.
-                        if (format == SbsSession.Format.Immersive) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SectionLabel("AI 3D strength") }
-                                Segmented(SbsSession.Strength.entries.map { it.ordinal to it.label }, selected = strength.ordinal, modifier = Modifier.fillMaxWidth()) { i ->
-                                    app.setDepthStrength(SbsSession.Strength.entries[i])
-                                }
+                        RoundIconButton(Icons.Filled.Forward10, "Forward 10 seconds", 64.dp, enabled = playing != null) { sbs.seekBy(10_000) }
+                    }
+                    // Strength means something only when the film is turned into 3D.
+                    if (format == SbsSession.Format.Immersive) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SectionLabel("AI 3D strength") }
+                            Segmented(SbsSession.Strength.entries.map { it.ordinal to it.label }, selected = strength.ordinal, modifier = Modifier.fillMaxWidth()) { i ->
+                                app.setDepthStrength(SbsSession.Strength.entries[i])
                             }
                         }
                     }
-
+                }
+                Box(Modifier.fillMaxWidth().weight(1f).tapToClose(panel != null) { panel = null }) {
                     when (panel) {
-                        Panel.Volume -> XrCard(Modifier.align(Alignment.BottomCenter), raised = true, padding = 16.dp) {
+                        Panel.Volume -> XrCard(Modifier.align(Alignment.BottomCenter).padding(top = 16.dp).consumeTaps(), raised = true, padding = 16.dp) {
                             // The model's own range (15 on the Beast, 8 on the older VITURE models).
                             val max = caps.volumeMax.coerceAtLeast(1)
                             ValueSlider(
@@ -215,8 +243,9 @@ internal fun FilmRemote(app: XrBuddyApp) {
                                 valueText = { "${it.toInt()}/$max" },
                             ) { app.glasses.setVolume(it.toInt()) }
                         }
-                        Panel.Tracks -> XrCard(Modifier.align(Alignment.BottomCenter), raised = true, padding = 16.dp) {
-                            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                        // As tall as its rows, up to the room under the film's controls; then it scrolls.
+                        Panel.Tracks -> XrCard(Modifier.align(Alignment.BottomCenter).padding(top = 16.dp).consumeTaps(), raised = true, padding = 16.dp) {
+                            Column(Modifier.verticalScroll(rememberScrollState())) {
                                 if (tracks.audio.isNotEmpty()) {
                                     SectionLabel("Audio", Modifier.padding(start = 4.dp, bottom = 6.dp))
                                     tracks.audio.forEach { t -> RadioRow(t.label, t.selected) { sbs.selectTrack(C.TRACK_TYPE_AUDIO, t.key) } }
@@ -241,7 +270,12 @@ internal fun FilmRemote(app: XrBuddyApp) {
                                 note?.let { Text(it, color = Xr.Warn, fontSize = XrType.Small, modifier = Modifier.padding(top = 8.dp, start = 4.dp)) }
                             }
                         }
-                        null -> note?.let { Text(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp), color = Xr.TextDim, fontSize = XrType.Small, textAlign = TextAlign.Center) }
+                        null -> (if (backArmed) "Press Back again to stop the film" else note)?.let {
+                            Text(
+                                it, Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                                color = if (backArmed) Xr.Text else Xr.TextDim, fontSize = XrType.Small, textAlign = TextAlign.Center,
+                            )
+                        }
                     }
                 }
 
