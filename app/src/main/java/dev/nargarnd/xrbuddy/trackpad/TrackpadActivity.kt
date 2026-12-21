@@ -3,23 +3,21 @@ package dev.nargarnd.xrbuddy.trackpad
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
+import androidx.compose.foundation.layout.Spacer
+import dev.nargarnd.xrbuddy.ui.theme.XrCard
+import dev.nargarnd.xrbuddy.ui.theme.RemoteSurface
+import dev.nargarnd.xrbuddy.ui.theme.RemoteScaffold
+import dev.nargarnd.xrbuddy.ui.theme.RemoteHints
+import dev.nargarnd.xrbuddy.ui.theme.RemoteAction
+import androidx.compose.material.icons.filled.AspectRatio
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Apps
@@ -30,7 +28,6 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -41,14 +38,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.em
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -70,11 +60,7 @@ import dev.nargarnd.xrbuddy.ui.GlassesSheet
 import dev.nargarnd.xrbuddy.ui.MainActivity
 import dev.nargarnd.xrbuddy.ui.dofName
 import dev.nargarnd.xrbuddy.ui.theme.SectionLabel
-import dev.nargarnd.xrbuddy.ui.theme.StatusDot
-import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
-import dev.nargarnd.xrbuddy.ui.theme.XrType
-import androidx.compose.ui.semantics.Role
 
 /**
  * Fullscreen trackpad on the phone. Drives the [PointerController] owned by the session and hosts
@@ -291,17 +277,43 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
     val tour = rememberTourState(if (inSpace) Tours.Space else Tours.Trackpad)
 
     TourHost(tour, enabled = active && !locked && !(inSpace && asking), modifier = Modifier.fillMaxSize()) {
-        Box(
-            Modifier.fillMaxSize().background(
-                Brush.radialGradient(listOf(Xr.Glow, Xr.BgDeep), center = Offset.Unspecified, radius = 1400f),
-            ),
-        ) {
-            // XR Space open: its own layout (mockup 3A), with the space's pointer.
-            if (inSpace) Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                SpaceTrackpad(app, pointer, onType = { showTyping = true }, onCalibrate = onCalibrate, onSettings = onSpaceSettings)
-            } else Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                // ---- gesture surface with the status pill and lock on top
-                Box(Modifier.fillMaxWidth().weight(1f).tourAnchor("trackpad.surface")) {
+        // XR Space open: its remote, with the space's pointer. Both share the remotes' layout (#143).
+        if (inSpace) SpaceTrackpad(
+            app, pointer, locked,
+            onType = { showTyping = true }, onGlasses = { showGlasses = true }, onApp = onOpenSettings,
+            onCalibrate = onCalibrate, onSettings = onSpaceSettings,
+        ) else {
+            val noSession = if (active) null else "Start a session first"
+            val dof = dofName(glasses.dof)
+            RemoteScaffold(
+                status = if (session is SessionManager.State.Active) mode.label + (if (dof.isNotEmpty()) " · $dof" else "") else "Idle",
+                statusOn = active, exit = null,
+                lockEnabled = active, lockDescription = "Lock phone screen", lockModifier = Modifier.tourAnchor("trackpad.lock"),
+                onLock = { app.session.lockRequested(onTrackpad = true) },
+                tools = listOf(
+                    // Standard / Wide / 3D / 3D Game / HUD: one choice; the session restarts as needed.
+                    RemoteAction(Icons.Filled.AspectRatio, "Mode", unavailable = noSession, selected = showModes, modifier = Modifier.tourAnchor("trackpad.mode")) { showModes = !showModes },
+                    RemoteAction(Icons.Filled.Keyboard, "Type", unavailable = noSession, modifier = Modifier.tourAnchor("trackpad.type")) { showTyping = true },
+                    RemoteAction(Icons.Filled.Visibility, "Glasses", modifier = Modifier.tourAnchor("trackpad.glasses")) { showGlasses = true },
+                    RemoteAction(Icons.Filled.Tune, "XR Buddy", modifier = Modifier.tourAnchor("trackpad.app")) { onOpenSettings() },
+                ),
+                back = RemoteAction(Icons.AutoMirrored.Filled.ArrowBack, "Back", unavailable = noSession, modifier = Modifier) { pointer?.key(KeyEvent.KEYCODE_BACK) },
+                main = RemoteAction(Icons.Filled.Home, "Glasses Home", unavailable = noSession) { app.session.goHome() },
+                list = RemoteAction(Icons.Filled.Apps, "Running", unavailable = noSession) { app.session.showRecents() },
+                locked = locked, navModifier = Modifier.tourAnchor("trackpad.nav"),
+                // An external mouse and keyboard: where they are, and the switch (#123).
+                top = { ExternalInputBar(app, Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp)) },
+                // What the glasses show: opened by the Mode tool, closed by a pick or the tool.
+                panel = if (showModes && active) ({
+                    XrCard(raised = true, padding = 14.dp) {
+                        SectionLabel("Glasses show")
+                        Spacer(Modifier.height(10.dp))
+                        // Modes these glasses can't show are greyed; tapping one says why (#144).
+                        dev.nargarnd.xrbuddy.ui.DisplayModeSelector(app) { showModes = false }
+                    }
+                }) else null,
+            ) {
+                RemoteSurface(Modifier.tourAnchor("trackpad.surface")) {
                     if (active) {
                         AndroidView(
                             factory = { ctx -> TrackpadView(ctx) },
@@ -314,79 +326,13 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
-                    // Centre hint; pointer events fall through to the view underneath.
-                    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.size(72.dp).clip(CircleShape).background(Color.Transparent), contentAlignment = Alignment.Center) {
-                            Box(Modifier.size(8.dp).background(Xr.Text.copy(alpha = 0.35f), CircleShape))
-                        }
-                        Text(if (active) "Trackpad" else "No session", color = Xr.Text.copy(alpha = 0.35f), fontSize = XrType.Small, letterSpacing = 0.08.em)
-                        Text(
-                            if (active) "tap · hold to drag · two fingers scroll" else "Start it from the XR Buddy main screen",
-                            color = Xr.Text.copy(alpha = 0.35f), fontSize = XrType.Small,
-                        )
+                    // The gestures; pointer events fall through to the view underneath.
+                    if (active) {
+                        RemoteHints(listOf("Move: one finger", "Click: tap", "Drag: hold, then move", "Scroll: two fingers"), Modifier.align(Alignment.Center))
+                        RemoteHints(listOf("Back: tap with two fingers", "Glasses Home: tap with three"), Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+                    } else {
+                        RemoteHints(listOf("No session", "Start it from the XR Buddy main screen"), Modifier.align(Alignment.Center))
                     }
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp).align(Alignment.TopCenter),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Row(
-                            Modifier.clip(RoundedCornerShape(999.dp)).background(Xr.SurfaceHi.copy(alpha = 0.9f)).padding(horizontal = 14.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            StatusDot(if (active) Xr.Good else Xr.TextDim)
-                            val dof = dofName(glasses.dof)
-                            Text(
-                                if (session is SessionManager.State.Active) mode.label + (if (dof.isNotEmpty()) " · $dof" else "") else "Idle",
-                                color = Xr.TextMuted, fontSize = XrType.Small,
-                            )
-                        }
-                        Box(Modifier.weight(1f))
-                        Box(
-                            Modifier.tourAnchor("trackpad.lock").size(44.dp).clip(CircleShape).background(Xr.SurfaceHi.copy(alpha = 0.9f)).clickable(role = Role.Button, enabled = active) { app.session.lockRequested(onTrackpad = true) },
-                            contentAlignment = Alignment.Center,
-                        ) { Icon(Icons.Filled.Lock, "Lock phone screen", Modifier.size(22.dp), tint = if (active) Xr.TextMuted else Xr.TextFaint) }
-                    }
-                    // An external mouse and keyboard: where they are, and the switch (#123).
-                    ExternalInputBar(app, Modifier.align(Alignment.TopCenter).padding(top = 80.dp, start = 20.dp, end = 20.dp))
-                    // What the glasses show: opened by the Mode button, closed by a pick or the button.
-                    if (showModes && active) {
-                        Column(
-                            Modifier.align(Alignment.BottomCenter).padding(horizontal = 20.dp, vertical = 12.dp).fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp)).background(Xr.SurfaceHi).padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            SectionLabel("Glasses show")
-                            // Modes these glasses can't show are greyed; tapping one says why (#144).
-                            dev.nargarnd.xrbuddy.ui.DisplayModeSelector(app) { showModes = false }
-                        }
-                    }
-                }
-
-                // ---- quiet tool row
-                Row(
-                    Modifier.fillMaxWidth().padding(bottom = 18.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                ) {
-                    // Standard / Wide / 3D / HUD: one choice; the session restarts as needed.
-                    Box(Modifier.tourAnchor("trackpad.mode")) { ModeButton(mode.label, open = showModes, enabled = active) { showModes = !showModes } }
-                    Box(Modifier.tourAnchor("trackpad.type")) { QuietTool(Icons.Filled.Keyboard, "Type text", enabled = active) { showTyping = true } }
-                    Box(Modifier.tourAnchor("trackpad.glasses")) { QuietTool(Icons.Filled.Visibility, "Glasses controls") { showGlasses = true } }
-                    Box(Modifier.tourAnchor("trackpad.app")) { QuietTool(Icons.Filled.Tune, "XR Buddy app") { onOpenSettings() } }
-                }
-
-                // ---- three big navigation circles
-                Box(Modifier.fillMaxWidth().padding(bottom = 28.dp), contentAlignment = Alignment.Center) {
-                    Row(Modifier.tourAnchor("trackpad.nav"), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-                        NavCircle(Icons.AutoMirrored.Filled.ArrowBack, "Back", enabled = active) { pointer?.key(KeyEvent.KEYCODE_BACK) }
-                        NavCircle(Icons.Filled.Home, "Glasses Home", primary = true, enabled = active) { app.session.goHome() }
-                        NavCircle(Icons.Filled.Apps, "Running apps", enabled = active) { app.session.showRecents() }
-                    }
-                }
-            }
-
-            if (locked) {
-                Box(Modifier.fillMaxSize().background(Xr.Black), contentAlignment = Alignment.Center) {
-                    Text("Locked. Hold Volume Down to unlock.", color = Xr.LockText)
                 }
             }
         }
@@ -416,47 +362,5 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
                 }
             },
         )
-    }
-}
-
-@Composable
-private fun QuietTool(icon: ImageVector, description: String, enabled: Boolean = true, selected: Boolean = false, onClick: () -> Unit) {
-    Box(
-        Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
-            .background(if (selected && enabled) Xr.AccentSoft else Color.Transparent)
-            .clickable(role = Role.Button, enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, description, Modifier.size(22.dp), tint = when { !enabled -> Xr.TextFaint; selected -> Xr.Accent; else -> Xr.TextDim })
-    }
-}
-
-/** Same footprint as [QuietTool], with a short label instead of an icon; [selected] tints it with the accent. */
-@Composable
-private fun ModeButton(label: String, open: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    Box(
-        Modifier.height(44.dp).clip(RoundedCornerShape(12.dp))
-            .background(if (open && enabled) Xr.Accent else if (enabled) Xr.AccentSoft else Color.Transparent)
-            .clickable(role = Role.Button, enabled = enabled, onClickLabel = "Choose what the glasses show", onClick = onClick)
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            "Mode: $label",
-            color = when { !enabled -> Xr.TextFaint; open -> Xr.OnAccent; else -> Xr.Accent },
-            fontSize = XrType.Small, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.02.em,
-        )
-    }
-}
-
-@Composable
-private fun NavCircle(icon: ImageVector, description: String, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(
-        Modifier.size(68.dp).clip(CircleShape)
-            .background(if (primary && enabled) Xr.Accent else Xr.SurfaceHi)
-            .clickable(role = Role.Button, enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, description, Modifier.size(28.dp), tint = when { !enabled -> Xr.TextFaint; primary -> Xr.OnAccent; else -> Xr.Text })
     }
 }

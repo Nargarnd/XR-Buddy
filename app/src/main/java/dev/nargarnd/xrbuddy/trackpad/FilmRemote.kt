@@ -1,9 +1,16 @@
 package dev.nargarnd.xrbuddy.trackpad
 
+import android.view.HapticFeedbackConstants
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ViewInAr
+import androidx.compose.ui.platform.LocalView
+import dev.nargarnd.xrbuddy.ui.theme.RemoteAction
+import dev.nargarnd.xrbuddy.ui.theme.RemoteHints
+import dev.nargarnd.xrbuddy.ui.theme.RemoteScaffold
+import dev.nargarnd.xrbuddy.ui.theme.RemoteSurface
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,20 +21,15 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ClosedCaption
 import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Forward10
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
@@ -45,10 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,13 +64,9 @@ import dev.nargarnd.xrbuddy.tour.tourAnchor
 import dev.nargarnd.xrbuddy.ui.SeekBar
 import dev.nargarnd.xrbuddy.ui.clock
 import dev.nargarnd.xrbuddy.ui.theme.Divider
-import dev.nargarnd.xrbuddy.ui.theme.IconSquare
 import dev.nargarnd.xrbuddy.ui.theme.RadioRow
-import dev.nargarnd.xrbuddy.ui.theme.RoundIconButton
-import dev.nargarnd.xrbuddy.ui.theme.SecondaryButton
 import dev.nargarnd.xrbuddy.ui.theme.SectionLabel
 import dev.nargarnd.xrbuddy.ui.theme.Segmented
-import dev.nargarnd.xrbuddy.ui.theme.StatusDot
 import dev.nargarnd.xrbuddy.ui.theme.ValueSlider
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
@@ -82,13 +76,10 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import kotlinx.coroutines.delay
 
-private enum class Panel { Volume, Tracks }
+private enum class Panel { Volume, Tracks, Strength }
 
 /** How long the film remote waits for the second Back that stops the film (#142). */
 private const val BACK_AGAIN_MS = 3_000L
@@ -110,10 +101,11 @@ private fun Modifier.blockTaps(): Modifier = pointerInput(Unit) {
 }
 
 /**
- * The phone while a film plays in the SBS player (#36), in place of the trackpad: the media
- * controls, the AI 3D strength (AI 3D only), the glasses' own volume, the audio and subtitle tracks
- * (and a subtitle file), and Stop and exit. Back closes an open panel, else a second Back stops
- * (#142). No cursor on the glasses meanwhile.
+ * The phone while a film plays in the SBS player (#36), in place of the trackpad, in the layout all
+ * session remotes share ([RemoteScaffold], #143): Stop film at the top; the film and its seek bar;
+ * −10 s, +10 s, the glasses' volume and the AI 3D strength; Back, Play/Pause and the tracks (audio,
+ * subtitles, a subtitle file). Back closes an open panel, else a second Back stops (#142). No
+ * cursor on the glasses meanwhile.
  */
 @Composable
 internal fun FilmRemote(app: XrBuddyApp) {
@@ -137,13 +129,14 @@ internal fun FilmRemote(app: XrBuddyApp) {
     // Back within BACK_AGAIN_MS stops it (the position is kept for Resume).
     var backArmed by remember { mutableStateOf(false) }
     LaunchedEffect(backArmed) { if (backArmed) { delay(BACK_AGAIN_MS); backArmed = false } }
-    BackHandler {
+    fun backPress() {
         when {
             panel != null -> { app.log.log("Film remote: Back closes the ${panel?.name?.lowercase()} panel"); panel = null }
             backArmed -> { app.log.log("Film remote: Back again; stopping the film"); backArmed = false; sbs.stop() }
             else -> { app.log.log("Film remote: Back once; press again to stop the film"); backArmed = true }
         }
     }
+    BackHandler { backPress() }
     // The remote's tour (#122): the film pauses for it, so that the user looks at the phone, and
     // plays again when the tour ends (or is skipped). It does not pause while the phone is locked
     // or a dialog has the focus.
@@ -171,35 +164,54 @@ internal fun FilmRemote(app: XrBuddyApp) {
     val volumeReason = if (caps.volume) null else "XR Buddy can't set the volume of ${glasses.marketName.ifEmpty { "these glasses" }}: use their buttons"
     // The format's usual name, as the video page shows it under the plain name (#146).
     val pill = if (format == SbsSession.Format.Immersive) "${format.short} · ${strength.label}" else format.short
+    val ai3d = format == SbsSession.Format.Immersive
+    val notYet = if (playing == null) "The film is not playing yet" else null
+    val view = LocalView.current
+    fun toggle(p: Panel) { note = null; backArmed = false; panel = if (panel == p) null else p }
 
     TourHost(tour, enabled = playing?.paused == true && !locked, modifier = Modifier.fillMaxSize()) {
-        Box(
-            Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Xr.Glow, Xr.BgDeep), center = Offset.Unspecified, radius = 1400f)),
+        // The shared layout of the session remotes (#143): Stop at the top, the film's place in the
+        // middle, four tools, then Back, Play/Pause and the tracks in the trackpad's places.
+        RemoteScaffold(
+            status = pill, statusOn = playing != null,
+            exit = RemoteAction(Icons.Filled.Stop, "Stop film") { sbs.stop() },
+            lockEnabled = session is SessionManager.State.Active, lockDescription = "Turn the phone screen off",
+            lockModifier = Modifier.tourAnchor("film.lock"), onLock = { app.session.lockRequested(onTrackpad = true) },
+            tools = listOf(
+                RemoteAction(Icons.Filled.Replay10, "−10 s", unavailable = notYet) { sbs.seekBy(-10_000) },
+                RemoteAction(Icons.Filled.Forward10, "+10 s", unavailable = notYet) { sbs.seekBy(10_000) },
+                RemoteAction(
+                    Icons.AutoMirrored.Filled.VolumeUp, "Volume", unavailable = volumeReason, selected = panel == Panel.Volume,
+                    modifier = Modifier.tourAnchor("film.volume"),
+                ) { toggle(Panel.Volume) },
+                // Strength means something only when the film is turned into 3D: greyed, with why, else.
+                RemoteAction(
+                    Icons.Filled.ViewInAr, if (ai3d) "3D: ${strength.label}" else "3D strength",
+                    unavailable = if (ai3d) null else "Only for a film made 3D (Make it 3D)", selected = panel == Panel.Strength,
+                ) { toggle(Panel.Strength) },
+            ),
+            back = RemoteAction(Icons.AutoMirrored.Filled.ArrowBack, "Back") { backPress() },
+            main = RemoteAction(
+                if (playing?.paused == false) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (playing?.paused == false) "Pause" else "Play",
+                unavailable = notYet, modifier = Modifier.tourAnchor("film.play"),
+            ) { sbs.togglePause() },
+            list = RemoteAction(
+                Icons.Filled.ClosedCaption, "Tracks", unavailable = notYet, selected = panel == Panel.Tracks,
+                modifier = Modifier.tourAnchor("film.tracks"),
+            ) { toggle(Panel.Tracks) },
+            locked = locked,
+            message = if (backArmed) "Press Back again to stop the film" else note,
         ) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 28.dp)) {
-                // ---- status pill and lock, as on the trackpad
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(
-                        Modifier.clip(RoundedCornerShape(999.dp)).background(Xr.SurfaceHi.copy(alpha = 0.9f)).padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        StatusDot(if (playing != null) Xr.Good else Xr.TextDim)
-                        Text(pill, color = Xr.TextMuted, fontSize = XrType.Small)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    val canLock = session is SessionManager.State.Active
-                    Box(
-                        Modifier.tourAnchor("film.lock").size(44.dp).clip(CircleShape).background(Xr.SurfaceHi.copy(alpha = 0.9f)).clickable(role = Role.Button, enabled = canLock) { app.session.lockRequested(onTrackpad = true) },
-                        contentAlignment = Alignment.Center,
-                    ) { Icon(Icons.Filled.Lock, "Turn the phone screen off", Modifier.size(22.dp), tint = if (canLock) Xr.TextMuted else Xr.TextFaint) }
-                }
-
-                // ---- the film: title, timeline, transport, AI 3D strength. Centred when no panel is
-                // open; with a panel, at the top, and the panel docks above the bottom row in the room
-                // that is left (it scrolls), so it never covers Play or the seek bar (#142).
-                Column(Modifier.fillMaxWidth().weight(1f)) {
-                    if (panel == null) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(20.dp))
-                    Column(Modifier.fillMaxWidth().tapToClose(panel != null) { panel = null }, verticalArrangement = Arrangement.spacedBy(28.dp)) {
+            // Two fingers: Back; three: Play/Pause, as on the other remotes. One finger does nothing:
+            // a stray touch on a phone held without a look must not pause or seek (#143).
+            RemoteSurface(Modifier.fingerTaps(
+                onTwo = { view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK); backPress() },
+                onThree = { if (playing != null) { view.performHapticFeedback(HapticFeedbackConstants.CONFIRM); sbs.togglePause() } },
+            )) {
+                // The film at the top; a panel docks under it in the room that is left (it scrolls),
+                // so it never covers the seek bar (#142).
+                Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 20.dp)) {
+                    Column(Modifier.fillMaxWidth().tapToClose(panel != null) { panel = null }, verticalArrangement = Arrangement.spacedBy(18.dp)) {
                         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 playing?.title ?: sbs.lastTitle.value, color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.Bold,
@@ -222,29 +234,10 @@ internal fun FilmRemote(app: XrBuddyApp) {
                                 Text("−" + clock(((playing?.durationMs ?: 0L) - (playing?.positionMs ?: 0L)).coerceAtLeast(0)), color = Xr.TextDim, fontSize = XrType.Caption, fontFamily = Xr.Mono)
                             }
                         }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                            RoundIconButton(Icons.Filled.Replay10, "Back 10 seconds", 64.dp, enabled = playing != null) { sbs.seekBy(-10_000) }
-                            Box(Modifier.tourAnchor("film.play")) {
-                                RoundIconButton(
-                                    if (playing?.paused == false) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                    if (playing?.paused == false) "Pause" else "Play", 88.dp, primary = true, enabled = playing != null,
-                                ) { sbs.togglePause() }
-                            }
-                            RoundIconButton(Icons.Filled.Forward10, "Forward 10 seconds", 64.dp, enabled = playing != null) { sbs.seekBy(10_000) }
-                        }
-                        // Strength means something only when the film is turned into 3D.
-                        if (format == SbsSession.Format.Immersive) {
-                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { SectionLabel("AI 3D strength") }
-                                Segmented(SbsSession.Strength.entries.map { it.ordinal to it.label }, selected = strength.ordinal, modifier = Modifier.fillMaxWidth()) { i ->
-                                    app.setDepthStrength(SbsSession.Strength.entries[i])
-                                }
-                            }
-                        }
                     }
                     Box(Modifier.fillMaxWidth().weight(1f).tapToClose(panel != null) { panel = null }) {
                         when (panel) {
-                            Panel.Volume -> XrCard(Modifier.align(Alignment.BottomCenter).padding(top = 16.dp).blockTaps(), raised = true, padding = 16.dp) {
+                            Panel.Volume -> XrCard(Modifier.align(Alignment.BottomCenter).padding(top = 12.dp).blockTaps(), raised = true, padding = 16.dp) {
                                 // The model's own range (15 on the Beast, 8 on the older VITURE models).
                                 val max = caps.volumeMax.coerceAtLeast(1)
                                 ValueSlider(
@@ -252,8 +245,14 @@ internal fun FilmRemote(app: XrBuddyApp) {
                                     valueText = { "${it.toInt()}/$max" },
                                 ) { app.glasses.setVolume(it.toInt()) }
                             }
-                            // As tall as its rows, up to the room under the film's controls; then it scrolls.
-                            Panel.Tracks -> XrCard(Modifier.align(Alignment.BottomCenter).padding(top = 16.dp).blockTaps(), raised = true, padding = 16.dp) {
+                            Panel.Strength -> XrCard(Modifier.align(Alignment.BottomCenter).padding(top = 12.dp).blockTaps(), raised = true, padding = 16.dp) {
+                                SectionLabel("AI 3D strength", Modifier.padding(start = 4.dp, bottom = 8.dp))
+                                Segmented(SbsSession.Strength.entries.map { it.ordinal to it.label }, selected = strength.ordinal, modifier = Modifier.fillMaxWidth()) { i ->
+                                    app.setDepthStrength(SbsSession.Strength.entries[i])
+                                }
+                            }
+                            // As tall as its rows, up to the room under the film; then it scrolls.
+                            Panel.Tracks -> XrCard(Modifier.align(Alignment.BottomCenter).padding(top = 12.dp).blockTaps(), raised = true, padding = 16.dp) {
                                 Column(Modifier.verticalScroll(rememberScrollState())) {
                                     if (tracks.audio.isNotEmpty()) {
                                         SectionLabel("Audio", Modifier.padding(start = 4.dp, bottom = 6.dp))
@@ -279,40 +278,41 @@ internal fun FilmRemote(app: XrBuddyApp) {
                                     note?.let { Text(it, color = Xr.Warn, fontSize = XrType.Small, modifier = Modifier.padding(top = 8.dp, start = 4.dp)) }
                                 }
                             }
-                            // Always composed, also empty: TalkBack reads a live region when its text changes.
-                            null -> Text(
-                                if (backArmed) "Press Back again to stop the film" else note.orEmpty(),
-                                Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                                color = if (backArmed) Xr.Text else Xr.TextDim, fontSize = XrType.Small, textAlign = TextAlign.Center,
-                            )
+                            null -> RemoteHints(listOf("Back: tap with two fingers", "Play or pause: tap with three"), Modifier.align(Alignment.BottomCenter))
                         }
                     }
-                }
-
-                // ---- volume, subtitles and audio, stop
-                Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // Accent while its panel is open; faint when greyed out (a tap then says why).
-                    val volumeOn = panel == Panel.Volume
-                    Box(Modifier.tourAnchor("film.volume")) { IconSquare(
-                        Icons.AutoMirrored.Filled.VolumeUp, "Glasses volume", size = 56.dp, shape = RoundedCornerShape(16.dp),
-                        tint = when { volumeOn -> Xr.OnAccent; volumeReason == null -> Xr.Text; else -> Xr.TextFaint },
-                        background = if (volumeOn) Xr.Accent else Xr.SurfaceHi,
-                    ) { if (volumeReason != null) { panel = null; note = volumeReason } else { note = null; backArmed = false; panel = if (volumeOn) null else Panel.Volume } } }
-                    val tracksOn = panel == Panel.Tracks
-                    Box(Modifier.tourAnchor("film.tracks")) { IconSquare(
-                        Icons.Filled.ClosedCaption, "Subtitles and audio", size = 56.dp, shape = RoundedCornerShape(16.dp),
-                        tint = when { tracksOn -> Xr.OnAccent; playing != null -> Xr.Text; else -> Xr.TextFaint },
-                        background = if (tracksOn) Xr.Accent else Xr.SurfaceHi,
-                    ) { if (playing != null) { note = null; backArmed = false; panel = if (tracksOn) null else Panel.Tracks } } }
-                    SecondaryButton("Stop and exit", Icons.Filled.Stop, Modifier.weight(1f)) { sbs.stop() }
-                }
-            }
-
-            if (locked) {
-                Box(Modifier.fillMaxSize().background(Xr.Black), contentAlignment = Alignment.Center) {
-                    Text("Locked. Hold Volume Down to unlock.", color = Xr.LockText)
                 }
             }
         }
     }
 }
+
+/**
+ * Taps with two and with three fingers on a remote's surface (#143): the same gestures as on the
+ * trackpad. A tap is all fingers up within [FINGER_TAP_MS], none of them moved. The touches are not
+ * consumed, so the seek bar under them still works.
+ */
+private fun Modifier.fingerTaps(onTwo: () -> Unit, onThree: () -> Unit): Modifier = pointerInput(Unit) {
+    awaitEachGesture {
+        val first = awaitFirstDown(requireUnconsumed = false)
+        val origin = mutableMapOf(first.id to first.position)
+        var fingers = 1
+        var moved = false
+        while (true) {
+            val e = awaitPointerEvent()
+            for (c in e.changes) {
+                if (c.pressed && c.id !in origin) origin[c.id] = c.position
+                val o = origin[c.id]
+                if (o != null && (c.position - o).getDistance() > viewConfiguration.touchSlop) moved = true
+            }
+            fingers = maxOf(fingers, e.changes.count { it.pressed })
+            if (e.changes.none { it.pressed }) {
+                val quick = e.changes.maxOf { it.uptimeMillis } - first.uptimeMillis <= FINGER_TAP_MS
+                if (!moved && quick) when (fingers) { 2 -> onTwo(); 3 -> onThree() }
+                break
+            }
+        }
+    }
+}
+
+private const val FINGER_TAP_MS = 400L
