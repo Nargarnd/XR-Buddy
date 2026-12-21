@@ -33,6 +33,11 @@ sealed interface SpaceEntryState {
     data class Ready(val lastWindows: Int, val refused: String? = null) : SpaceEntryState
     /** It can't open now, and why (`SessionManager.spaceUnavailable`). */
     data class Unavailable(val reason: String) : SpaceEntryState
+    /**
+     * Only the display mode keeps it closed ([reason]: HUD, the 3D desktop, the Wide canvas), and the
+     * glasses can show Standard: a tap switches to Standard, then opens it (#147).
+     */
+    data class ViaStandard(val reason: String) : SpaceEntryState
     /** It is open with [windows] windows: a tap brings it back in front. */
     data class Running(val windows: Int) : SpaceEntryState
 }

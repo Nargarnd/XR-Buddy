@@ -643,6 +643,8 @@ class DiagReceiver : BroadcastReceiver() {
             }
             "state" -> app.log.log("session state = ${app.session.state.value}; display mode = ${app.session.displayMode().name}; glasses = ${if (app.viture != null) "viture" else "display-only"}; glasses phase = ${app.glasses.state.value.phase}; control = ${app.glasses.controlUnavailable ?: "ok"}; link releaseWhenIdle = ${app.glasses.releaseWhenIdle}; 3D SBS left by an unplug = ${app.session.sbsLeft ?: "no"}")
             "start" -> app.session.requestStart()
+            // The main screen's "On the glasses" line and its button (#145).
+            "card" -> app.log.log("Card: " + (dev.nargarnd.xrbuddy.ui.onGlassesNow(app)?.let { "on the glasses: ${it.line}; button: ${it.button}" } ?: "no session"))
             // Settings › Session › Start when the glasses connect, for tests that switch the canvas without a session.
             "autostart" -> app.session.updateSettings { it.copy(autoStart = arg != "off") }
             // As the trackpad's Home button: Glasses Home to the front.

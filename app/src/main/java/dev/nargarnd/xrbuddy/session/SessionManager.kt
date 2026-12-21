@@ -21,6 +21,7 @@ import dev.nargarnd.xrbuddy.trackpad.PointerController
 import dev.nargarnd.xrbuddy.trackpad.TrackpadActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.NonCancellable
@@ -297,6 +298,52 @@ class SessionManager(
         film = dev.nargarnd.xrbuddy.media.SbsPlayerActivity.current != null,
     )
 
+    /**
+     * Only the display mode keeps XR Space closed (HUD, the 3D desktop, the Wide canvas) and the
+     * glasses can show Standard: Glasses Home's row then switches to Standard and opens it (#147).
+     * The Wide canvas's reason comes through the head tracking, so it is set aside only when the
+     * glasses could track in Standard (a motion sensor the app reads, a control link).
+     */
+    private fun spaceViaStandard(): Boolean {
+        val s = _state.value as? State.Active ?: return false
+        if (s.space != null || displayMode() == DisplayMode.Standard || unavailableReason(DisplayMode.Standard) != null) return false
+        val wide = glasses.currentCanvas == Canvas.UltraWide
+        val trackingInStandard = glasses.capabilities.value.hostImu && glasses.controlUnavailable == null
+        return SpaceRules.unavailable(
+            active = true,
+            // Only the canvas's reason is set aside: the head tracking check can hold the sensor too.
+            hostImu = if (wide && trackingInStandard) headTracking.heldBy else headTracking.unavailable,
+            sibling = if (!holding && sibling.holds.value) "held" else null,
+            hud = false, desktop3d = false,
+            film = dev.nargarnd.xrbuddy.media.SbsPlayerActivity.current != null,
+        ) == null
+    }
+
+    /** The wait of [openSpaceViaStandard]; another pick of the mode or a stop ends it. */
+    private var viaStandard: Job? = null
+
+    /**
+     * Glasses Home's row when only the mode is in the way (#147): Standard first, then the space.
+     * The switch restarts the session: the space opens on the session that comes back (a new
+     * Active), and only if it can open at once there. A user who did something else meanwhile (a
+     * film, another mode, a stop) does not get a space later.
+     */
+    private fun openSpaceViaStandard() {
+        log("XR Space: switching to Standard first (Glasses Home)")
+        val before = _state.value
+        setDisplayMode(DisplayMode.Standard)
+        viaStandard = scope.launch {
+            val back = withTimeoutOrNull(VIA_STANDARD_UP_MS) { _state.first { it !== before && it is State.Active } }
+            if (back == null) { log("XR Space: not opened; the session did not come back"); return@launch }
+            val ready = withTimeoutOrNull(VIA_STANDARD_SETTLE_MS) {
+                while (spaceUnavailable() != null || displayMode() != DisplayMode.Standard) delay(250)
+                true
+            }
+            if (ready == null) { log("XR Space: not opened; ${spaceUnavailable() ?: "the glasses are not in Standard"}"); return@launch }
+            openSpace()
+        }
+    }
+
     /** What Glasses Home's XR Space entry shows now (and diag `space:entry`). Main thread. */
     fun spaceEntry(): dev.nargarnd.xrbuddy.space.SpaceEntryState {
         val s = _state.value
@@ -309,6 +356,7 @@ class SessionManager(
             starting = s is State.Starting, unavailable = unavailable, restore = restore,
             kept = if (parked) space.windows.count else 0,
             refused = spaceRefused,
+            viaStandard = unavailable != null && spaceViaStandard(),
             // Only read when it shows: the store and the installed apps.
             stored = if (!open && unavailable == null && restore && !parked) space.windows.storedCount() else 0,
         )
@@ -318,6 +366,7 @@ class SessionManager(
     fun spaceEntryTapped() {
         // Greyed: the row can't be tapped; this keeps the diag's tap to the same rule.
         (spaceEntry() as? dev.nargarnd.xrbuddy.space.SpaceEntryState.Unavailable)?.let { log("XR Space: not opened from Glasses Home (${it.reason})"); return }
+        if (spaceEntry() is dev.nargarnd.xrbuddy.space.SpaceEntryState.ViaStandard) { openSpaceViaStandard(); return }
         if ((_state.value as? State.Active)?.space == null) { log("XR Space: opened from Glasses Home"); openSpace(); return }
         if (space.bringToFront()) log("XR Space: back in front (Glasses Home)")
         else log("XR Space: Glasses Home's entry tapped while the space is open; nothing to bring in front (its host is ${space.host?.label ?: "coming back"})")
@@ -804,6 +853,8 @@ class SessionManager(
 
     /** Switches to [mode]; the canvas, 3D desktop and HUD follow (the session restarts as needed). */
     fun setDisplayMode(mode: DisplayMode) {
+        // A pick of the mode ends a wait of Glasses Home's row to open XR Space after its own (#147).
+        viaStandard?.cancel()
         if (mode == displayMode()) return
         unavailableReason(mode)?.let { log("${mode.label} not available: $it"); return }
         when (mode) {
@@ -1505,6 +1556,7 @@ class SessionManager(
     }
 
     fun requestStop() {
+        viaStandard?.cancel()
         holding = false
         scope.launch {
             stopSession(userRequested = true)
@@ -2165,6 +2217,14 @@ class SessionManager(
 
     companion object {
         /**
+         * Whether a screen on [displayId] is drawn through the HUD shader: the HUD is on and the
+         * screen is on the virtual display the 3D desktop shows. Its controls then take their HUD
+         * forms (`LocalHudLook`, #149).
+         */
+        fun hudLook(settings: Settings, state: State, displayId: Int?): Boolean =
+            settings.hud && (state as? State.Active)?.let { it.desktop3d && it.workDisplayId == displayId } == true
+
+        /**
          * Whether the glasses display shows [canvas], for glasses the app can't ask: the width
          * settles 2D against 3840 wide (the controller's last canvas can be stale without the link),
          * and a 3840-wide output is what the controller last read, else what [wide] says it means.
@@ -2183,6 +2243,9 @@ class SessionManager(
         const val TRACKPAD_HOLD_MS = 20_000L
         /** Longest the debug build waits for the release to stop its session ([takeGlasses]). */
         const val SIBLING_STOP_MS = 30_000L
+        /** Glasses Home's row via Standard (#147): how long the session is given to come back, then the space to be possible on it. */
+        const val VIA_STANDARD_UP_MS = 45_000L
+        const val VIA_STANDARD_SETTLE_MS = 3_000L
         /** Longest a build waits for its USB link to close when the other build takes the glasses ([closeLinkForSibling]). */
         const val LINK_CLOSE_MS = 3_000L
         /** Glasses gone (no display, not on USB) this long: unplugged, the hold goes. */

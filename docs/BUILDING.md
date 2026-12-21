@@ -311,8 +311,9 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
       nothing for 2 s is checked: an app that left is started there once more, then its handle bar
       says "App left the window". The app windows of each pair of glasses are kept (`SpaceStore`)
       for "Resume"; if the shell service's process dies, the windows are made again in their places.
-      The dock's "+" opens the app picker in a window (`SpaceHomeActivity`: Glasses Home's screen,
-      a task of its own), and a pick opens the app in its place.
+      The dock's "+" opens the app picker in a window (`SpaceHomeActivity`, a task of its own): the
+      search and one grid of the apps across the window, with as many 120 dp columns as fit and
+      names on two lines (#150); a pick opens the app in its place.
     - Moonlight in a window (`SpaceWindows.Content.Moonlight`): the dock's Moonlight button opens
       XR Buddy's Moonlight library (`MoonlightActivity`) on a window's display, or gives its window
       the focus. Moonlight's screens are one task, so a Moonlight that runs on the glasses' own
@@ -347,7 +348,9 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
     - The way in (mockup 1C): Glasses Home shows Moonlight and XR Space as two rows of one stack
       (`LaunchStack`, `LaunchRow`). The XR Space row says "Ready" (with the windows the last space
       had), why it can't open (greyed), or "Running" (a tap brings the space back in front); a tap
-      opens it (`SessionManager.spaceEntry`, `spaceEntryTapped`).
+      opens it (`SessionManager.spaceEntry`, `spaceEntryTapped`). When only the display mode is in
+      the way (HUD, the 3D desktop, the Wide canvas) and Standard can be shown, the row says
+      "Switches to Standard, then opens" and a tap does both (#147).
     - On the phone (mockups 3A, 4B, 5A): while the space is open the trackpad shows its own layout
       (`trackpad/SpaceTrackpad`): the tracking state, a chip per window (tap: focus; double tap:
       bring it to where the head looks), the trackpad, Back / Recenter / Settings, and Keyboard /
@@ -463,6 +466,16 @@ hardware are checked are in [TESTING-OTHER-DEVICES.md](TESTING-OTHER-DEVICES.md)
 Sound, Trackpad, XR Space, then Advanced; `ui/SettingsNav.kt`), three big navigation circles on the
 trackpad, clock and running list on the left of Glasses Home. Mockups in `docs/design/`; palette and shared controls in
 `app/src/main/java/dev/nargarnd/xrbuddy/ui/theme/XrTheme.kt`.
+
+The session remotes (`ui/theme/RemoteScaffold`, #143): the trackpad, the film remote and the
+XR Space remote share one layout, so a place learned on one holds on the others while the user
+looks at the glasses. At the top the status, what ends the activity (Stop film, Exit space) and
+Lock, away from the thumb; then the surface (a panel opens at its bottom and never covers the
+rows under it); one line for a "press again" or the reason of a greyed control; four tools with
+labels; then Back, the main action (Glasses Home, Play/Pause, Recenter) and a list (running
+apps, tracks, apps), always in those places. A tap with two fingers is Back and with three the
+centre button on every surface; one finger does nothing on the film remote. Each button gives
+haptic feedback, the centre button and the exit their own.
 
 The trackpad (`TrackpadActivity`) is in the main screen's task, above it, so Recents shows one
 XR Buddy card; the activities on the glasses have tasks of their own and are not in Recents. Back

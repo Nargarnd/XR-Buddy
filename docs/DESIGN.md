@@ -120,6 +120,11 @@ uses them and defines none of its own.
   Home, the Moonlight library, the running-apps overlay, the small camera peek) keep the Standard
   width in that centre; the sides stay black, which is see-through. The 3D SBS canvas is as wide but
   is two eyes, so the rule is for the Wide canvas only.
+- **The HUD look** (`LocalHudLook`): with the HUD on, Glasses Home and the Moonlight library on the
+  HUD's display go through the HUD shader, which draws the picture again as one-colour line art
+  from its edges (`SessionManager.hudLook` says when). A filled control there becomes an outline
+  with light text (`PrimaryButton`, `LaunchRow`), and a field, a card or a row keeps a frame
+  (`hudFrame`). `tools/hud-sim --demo controls` shows both forms through the real shaders.
 - **Choices of different lengths** (`ChoiceRow`): each option is as wide as its label and the rest
   of the row is shared out. A label breaks only at a space; when the options still don't fit, they
   wrap onto a second row. An option that can't be picked is greyed, a tap shows why under the row,
@@ -139,8 +144,9 @@ uses them and defines none of its own.
   set native display mode, 0x0143 set native DoF, 0x0130 recenter, 0x3122 get brightness, 0x3201 get
   volume, 0x3330 get film.
 - Design mockups of the chosen "Calm cockpit" direction are in `docs/design/` (`Main.dc.html`,
-  `Cockpit*.dc.html`); palette and shared controls in `app/.../ui/theme/XrTheme.kt`.
+  `Cockpit*.dc.html`); palette and shared controls in `app/.../ui/theme/XrTheme.kt`. The phone's
+  three session remotes (trackpad, film remote, XR Space remote) are in `SessionRemotes.dc.html`
+  (`ui/theme/RemoteScaffold.kt`).
 - XR Space mockups are next to them: `XrSpaceEntry.dc.html` (the entry in Glasses Home),
   `XrSpaceGlasses.dc.html` (the space on the glasses: window ring, handle bar, dock, status line),
-  `XrSpaceTrackpad.dc.html`, `XrSpaceCalibration.dc.html` and `XrSpaceSettings.dc.html` (phone
-  screens).
+  `XrSpaceCalibration.dc.html` and `XrSpaceSettings.dc.html` (phone screens).
