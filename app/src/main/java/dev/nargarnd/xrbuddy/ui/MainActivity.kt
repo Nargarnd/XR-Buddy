@@ -82,6 +82,8 @@ import dev.nargarnd.xrbuddy.tour.rememberTourState
 import dev.nargarnd.xrbuddy.tour.tourAnchor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import dev.nargarnd.xrbuddy.ui.theme.XrType
+import androidx.compose.ui.semantics.Role
 
 /** Phone-side control panel: one hero card answers "is it working, what next?"; everything else is a row away. */
 class MainActivity : ComponentActivity() {
@@ -276,7 +278,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text("XR Buddy", Modifier.weight(1f), color = Xr.Text, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
+            Text("XR Buddy", Modifier.weight(1f), color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
             Text(
                 when {
                     glasses.phase == dev.nargarnd.xrbuddy.glasses.GlassesController.Phase.Connected ->
@@ -284,7 +286,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                     display != null -> display?.productName?.ifEmpty { display?.name } ?: ""
                     else -> "No glasses"
                 },
-                color = Xr.TextDim, fontSize = 13.sp,
+                color = Xr.TextDim, fontSize = XrType.Small,
             )
         }
 
@@ -293,9 +295,9 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
             XrCard(raised = true, radius = 24.dp, padding = 22.dp) {
                 SectionLabel("New display")
                 Spacer(Modifier.height(10.dp))
-                Text("${d.productName.ifEmpty { d.name }} · ${d.width} × ${d.height}", color = Xr.Text, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("${d.productName.ifEmpty { d.name }} · ${d.width} × ${d.height}", color = Xr.Text, fontSize = XrType.BodyLarge, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(6.dp))
-                Text("Are these XR glasses? XR Buddy only takes over displays you say are glasses.", color = Xr.TextMuted, fontSize = 14.sp)
+                Text("Are these XR glasses? XR Buddy only takes over displays you say are glasses.", color = Xr.TextMuted, fontSize = XrType.Body)
                 Spacer(Modifier.height(14.dp))
                 PrimaryButton("Use as XR glasses") { app.glassesStore.accept(d.key) }
                 Spacer(Modifier.height(4.dp))
@@ -328,7 +330,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                         "Glasses display ${d.displayId} · ${d.width} × ${d.height}" + (hz?.let { " · ${it.toInt()} Hz" } ?: "")
                     } ?: if (app.session.hasPendingRestore) "Plug in the glasses · display settings pending restore" else "Plug in the glasses to start"
                 },
-                color = if (session is SessionManager.State.Error) Xr.Bad else Xr.TextMuted, fontSize = 14.sp,
+                color = if (session is SessionManager.State.Error) Xr.Bad else Xr.TextMuted, fontSize = XrType.Body,
             )
             if (session is SessionManager.State.Active) {
                 Spacer(Modifier.height(6.dp))
@@ -340,7 +342,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                         }
                         append(" · change it from the trackpad")
                     },
-                    color = Xr.TextMuted, fontSize = 14.sp,
+                    color = Xr.TextMuted, fontSize = XrType.Body,
                 )
             }
             // Only what still needs fixing; all of it lives under Setup.
@@ -360,7 +362,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
             }
             if (heldBy != null && session !is SessionManager.State.Active) {
                 Spacer(Modifier.height(6.dp))
-                Text("The glasses are in use by $heldBy. Stop its session there to start here.", color = Xr.TextMuted, fontSize = 14.sp)
+                Text("The glasses are in use by $heldBy. Stop its session there to start here.", color = Xr.TextMuted, fontSize = XrType.Body)
             }
             if (session is SessionManager.State.Active || session is SessionManager.State.Error) {
                 Spacer(Modifier.height(4.dp))
@@ -397,7 +399,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
         // ---- glasses card
         XrCard(Modifier.tourAnchor("main.glasses"), padding = 18.dp) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Glasses", Modifier.weight(1f), color = Xr.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                Text("Glasses", Modifier.weight(1f), color = Xr.Text, fontSize = XrType.Body, fontWeight = FontWeight.Bold)
                 QuietButton("All controls ›", color = Xr.Accent) { showGlasses = true }
             }
             Spacer(Modifier.height(10.dp))
@@ -443,22 +445,22 @@ private fun ActionTile(
 ) {
     Column(
         modifier.clip(RoundedCornerShape(20.dp)).background(if (selected) Xr.AccentSoft else Xr.Surface)
-            .clickable(enabled = enabled, onClick = onClick).padding(16.dp),
+            .clickable(role = Role.Button, enabled = enabled, onClick = onClick).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(icon, null, Modifier.size(24.dp), tint = if (enabled) Xr.Accent else Xr.TextFaint)
-        Text(title, color = if (enabled) Xr.Text else Xr.TextDim, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-        Text(caption, color = Xr.TextDim, fontSize = 12.sp, maxLines = 2)
+        Text(title, color = if (enabled) Xr.Text else Xr.TextDim, fontSize = XrType.Body, fontWeight = FontWeight.Bold)
+        Text(caption, color = Xr.TextDim, fontSize = XrType.Caption, maxLines = 2)
     }
 }
 
 @Composable
 private fun StatusChip(label: String, ok: Boolean, onClick: () -> Unit) {
     Row(
-        Modifier.clip(RoundedCornerShape(999.dp)).background(Xr.Surface).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
+        Modifier.clip(RoundedCornerShape(999.dp)).background(Xr.Surface).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         StatusDot(if (ok) Xr.Good else Xr.Bad)
-        Text(label, color = Xr.TextMuted, fontSize = 12.sp)
+        Text(label, color = Xr.TextMuted, fontSize = XrType.Caption)
     }
 }

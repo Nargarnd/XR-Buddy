@@ -50,6 +50,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import dev.nargarnd.xrbuddy.ui.theme.XrType
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -77,7 +78,7 @@ internal fun DiagnosticsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
             XrCard {
                 SectionLabel("This phone")
                 Spacer(Modifier.height(6.dp))
-                Text(dev.nargarnd.xrbuddy.session.PhoneProfile.describe(), color = Xr.TextMuted, fontSize = 13.sp)
+                Text(dev.nargarnd.xrbuddy.session.PhoneProfile.describe(), color = Xr.TextMuted, fontSize = XrType.Small)
                 Spacer(Modifier.height(10.dp))
                 // For adding support for hardware nobody here has: phone, displays, USB, glasses layer, depth speed.
                 Pill("Copy device report", modifier = Modifier.tourAnchor("diagnostics.report")) {
@@ -93,7 +94,7 @@ internal fun DiagnosticsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
             XrCard {
                 SectionLabel("Head tracking")
                 Spacer(Modifier.height(6.dp))
-                Text("Checks how XR Buddy reads the motion sensor of your glasses: lying still, then three head moves. The result goes into the device report.", color = Xr.TextMuted, fontSize = 13.sp)
+                Text("Checks how XR Buddy reads the motion sensor of your glasses: lying still, then three head moves. The result goes into the device report.", color = Xr.TextMuted, fontSize = XrType.Small)
                 Spacer(Modifier.height(10.dp))
                 Pill("Check head tracking", selected = true) { onOpen(Screen.HeadCheck) }
             }
@@ -140,7 +141,7 @@ internal fun DiagnosticsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
             }
         }
         items(logLines.asReversed()) { line ->
-            Text(line, color = Xr.TextMuted, fontFamily = Xr.Mono, fontSize = 11.sp, lineHeight = 15.sp)
+            Text(line, color = Xr.TextMuted, fontFamily = Xr.Mono, fontSize = XrType.Caption, lineHeight = 16.sp)
         }
         item { Spacer(Modifier.height(24.dp)) }
     }
@@ -161,7 +162,7 @@ private fun GlassesChecksCard(app: XrBuddyApp) {
         Spacer(Modifier.height(6.dp))
         Text(
             "Hold the USB link (Settings › Advanced) and set the SDK log to Debug first. Accepted display modes re-plug the display; the session restarts and the mode reverts after 10 s.",
-            color = Xr.TextDim, fontSize = 12.sp,
+            color = Xr.TextDim, fontSize = XrType.Caption,
         )
         Spacer(Modifier.height(10.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

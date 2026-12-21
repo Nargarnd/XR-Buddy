@@ -32,6 +32,7 @@ import dev.nargarnd.xrbuddy.ui.theme.QuietButton
 import dev.nargarnd.xrbuddy.ui.theme.ToggleRow
 import dev.nargarnd.xrbuddy.ui.theme.ValueRow
 import dev.nargarnd.xrbuddy.ui.theme.Xr
+import dev.nargarnd.xrbuddy.ui.theme.XrType
 
 private const val TITLE = "Faster AI 3D on the NPU"
 
@@ -113,7 +114,7 @@ fun NpuControls(app: XrBuddyApp) {
 
 @Composable
 private fun Caption(text: String, warn: Boolean = false) {
-    Text(text, Modifier.fillMaxWidth().padding(bottom = 6.dp), color = if (warn) Xr.Warn else Xr.TextDim, fontSize = 12.sp)
+    Text(text, Modifier.fillMaxWidth().padding(bottom = 6.dp), color = if (warn) Xr.Warn else Xr.TextDim, fontSize = XrType.Caption)
 }
 
 /** Maven Central serves the AAR as a Java archive; on the phone it may show as a plain binary or zip. */

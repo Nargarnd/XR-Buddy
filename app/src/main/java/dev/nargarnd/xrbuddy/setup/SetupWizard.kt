@@ -59,6 +59,7 @@ import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import dev.nargarnd.xrbuddy.ui.theme.XrType
 
 private enum class Step(val title: String) {
     Welcome("Welcome"), Install("Install Shizuku"), Start("Start Shizuku"), Allow("Allow XR Buddy"),
@@ -123,7 +124,7 @@ fun SetupWizard(onFinish: () -> Unit) {
         }
         Text(
             "Step ${step.ordinal + 1} of ${steps.size} · ${step.title}",
-            color = Xr.TextDim, fontSize = 13.sp, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+            color = Xr.TextDim, fontSize = XrType.Small, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
         )
 
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -157,8 +158,8 @@ fun SetupWizard(onFinish: () -> Unit) {
 @Composable
 private fun Heading(title: String, body: String) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-        Text(title, color = Xr.Text, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp)
-        Text(body, color = Xr.TextMuted, fontSize = 15.sp, lineHeight = 21.sp)
+        Text(title, color = Xr.Text, fontSize = XrType.Headline, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp)
+        Text(body, color = Xr.TextMuted, fontSize = XrType.Body, lineHeight = 21.sp)
     }
 }
 
@@ -184,8 +185,8 @@ private fun Bullet(title: String, body: String) {
         Box(Modifier.padding(top = 7.dp)) { StatusDot(Xr.Accent, size = 6.dp) }
         Spacer(Modifier.width(12.dp))
         Column {
-            Text(title, color = Xr.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(body, color = Xr.TextDim, fontSize = 13.sp, lineHeight = 18.sp)
+            Text(title, color = Xr.Text, fontSize = XrType.Body, fontWeight = FontWeight.SemiBold)
+            Text(body, color = Xr.TextDim, fontSize = XrType.Small, lineHeight = 18.sp)
         }
     }
 }
@@ -202,7 +203,7 @@ private fun InstallStep(installed: Boolean) {
     StatusCard(installed, okText = "Shizuku is installed", waitingText = "Waiting for Shizuku to be installed…")
     if (!installed) {
         XrCard {
-            Text("Install it from either store, then come back here.", color = Xr.TextMuted, fontSize = 14.sp)
+            Text("Install it from either store, then come back here.", color = Xr.TextMuted, fontSize = XrType.Body)
             Spacer(Modifier.height(12.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill("Google Play", selected = true) { SetupModel.openUrl(context, SetupModel.SHIZUKU_PLAY) }
@@ -303,7 +304,7 @@ private fun PermissionsStep(ready: Boolean, tick: Int) {
     if (busy) Row(verticalAlignment = Alignment.CenterVertically) {
         CircularProgressIndicator(Modifier.size(18.dp), color = Xr.Accent, strokeWidth = 2.dp)
         Spacer(Modifier.width(10.dp))
-        Text("Asking Shizuku…", color = Xr.TextDim, fontSize = 13.sp)
+        Text("Asking Shizuku…", color = Xr.TextDim, fontSize = XrType.Small)
     }
 
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Xr.Surface)) {
@@ -333,7 +334,7 @@ private fun PermissionsStep(ready: Boolean, tick: Int) {
                 "Android blocks accessibility for apps installed from outside the Play Store until you allow it:\n" +
                     "1. Open App info below.\n2. Tap ⋮ in the top-right corner › Allow restricted settings.\n" +
                     "3. Come back and tap Open settings next to Volume keys.",
-                color = Xr.TextMuted, fontSize = 14.sp, lineHeight = 20.sp,
+                color = Xr.TextMuted, fontSize = XrType.Body, lineHeight = 21.sp,
             )
             Spacer(Modifier.height(12.dp))
             Pill("Open App info", selected = true) { SetupModel.open(context, SetupModel.appInfoIntent(context)) }
@@ -356,9 +357,9 @@ private fun DoneStep(ready: Boolean, tick: Int) {
     if (missing.isNotEmpty()) XrCard {
         SectionLabel("Still missing")
         Spacer(Modifier.height(8.dp))
-        missing.forEach { Text("· ${it.title}" + if (it.optional) " (optional)" else "", color = Xr.TextMuted, fontSize = 14.sp) }
+        missing.forEach { Text("· ${it.title}" + if (it.optional) " (optional)" else "", color = Xr.TextMuted, fontSize = XrType.Body) }
         Spacer(Modifier.height(6.dp))
-        Text("Setup & permissions on the main screen has all of these.", color = Xr.TextDim, fontSize = 13.sp)
+        Text("Setup & permissions on the main screen has all of these.", color = Xr.TextDim, fontSize = XrType.Small)
     }
     Hint("When Android asks which app should open the glasses, pick XR Buddy and tick Always.")
 }
@@ -375,7 +376,7 @@ private fun StatusCard(ok: Boolean, okText: String, waitingText: String) {
         if (ok) StatusDot(Xr.Good, halo = true)
         else CircularProgressIndicator(Modifier.size(18.dp), color = Xr.Accent, strokeWidth = 2.dp)
         Spacer(Modifier.width(12.dp))
-        Text(if (ok) okText else waitingText, color = if (ok) Xr.Good else Xr.TextMuted, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(if (ok) okText else waitingText, color = if (ok) Xr.Good else Xr.TextMuted, fontSize = XrType.Body, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -385,11 +386,11 @@ private fun Task(n: Int, title: String, done: Boolean, body: String, action: Str
         Box(
             Modifier.size(26.dp).clip(CircleShape).background(if (done) Xr.Good.copy(alpha = 0.18f) else Xr.SurfaceHi),
             contentAlignment = Alignment.Center,
-        ) { Text(if (done) "✓" else "$n", color = if (done) Xr.Good else Xr.TextMuted, fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+        ) { Text(if (done) "✓" else "$n", color = if (done) Xr.Good else Xr.TextMuted, fontSize = XrType.Small, fontWeight = FontWeight.Bold) }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, color = Xr.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            Text(body, color = Xr.TextDim, fontSize = 13.sp, lineHeight = 18.sp)
+            Text(title, color = Xr.Text, fontSize = XrType.Body, fontWeight = FontWeight.SemiBold)
+            Text(body, color = Xr.TextDim, fontSize = XrType.Small, lineHeight = 18.sp)
             if (!done) { Spacer(Modifier.height(6.dp)); Pill(action, selected = true, onClick = onAction) }
         }
     }
@@ -403,12 +404,12 @@ private fun ItemRow(item: Item, ok: Boolean, showManual: Boolean, last: Boolean,
             Box(Modifier.align(Alignment.Top).padding(top = 7.dp)) { StatusDot(if (ok) Xr.Good else if (item.optional) Xr.Warn else Xr.Bad) }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(item.title + if (item.optional) "  · optional" else "", color = Xr.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(item.why, color = Xr.TextDim, fontSize = 13.sp, lineHeight = 18.sp)
+                Text(item.title + if (item.optional) "  · optional" else "", color = Xr.Text, fontSize = XrType.Body, fontWeight = FontWeight.SemiBold)
+                Text(item.why, color = Xr.TextDim, fontSize = XrType.Small, lineHeight = 18.sp)
                 // Settings opens at the top of Accessibility: say the rest of the way.
-                if (showManual && item == Item.Keys) Text(SetupModel.keysWhere(LocalContext.current), color = Xr.TextDim, fontSize = 13.sp, lineHeight = 18.sp)
+                if (showManual && item == Item.Keys) Text(SetupModel.keysWhere(LocalContext.current), color = Xr.TextDim, fontSize = XrType.Small, lineHeight = 18.sp)
                 // The shell can't set MagicOS "App launch": say what to set there.
-                if (showManual && item == Item.Autostart) SetupModel.autostartWhat?.let { Text(it, color = Xr.TextDim, fontSize = 13.sp, lineHeight = 18.sp) }
+                if (showManual && item == Item.Autostart) SetupModel.autostartWhat?.let { Text(it, color = Xr.TextDim, fontSize = XrType.Small, lineHeight = 18.sp) }
             }
             if (showManual) {
                 Spacer(Modifier.width(10.dp))
@@ -424,5 +425,5 @@ private fun ItemRow(item: Item, ok: Boolean, showManual: Boolean, last: Boolean,
 
 @Composable
 private fun Hint(text: String) {
-    Text(text, color = Xr.TextDim, fontSize = 13.sp, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 4.dp))
+    Text(text, color = Xr.TextDim, fontSize = XrType.Small, lineHeight = 18.sp, modifier = Modifier.padding(horizontal = 4.dp))
 }

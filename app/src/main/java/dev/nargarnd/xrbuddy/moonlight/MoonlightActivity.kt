@@ -76,6 +76,9 @@ import dev.nargarnd.xrbuddy.ui.theme.PrimaryButton
 import dev.nargarnd.xrbuddy.ui.theme.SectionLabel
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
+import dev.nargarnd.xrbuddy.ui.theme.XrType
+import dev.nargarnd.xrbuddy.ui.theme.consumeTaps
+import androidx.compose.ui.semantics.Role
 
 /**
  * Moonlight on the glasses, "Cockpit library" (design canvas, Moonlight A): the PC, what it runs
@@ -205,21 +208,21 @@ private fun MoonlightScreen(
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
                 if (onBack != null) Row(
-                    Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onBack).padding(end = 12.dp),
+                    Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onBack).padding(end = 12.dp),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, null, Modifier.size(18.dp), tint = Xr.TextDim)
-                    Text("Glasses Home", color = Xr.TextDim, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Glasses Home", color = Xr.TextDim, fontSize = XrType.Body, fontWeight = FontWeight.SemiBold)
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        pc?.name ?: "Moonlight", color = Xr.Text, fontSize = if (compact) 34.sp else 44.sp, fontWeight = FontWeight.ExtraBold,
+                        pc?.name ?: "Moonlight", color = Xr.Text, fontSize = if (compact) XrType.Display else XrType.PcName, fontWeight = FontWeight.ExtraBold,
                         letterSpacing = (-0.03).em, lineHeight = if (compact) 36.sp else 46.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                     )
                     val (dot, status) = statusOf(pc, state.ready)
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
-                        Text(status, color = Xr.TextMuted, fontSize = 16.sp)
+                        Text(status, color = Xr.TextMuted, fontSize = XrType.BodyLarge)
                     }
                     StreamReadout(window)
                 }
@@ -230,16 +233,16 @@ private fun MoonlightScreen(
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
                         SectionLabel("Now playing")
-                        Text(running.appName, color = Xr.Text, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(running.appName, color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         PrimaryButton("Resume", icon = Icons.Filled.PlayArrow) { onPlay(pc, running) }
                         Box(
-                            Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp)).background(Xr.SurfaceHi).clickable { model.quit(pc) },
+                            Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp)).background(Xr.SurfaceHi).clickable(role = Role.Button) { model.quit(pc) },
                             contentAlignment = Alignment.Center,
-                        ) { Text("Quit game", color = Xr.TextMuted, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
+                        ) { Text("Quit game", color = Xr.TextMuted, fontSize = XrType.Body, fontWeight = FontWeight.SemiBold) }
                     }
                 }
                 state.message?.let {
-                    Text(it, color = Xr.Warn, fontSize = 15.sp, modifier = Modifier.clickable { model.dismissMessage() })
+                    Text(it, color = Xr.Warn, fontSize = XrType.Body, modifier = Modifier.clickable(role = Role.Button) { model.dismissMessage() })
                 }
                 Spacer(Modifier.weight(1f))
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -280,18 +283,18 @@ private fun MoonlightScreen(
         val switchTo = confirmSwitch
         val running = state.running
         if (switchTo != null && pc != null && running != null) {
-            Box(Modifier.fillMaxSize().background(Color(0xCC05070A)).clickable { confirmSwitch = null }, contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxSize().background(Xr.Scrim).clickable(role = Role.Button, onClickLabel = "Close") { confirmSwitch = null }, contentAlignment = Alignment.Center) {
                 Column(
-                    Modifier.width(520.dp).clip(RoundedCornerShape(28.dp)).background(Xr.Surface).clickable(enabled = false) {}.padding(32.dp),
+                    Modifier.width(520.dp).clip(RoundedCornerShape(28.dp)).background(Xr.Surface).consumeTaps().padding(32.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
-                    Text("Quit ${running.appName}?", color = Xr.Text, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("${switchTo.appName} can start once it closes. Unsaved progress in ${running.appName} is lost.", color = Xr.TextMuted, fontSize = 16.sp)
+                    Text("Quit ${running.appName}?", color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold)
+                    Text("${switchTo.appName} can start once it closes. Unsaved progress in ${running.appName} is lost.", color = Xr.TextMuted, fontSize = XrType.BodyLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(
-                            Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp)).background(Xr.SurfaceHi).clickable { confirmSwitch = null },
+                            Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp)).background(Xr.SurfaceHi).clickable(role = Role.Button) { confirmSwitch = null },
                             contentAlignment = Alignment.Center,
-                        ) { Text("Cancel", color = Xr.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+                        ) { Text("Cancel", color = Xr.Text, fontSize = XrType.BodyLarge, fontWeight = FontWeight.Bold) }
                         PrimaryButton("Quit and start", modifier = Modifier.weight(1f)) {
                             confirmSwitch = null
                             model.quit(pc) { onPlay(pc, switchTo) }
@@ -331,20 +334,20 @@ private fun StreamReadout(window: MoonlightModel.WindowStream?) {
             listOfNotNull(res, "${p.fps.toInt()} Hz", codec, "${p.bitrate / 1000} Mbps").joinToString(" · ")
         }.getOrNull()
     }
-    if (text != null) Text(text, color = Xr.TextDim, fontSize = 14.sp, fontFamily = Xr.Mono, modifier = Modifier.padding(top = 4.dp))
+    if (text != null) Text(text, color = Xr.TextDim, fontSize = XrType.Body, fontFamily = Xr.Mono, modifier = Modifier.padding(top = 4.dp))
 }
 
 @Composable
 private fun NavRow(text: String, icon: ImageVector, selected: Boolean = false, trailing: String? = null, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp))
-            .background(if (selected) Xr.AccentSoft else Color.Transparent).clickable(onClick = onClick).padding(horizontal = 16.dp),
+            .background(if (selected) Xr.AccentSoft else Color.Transparent).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         val tint = if (selected) Xr.Accent else Xr.TextMuted
         Icon(icon, null, Modifier.size(20.dp), tint = tint)
-        Text(text, color = tint, fontSize = 15.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (trailing != null) Text(trailing, color = Xr.Warn, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text(text, color = tint, fontSize = XrType.Body, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        if (trailing != null) Text(trailing, color = Xr.Warn, fontSize = XrType.Small, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -359,8 +362,8 @@ private fun InfoCard(title: String, body: String, action: String? = null, onActi
         Modifier.width(560.dp).clip(RoundedCornerShape(28.dp)).background(Xr.Surface).padding(36.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Text(title, color = Xr.Text, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
-        Text(body, color = Xr.TextMuted, fontSize = 16.sp, lineHeight = 24.sp)
+        Text(title, color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
+        Text(body, color = Xr.TextMuted, fontSize = XrType.BodyLarge, lineHeight = 26.sp)
         if (action != null) PrimaryButton(action, onClick = onAction)
     }
 }
@@ -373,24 +376,24 @@ private fun PairingCard(pairing: MoonlightModel.Pairing, onCancel: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(Icons.Filled.Lock, null, Modifier.size(26.dp), tint = Xr.Accent)
-            Text("Pair with ${pairing.pcName}", color = Xr.Text, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
+            Text("Pair with ${pairing.pcName}", color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
         }
-        Text("Open Apollo on your PC, go to PIN and type this code. It's only needed once.", color = Xr.TextMuted, fontSize = 16.sp, lineHeight = 24.sp)
+        Text("Open Apollo on your PC, go to PIN and type this code. It's only needed once.", color = Xr.TextMuted, fontSize = XrType.BodyLarge, lineHeight = 26.sp)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
             (pairing.pin ?: "----").forEach { c ->
                 Box(Modifier.size(width = 84.dp, height = 104.dp).clip(RoundedCornerShape(18.dp)).background(Xr.SurfaceHi), contentAlignment = Alignment.Center) {
-                    Text(c.toString(), color = Xr.Text, fontSize = 56.sp, fontFamily = Xr.Mono)
+                    Text(c.toString(), color = Xr.Text, fontSize = XrType.Pin, fontFamily = Xr.Mono)
                 }
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(10.dp).clip(CircleShape).background(Xr.Warn))
-            Text("Waiting for the PC", color = Xr.TextDim, fontSize = 15.sp)
+            Text("Waiting for the PC", color = Xr.TextDim, fontSize = XrType.Body)
         }
         Box(
-            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(16.dp)).background(Xr.SurfaceHi).clickable(onClick = onCancel),
+            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(16.dp)).background(Xr.SurfaceHi).clickable(role = Role.Button, onClick = onCancel),
             contentAlignment = Alignment.Center,
-        ) { Text("Cancel", color = Xr.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold) }
+        ) { Text("Cancel", color = Xr.Text, fontSize = XrType.BodyLarge, fontWeight = FontWeight.Bold) }
     }
 }
 
@@ -405,7 +408,7 @@ private fun Library(state: MoonlightModel.State, pc: MoonlightModel.Pc, model: M
         SearchField(query, { query = it }, Modifier.width(if (compact) 220.dp else 360.dp))
     }
     if (!state.appsLoaded) {
-        Text("Loading games…", color = Xr.TextDim, fontSize = 17.sp)
+        Text("Loading games…", color = Xr.TextDim, fontSize = XrType.BodyLarge)
         return
     }
     LazyVerticalGrid(
@@ -424,7 +427,7 @@ private fun Library(state: MoonlightModel.State, pc: MoonlightModel.Pc, model: M
 private fun GameTile(pc: MoonlightModel.Pc, game: NvApp, running: Boolean, model: MoonlightModel, onClick: () -> Unit) {
     val art by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, pc.uuid, game.appId) { value = model.boxArt(pc, game) }
     Column(
-        Modifier.fillMaxWidth().clickable(onClick = onClick),
+        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Box(
@@ -436,16 +439,16 @@ private fun GameTile(pc: MoonlightModel.Pc, game: NvApp, running: Boolean, model
             if (bmp != null) {
                 Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             } else {
-                Text(initials(game.appName), color = if (running) Xr.Accent else Xr.TextDim, fontSize = 26.sp, fontWeight = FontWeight.ExtraBold)
+                Text(initials(game.appName), color = if (running) Xr.Accent else Xr.TextDim, fontSize = XrType.Headline, fontWeight = FontWeight.ExtraBold)
             }
             if (running) {
                 Text(
-                    "Running", color = Xr.OnAccent, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold,
+                    "Running", color = Xr.OnAccent, fontSize = XrType.Caption, fontWeight = FontWeight.ExtraBold,
                     modifier = Modifier.align(Alignment.TopStart).padding(10.dp).clip(RoundedCornerShape(999.dp)).background(Xr.Good).padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
         }
-        Text(game.appName, color = Xr.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
+        Text(game.appName, color = Xr.Text, fontSize = XrType.Body, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 19.sp)
     }
 }
 
@@ -459,16 +462,16 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
     ) {
         Icon(Icons.Filled.Search, null, Modifier.size(20.dp), tint = Xr.TextDim)
         Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text("Search games", color = Xr.TextDim, fontSize = 16.sp)
+            if (value.isEmpty()) Text("Search games", color = Xr.TextDim, fontSize = XrType.BodyLarge)
             BasicTextField(
                 value = value, onValueChange = onChange, singleLine = true,
-                textStyle = TextStyle(color = Xr.Text, fontSize = 16.sp),
+                textStyle = TextStyle(color = Xr.Text, fontSize = XrType.BodyLarge),
                 cursorBrush = SolidColor(Xr.Accent),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
         if (value.isNotEmpty()) {
-            Box(Modifier.size(32.dp).clip(CircleShape).clickable { onChange("") }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button) { onChange("") }, contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.Close, "Clear", Modifier.size(16.dp), tint = Xr.TextDim)
             }
         }

@@ -15,6 +15,7 @@ import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.input.KeyRouting
 import dev.nargarnd.xrbuddy.ui.theme.Pill
 import dev.nargarnd.xrbuddy.ui.theme.Xr
+import dev.nargarnd.xrbuddy.ui.theme.XrType
 
 /**
  * The external mouse and keyboard's switch (#123), while a session runs and one is connected: the
@@ -30,7 +31,7 @@ internal fun ExternalInputBar(app: XrBuddyApp, modifier: Modifier = Modifier) {
         Pill(if (s.on) "Mouse and keyboard: glasses" else "Mouse and keyboard: phone", selected = s.on) { app.session.input.toggle("trackpad screen") }
         Text(
             s.why ?: "${KeyRouting.SHORTCUT} on the keyboard does the same",
-            color = Xr.TextDim, fontSize = 12.sp, textAlign = TextAlign.Center,
+            color = Xr.TextDim, fontSize = XrType.Caption, textAlign = TextAlign.Center,
         )
     }
 }

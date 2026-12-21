@@ -75,6 +75,8 @@ import dev.nargarnd.xrbuddy.ui.theme.StatusDot
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
 import androidx.compose.ui.draw.alpha
+import dev.nargarnd.xrbuddy.ui.theme.XrType
+import androidx.compose.ui.semantics.Role
 
 /**
  * Fullscreen trackpad on the phone. Drives the [PointerController] owned by the session and hosts
@@ -293,7 +295,7 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
     TourHost(tour, enabled = active && !locked && !(inSpace && asking), modifier = Modifier.fillMaxSize()) {
         Box(
             Modifier.fillMaxSize().background(
-                Brush.radialGradient(listOf(Color(0xFF0F161E), Xr.BgDeep), center = Offset.Unspecified, radius = 1400f),
+                Brush.radialGradient(listOf(Xr.Glow, Xr.BgDeep), center = Offset.Unspecified, radius = 1400f),
             ),
         ) {
             // XR Space open: its own layout (mockup 3A), with the space's pointer.
@@ -319,10 +321,10 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
                         Box(Modifier.size(72.dp).clip(CircleShape).background(Color.Transparent), contentAlignment = Alignment.Center) {
                             Box(Modifier.size(8.dp).background(Xr.Text.copy(alpha = 0.35f), CircleShape))
                         }
-                        Text(if (active) "Trackpad" else "No session", color = Xr.Text.copy(alpha = 0.35f), fontSize = 13.sp, letterSpacing = 0.08.em)
+                        Text(if (active) "Trackpad" else "No session", color = Xr.Text.copy(alpha = 0.35f), fontSize = XrType.Small, letterSpacing = 0.08.em)
                         Text(
                             if (active) "tap · hold to drag · two fingers scroll" else "Start it from the XR Buddy main screen",
-                            color = Xr.Text.copy(alpha = 0.35f), fontSize = 13.sp,
+                            color = Xr.Text.copy(alpha = 0.35f), fontSize = XrType.Small,
                         )
                     }
                     Row(
@@ -337,12 +339,12 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
                             val dof = dofName(glasses.dof)
                             Text(
                                 if (session is SessionManager.State.Active) mode.label + (if (dof.isNotEmpty()) " · $dof" else "") else "Idle",
-                                color = Xr.TextMuted, fontSize = 13.sp,
+                                color = Xr.TextMuted, fontSize = XrType.Small,
                             )
                         }
                         Box(Modifier.weight(1f))
                         Box(
-                            Modifier.tourAnchor("trackpad.lock").size(44.dp).clip(CircleShape).background(Xr.SurfaceHi.copy(alpha = 0.9f)).clickable(enabled = active) { app.session.lockRequested(onTrackpad = true) },
+                            Modifier.tourAnchor("trackpad.lock").size(44.dp).clip(CircleShape).background(Xr.SurfaceHi.copy(alpha = 0.9f)).clickable(role = Role.Button, enabled = active) { app.session.lockRequested(onTrackpad = true) },
                             contentAlignment = Alignment.Center,
                         ) { Icon(Icons.Filled.Lock, "Lock phone screen", Modifier.size(22.dp), tint = if (active) Xr.TextMuted else Xr.TextFaint) }
                     }
@@ -368,14 +370,14 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
                                     Box(
                                         Modifier.weight(1f).height(48.dp).alpha(if (reason != null && !selected) 0.38f else 1f).clip(RoundedCornerShape(12.dp))
                                             .background(if (selected) Xr.Accent else Xr.Surface)
-                                            .clickable {
+                                            .clickable(role = Role.Button) {
                                                 if (reason != null) why = reason
                                                 else { showModes = false; why = null; app.session.setDisplayMode(m) }
                                             },
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Text(
-                                            m.short, color = if (selected) Xr.OnAccent else Xr.TextMuted, fontSize = 14.sp,
+                                            m.short, color = if (selected) Xr.OnAccent else Xr.TextMuted, fontSize = XrType.Body,
                                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                                             // Five to a row: "3D Game" may need two lines.
                                             maxLines = 2, lineHeight = 16.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -383,7 +385,7 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
                                     }
                                 }
                             }
-                            why?.let { Text(it, color = Xr.TextDim, fontSize = 13.sp) }
+                            why?.let { Text(it, color = Xr.TextDim, fontSize = XrType.Small) }
                         }
                     }
                 }
@@ -411,7 +413,7 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
             }
 
             if (locked) {
-                Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().background(Xr.Black), contentAlignment = Alignment.Center) {
                     Text("Locked. Hold Volume Down to unlock.", color = Color.DarkGray)
                 }
             }
@@ -450,7 +452,7 @@ private fun QuietTool(icon: ImageVector, description: String, enabled: Boolean =
     Box(
         Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
             .background(if (selected && enabled) Xr.AccentSoft else Color.Transparent)
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(role = Role.Button, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, Modifier.size(22.dp), tint = when { !enabled -> Xr.TextFaint; selected -> Xr.Accent; else -> Xr.TextDim })
@@ -463,14 +465,14 @@ private fun ModeButton(label: String, open: Boolean, enabled: Boolean, onClick: 
     Box(
         Modifier.height(44.dp).clip(RoundedCornerShape(12.dp))
             .background(if (open && enabled) Xr.Accent else if (enabled) Xr.AccentSoft else Color.Transparent)
-            .clickable(enabled = enabled, onClickLabel = "Choose what the glasses show", onClick = onClick)
+            .clickable(role = Role.Button, enabled = enabled, onClickLabel = "Choose what the glasses show", onClick = onClick)
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             "Mode: $label",
             color = when { !enabled -> Xr.TextFaint; open -> Xr.OnAccent; else -> Xr.Accent },
-            fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.02.em,
+            fontSize = XrType.Small, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.02.em,
         )
     }
 }
@@ -480,7 +482,7 @@ private fun NavCircle(icon: ImageVector, description: String, primary: Boolean =
     Box(
         Modifier.size(68.dp).clip(CircleShape)
             .background(if (primary && enabled) Xr.Accent else Xr.SurfaceHi)
-            .clickable(enabled = enabled, onClick = onClick),
+            .clickable(role = Role.Button, enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         Icon(icon, description, Modifier.size(28.dp), tint = when { !enabled -> Xr.TextFaint; primary -> Xr.OnAccent; else -> Xr.Text })
