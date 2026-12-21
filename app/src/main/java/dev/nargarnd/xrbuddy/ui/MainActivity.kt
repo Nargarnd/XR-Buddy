@@ -83,6 +83,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import dev.nargarnd.xrbuddy.ui.theme.XrType
 import androidx.compose.ui.semantics.Role
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 
 /** Phone-side control panel: one hero card answers "is it working, what next?"; everything else is a row away. */
 class MainActivity : ComponentActivity() {
@@ -200,34 +202,43 @@ private fun Root(start: Screen = Screen.Home, onExit: (() -> Unit)? = null) {
     val film by app.sbs.state.collectAsStateWithLifecycle()
     val filmOn = film is dev.nargarnd.xrbuddy.media.SbsSession.State.Playing || film is dev.nargarnd.xrbuddy.media.SbsSession.State.Preparing
     val unknownDisplay by app.displays.unknown.collectAsStateWithLifecycle()
-    key(screen) {
-        val tour = tourOf(screen)?.let { rememberTourState(it) }
-        TourHost(tour, enabled = setupChecked && screen != Screen.Wizard && !filmOn && unknownDisplay == null, modifier = Modifier.fillMaxSize().background(Xr.Bg)) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                when (screen) {
-                    Screen.Wizard -> SetupWizard(onFinish = { screen = Screen.Home })
-                    Screen.Home -> HomeScreen(onOpen = { screen = it })
-                    Screen.Sbs -> SbsScreen(onBack = back)
-                    Screen.Setup -> SetupScreen(onBack = back, onWizard = { screen = Screen.Wizard })
-                    Screen.Settings -> SettingsScreen(onBack = back, onOpen = { screen = it })
-                    Screen.Settings3D -> Settings3DScreen(onBack = back)
-                    Screen.SettingsCamera -> CameraSettingsScreen(onBack = back)
-                    Screen.Diagnostics -> DiagnosticsScreen(onBack = back, onOpen = { screen = it })
-                    Screen.HeadCheck -> HeadCheckScreen(onBack = back)
-                    Screen.SettingsDisplay -> DisplaySettingsScreen(onBack = back)
-                    Screen.SettingsHud -> HudSettingsScreen(onBack = back)
-                    Screen.SettingsSession -> SessionSettingsScreen(onBack = back)
-                    Screen.SettingsSound -> SoundSettingsScreen(onBack = back)
-                    Screen.SettingsTrackpad -> TrackpadSettingsScreen(onBack = back)
-                    Screen.SpaceSettings -> SpaceSettingsScreen(onBack = back, onOpen = { screen = it })
-                    Screen.SpaceCalibrate -> SpaceCalibrationScreen(onDone = back)
-                    Screen.Advanced -> AdvancedSettingsScreen(onBack = back)
-                    Screen.SettingsTour -> TourSettingsScreen(onBack = back)
+    // The pages change with a short cross-fade, not in one frame: on the POCO F8 Ultra a one-frame
+    // swap after the phone's Back button made its panel flash between the two pages for about a
+    // second (below the composed picture: a screen recording does not show it; not the refresh
+    // rate, the predictive-back path or the hardware overlays). The fade stopped it (#138).
+    Crossfade(targetState = screen, animationSpec = tween(SCREEN_FADE_MS), label = "screen") { shown ->
+        key(shown) {
+            val tour = tourOf(shown)?.let { rememberTourState(it) }
+            TourHost(tour, enabled = setupChecked && shown != Screen.Wizard && !filmOn && unknownDisplay == null, modifier = Modifier.fillMaxSize().background(Xr.Bg)) {
+                Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+                    when (shown) {
+                        Screen.Wizard -> SetupWizard(onFinish = { screen = Screen.Home })
+                        Screen.Home -> HomeScreen(onOpen = { screen = it })
+                        Screen.Sbs -> SbsScreen(onBack = back)
+                        Screen.Setup -> SetupScreen(onBack = back, onWizard = { screen = Screen.Wizard })
+                        Screen.Settings -> SettingsScreen(onBack = back, onOpen = { screen = it })
+                        Screen.Settings3D -> Settings3DScreen(onBack = back)
+                        Screen.SettingsCamera -> CameraSettingsScreen(onBack = back)
+                        Screen.Diagnostics -> DiagnosticsScreen(onBack = back, onOpen = { screen = it })
+                        Screen.HeadCheck -> HeadCheckScreen(onBack = back)
+                        Screen.SettingsDisplay -> DisplaySettingsScreen(onBack = back)
+                        Screen.SettingsHud -> HudSettingsScreen(onBack = back)
+                        Screen.SettingsSession -> SessionSettingsScreen(onBack = back)
+                        Screen.SettingsSound -> SoundSettingsScreen(onBack = back)
+                        Screen.SettingsTrackpad -> TrackpadSettingsScreen(onBack = back)
+                        Screen.SpaceSettings -> SpaceSettingsScreen(onBack = back, onOpen = { screen = it })
+                        Screen.SpaceCalibrate -> SpaceCalibrationScreen(onDone = back)
+                        Screen.Advanced -> AdvancedSettingsScreen(onBack = back)
+                        Screen.SettingsTour -> TourSettingsScreen(onBack = back)
+                    }
                 }
             }
         }
     }
 }
+
+/** How long the main screen's pages take to fade from one to the next. */
+private const val SCREEN_FADE_MS = 150
 
 /** Setup facts the hero card summarises. Re-read on every resume (permissions change outside the app). */
 @Composable

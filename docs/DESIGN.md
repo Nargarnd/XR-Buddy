@@ -115,6 +115,10 @@ uses them and defines none of its own.
   closes a dialog is a button labelled "Close"; a dialog's card keeps taps from reaching the dim
   layer with `Modifier.consumeTaps()`, which is no control and keeps the card's text out of that
   button. A control greyed out by `AvailableWhen` is one disabled item that says why.
+- **Page changes**: the main screen's pages change with a 150 ms cross-fade. A one-frame swap after
+  the phone's Back button made the POCO F8 Ultra's panel flash between the two pages for about a
+  second. The flash is below the composed picture (a screen recording does not show it) and is not
+  the refresh rate, the predictive-back path or the hardware overlays; the fade stops it.
 
 ## Debugging
 
