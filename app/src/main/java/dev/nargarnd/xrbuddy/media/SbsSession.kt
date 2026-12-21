@@ -721,7 +721,7 @@ class SbsSession(private val app: XrBuddyApp) {
     private fun switchToSbs() {
         val why = app.session.canvasUnavailable(Canvas.Sbs3D)
         if (why != null) log("SBS: can't switch the glasses to 3D SBS: $why; waiting for them")
-        _state.value = State.Preparing(why ?: "switching the glasses to 3D SBS")
+        _state.value = State.Preparing(why ?: "switching the glasses to 3D")
         app.glasses.setCanvas(Canvas.Sbs3D)
     }
 

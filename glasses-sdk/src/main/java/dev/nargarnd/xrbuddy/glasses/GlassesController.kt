@@ -875,7 +875,7 @@ class GlassesController(
         // 1920 wide (#102), and the raw value would refuse DoF off there.
         if (dof != Viture.DOF_3 && Canvas.of(readDisplayMode()) == Canvas.UltraWide) {
             log("UltraWide is Anchor-only; switch to the Standard canvas to use Follow or Off")
-            _state.update { it.copy(lastError = "UltraWide is Anchor-only") }
+            _state.update { it.copy(lastError = "Wide works with Anchor only") }
             return false
         }
         if (dof == Viture.DOF_3 && link.nativeGetSideMode() == 1) {
@@ -967,7 +967,7 @@ class GlassesController(
             !_capabilities.value.hostImu && _state.value.device?.productId in VitureModel.CARINA_PIDS -> "Head tracking on these glasses needs VITURE's Carina library"
             !_capabilities.value.hostImu -> XrGlasses.NO_HOST_IMU
             // The glasses refuse DoF off in UltraWide, and their own tracking would move the picture too.
-            currentCanvas == Canvas.UltraWide -> "Not on the Wide canvas: the glasses keep their own head tracking there"
+            currentCanvas == Canvas.UltraWide -> "Not in Wide: the glasses keep their own head tracking there"
             else -> controlUnavailable
         }
 
@@ -1012,7 +1012,7 @@ class GlassesController(
         if (before < 0) return giveUpHostImuLocked(want, "The glasses did not say what their head tracking is set to")
         if (DofStep.Record in steps && dofJournal() < 0) hostImuPrefs.edit().putInt(KEY_DOF_BEFORE, before).putInt(KEY_DOF_PID, pid).apply()
         if (DofStep.TurnOff in steps && before != Viture.DOF_OFF) {
-            if (!setDofLocked(Viture.DOF_OFF)) return giveUpHostImuLocked(want, "The glasses keep their own head tracking in this canvas")
+            if (!setDofLocked(Viture.DOF_OFF)) return giveUpHostImuLocked(want, "The glasses keep their own head tracking in this display mode")
             // Confirmed, or the picture would be corrected for head motion twice.
             if (!dofReached(Viture.DOF_OFF)) return giveUpHostImuLocked(want, "The glasses did not turn their own head tracking off")
         }

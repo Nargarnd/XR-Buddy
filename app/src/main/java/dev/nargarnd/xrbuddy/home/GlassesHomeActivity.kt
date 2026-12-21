@@ -398,7 +398,7 @@ private fun HomeContent(
                     // instead of the physical canvas, and give the virtual display's own size.
                     val virtual = (session as? SessionManager.State.Active)?.let { it.desktop3d && it.workDisplayId == displayId } == true
                     val mode = if (virtual) app.session.displayMode(settings, Canvas.of(glasses.displayMode)).label
-                    else Canvas.of(glasses.displayMode)?.takeIf { it != Canvas.Standard }?.label
+                    else Canvas.of(glasses.displayMode)?.takeIf { it != Canvas.Standard }?.userLabel
                     val size = if (virtual) context.resources.displayMetrics.let { "${it.widthPixels} × ${it.heightPixels}" }
                     else display?.let { "${it.width} × ${it.height}" }
                     val readout = listOfNotNull(

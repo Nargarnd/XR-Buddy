@@ -169,7 +169,7 @@ internal fun SessionSettingsScreen(onBack: () -> Unit) {
             ToggleRow("Open the trackpad on start", settings.openTrackpadOnStart) { v -> app.session.updateSettings { it.copy(openTrackpadOnStart = v) } }
             Divider()
             AvailableWhen(if (caps.dof) null else "Needs glasses XR Buddy can control (VITURE)") {
-                ToggleRow("Native 3DoF on start", settings.applyGlassesMode, caption = "Native mode, 1920 × 1200, Anchor, recentered") { v -> app.session.updateSettings { it.copy(applyGlassesMode = v) } }
+                ToggleRow("Head tracking on start", settings.applyGlassesMode, caption = "Each session starts in your display mode, with the screen anchored and centred where you look") { v -> app.session.updateSettings { it.copy(applyGlassesMode = v) } }
             }
             Divider()
             val launchLabel = remember(settings.launchOnConnect) {
