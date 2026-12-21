@@ -74,7 +74,6 @@ import dev.nargarnd.xrbuddy.ui.theme.XrType
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import kotlinx.coroutines.delay
@@ -84,9 +83,26 @@ private enum class Panel { Volume, Tracks, Strength }
 /** How long the film remote waits for the second Back that stops the film (#142). */
 private const val BACK_AGAIN_MS = 3_000L
 
-/** While [open], a tap that no control takes closes the open panel (#142). */
+/**
+ * While [open], a tap with one finger that no control takes closes the open panel (#142). A tap with
+ * more fingers is the surface's Back or Play/Pause ([fingerTaps]), not also a close (#143).
+ */
 private fun Modifier.tapToClose(open: Boolean, close: () -> Unit): Modifier =
-    if (!open) this else pointerInput(Unit) { detectTapGestures { close() } }
+    if (!open) this else pointerInput(Unit) {
+        awaitEachGesture {
+            // A control under the finger took the touch: not a tap on the empty area.
+            val down = awaitFirstDown()
+            var fingers = 1
+            var moved = false
+            while (true) {
+                val e = awaitPointerEvent()
+                fingers = maxOf(fingers, e.changes.count { it.pressed })
+                e.changes.firstOrNull { it.id == down.id }?.let { if ((it.position - down.position).getDistance() > viewConfiguration.touchSlop) moved = true }
+                if (e.changes.none { it.pressed }) break
+            }
+            if (fingers == 1 && !moved) close()
+        }
+    }
 
 /**
  * A panel keeps a tap on its own labels and padding from reaching [tapToClose] behind it. Unlike
@@ -200,13 +216,15 @@ internal fun FilmRemote(app: XrBuddyApp) {
                 modifier = Modifier.tourAnchor("film.tracks"),
             ) { toggle(Panel.Tracks) },
             locked = locked,
-            message = if (backArmed) "Press Back again to stop the film" else note,
+            // A subtitle file's note shows in the tracks panel while it is open.
+            message = if (backArmed) "Press Back again to stop the film" else note?.takeIf { panel != Panel.Tracks },
         ) {
             // Two fingers: Back; three: Play/Pause, as on the other remotes. One finger does nothing:
             // a stray touch on a phone held without a look must not pause or seek (#143).
             RemoteSurface(Modifier.fingerTaps(
                 onTwo = { view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK); backPress() },
-                onThree = { if (playing != null) { view.performHapticFeedback(HapticFeedbackConstants.CONFIRM); sbs.togglePause() } },
+                // The film's state now: the gesture's handler outlives a redraw, so not the value read then.
+                onThree = { if (sbs.state.value is SbsSession.State.Playing) { view.performHapticFeedback(HapticFeedbackConstants.CONFIRM); sbs.togglePause() } },
             )) {
                 // The film at the top; a panel docks under it in the room that is left (it scrolls),
                 // so it never covers the seek bar (#142).

@@ -144,8 +144,10 @@ fun RemoteScaffold(
                 panel?.let { Box(Modifier.align(Alignment.BottomCenter).padding(8.dp)) { it() } }
             }
             // One line, always there: TalkBack reads a live region when its text changes.
+            // A reason that went away (the film plays now, the session started) is not left on the line.
+            val shownWhy = why?.takeIf { w -> (tools + listOfNotNull(exit, back, main, list)).any { it.unavailable == w } }
             Text(
-                message ?: why.orEmpty(),
+                message ?: shownWhy.orEmpty(),
                 Modifier.fillMaxWidth().heightIn(min = 20.dp).padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 color = if (message != null) Xr.Text else Xr.TextDim, fontSize = XrType.Small, textAlign = TextAlign.Center,
             )

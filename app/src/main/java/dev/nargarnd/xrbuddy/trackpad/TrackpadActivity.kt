@@ -190,7 +190,7 @@ class TrackpadActivity : ComponentActivity() {
                 app.session.input.trackpadCaptureWanted.collect { wanted -> capture(wanted) }
             }
         }
-        // The film stopped (Stop and exit, Back, its end) while the remote was in front: back to the SBS screen.
+        // The film stopped (Stop film, Back, its end) while the remote was in front: back to the SBS screen.
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 var wasFilm = app.sbs.state.value.isFilm
@@ -299,7 +299,7 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
                 ),
                 back = RemoteAction(Icons.AutoMirrored.Filled.ArrowBack, "Back", unavailable = noSession, modifier = Modifier) { pointer?.key(KeyEvent.KEYCODE_BACK) },
                 main = RemoteAction(Icons.Filled.Home, "Glasses Home", unavailable = noSession) { app.session.goHome() },
-                list = RemoteAction(Icons.Filled.Apps, "Running", unavailable = noSession) { app.session.showRecents() },
+                list = RemoteAction(Icons.Filled.Apps, "Running apps", unavailable = noSession) { app.session.showRecents() },
                 locked = locked, navModifier = Modifier.tourAnchor("trackpad.nav"),
                 // An external mouse and keyboard: where they are, and the switch (#123).
                 top = { ExternalInputBar(app, Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp)) },

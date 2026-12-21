@@ -508,18 +508,7 @@ fun AvailableWhen(reason: String?, showReason: Boolean = true, content: @Composa
     }
 }
 
-/** Round icon button: the film remote's transport (−10 s, play/pause, +10 s); [primary] fills it with the accent. */
-@Composable
-fun RoundIconButton(icon: ImageVector, description: String, size: Dp, primary: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(
-        Modifier.size(size).clip(CircleShape).background(if (primary && enabled) Xr.Accent else Xr.SurfaceHi).clickable(role = Role.Button, enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(icon, description, Modifier.size(if (primary) size * 0.45f else size * 0.44f), tint = when { !enabled -> Xr.TextFaint; primary -> Xr.OnAccent; else -> Xr.Text })
-    }
-}
-
-/** Outlined full-height button next to a row of icon squares (the film remote's Stop and exit). */
+/** Outlined full-height button, with an icon before its label. */
 @Composable
 fun SecondaryButton(text: String, icon: ImageVector? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
