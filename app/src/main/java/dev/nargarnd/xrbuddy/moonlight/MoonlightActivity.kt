@@ -72,9 +72,12 @@ import com.limelight.preferences.AddComputerManually
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.StreamSettings
 import dev.nargarnd.xrbuddy.XrBuddyApp
+import androidx.compose.ui.platform.LocalContext
+import dev.nargarnd.xrbuddy.glasses.Canvas
 import dev.nargarnd.xrbuddy.ui.theme.PrimaryButton
 import dev.nargarnd.xrbuddy.ui.theme.SectionLabel
 import dev.nargarnd.xrbuddy.ui.theme.Xr
+import dev.nargarnd.xrbuddy.ui.theme.glassesViewWidth
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
 import dev.nargarnd.xrbuddy.ui.theme.XrType
 import dev.nargarnd.xrbuddy.ui.theme.consumeTaps
@@ -193,11 +196,16 @@ private fun MoonlightScreen(
     var confirmSwitch by remember { mutableStateOf<NvApp?>(null) }
 
     BoxWithConstraints(Modifier.fillMaxSize().background(Xr.Bg)) {
+        // On the Wide canvas: the Standard view's width, in the centre where the user looks (#148).
+        // Not on the 3D SBS canvas, as wide but two eyes.
+        val glasses by XrBuddyApp.from(LocalContext.current).glasses.state.collectAsStateWithLifecycle()
+        val viewWidth = if (Canvas.of(glasses.displayMode) == Canvas.UltraWide) glassesViewWidth(maxWidth, maxHeight) else maxWidth
         // A window of XR Space at a large Text size is narrower than the glasses' own display: less
         // margin, a narrower left column, and as many game tiles a row as fit.
-        val compact = maxWidth < COMPACT_BELOW
+        val compact = viewWidth < COMPACT_BELOW
         Row(
-            Modifier.fillMaxSize().padding(horizontal = if (compact) 36.dp else 64.dp, vertical = if (compact) 32.dp else 56.dp),
+            Modifier.align(Alignment.Center).width(viewWidth).fillMaxHeight()
+                .padding(horizontal = if (compact) 36.dp else 64.dp, vertical = if (compact) 32.dp else 56.dp),
             horizontalArrangement = Arrangement.spacedBy(if (compact) 36.dp else 64.dp),
         ) {
             // ---- left column: PC, now playing, computers

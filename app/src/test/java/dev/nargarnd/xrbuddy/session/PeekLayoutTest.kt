@@ -23,8 +23,9 @@ class PeekLayoutTest {
     @Test fun ultraWideCanvasIsOneViewNotTwoEyes() {
         val boxes = PeekLayout.small(3840, 1200, stereo = false)
         assertEquals(1, boxes.size)
-        // 40 % of 3840 would be 864 px tall: capped at half the height, still 16:9.
-        assertEquals(Box(left = 3840 - 115 - 1066, top = 1200 - 115 - 600, width = 1066, height = 600), boxes[0])
+        // The glasses pan the 3840 px with the head: the window sits in the bottom right corner of
+        // the centre 1920 px, where the user looks, at the Standard canvas's size (#148).
+        assertEquals(Box(left = 960 + 1920 - 57 - 768, top = 1200 - 57 - 432, width = 768, height = 432), boxes[0])
     }
 
     @Test fun windowsStayInsideTheirEye() {
