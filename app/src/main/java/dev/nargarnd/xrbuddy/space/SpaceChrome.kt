@@ -191,6 +191,15 @@ class SpaceChrome(
             Part(SpaceChromeAtlas.BAR_LEFT, Alignment.Center) { HandleBar(note = "App left the window") }
             Part(SpaceChromeAtlas.CLOSE_MENU, Alignment.Center) { CloseMenu() }
             Part(SpaceChromeAtlas.RESIZE, Alignment.Center) { ResizeMarker() }
+            Part(SpaceChromeAtlas.HINT, Alignment.Center) { Hint() }
+        }
+    }
+
+    /** In an empty space (#151): how to open a window. On a pill of the background colour, as the status line. */
+    @Composable
+    private fun Hint() {
+        Box(Modifier.clip(CircleShape).background(Xr.Bg).padding(horizontal = px(20), vertical = px(6))) {
+            Text("Open an app from the dock below, or with +", color = Xr.TextMuted, fontSize = textPx(22), maxLines = 1)
         }
     }
 

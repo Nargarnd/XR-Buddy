@@ -222,7 +222,9 @@ class SpaceView(
             if (!paused) chrome?.let { drawDock(it) }
             windows.forEach { drawWindow(it, chrome) }
             if (paused && scene.closeMenu == null) chrome?.let { drawPausedDock(it) }
-            chrome?.let { drawStatus(it) }
+            // An empty space says how to open a window (#151); the hint goes with the first one.
+            if (windows.isEmpty() && scene.fovOverrideDeg == null) chrome?.let { drawHint(it) }
+            chrome?.let { drawStatus(it, statusOverWindow(windows)) }
             scene.cursor?.let { drawCursor(it) }
             GLES30.glDisable(GLES30.GL_BLEND)
             timer.end()
@@ -364,11 +366,40 @@ class SpaceView(
             drawPart(chrome, p, m, 1f)
         }
 
-        /** The status line, fixed on the picture: it does not move with the head (2A). */
-        private fun drawStatus(chrome: SpaceSurfaces.Entry) {
+        /**
+         * The status line, fixed on the picture: it does not move with the head (2A). Faint while a
+         * window lies under it ([covering]), so that it does not cover the window's content (#151).
+         */
+        private fun drawStatus(chrome: SpaceSurfaces.Entry, covering: Boolean) {
             val p = SpaceChromeAtlas.STATUS
             camera.screenMatrix(SpaceChromeAtlas.STATUS_LEFT_PX, SpaceChromeAtlas.STATUS_TOP_PX, p.width.toFloat(), p.height.toFloat(), m)
+            drawPart(chrome, p, m, if (covering) SpaceChromeAtlas.STATUS_OVER_WINDOW_OPACITY else 1f)
+        }
+
+        /** The hint of an empty space, fixed on the picture above its middle (#151). */
+        private fun drawHint(chrome: SpaceSurfaces.Entry) {
+            val p = SpaceChromeAtlas.HINT
+            val top = viewH * SpaceChromeAtlas.HINT_Y_SHARE - p.height / 2f
+            camera.screenMatrix(viewW / 2f - p.width / 2f, top, p.width.toFloat(), p.height.toFloat(), m)
             drawPart(chrome, p, m, 1f)
+        }
+
+        /** Whether a window's picture lies under the status line now: its centre projected, its size at its scale. */
+        private fun statusOverWindow(windows: List<SpaceScene.Window>): Boolean {
+            val left = SpaceChromeAtlas.STATUS_LEFT_PX
+            val right = left + SpaceChromeAtlas.STATUS_TEXT_PX
+            val top = SpaceChromeAtlas.STATUS_TOP_PX
+            val bottom = top + SpaceChromeAtlas.STATUS.height
+            for (w in windows) {
+                SpaceGrid.direction(w.yawDeg, w.pitchDeg, dir)
+                if (!camera.project(dir[0], dir[1], dir[2], p2)) continue
+                val cx = (p2[0] + 1f) / 2f * viewW
+                val cy = (1f - p2[1]) / 2f * viewH
+                val hw = w.width * w.scale / 2f
+                val hh = w.height * w.scale / 2f
+                if (cx - hw < right && cx + hw > left && cy - hh < bottom && cy + hh > top) return true
+            }
+            return false
         }
 
         /** [part] of the chrome's texture through [matrix], with the texture's own alpha. */

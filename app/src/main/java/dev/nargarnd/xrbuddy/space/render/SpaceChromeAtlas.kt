@@ -11,7 +11,7 @@ object SpaceChromeAtlas {
     const val ID = 0
 
     const val WIDTH = 1024
-    const val HEIGHT = 456
+    const val HEIGHT = 512
 
     /** A part of the texture, in its pixels from the top-left corner. */
     data class Part(val x: Int, val y: Int, val width: Int, val height: Int) {
@@ -40,8 +40,17 @@ object SpaceChromeAtlas {
     const val CLOSE_MENU_GAP_PX = 8f
     /** The resize marker, drawn for the bottom-right corner and mirrored for the others. */
     val RESIZE = Part(440, 392, 48, 48)
+    /** Head-locked in the middle of an empty space: how to open a window (#151). */
+    val HINT = Part(0, 464, WIDTH, 48)
 
-    val PARTS = listOf(STATUS, BAR, BAR_PORTRAIT, DOCK, BAR_LEFT, CLOSE_MENU, RESIZE)
+    val PARTS = listOf(STATUS, BAR, BAR_PORTRAIT, DOCK, BAR_LEFT, CLOSE_MENU, RESIZE, HINT)
+
+    /** The status line's text is this wide at most, in the picture's pixels, for [SpaceView]'s check of what lies under it. */
+    const val STATUS_TEXT_PX = 460f
+    /** A window under the status line: the line is drawn this faint, so it does not cover the window (#151). */
+    const val STATUS_OVER_WINDOW_OPACITY = 0.3f
+    /** The hint's centre, as a share of the picture's height from its top: above the middle, clear of the cursor's start. */
+    const val HINT_Y_SHARE = 0.42f
 
     /** The handles of a handle bar (the plan, 4.2). */
     enum class Handle { Back, Rotate, Close }
