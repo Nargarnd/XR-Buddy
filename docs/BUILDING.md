@@ -344,12 +344,12 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
       (`LaunchStack`, `LaunchRow`). The XR Space row says "Ready" (with the windows the last space
       had), why it can't open (greyed), or "Running" (a tap brings the space back in front); a tap
       opens it (`SessionManager.spaceEntry`, `spaceEntryTapped`).
-    - On the phone (mockups 3A, 4B, 5A): while the space is open the trackpad shows its own layout
-      (`trackpad/SpaceTrackpad`): the tracking state, a chip per window (tap: focus; double tap:
-      bring it to where the head looks), the trackpad, Back / Recenter / Settings, and Keyboard /
-      Lock phone / Exit space; three fingers recenter. Settings opens Settings › XR Space above
-      the trackpad (`MainLaunch.Above`), so Back returns to the trackpad; windows open from the
-      dock on the glasses. Settings › XR Space (`ui/SpaceSettingsScreen`,
+    - On the phone (`docs/design/SessionRemotes.dc.html`): while the space is open the trackpad shows the space's
+      remote (`trackpad/SpaceTrackpad`), in the layout of the session remotes (below): the
+      tracking state, Exit space and Lock; a chip per window (tap: focus; double tap: bring it to
+      where the head looks) above the trackpad; Type, Glasses, Space (Settings › XR Space, above
+      the trackpad, `MainLaunch.Above`, so Back returns to it) and XR Buddy; Back, Recenter and
+      Apps (the app picker in a window, as the dock's "+"); three fingers recenter. Settings › XR Space (`ui/SpaceSettingsScreen`,
       `SpaceSettings` under `space_*` keys): Calibrate sensor (a three-step screen: the sensor's
       rate, 5 s of resting drift with a progress ring, then look ahead), Pause tracking (while the
       space is open; not kept), Text size (the windows' density, applied at once), Restore last
@@ -459,6 +459,16 @@ hardware are checked are in [TESTING-OTHER-DEVICES.md](TESTING-OTHER-DEVICES.md)
 Sound, Trackpad, XR Space, then Advanced; `ui/SettingsNav.kt`), three big navigation circles on the
 trackpad, clock and running list on the left of Glasses Home. Mockups in `docs/design/`; palette and shared controls in
 `app/src/main/java/dev/nargarnd/xrbuddy/ui/theme/XrTheme.kt`.
+
+The session remotes (`ui/theme/RemoteScaffold`, #143): the trackpad, the film remote and the
+XR Space remote share one layout, so a place learned on one holds on the others while the user
+looks at the glasses. At the top the status, what ends the activity (Stop film, Exit space) and
+Lock, away from the thumb; then the surface (a panel opens at its bottom and never covers the
+rows under it); one line for a "press again" or the reason of a greyed control; four tools with
+labels; then Back, the main action (Glasses Home, Play/Pause, Recenter) and a list (running
+apps, tracks, apps), always in those places. A tap with two fingers is Back and with three the
+centre button on every surface; one finger does nothing on the film remote. Each button gives
+haptic feedback, the centre button and the exit their own.
 
 The trackpad (`TrackpadActivity`) is in the main screen's task, above it, so Recents shows one
 XR Buddy card; the activities on the glasses have tasks of their own and are not in Recents. Back
