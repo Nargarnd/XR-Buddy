@@ -228,7 +228,7 @@ class SpaceChrome(
             val windows = when (windowCount) { 0 -> "no windows"; 1 -> "1 window"; else -> "$windowCount windows" }
             Text(
                 "${if (tracking) "Tracking" else "Not tracking"} · ${notice ?: windows}",
-                color = if (notice != null) Xr.Warn else Xr.TextDim, fontFamily = Xr.Mono, fontSize = textPx(20), maxLines = 1,
+                color = if (notice != null) Xr.Warn else Xr.TextDim, fontSize = textPx(20), maxLines = 1,
             )
         }
     }

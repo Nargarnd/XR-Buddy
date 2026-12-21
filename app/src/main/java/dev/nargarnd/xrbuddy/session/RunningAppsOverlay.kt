@@ -1,10 +1,12 @@
 package dev.nargarnd.xrbuddy.session
 
 import dev.nargarnd.xrbuddy.ui.theme.glassesViewWidth
+import dev.nargarnd.xrbuddy.ui.theme.Xr
+import androidx.compose.ui.graphics.toArgb
 
 import android.content.Context
 import android.content.pm.PackageManager
-import android.graphics.Color
+import android.graphics.Color as AndroidColor
 import android.graphics.PixelFormat
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -70,12 +72,12 @@ class RunningAppsOverlay(
                 val side = (m.widthPixels - glassesViewWidth(m.widthPixels, m.heightPixels)) / 2
                 setPadding(side, 0, side, 0)
             }
-            setBackgroundColor(Color.argb(200, 5, 7, 10))
+            setBackgroundColor(Xr.Scrim.toArgb())
             setOnClickListener { onDismiss() }
         }
         val title = TextView(windowContext).apply {
             text = if (cards.isEmpty()) "Nothing running on the glasses" else "Running on the glasses"
-            textSize = 24f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+            textSize = 24f; setTextColor(Xr.Text.toArgb()); gravity = Gravity.CENTER
         }
         backdrop.addView(title)
         backdrop.addView(View(windowContext), LinearLayout.LayoutParams(1, dp(20)))
@@ -90,9 +92,11 @@ class RunningAppsOverlay(
         backdrop.addView(View(windowContext), LinearLayout.LayoutParams(1, dp(24)))
 
         val actions = LinearLayout(windowContext).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        actions.addView(button("Glasses Home", Color.rgb(46, 92, 140)) { onHome() })
+        // The theme's colours, as XR Buddy's Compose screens have them (#154): Glasses Home is the
+        // primary action; "Done" closes this overlay, which "Close app" on a card does not mean.
+        actions.addView(button("Glasses Home", fill = Xr.Accent.toArgb(), textColor = Xr.OnAccent.toArgb()) { onHome() })
         actions.addView(View(windowContext), LinearLayout.LayoutParams(dp(16), 1))
-        actions.addView(button("Close", Color.rgb(60, 70, 80)) { onDismiss() })
+        actions.addView(button("Done", fill = Xr.SurfaceHi.toArgb(), textColor = Xr.Text.toArgb(), stroke = Xr.Border.toArgb()) { onDismiss() })
         backdrop.addView(actions)
 
         val params = WindowManager.LayoutParams(
@@ -125,34 +129,35 @@ class RunningAppsOverlay(
             gravity = Gravity.CENTER_HORIZONTAL
             minimumWidth = dp(CARD_WIDTH_DP)
             setPadding(dp(16), dp(18), dp(16), dp(14))
-            background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(Color.rgb(22, 32, 43)) }
+            background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(Xr.SurfaceHi.toArgb()) }
             isClickable = true // swallow backdrop clicks
             addView(ImageView(windowContext).apply { setImageDrawable(icon); setOnClickListener { onOpen(t) } },
                 LinearLayout.LayoutParams(dp(88), dp(88)))
             addView(TextView(windowContext).apply {
-                text = label; textSize = 16f; setTextColor(Color.WHITE); gravity = Gravity.CENTER
+                text = label; textSize = 16f; setTextColor(Xr.Text.toArgb()); gravity = Gravity.CENTER
                 setPadding(0, dp(10), 0, dp(10)); maxLines = 1
             })
-            addView(small("Close app", Color.rgb(150, 50, 50)) { onClose(t) },
+            // An outline in red, not a red fill: not the control that draws the eye most.
+            addView(small("Close app", textColor = Xr.Bad.toArgb(), stroke = Xr.Bad.toArgb()) { onClose(t) },
                 LinearLayout.LayoutParams(dp(CARD_WIDTH_DP - 32), ViewGroup.LayoutParams.WRAP_CONTENT))
         }
     }
 
-    private fun small(text: String, color: Int = Color.rgb(42, 58, 76), onClick: () -> Unit): View =
+    private fun small(text: String, textColor: Int, stroke: Int, onClick: () -> Unit): View =
         Button(windowContext).apply {
             this.text = text; textSize = 13f; isAllCaps = false; maxLines = 1
-            setTextColor(Color.WHITE)
-            background = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(color) }
+            setTextColor(textColor)
+            background = GradientDrawable().apply { cornerRadius = dp(10).toFloat(); setColor(AndroidColor.TRANSPARENT); setStroke(dp(1), stroke) }
             setPadding(dp(6), dp(8), dp(6), dp(8))
             minHeight = 0; minimumHeight = 0; minWidth = 0; minimumWidth = 0
             setOnClickListener { onClick() }
         }
 
-    private fun button(text: String, color: Int, onClick: () -> Unit): View =
+    private fun button(text: String, fill: Int, textColor: Int, stroke: Int? = null, onClick: () -> Unit): View =
         Button(windowContext).apply {
             this.text = text; textSize = 15f; isAllCaps = false
-            setTextColor(Color.WHITE)
-            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(color) }
+            setTextColor(textColor)
+            background = GradientDrawable().apply { cornerRadius = dp(14).toFloat(); setColor(fill); stroke?.let { setStroke(dp(1), it) } }
             setPadding(dp(24), dp(10), dp(24), dp(10))
             setOnClickListener { onClick() }
         }

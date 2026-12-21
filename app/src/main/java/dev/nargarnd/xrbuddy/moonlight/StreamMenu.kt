@@ -188,7 +188,7 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(gap)) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(appName, color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Text(stats ?: "Stats overlay off", color = Xr.TextDim, fontSize = XrType.Small, fontFamily = Xr.Mono, maxLines = 2)
+                        Text(stats ?: "Stats overlay off", color = Xr.TextDim, fontSize = XrType.Small, fontFamily = if (stats != null) XrType.Readout else null, maxLines = 2)
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -223,7 +223,7 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
                                         Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp)).background(Xr.SurfaceHi)
                                             .clickable(role = Role.Button) { thenInGame { XrBuddyApp.from(game).log.log("Moonlight: send ${k.label}"); game.sendKeys(k.codes) } },
                                         contentAlignment = Alignment.Center,
-                                    ) { Text(k.label, color = Xr.Text, fontSize = XrType.Body, fontFamily = Xr.Mono) }
+                                    ) { Text(k.label, color = Xr.Text, fontSize = XrType.Body) }
                                 }
                             }
                         }

@@ -140,6 +140,13 @@ object XrType {
     val PcName = 44.sp
     val Pin = 56.sp
     val Clock = 88.sp
+
+    /**
+     * The readout style (#154): numbers that change in place, in the fixed-width font so their
+     * digits do not shift: a slider's value, a clock, Glasses Home's and Moonlight's readouts, a
+     * stream's statistics. Words, also short ones, use the main font.
+     */
+    val Readout get() = Xr.Mono
 }
 
 private val scheme = darkColorScheme(
@@ -364,7 +371,7 @@ fun ValueRow(label: String, value: String, modifier: Modifier = Modifier, mono: 
         Text(label, Modifier.weight(1f), color = Xr.Text, fontSize = XrType.Body)
         Text(
             if (onClick != null) "$value ›" else value,
-            color = Xr.TextDim, fontSize = XrType.Body, fontFamily = if (mono) Xr.Mono else FontFamily.Default,
+            color = Xr.TextDim, fontSize = XrType.Body, fontFamily = if (mono) XrType.Readout else FontFamily.Default,
         )
     }
 }
@@ -390,7 +397,7 @@ fun ValueSlider(
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth()) {
             Text(label, Modifier.weight(1f), color = Xr.Text, fontSize = XrType.Body)
-            Text(valueText(shown), color = Xr.TextDim, fontSize = XrType.Small, fontFamily = Xr.Mono)
+            Text(valueText(shown), color = Xr.TextDim, fontSize = XrType.Small, fontFamily = XrType.Readout)
         }
         Slider(
             value = shown,
@@ -731,7 +738,7 @@ fun TourSpotlight(target: androidx.compose.ui.geometry.Rect?, text: String, step
                 ) {
                     Text(text, Modifier.padding(end = 10.dp), color = Xr.Text, fontSize = XrType.Body, lineHeight = 21.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("$step of $steps", Modifier.weight(1f), color = Xr.TextDim, fontSize = XrType.Caption, fontFamily = Xr.Mono)
+                        Text("$step of $steps", Modifier.weight(1f), color = Xr.TextDim, fontSize = XrType.Caption)
                         QuietButton("Skip tour", onClick = onSkip)
                         QuietButton(if (step >= steps) "Done" else "Next", color = Xr.Accent, onClick = onNext)
                     }

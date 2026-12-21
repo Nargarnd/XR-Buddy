@@ -135,7 +135,7 @@ internal fun SpaceTrackpad(
 private fun WindowStrip(app: XrBuddyApp, chips: List<SpaceWindows.Chip>) {
     if (chips.isEmpty()) {
         Box(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(14.dp)).background(Xr.Surface), contentAlignment = Alignment.Center) {
-            Text("No windows yet · Apps opens one", color = Xr.TextFaint, fontSize = XrType.Small)
+            Text("No windows yet · Apps opens one", color = Xr.TextDim, fontSize = XrType.Small)
         }
         return
     }

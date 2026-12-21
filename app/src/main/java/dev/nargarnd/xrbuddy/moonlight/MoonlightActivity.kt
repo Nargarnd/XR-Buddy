@@ -353,7 +353,7 @@ private fun StreamReadout(window: MoonlightModel.WindowStream?) {
             listOfNotNull(res, "${p.fps.toInt()} Hz", codec, "${p.bitrate / 1000} Mbps").joinToString(" · ")
         }.getOrNull()
     }
-    if (text != null) Text(text, color = Xr.TextDim, fontSize = XrType.Body, fontFamily = Xr.Mono, modifier = Modifier.padding(top = 4.dp))
+    if (text != null) Text(text, color = Xr.TextDim, fontSize = XrType.Body, fontFamily = XrType.Readout, modifier = Modifier.padding(top = 4.dp))
 }
 
 @Composable
@@ -403,7 +403,7 @@ private fun PairingCard(pairing: MoonlightModel.Pairing, onCancel: () -> Unit) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
             (pairing.pin ?: "----").forEach { c ->
                 Box(Modifier.size(width = 84.dp, height = 104.dp).clip(RoundedCornerShape(18.dp)).background(Xr.SurfaceHi), contentAlignment = Alignment.Center) {
-                    Text(c.toString(), color = Xr.Text, fontSize = XrType.Pin, fontFamily = Xr.Mono)
+                    Text(c.toString(), color = Xr.Text, fontSize = XrType.Pin, fontFamily = XrType.Readout)
                 }
             }
         }

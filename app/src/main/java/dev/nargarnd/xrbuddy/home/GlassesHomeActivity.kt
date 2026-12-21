@@ -402,7 +402,7 @@ private fun HomeContent(
                     ).joinToString(" · ")
                     // One line in every mode, readable on the glasses (#148): it wrapped on Wide, faint.
                     if (readout.isNotEmpty()) Text(
-                        readout, color = Xr.TextDim, fontSize = XrType.Small, fontFamily = Xr.Mono, maxLines = 1,
+                        readout, color = Xr.TextDim, fontSize = XrType.Small, fontFamily = XrType.Readout, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
                     )
                 }
