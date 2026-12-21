@@ -294,8 +294,44 @@ def demo_buttons(w=1920, h=1200):
     return img
 
 
+def demo_controls(w=1920, h=1200):
+    """XR Buddy's own controls on the glasses (#149): each in its normal form on the left and in its
+    HUD form on the right, as Glasses Home and the Moonlight library draw them in HUD mode: a filled
+    row or button becomes an outline with light text, and a field or a row keeps a 1.5 dp frame."""
+    img = Image.new("RGB", (w, h), BG)
+    d = ImageDraw.Draw(img)
+    px = lambda dp: int(dp * 1.5)  # 240 dpi
+    muted = "#B3BEC9"  # Xr.TextMuted: the frame's colour
+
+    def rowbox(x, top, wd, ht, radius, fill=None, outline=None, width=0):
+        d.rounded_rectangle([x, top, x + wd, top + ht], radius=radius, fill=fill, outline=outline, width=width)
+
+    for col, hud in ((px(64), False), (px(704), True)):
+        d.text((col, px(24)), "HUD form" if hud else "Normal form", font=font(px(15), bold=True), fill=TEXT_DIM)
+        # The Moonlight stream row (LaunchRow, primary) over the XR Space row, in their stack.
+        rowbox(col, px(70), px(347), px(152), px(17), fill=SURFACE_HI, outline=muted if hud else None, width=px(1.5) if hud else 0)
+        if hud: rowbox(col, px(70), px(347), px(69), px(17), outline=TEXT, width=px(2))
+        else: rowbox(col, px(70), px(347), px(69), px(17), fill=ACCENT)
+        d.text((col + px(56), px(92)), "Moonlight stream", font=font(px(20), bold=True), fill=TEXT if hud else ON_ACCENT)
+        d.text((col + px(56), px(160)), "XR Space", font=font(px(20), bold=True), fill=TEXT)
+        d.text((col + px(56), px(190)), "Ready", font=font(px(13)), fill=TEXT_DIM)
+        # The search field.
+        rowbox(col, px(260), px(373), px(46), px(14), fill=SURFACE_HI, outline=muted if hud else None, width=px(1.5) if hud else 0)
+        d.text((col + px(46), px(272)), "Search apps", font=font(px(17)), fill=TEXT_DIM)
+        # A running app's row.
+        rowbox(col, px(340), px(347), px(62), px(15), fill=SURFACE_HI, outline=muted if hud else None, width=px(1.5) if hud else 0)
+        rowbox(col + px(14), px(352), px(38), px(38), px(11), fill="#4285F4")
+        d.text((col + px(66), px(358)), "Settings", font=font(px(20), bold=True), fill=TEXT)
+        # A primary button (PrimaryButton: Resume, Pair).
+        if hud: rowbox(col, px(440), px(347), px(56), px(16), outline=TEXT, width=px(2))
+        else: rowbox(col, px(440), px(347), px(56), px(16), fill=ACCENT)
+        f = font(px(17), bold=True)
+        d.text((col + (px(347) - d.textlength("Resume", font=f)) / 2, px(456)), "Resume", font=f, fill=TEXT if hud else ON_ACCENT)
+    return img
+
+
 DEMOS = {"page": demo_page, "digits": demo_digits, "junctions": demo_junctions, "home": demo_home, "cards": demo_cards,
-         "buttons": demo_buttons}
+         "buttons": demo_buttons, "controls": demo_controls}
 
 
 def main():

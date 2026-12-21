@@ -48,7 +48,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -90,6 +89,8 @@ import dev.nargarnd.xrbuddy.ui.dofName
 import dev.nargarnd.xrbuddy.ui.theme.PrimaryButton
 import dev.nargarnd.xrbuddy.ui.theme.SectionLabel
 import dev.nargarnd.xrbuddy.ui.theme.Xr
+import dev.nargarnd.xrbuddy.ui.theme.hudFrame
+import dev.nargarnd.xrbuddy.ui.theme.LocalHudLook
 import dev.nargarnd.xrbuddy.ui.theme.glassesViewWidth
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
 import kotlinx.coroutines.Dispatchers
@@ -209,12 +210,6 @@ private const val RUNNING_SAFETY_TICK_MS = 45_000L
 private const val RUNNING_SETTLE_MS = 1_500L
 
 private data class RunningEntry(val task: TaskLister.RunningTask, val label: String, val icon: ImageBitmap, val launch: ComponentName)
-
-/**
- * True while this screen is drawn through the HUD shader. The HUD has one brightness, so weight is
- * all that sets text apart there: what is quietly bold on a normal screen comes out heavy.
- */
-private val LocalHudLook = compositionLocalOf { false }
 
 /**
  * Glasses Home's screen. As XR Space's app picker ([picker], `SpaceHomeActivity`), a tap on an app
@@ -558,7 +553,7 @@ private sealed interface NameRequest {
 @Composable
 private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
     Row(
-        modifier.height(46.dp).clip(RoundedCornerShape(14.dp)).background(Xr.SurfaceHi).padding(horizontal = 16.dp),
+        modifier.height(46.dp).clip(RoundedCornerShape(14.dp)).background(Xr.SurfaceHi).hudFrame(RoundedCornerShape(14.dp)).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(Icons.Filled.Search, null, Modifier.size(20.dp), tint = Xr.TextDim)
@@ -582,7 +577,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
 @Composable
 private fun RunningRow(r: RunningEntry, onOpen: () -> Unit, onClose: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(62.dp).clip(RoundedCornerShape(15.dp)).background(Xr.SurfaceHi).clickable(role = Role.Button, onClick = onOpen).padding(start = 14.dp, end = 6.dp),
+        Modifier.fillMaxWidth().height(62.dp).clip(RoundedCornerShape(15.dp)).background(Xr.SurfaceHi).hudFrame(RoundedCornerShape(15.dp)).clickable(role = Role.Button, onClick = onOpen).padding(start = 14.dp, end = 6.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Image(bitmap = r.icon, contentDescription = r.label, modifier = Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)))
