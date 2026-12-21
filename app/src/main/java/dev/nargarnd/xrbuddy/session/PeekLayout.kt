@@ -1,5 +1,7 @@
 package dev.nargarnd.xrbuddy.session
 
+import dev.nargarnd.xrbuddy.ui.theme.glassesViewWidth
+
 /**
  * Where camera peek puts its picture on the glasses display, in display pixels, and how large the
  * camera's JPEG has to be decoded for it. A stereo display (the 3D SBS canvas) is two eyes side by
@@ -20,15 +22,18 @@ object PeekLayout {
 
     /**
      * The small window of every eye: 16:9 like the camera, in the bottom right corner of the eye's
-     * view. Never taller than half the display.
+     * view. Never taller than half the display. On the Wide canvas the view is its centre, where the
+     * user looks: the glasses pan the 3840 px with the head (#148).
      */
     fun small(displayWidth: Int, displayHeight: Int, stereo: Boolean): List<Box> {
         val eyeW = displayWidth / eyes(stereo)
-        val margin = (eyeW * MARGIN_SHARE).toInt()
-        var w = (eyeW * SMALL_SHARE).toInt()
+        val viewW = if (stereo) eyeW else glassesViewWidth(displayWidth, displayHeight)
+        val viewLeft = (eyeW - viewW) / 2
+        val margin = (viewW * MARGIN_SHARE).toInt()
+        var w = (viewW * SMALL_SHARE).toInt()
         var h = w * 9 / 16
         if (h > displayHeight / 2) { h = displayHeight / 2; w = h * 16 / 9 }
-        return List(eyes(stereo)) { eye -> Box(eye * eyeW + eyeW - margin - w, displayHeight - margin - h, w, h) }
+        return List(eyes(stereo)) { eye -> Box(eye * eyeW + viewLeft + viewW - margin - w, displayHeight - margin - h, w, h) }
     }
 
     /** Width in pixels one eye's picture is drawn at. */

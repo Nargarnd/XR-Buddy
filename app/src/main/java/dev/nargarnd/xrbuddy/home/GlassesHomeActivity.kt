@@ -15,6 +15,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -89,6 +90,7 @@ import dev.nargarnd.xrbuddy.ui.dofName
 import dev.nargarnd.xrbuddy.ui.theme.PrimaryButton
 import dev.nargarnd.xrbuddy.ui.theme.SectionLabel
 import dev.nargarnd.xrbuddy.ui.theme.Xr
+import dev.nargarnd.xrbuddy.ui.theme.glassesViewWidth
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -337,8 +339,14 @@ private fun HomeContent(
     val openFolder = gridItems.firstOrNull { it is GridItem.Folder && it.folder.id == openFolderId } as? GridItem.Folder
     val tileMenu: (AppEntry) -> Unit = { menuApp = it }
 
-    Box(Modifier.fillMaxSize().background(Xr.Bg)) {
-        Row(Modifier.fillMaxSize().padding(horizontal = 64.dp, vertical = 56.dp), horizontalArrangement = Arrangement.spacedBy(64.dp)) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(Xr.Bg)) {
+        // On the Wide canvas the layout keeps the Standard view's width, in the centre where the
+        // user looks; the sides stay black, which is see-through on the glasses (#148).
+        val viewWidth = glassesViewWidth(maxWidth, maxHeight)
+        Row(
+            Modifier.align(Alignment.Center).width(viewWidth).fillMaxHeight().padding(horizontal = 64.dp, vertical = 56.dp),
+            horizontalArrangement = Arrangement.spacedBy(64.dp),
+        ) {
             // ---- left column: clock, readout, Moonlight, running
             Column(Modifier.width(347.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(28.dp)) {
                 Column {
@@ -359,7 +367,11 @@ private fun HomeContent(
                         runCatching { context.display.refreshRate.toInt() }.getOrNull()?.let { "$it Hz" },
                     ).joinToString(" · ")
                     // In a window of XR Space the glasses' display is not this screen's.
-                    if (readout.isNotEmpty() && !picker) Text(readout, color = Xr.TextFaint, fontSize = XrType.Body, fontFamily = Xr.Mono, modifier = Modifier.padding(top = 8.dp))
+                    // One line in every mode, readable on the glasses (#148): it wrapped on Wide, faint.
+                    if (readout.isNotEmpty() && !picker) Text(
+                        readout, color = Xr.TextDim, fontSize = XrType.Small, fontFamily = Xr.Mono, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
+                    )
                 }
                 if (picker) {
                     Text("Pick an app to open it in a window.", color = Xr.TextDim, fontSize = XrType.TitleSmall)

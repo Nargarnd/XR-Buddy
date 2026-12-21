@@ -766,3 +766,14 @@ private val TOUR_DIM = Xr.BgDeep.copy(alpha = 0.8f)
 private val TOUR_HOLE_PAD = 6.dp
 
 val HeroNumber = TextStyle(fontSize = XrType.Display, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.03).em, color = Xr.Text)
+
+/**
+ * How wide the part of a glasses screen is that the eyes see without a turn of the head (#148). The
+ * Wide canvas (3840 × 1200) is more than twice as wide as it is tall, and the glasses pan it with
+ * head tracking: looking ahead shows its centre, a 16:10 view as on the Standard canvas. Any other
+ * screen (Standard, a 3D desktop, an XR Space window, upright or not) is seen whole.
+ */
+fun glassesViewWidth(width: Int, height: Int): Int = if (width > height * 2) height * 16 / 10 else width
+
+/** [glassesViewWidth] in dp, for a layout's constraints. */
+fun glassesViewWidth(width: Dp, height: Dp): Dp = if (width > height * 2) height * 16 / 10 else width

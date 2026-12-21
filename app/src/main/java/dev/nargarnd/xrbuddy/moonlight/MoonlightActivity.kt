@@ -75,6 +75,7 @@ import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.ui.theme.PrimaryButton
 import dev.nargarnd.xrbuddy.ui.theme.SectionLabel
 import dev.nargarnd.xrbuddy.ui.theme.Xr
+import dev.nargarnd.xrbuddy.ui.theme.glassesViewWidth
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
 import dev.nargarnd.xrbuddy.ui.theme.XrType
 import dev.nargarnd.xrbuddy.ui.theme.consumeTaps
@@ -197,7 +198,9 @@ private fun MoonlightScreen(
         // margin, a narrower left column, and as many game tiles a row as fit.
         val compact = maxWidth < COMPACT_BELOW
         Row(
-            Modifier.fillMaxSize().padding(horizontal = if (compact) 36.dp else 64.dp, vertical = if (compact) 32.dp else 56.dp),
+            // On the Wide canvas: the Standard view's width, in the centre where the user looks (#148).
+            Modifier.align(Alignment.Center).width(glassesViewWidth(maxWidth, maxHeight)).fillMaxHeight()
+                .padding(horizontal = if (compact) 36.dp else 64.dp, vertical = if (compact) 32.dp else 56.dp),
             horizontalArrangement = Arrangement.spacedBy(if (compact) 36.dp else 64.dp),
         ) {
             // ---- left column: PC, now playing, computers
