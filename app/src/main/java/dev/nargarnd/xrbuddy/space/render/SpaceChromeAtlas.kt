@@ -11,7 +11,7 @@ object SpaceChromeAtlas {
     const val ID = 0
 
     const val WIDTH = 1024
-    const val HEIGHT = 512
+    const val HEIGHT = 592
 
     /** A part of the texture, in its pixels from the top-left corner. */
     data class Part(val x: Int, val y: Int, val width: Int, val height: Int) {
@@ -42,8 +42,31 @@ object SpaceChromeAtlas {
     val RESIZE = Part(440, 392, 48, 48)
     /** Head-locked in the middle of an empty space: how to open a window (#151). */
     val HINT = Part(0, 464, WIDTH, 48)
+    /**
+     * The markers of windows out of view (#151), one slot for each window the space can hold, in
+     * the order the windows opened: a circle with the app's icon.
+     */
+    val MARKERS = List(6) { Part(it * (SpaceMarkers.SIZE_PX + 8), 520, SpaceMarkers.SIZE_PX, SpaceMarkers.SIZE_PX) }
+    /**
+     * The windows in the marker slots after a change: [slots] held these window ids (null: free),
+     * [windows] are open now. A window keeps its slot; a closed one frees it; a new one takes the
+     * lowest free slot. Windows past the slots get none.
+     */
+    fun markerSlots(slots: List<Int?>, windows: List<Int>): List<Int?> {
+        val out = slots.map { id -> id?.takeIf { it in windows } }.toMutableList()
+        for (id in windows) {
+            if (id in out) continue
+            val free = out.indexOf(null)
+            if (free < 0) break
+            out[free] = id
+        }
+        return out
+    }
 
-    val PARTS = listOf(STATUS, BAR, BAR_PORTRAIT, DOCK, BAR_LEFT, CLOSE_MENU, RESIZE, HINT)
+    /** A marker's arrow, pointing right; drawn turned toward its window. */
+    val ARROW = Part(496, 392, SpaceMarkers.ARROW_PX, SpaceMarkers.ARROW_PX)
+
+    val PARTS = listOf(STATUS, BAR, BAR_PORTRAIT, DOCK, BAR_LEFT, CLOSE_MENU, RESIZE, HINT, ARROW) + MARKERS
 
     /** The status line's text is this wide at most, in the picture's pixels, for [SpaceView]'s check of what lies under it. */
     const val STATUS_TEXT_PX = 460f

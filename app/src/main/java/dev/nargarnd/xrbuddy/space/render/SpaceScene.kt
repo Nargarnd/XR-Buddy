@@ -110,6 +110,15 @@ class SpaceScene {
     @Volatile var hintDrawn = false
     @Volatile var statusFaded = false
 
+    /** A window's marker at the picture's edge (#151): its centre in view pixels, its arrow's angle (radians, counterclockwise from right). */
+    data class Marker(val windowId: Int, val x: Float, val y: Float, val angleRad: Float)
+
+    /** The markers the last frame drew (the pointer hits them there); empty for none. */
+    @Volatile var markers: List<Marker> = emptyList()
+
+    /** Each window's marker slot in the chrome's texture ([SpaceChromeAtlas.MARKERS]), as the chrome drew them. */
+    @Volatile var markerSlots: Map<Int, Int> = emptyMap()
+
     /** How far below the horizon the dock is; diag `space:dock:<deg>` sets it to tune. */
     @Volatile var dockPitchDeg = SpaceChromeAtlas.DOCK_PITCH_DEG
 

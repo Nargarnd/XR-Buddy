@@ -67,7 +67,7 @@ class XrSpace(
     val perf = SpacePerf()
     val windows = SpaceWindows(context, surfaces, scene, shell, log)
     /** The status line, handle bars and dock (2A); their display outlives every host, like the windows'. */
-    val chrome = SpaceChrome(context, surfaces, scene, {
+    val chrome = SpaceChrome(context, surfaces, scene, windows.chips, {
         runCatching { (context.applicationContext as dev.nargarnd.xrbuddy.XrBuddyApp).homeLayout.layout }.getOrNull()
     }, log)
 
@@ -356,7 +356,7 @@ class XrSpace(
             surfaces[SpaceChromeAtlas.ID]?.framed != true -> "controls shown, no frame yet"
             !scene.chrome -> "controls off (diag)"
             else -> "controls drawn, dock ${chrome.dockApps} app(s), hint ${if (scene.hintDrawn) "shown" else "hidden"}, " +
-                "status line ${if (scene.statusFaded) "faded" else "full"}"
+                "status line ${if (scene.statusFaded) "faded" else "full"}, ${scene.markers.size} marker(s)"
         }
         return "open for $s s (${kind.label} on display $displayId, ${if (v == null) "no view yet" else "$fps frames/s"}); $pose; ${windows.describe()}; $controls"
     }
