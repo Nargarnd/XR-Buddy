@@ -84,6 +84,7 @@ internal fun SpaceTrackpad(
     val noPointer = if (pointer == null) "The space's pointer is not ready" else null
 
     RemoteScaffold(
+        paneTitle = "XR Space remote",
         status = "XR Space · " + if (space.paused) "Paused" else if (tracking) "Tracking" else "Not tracking",
         statusOn = tracking,
         exit = RemoteAction(Icons.AutoMirrored.Filled.ExitToApp, "Exit space", modifier = Modifier.tourAnchor("space.exit")) { app.session.exitSpace() },

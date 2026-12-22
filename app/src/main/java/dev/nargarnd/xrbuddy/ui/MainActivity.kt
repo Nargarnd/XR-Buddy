@@ -85,6 +85,9 @@ import dev.nargarnd.xrbuddy.ui.theme.XrType
 import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 
 /** Phone-side control panel: one hero card answers "is it working, what next?"; everything else is a row away. */
 class MainActivity : ComponentActivity() {
@@ -340,7 +343,8 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatusDot(color, size = 12.dp, halo = true)
-                Text(word, style = HeroNumber)
+                // A live region: TalkBack reads the session starting, active or stopped (#173).
+                Text(word, style = HeroNumber, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
             Spacer(Modifier.height(8.dp))
             Text(
