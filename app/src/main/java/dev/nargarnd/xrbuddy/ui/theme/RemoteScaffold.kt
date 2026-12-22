@@ -42,6 +42,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -174,7 +175,10 @@ fun RemoteScaffold(
 @Composable
 fun RemoteSurface(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     Box(
-        modifier.fillMaxSize().clip(RoundedCornerShape(26.dp)).background(Xr.Surface).border(1.dp, Xr.Line, RoundedCornerShape(26.dp)),
+        modifier.fillMaxSize().clip(RoundedCornerShape(26.dp)).background(Xr.Surface).border(1.dp, Xr.Line, RoundedCornerShape(26.dp))
+            // For TalkBack one item, "Trackpad", with the gesture hints and what else it shows read with it,
+            // not six stops of hints (#172). A button on it (a window chip) stays an item of its own.
+            .semantics(mergeDescendants = true) { contentDescription = "Trackpad" },
         contentAlignment = Alignment.Center, content = content,
     )
 }
