@@ -72,6 +72,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -629,6 +630,8 @@ fun AppChip(
     clickLabel: String = label,
     onClick: () -> Unit,
 ) {
+    // A double tap needs its words, or TalkBack users can't reach it (#174).
+    require(onDoubleClick == null || doubleClickLabel != null) { "AppChip: onDoubleClick needs a doubleClickLabel" }
     val shape = RoundedCornerShape(14.dp)
     Row(
         // Selected: a fill and a mark as well as the border, not the colour alone (#143).
@@ -636,7 +639,7 @@ fun AppChip(
             .semantics {
                 this.selected = selected
                 if (onDoubleClick != null && doubleClickLabel != null) {
-                    customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction(doubleClickLabel) { onDoubleClick(); true })
+                    customActions = listOf(CustomAccessibilityAction(doubleClickLabel) { onDoubleClick(); true })
                 }
             }
             .combinedClickable(role = Role.Button, onClickLabel = clickLabel, onDoubleClick = onDoubleClick, onClick = onClick)
