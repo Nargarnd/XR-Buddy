@@ -406,7 +406,7 @@ private fun ItemRow(item: Item, ok: Boolean, showManual: Boolean, last: Boolean,
         Row(
             // The state in words for TalkBack, not only the dot's colour (#175); the fix button stays its own item.
             Modifier.fillMaxWidth().heightIn(min = 64.dp)
-                .semantics(mergeDescendants = true) { stateDescription = if (ok) "Granted" else if (item.optional) "Not granted" else "Needs a fix" }
+                .semantics(mergeDescendants = true) { stateDescription = when { ok -> "Granted"; showManual && !item.optional -> "Needs a fix"; else -> "Not granted" } }
                 .padding(horizontal = 18.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
