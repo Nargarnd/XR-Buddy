@@ -21,7 +21,7 @@ data class GlassesPreset(
     val film: Int,
     val size: Int,
     val volume: Int = -1,
-    /** Virtual screen distance 1..10; -1 leaves it alone. */
+    /** Virtual screen distance 1..[Viture.BEAST_DISTANCE_MAX]; -1 leaves it alone. */
     val distance: Int = -1,
     /** Side mode 0/1; -1 leaves it alone. */
     val sideMode: Int = -1,

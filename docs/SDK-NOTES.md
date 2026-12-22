@@ -33,7 +33,7 @@ Source: `VITURE_XR_Glasses_SDK_for_Android/` (headers, Doxygen docs, Kotlin+JNI 
 | Head tracking in glasses | `native_set_dof(VITURE_NATIVE_DOF_0 / _3 / _SMOOTH_FOLLOW)` | This is SpaceWalker's "pinned 3DoF" and "Ambient/smooth follow" modes, done in firmware, for free, for the whole display. |
 | Recenter | `native_recenter_dof` | |
 | Virtual screen size | `native_set_display_size` (5 steps) | Native mode only. |
-| Virtual screen distance | `native_set_display_distance` (1..10) | Native mode only. |
+| Virtual screen distance | `native_set_display_distance` (1..9; 10 fails with "usb exec error" on firmware 20.0.01.026) | Native mode only. |
 | Side mode | `native_set_side_mode` | Shifts the image to one side (glanceable HUD). |
 | 2D / 3D SBS | `native_switch_dimension`, `native_set_display_mode` | |
 | Brightness | `get/set_brightness_level` (0..8) | |

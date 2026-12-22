@@ -120,6 +120,11 @@ object Viture {
     const val BEAST_BRIGHTNESS_MAX = 8
     const val BEAST_VOLUME_MAX = 15
     const val BEAST_FILM_STEPS = 8
+    /**
+     * The virtual screen's distance, 1 (nearest) to this (#183). Verified on the Beast, firmware
+     * 20.0.01.026: 10 is refused (SDK: "usb exec error", HID: rejected) and 0 is ignored.
+     */
+    const val BEAST_DISTANCE_MAX = 9
 
     fun describe(code: Int): String = when (code) {
         SUCCESS -> "ok"
