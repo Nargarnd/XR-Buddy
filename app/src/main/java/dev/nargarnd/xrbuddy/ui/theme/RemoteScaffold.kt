@@ -175,18 +175,20 @@ fun RemoteScaffold(
 @Composable
 fun RemoteSurface(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     Box(
-        modifier.fillMaxSize().clip(RoundedCornerShape(26.dp)).background(Xr.Surface).border(1.dp, Xr.Line, RoundedCornerShape(26.dp))
-            // For TalkBack one item, "Trackpad", with the gesture hints and what else it shows read with it,
-            // not six stops of hints (#172). A button on it (a window chip) stays an item of its own.
-            .semantics(mergeDescendants = true) { contentDescription = "Trackpad" },
+        modifier.fillMaxSize().clip(RoundedCornerShape(26.dp)).background(Xr.Surface).border(1.dp, Xr.Line, RoundedCornerShape(26.dp)),
         contentAlignment = Alignment.Center, content = content,
     )
 }
 
-/** The gestures of a remote's surface, one per line, the action first ("Scroll: two fingers"). */
+/**
+ * The gestures of a remote's surface, one per line, the action first ("Scroll: two fingers"). For
+ * TalkBack the group is one item, named [label] ("Trackpad") when given, not a stop per line (#172).
+ */
 @Composable
-fun RemoteHints(lines: List<String>, modifier: Modifier = Modifier) {
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+fun RemoteHints(lines: List<String>, modifier: Modifier = Modifier, label: String? = null) {
+    Column(
+        modifier.semantics(mergeDescendants = true) { if (label != null) contentDescription = label },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         lines.forEach { Text(it, color = Xr.TextDim, fontSize = XrType.Small, textAlign = TextAlign.Center) }
     }
 }

@@ -123,6 +123,7 @@ internal fun SpaceTrackpad(
                 RemoteHints(
                     listOf("Click: tap", "Move a window: hold its bar", "Scroll: two fingers", "Resize: two fingers, while moving"),
                     Modifier.align(Alignment.Center).padding(horizontal = 20.dp),
+                    label = "Trackpad",
                 )
                 RemoteHints(listOf("Back: tap with two fingers", "Recenter: tap with three"), Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
             }
