@@ -590,8 +590,6 @@ fun StepCard(n: Int, title: String, text: String, done: Boolean, current: Boolea
         Modifier.fillMaxWidth().alpha(if (done || current) 1f else 0.7f).clip(shape)
             .background(if (current) Xr.SurfaceHi else Xr.Surface)
             .then(if (current) Modifier.border(1.5.dp, Xr.Accent, shape) else Modifier)
-            // The state in words for TalkBack, not only the colour and the check mark (#175).
-            .semantics(mergeDescendants = true) { stateDescription = when { done -> "Done"; current -> "Current step"; else -> "To do" } }
             .padding(16.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {

@@ -66,6 +66,8 @@ internal fun SetupScreen(onBack: () -> Unit, onWizard: () -> Unit) {
         Column(Modifier.fillMaxWidth().tourAnchor("setup.items").clip(RoundedCornerShape(20.dp)).background(Xr.Surface)) {
             SetupItem(
                 "Shizuku service", setup.shizuku,
+                // While it binds, it is neither ready nor in need of a fix.
+                state = if (shellState == ShellClient.State.Binding) "Checking" else null,
                 detail = when (val s = shellState) {
                     ShellClient.State.Unavailable -> "Not running. Start it from the Shizuku app (Wireless debugging)."
                     ShellClient.State.NeedsPermission -> "Running; XR Buddy needs permission."
@@ -129,12 +131,12 @@ internal fun SetupScreen(onBack: () -> Unit, onWizard: () -> Unit) {
 }
 
 @Composable
-private fun SetupItem(title: String, ok: Boolean, detail: String, action: String, divider: Boolean = true, onAction: () -> Unit) {
+private fun SetupItem(title: String, ok: Boolean, detail: String, action: String, divider: Boolean = true, state: String? = null, onAction: () -> Unit) {
     Column {
         Row(
             // The state in words for TalkBack, not only the dot's colour (#175); the fix button stays its own item.
             Modifier.fillMaxWidth().heightIn(min = 64.dp)
-                .semantics(mergeDescendants = true) { stateDescription = if (ok) "Ready" else "Needs a fix" }
+                .semantics(mergeDescendants = true) { stateDescription = state ?: if (ok) "Ready" else "Needs a fix" }
                 .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

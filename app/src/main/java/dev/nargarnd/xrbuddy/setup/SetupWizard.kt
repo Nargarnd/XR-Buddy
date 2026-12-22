@@ -36,6 +36,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -382,9 +385,10 @@ private fun StatusCard(ok: Boolean, okText: String, waitingText: String) {
 
 @Composable
 private fun Task(n: Int, title: String, done: Boolean, body: String, action: String, onAction: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(18.dp)) {
+    // The state in words for TalkBack, not the check mark and its colour (#175); the action stays its own item.
+    Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { stateDescription = if (done) "Done" else "To do" }.padding(18.dp)) {
         Box(
-            Modifier.size(26.dp).clip(CircleShape).background(if (done) Xr.Good.copy(alpha = 0.18f) else Xr.SurfaceHi),
+            Modifier.clearAndSetSemantics {}.size(26.dp).clip(CircleShape).background(if (done) Xr.Good.copy(alpha = 0.18f) else Xr.SurfaceHi),
             contentAlignment = Alignment.Center,
         ) { Text(if (done) "✓" else "$n", color = if (done) Xr.Good else Xr.TextMuted, fontSize = XrType.Small, fontWeight = FontWeight.Bold) }
         Spacer(Modifier.width(14.dp))
@@ -399,7 +403,13 @@ private fun Task(n: Int, title: String, done: Boolean, body: String, action: Str
 @Composable
 private fun ItemRow(item: Item, ok: Boolean, showManual: Boolean, last: Boolean, onManual: () -> Unit) {
     Column {
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            // The state in words for TalkBack, not only the dot's colour (#175); the fix button stays its own item.
+            Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                .semantics(mergeDescendants = true) { stateDescription = if (ok) "Granted" else if (item.optional) "Not granted" else "Needs a fix" }
+                .padding(horizontal = 18.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             // The dot sits on the title line, not halfway down a two-line description.
             Box(Modifier.align(Alignment.Top).padding(top = 7.dp)) { StatusDot(if (ok) Xr.Good else if (item.optional) Xr.Warn else Xr.Bad) }
             Spacer(Modifier.width(14.dp))
