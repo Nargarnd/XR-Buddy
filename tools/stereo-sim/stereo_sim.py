@@ -32,8 +32,8 @@ DEPTH_NORMALIZER = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/depth/De
 DEPTH_ENGINE = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/depth/DepthEngine.kt"
 BLACK_BARS = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/depth/BlackBars.kt"
 MODELS = {
-    "video": REPO / "app/src/main/assets/models/depth_anything_v2_small_308x546.tflite",
-    "game": REPO / "app/src/main/assets/models/depth_anything_v2_small_224x392.tflite",
+    "video": REPO / "app/src/main/assets/models/depth_anything_3_small_308x546.tflite",
+    "game": REPO / "app/src/main/assets/models/depth_anything_3_small_224x392.tflite",
 }
 IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
 IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)

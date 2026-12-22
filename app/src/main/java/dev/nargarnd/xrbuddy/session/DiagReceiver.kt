@@ -600,6 +600,14 @@ class DiagReceiver : BroadcastReceiver() {
                     arg == "off" -> app.npu.setEnabled(false)
                     arg == "download" -> app.npu.download()
                     arg == "recompile" -> app.npu.forgetCompiled()
+                    // The setup's check on demand (#57): the video model (or the debug override in
+                    // files/models/depth.tflite), or with :game the game model, compiled for the NPU,
+                    // one inference compared with the CPU's.
+                    arg == "test" || arg == "test:game" -> kotlin.concurrent.thread(name = "diag-npu-test", isDaemon = true) {
+                        val profile = if (arg == "test:game") dev.nargarnd.xrbuddy.media.depth.DepthEngine.Profile.Game else dev.nargarnd.xrbuddy.media.depth.DepthEngine.Profile.Video
+                        val r = runCatching { dev.nargarnd.xrbuddy.media.depth.DepthEngine.prepareNpu(context, profile, app.npu, test = true, log = app.log::log) }
+                        app.log.log("NPU test: " + (r.getOrNull()?.let { "${if (it.ok) "passed" else "failed"}, ${it.detail}" } ?: "error ${r.exceptionOrNull()}"))
+                    }
                     arg == "remove" -> app.npu.remove()
                     arg?.startsWith("install:") == true -> app.npu.install(java.io.File(rawArg!!.substringAfter(':')))
                     arg?.startsWith("failtest:") == true -> dev.nargarnd.xrbuddy.media.depth.DepthDebug.npuFailTest = arg.endsWith(":1")

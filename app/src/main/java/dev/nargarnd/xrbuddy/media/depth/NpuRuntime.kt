@@ -355,6 +355,24 @@ class NpuRuntime(private val context: Context, private val log: (String) -> Unit
         val newest = cacheDir.walkTopDown().filter { it.isFile }.maxByOrNull { it.lastModified() }
             ?: return log("NPU: no compiled model in the cache for ${profile.name}; not recorded")
         prefs.edit().putString(compiledKey(profile), compiledRecord(modelKey) + "|" + newest.relativeTo(cacheDir).path).commit()
+        pruneCache()
+    }
+
+    /**
+     * Deletes what no compile record points to: another model's compile after a model change (#57),
+     * or a profile's older compile. Each record keeps the one cache file it uses.
+     */
+    private fun pruneCache() {
+        val keep = DepthEngine.Profile.entries.mapNotNull { prefs.getString(compiledKey(it), null)?.substringAfterLast('|') }
+            .filter { it.isNotEmpty() }.map { File(cacheDir, it).canonicalFile }.toSet()
+        var freed = 0L
+        cacheDir.walkBottomUp().forEach { f ->
+            when {
+                f.isFile && f.canonicalFile !in keep -> { freed += f.length(); f.delete() }
+                f.isDirectory && f != cacheDir && f.list()?.isEmpty() == true -> f.delete()
+            }
+        }
+        if (freed > 0) log("NPU: removed ${freed shr 20} MB of compiled models no record uses")
     }
 
     private fun compiledRecord(modelKey: String) =
