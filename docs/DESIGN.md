@@ -116,6 +116,8 @@ uses them and defines none of its own.
 - **Colours** (`Xr`): the palette, plus the dim layer behind a dialog (`Scrim`, and `ScrimLight` over
   a stream), the background gradient's centre (`Glow`), pure black (`Black`: see-through on the
   glasses) and the subtitles' text, shadow and box.
+- **Sliders** (`ValueSlider`): for TalkBack one item with the name, the value as the line above
+  shows it, and the range; a change from TalkBack goes to the next step.
 - **Controls for TalkBack**: a control made with `Modifier.clickable` gives `role = Role.Button`; a
   choice of one among several uses `Modifier.selectable` with `Role.RadioButton`; a dim layer that
   closes a dialog is a button labelled "Close"; a dialog's card keeps taps from reaching the dim
