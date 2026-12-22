@@ -40,6 +40,8 @@ class LockController(
     fun lock() {
         if (_locked.value) return
         _locked.value = true
+        // The blocker covers the trackpad: no plain touches through it for TalkBack (#172).
+        dev.nargarnd.xrbuddy.trackpad.TouchPassthrough.cover(this, true)
         showBlocker()
         scope.launch {
             val ok = withContext(Dispatchers.IO) { runCatching { shell.service?.setInternalDisplayPower(false) ?: false }.getOrDefault(false) }
@@ -51,6 +53,7 @@ class LockController(
     fun unlock(reason: String = "user") {
         if (!_locked.value) return
         _locked.value = false
+        dev.nargarnd.xrbuddy.trackpad.TouchPassthrough.cover(this, false)
         scope.launch {
             val ok = withContext(Dispatchers.IO) { runCatching { shell.service?.setInternalDisplayPower(true) ?: false }.getOrDefault(false) }
             hideBlocker()

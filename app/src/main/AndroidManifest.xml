@@ -151,7 +151,7 @@
                 android:value="Keeps the XR glasses session (display configuration, trackpad, lock) alive while the glasses are connected." />
         </service>
 
-        <!-- Key filtering only (volume keys while the panel is off). -->
+        <!-- Key filtering (volume keys while the panel is off), and the trackpad's touch passthrough under TalkBack. -->
         <service
             android:name=".session.KeyAccessibilityService"
             android:exported="true"

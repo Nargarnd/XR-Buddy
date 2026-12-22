@@ -27,7 +27,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
  *    ([dev.nargarnd.xrbuddy.input.ExternalInput], #123). The mouse's events are asked for only while
  *    passthrough wants them ([dev.nargarnd.xrbuddy.input.ExternalInput.mouseFilter]); the phone
  *    does not get the events this service takes.
- * It filters key and mouse events and nothing else; UI events are ignored, no screen content is read.
+ * It filters key and mouse events, and while TalkBack's explore by touch is on it lets the trackpad's
+ * area take plain touches (#172); UI events are ignored, no screen content is read.
  *
  * Lock mode depends on it: locking moves input focus to the glasses, so without this filter the
  * volume keys reach the app on the glasses and just change the volume.
@@ -55,7 +56,7 @@ class KeyAccessibilityService : AccessibilityService() {
     private fun passThrough(area: android.graphics.Rect?) {
         val region = if (area != null) android.graphics.Region(area) else android.graphics.Region()
         runCatching { setTouchExplorationPassthroughRegion(android.view.Display.DEFAULT_DISPLAY, region) }
-            .onSuccess { XrBuddyApp.from(this).log.log("Key service: touch passthrough ${area?.toShortString() ?: "off"}") }
+            .onSuccess { XrBuddyApp.from(this).log.log("Key service: touch passthrough asked for ${area?.toShortString() ?: "none"}") }
             .onFailure { XrBuddyApp.from(this).log.log("Key service: touch passthrough failed ($it)") }
     }
 
@@ -71,6 +72,8 @@ class KeyAccessibilityService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         _connected.value = false
+        // No passthrough left behind for TalkBack while the service is gone (#172).
+        passThrough(null)
         scope?.cancel(); scope = null
         XrBuddyApp.from(this).log.log("Key service unbound")
         return super.onUnbind(intent)
@@ -78,6 +81,7 @@ class KeyAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         _connected.value = false
+        passThrough(null)
         scope?.cancel(); scope = null
         super.onDestroy()
     }

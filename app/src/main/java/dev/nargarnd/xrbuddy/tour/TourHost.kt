@@ -88,6 +88,8 @@ fun TourHost(state: TourState?, enabled: Boolean, modifier: Modifier = Modifier,
         val step = pending.firstOrNull()
         // "n of N": the steps shown here so far, and those left.
         val shown = remember(state) { mutableStateListOf<String>() }
+        // The popup covers the trackpad's surface too: TalkBack's touch handling must reach it (#172).
+        dev.nargarnd.xrbuddy.trackpad.CoverTouchPassthrough(step != null && settled)
         if (step != null && settled) {
             var ready by remember(step.id) { mutableStateOf(false) }
             LaunchedEffect(step.id) {
