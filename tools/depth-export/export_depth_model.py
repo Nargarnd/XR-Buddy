@@ -51,7 +51,8 @@ def load(repo):
     from safetensors.torch import load_file
     create_object, load_config, registry, _ = import_da3(repo)
     net = create_object(load_config(registry["da3-small"]))
-    sd = load_file(hf_hub_download("depth-anything/da3-small", "model.safetensors"))
+    # Pinned: the revision of the Hub repo the bundled models were exported from.
+    sd = load_file(hf_hub_download("depth-anything/da3-small", "model.safetensors", revision="e08cab65ca0ec38e7826075418411ab90cab4da3"))
     sd = {k[len("model."):] if k.startswith("model.") else k: v for k, v in sd.items()}
     missing, unexpected = net.load_state_dict(sd, strict=False)
     # Only the ray head's last layers may be missing: they are not used here.
@@ -234,7 +235,7 @@ def const_pos_embed(head):
         key = (tuple(x.shape), W, H, ratio)
         if key not in cache:
             with torch.no_grad():
-                pe = stock(torch.zeros(x.shape[:1] + x.shape[1:]), W, H, ratio)[:1]
+                pe = stock(torch.zeros(x.shape), W, H, ratio)[:1]
                 c2 = pe.shape[1] // 2
                 ex, ey = pe[:, :c2, :1, :].clone(), pe[:, c2:, :, :1].clone()
                 assert torch.allclose(ex.expand(-1, -1, pe.shape[2], -1), pe[:, :c2]) and torch.allclose(ey.expand(-1, -1, -1, pe.shape[3]), pe[:, c2:])

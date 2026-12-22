@@ -85,8 +85,8 @@ class DepthEngine private constructor(
     private val profile: Profile,
     private val log: (String) -> Unit,
     private val npu: NpuRuntime? = null,
-    /** Identifies the model for [NpuRuntime]'s compile records. */
-    private val modelKey: String = profile.name,
+    /** Identifies the model for [NpuRuntime]'s compile records ([modelKey] in the companion). */
+    private val modelKey: String,
 ) {
     /**
      * Which bundled model to run: an APK asset, or a [delta] against the video model to rebuild it
@@ -153,6 +153,8 @@ class DepthEngine private constructor(
             }
 
             private fun rebuild(): File {
+                // First: an old model's file must not take the free space the rebuild needs.
+                pruneRebuilt(context, log)
                 val t = SystemClock.uptimeMillis()
                 val (out, rebuilt) = ModelDelta.rebuildInto(
                     rebuiltDir(context),
@@ -161,7 +163,6 @@ class DepthEngine private constructor(
                     base = { base.map() },
                 )
                 if (rebuilt) log("Depth: rebuilt ${out.name} from ${base.name} in ${SystemClock.uptimeMillis() - t} ms")
-                pruneRebuilt(context, log)
                 return out
             }
         }
@@ -727,8 +728,11 @@ class DepthEngine private constructor(
             }
         }
 
-        /** Which model [p] runs, for [NpuRuntime]'s compile records: the debug override has its own. */
-        /** The bundled model's file is in its key: a new model is compiled again, also in a build with the same version code. */
+        /**
+         * Which model [p] runs, for [NpuRuntime]'s compile records: the debug override has its own, and
+         * the bundled model's file is in its key, so a new model is compiled again, also in a build with
+         * the same version code.
+         */
         private fun modelKey(context: Context, p: Profile): String =
             modelFile(context).takeIf { it.isFile }?.let { "file:${it.length()}:${it.lastModified()}" } ?: "${p.name}:${p.asset}"
 
@@ -739,7 +743,10 @@ class DepthEngine private constructor(
          * cache, and with [test] runs one inference on a fixed picture on the NPU and on the CPU and
          * compares the two. Blocking: seconds.
          */
-        fun prepareNpu(context: Context, profile: Profile, npu: NpuRuntime, test: Boolean, log: (String) -> Unit): Prepared {
+        fun prepareNpu(context: Context, profile: Profile, npu: NpuRuntime, test: Boolean, log: (String) -> Unit): Prepared =
+            npu.compiling { prepareNpuLocked(context, profile, npu, test, log) }
+
+        private fun prepareNpuLocked(context: Context, profile: Profile, npu: NpuRuntime, test: Boolean, log: (String) -> Unit): Prepared {
             val source = sourceFor(context, profile, log)
             val key = modelKey(context, profile)
             // Each step names itself in its error, with the error's type: a report then tells a
@@ -749,10 +756,11 @@ class DepthEngine private constructor(
             val env = step("the NPU environment") { npu.environment() }
             try {
                 val t = SystemClock.uptimeMillis()
+                val before = npu.cacheSnapshot()
                 val model = step("the compile for the NPU") { source.compile(NpuRuntime.options(), env) }
                 val compileMs = SystemClock.uptimeMillis() - t
                 try {
-                    if (!test) { npu.markCompiled(profile, key); return Prepared(true, "compiled in $compileMs ms") }
+                    if (!test) { npu.markCompiled(profile, key, before); return Prepared(true, "compiled in $compileMs ms") }
                     val (npuOut, npuMs) = step("the test run on the NPU") { runOnce(model, source) }
                     val reference = Environment.create()
                     try {
@@ -774,7 +782,7 @@ class DepthEngine private constructor(
                         // Both outputs' ranges tell a broken NPU output from a broken reference.
                         fun range(o: FloatArray) = "%.4g..%.4g".format(o.min(), o.max())
                         if (failed != null) return Prepared(false, "$detail: $failed (NPU output ${range(npuOut)}, reference ${range(refOut)})")
-                        npu.markCompiled(profile, key)
+                        npu.markCompiled(profile, key, before)
                         return Prepared(true, detail)
                     } finally { reference.close() }
                 } finally { model.close() }

@@ -8,16 +8,16 @@ LiteRT's converter has no Windows wheels, so this runs on Linux. On Windows a co
 (Docker Desktop, or WSL):
 
 ```bash
-docker run -it --rm -v "$PWD:/work" -w /work python:3.11-slim bash   # from tools/depth-export
+docker run -it --rm -v "${PWD}:/work" -w /work python:3.11-slim bash   # from tools/depth-export (bash or PowerShell)
 apt-get update && apt-get install -y git libgl1 libglib2.0-0
-pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
-pip install litert-torch huggingface_hub safetensors einops omegaconf addict "numpy>=2"
+pip install torch==2.16.0 torchvision --index-url https://download.pytorch.org/whl/cpu
+pip install litert-torch==0.12.0 huggingface_hub safetensors==0.8.0 einops==0.8.2 omegaconf==2.4.0 addict==2.4.0 "numpy>=2"
 git clone https://github.com/ByteDance-Seed/Depth-Anything-3 da3 && git -C da3 checkout 3d835ec
 python export_depth_model.py da3 308 546 depth_anything_3_small_308x546.tflite
 python export_depth_model.py da3 224 392 depth_anything_3_small_224x392.tflite
 ```
 
-The script downloads the weights (`depth-anything/da3-small` on Hugging Face). It checks each step
+The script downloads the weights (`depth-anything/da3-small` on Hugging Face, at a pinned revision). It checks each step
 against the stock network and prints the differences (about 1e-7 in torch and 1e-6 after the
 conversion). Install only the packages above: DA3's own requirements pin `numpy<2`, which breaks the
 converter. Its comments say what is rewritten for the LiteRT GPU and why.
@@ -32,7 +32,7 @@ Sizes must be multiples of 14. Measured on the POCO F8 Ultra (LiteRT 2.3.2), ms 
 
 | Model | 546x308, GPU | 546x308, NPU | 392x224, NPU |
 |---|---|---|---|
-| Depth Anything 3 Small (bundled) | 33–35 | 26–27 | 15 |
+| Depth Anything 3 Small (bundled) | 33–35 | 25–27 | 15–17 |
 | Depth Anything V2 Small (before #57) | 29–30 | 17–18 | 7–8 |
 | Depth Anything 3 Base | 83–84 | 99 | – |
 
