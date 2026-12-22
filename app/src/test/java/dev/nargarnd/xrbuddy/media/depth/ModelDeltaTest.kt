@@ -111,9 +111,9 @@ class ModelDeltaTest {
      */
     @Test fun packedDeltaRebuildsTheBundledGameModel() {
         val models = File("src/main/assets/models")
-        val video = File(models, "depth_anything_v2_small_308x546.tflite")
-        val game = File(models, "depth_anything_v2_small_224x392.tflite")
-        val delta = File("build/generated/assets/packDebugDepthModels/models/depth_anything_v2_small_224x392.delta").takeIf { it.isFile }
+        val video = File(models, "depth_anything_3_small_308x546.tflite")
+        val game = File(models, "depth_anything_3_small_224x392.tflite")
+        val delta = File("build/generated/assets/packDebugDepthModels/models/depth_anything_3_small_224x392.delta").takeIf { it.isFile }
         assumeTrue("models not checked out from Git LFS", video.length() > 1 shl 20 && game.length() > 1 shl 20)
         assumeTrue("no packed delta (run :app:assembleDebug first)", delta != null)
         val rebuilt = rebuild(delta!!.readBytes(), video.readBytes())

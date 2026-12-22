@@ -198,8 +198,8 @@ That model was used only for early local testing and was never committed.
 
 ### Own model (2026-10-30)
 
-XR Buddy ships Depth Anything V2 Small (Apache-2.0) in `app/src/main/assets/models/` through Git
-LFS, with its license next to it. It takes `[1, 3, 308, 546]` float32 (RGB / 255, ImageNet mean/std)
+XR Buddy ships Depth Anything 3 Small (Apache-2.0; Depth Anything V2 Small until #57) in
+`app/src/main/assets/models/` through Git LFS, with its license next to it. It takes `[1, 3, 308, 546]` float32 (RGB / 255, ImageNet mean/std)
 and returns `[1, 308, 546]` inverse depth. Depth quality is clearly better than SpaceWalker's model:
 clean floor gradients and sharp object edges.
 

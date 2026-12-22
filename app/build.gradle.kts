@@ -140,7 +140,7 @@ tasks.matching { it.name.startsWith("merge") && it.name.endsWith("NativeLibs") }
 // .tflite stays out of the APK. Without the real files (a checkout without Git LFS, as in CI) the
 // task writes nothing, and the game profile runs the video model.
 val depthModels = layout.projectDirectory.dir("src/main/assets/models")
-val gameModel = "depth_anything_v2_small_224x392.tflite"
+val gameModel = "depth_anything_3_small_224x392.tflite"
 
 android {
     // Any pattern here replaces AGP's default list, so that list comes first (AGP 9.1, aapt's default).
@@ -154,7 +154,7 @@ androidComponents {
     onVariants { variant ->
         val pack = tasks.register<PackDepthModels>("pack${variant.name.replaceFirstChar { it.uppercase() }}DepthModels") {
             // A missing model is not an error: the app runs without it (the game profile falls back).
-            depthModels.file("depth_anything_v2_small_308x546.tflite").takeIf { it.asFile.isFile }?.let { baseModel.set(it) }
+            depthModels.file("depth_anything_3_small_308x546.tflite").takeIf { it.asFile.isFile }?.let { baseModel.set(it) }
             depthModels.file(gameModel).takeIf { it.asFile.isFile }?.let { targetModel.set(it) }
         }
         variant.sources.assets?.addGeneratedSourceDirectory(pack, PackDepthModels::outputDir)

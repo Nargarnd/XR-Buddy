@@ -58,7 +58,7 @@
 
 ## Two depth models, one for watching and one for playing
 
-The 3D comes from Depth Anything V2, run on the phone. Two sizes ship with the app, and the mode you
+The 3D comes from Depth Anything 3 Small, run on the phone. Two sizes ship with the app, and the mode you
 pick decides which one runs:
 
 | | 3D (watch) | 3D Game (play) |
@@ -71,7 +71,7 @@ pick decides which one runs:
 On phones that can only run the model slowly on the CPU, both modes are greyed out with the reason.
 
 The two models share most of their weights, so the game model is built on the phone the first time
-3D Game starts and kept in the app's storage (~98 MB); the download is ~97 MB
+3D Game starts and kept in the app's storage (~99 MB); the download is ~98 MB
 smaller for it.
 
 ## Presets: your setups in one tap

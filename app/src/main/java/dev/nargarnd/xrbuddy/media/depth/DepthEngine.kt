@@ -63,10 +63,12 @@ object DepthDebug {
  * downscaled RGBA frame where float render targets are missing. It picks up the newest result with
  * [poll], so video keeps its own frame rate and depth simply follows as fast as the model allows.
  *
- * The model is Depth Anything V2 Small (Apache-2.0), float32, exported by
+ * The model is Depth Anything 3 Small (Apache-2.0, #57), float32, exported by
  * tools/depth-export/export_depth_model.py and bundled uncompressed in the APK, one file per input
- * size, picked by [Profile]: 546x308 for video (~30 ms per inference on the GPU) and 392x224 for
- * games (~13 ms on a cool phone: depth keeps up with 60 fps better, at the cost of fine detail).
+ * size, picked by [Profile]: 546x308 for video (~34 ms per inference on the GPU of the POCO F8 Ultra,
+ * ~27 ms on its NPU) and 392x224 for games (~15 ms on the NPU: depth keeps up with 60 fps better, at
+ * the cost of fine detail). It replaced Depth Anything V2 Small (~30 ms GPU, ~18 ms NPU at 546x308)
+ * for fewer artifacts at the edges of near objects, judged on the glasses.
  * One file holding both sizes as signatures sharing the weights ran markedly slower, so they stay
  * apart. The two files share 99 % of their weights, though, so the APK carries the game model as a
  * delta against the video one ([ModelDelta]), rebuilt once in app storage the first time the game
@@ -83,16 +85,16 @@ class DepthEngine private constructor(
     private val profile: Profile,
     private val log: (String) -> Unit,
     private val npu: NpuRuntime? = null,
-    /** Identifies the model for [NpuRuntime]'s compile records. */
-    private val modelKey: String = profile.name,
+    /** Identifies the model for [NpuRuntime]'s compile records ([modelKey] in the companion). */
+    private val modelKey: String,
 ) {
     /**
      * Which bundled model to run: an APK asset, or a [delta] against the video model to rebuild it
      * from (the build packs the game model that way; a build without the delta bundles the asset).
      */
     enum class Profile(val asset: String, val delta: String? = null) {
-        Video("models/depth_anything_v2_small_308x546.tflite"),
-        Game("models/depth_anything_v2_small_224x392.tflite", "models/depth_anything_v2_small_224x392.delta"),
+        Video("models/depth_anything_3_small_308x546.tflite"),
+        Game("models/depth_anything_3_small_224x392.tflite", "models/depth_anything_3_small_224x392.delta"),
     }
 
     /** Where the model comes from: a file in app storage or an uncompressed APK asset. */
@@ -151,6 +153,8 @@ class DepthEngine private constructor(
             }
 
             private fun rebuild(): File {
+                // First: an old model's file must not take the free space the rebuild needs.
+                pruneRebuilt(context, log)
                 val t = SystemClock.uptimeMillis()
                 val (out, rebuilt) = ModelDelta.rebuildInto(
                     rebuiltDir(context),
@@ -289,7 +293,7 @@ class DepthEngine private constructor(
         val inType = shapes[2][0]; val outType = shapes[2][1]
 
         // Two input conventions are supported, told apart by the tensor shape:
-        //  - [1, 3, H, W]: Depth Anything V2 as exported by litert-community (the bundled model),
+        //  - [1, 3, H, W]: Depth Anything as tools/depth-export exports it (the bundled model),
         //    RGB / 255 normalized with the ImageNet mean and std;
         //  - [1, H, W, 3]: RGB / 255 as is (the model used for early testing).
         planar = inShape.size == 4 && inShape[1] == 3 && inShape[3] != 3
@@ -687,6 +691,20 @@ class DepthEngine private constructor(
         /** Where models rebuilt from a delta are kept (excluded from backups: they are rebuilt on demand). */
         fun rebuiltDir(context: Context) = File(context.noBackupFilesDir, "models")
 
+        /**
+         * Deletes rebuilt models no profile rebuilds any more: a model change renames the file
+         * (Depth Anything V2's game model, ~98 MB, after #57). A profile's older rebuild is replaced
+         * by [ModelDelta.rebuildInto] already.
+         */
+        internal fun pruneRebuilt(context: Context, log: (String) -> Unit) {
+            val stems = Profile.entries.mapNotNull { p -> p.delta?.substringAfterLast('/')?.substringBeforeLast('.') }
+            val rebuiltName = Regex("(.+)-[0-9a-f]{16}\\.tflite(\\.tmp)?")
+            rebuiltDir(context).listFiles()?.forEach { f ->
+                val stem = rebuiltName.matchEntire(f.name)?.groupValues?.get(1) ?: return@forEach
+                if (stem !in stems) { log("Depth: removing ${f.name}, a model no profile uses any more"); f.delete() }
+            }
+        }
+
         /** Debug (diag `sbs:profile:<video|game>`): forces the profile of engines opened from now on. */
         @Volatile var profileOverride: Profile? = null
 
@@ -710,9 +728,13 @@ class DepthEngine private constructor(
             }
         }
 
-        /** Which model [p] runs, for [NpuRuntime]'s compile records: the debug override has its own. */
+        /**
+         * Which model [p] runs, for [NpuRuntime]'s compile records: the debug override has its own, and
+         * the bundled model's file is in its key, so a new model is compiled again, also in a build with
+         * the same version code.
+         */
         private fun modelKey(context: Context, p: Profile): String =
-            modelFile(context).takeIf { it.isFile }?.let { "file:${it.length()}:${it.lastModified()}" } ?: p.name
+            modelFile(context).takeIf { it.isFile }?.let { "file:${it.length()}:${it.lastModified()}" } ?: "${p.name}:${p.asset}"
 
         class Prepared(val ok: Boolean, val detail: String)
 
@@ -721,7 +743,10 @@ class DepthEngine private constructor(
          * cache, and with [test] runs one inference on a fixed picture on the NPU and on the CPU and
          * compares the two. Blocking: seconds.
          */
-        fun prepareNpu(context: Context, profile: Profile, npu: NpuRuntime, test: Boolean, log: (String) -> Unit): Prepared {
+        fun prepareNpu(context: Context, profile: Profile, npu: NpuRuntime, test: Boolean, log: (String) -> Unit): Prepared =
+            npu.compiling { prepareNpuLocked(context, profile, npu, test, log) }
+
+        private fun prepareNpuLocked(context: Context, profile: Profile, npu: NpuRuntime, test: Boolean, log: (String) -> Unit): Prepared {
             val source = sourceFor(context, profile, log)
             val key = modelKey(context, profile)
             // Each step names itself in its error, with the error's type: a report then tells a
@@ -731,10 +756,11 @@ class DepthEngine private constructor(
             val env = step("the NPU environment") { npu.environment() }
             try {
                 val t = SystemClock.uptimeMillis()
+                val before = npu.cacheSnapshot()
                 val model = step("the compile for the NPU") { source.compile(NpuRuntime.options(), env) }
                 val compileMs = SystemClock.uptimeMillis() - t
                 try {
-                    if (!test) { npu.markCompiled(profile, key); return Prepared(true, "compiled in $compileMs ms") }
+                    if (!test) { npu.markCompiled(profile, key, before); return Prepared(true, "compiled in $compileMs ms") }
                     val (npuOut, npuMs) = step("the test run on the NPU") { runOnce(model, source) }
                     val reference = Environment.create()
                     try {
@@ -756,7 +782,7 @@ class DepthEngine private constructor(
                         // Both outputs' ranges tell a broken NPU output from a broken reference.
                         fun range(o: FloatArray) = "%.4g..%.4g".format(o.min(), o.max())
                         if (failed != null) return Prepared(false, "$detail: $failed (NPU output ${range(npuOut)}, reference ${range(refOut)})")
-                        npu.markCompiled(profile, key)
+                        npu.markCompiled(profile, key, before)
                         return Prepared(true, detail)
                     } finally { reference.close() }
                 } finally { model.close() }

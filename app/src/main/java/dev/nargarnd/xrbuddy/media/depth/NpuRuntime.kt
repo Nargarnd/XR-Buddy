@@ -350,11 +350,48 @@ class NpuRuntime(private val context: Context, private val log: (String) -> Unit
         return record.substringBeforeLast('|') == compiledRecord(modelKey) && file.isNotEmpty() && File(cacheDir, file).isFile
     }
 
-    /** Records [profile]'s model as compiled, with the cache file LiteRT just wrote or touched for it. */
-    fun markCompiled(profile: DepthEngine.Profile, modelKey: String) {
-        val newest = cacheDir.walkTopDown().filter { it.isFile }.maxByOrNull { it.lastModified() }
-            ?: return log("NPU: no compiled model in the cache for ${profile.name}; not recorded")
-        prefs.edit().putString(compiledKey(profile), compiledRecord(modelKey) + "|" + newest.relativeTo(cacheDir).path).commit()
+    /**
+     * Runs [block] with the NPU compiles serialised: a compile and its [markCompiled] see only the cache
+     * files that compile wrote, so one profile's record never takes another profile's file (#57).
+     */
+    fun <T> compiling(block: () -> T): T = synchronized(compileLock) { block() }
+    private val compileLock = Any()
+
+    /** The cache's files and their size and time, taken before a compile for [markCompiled]. */
+    fun cacheSnapshot(): Map<String, Pair<Long, Long>> =
+        cacheDir.walkTopDown().filter { it.isFile }.associate { it.relativeTo(cacheDir).path to (it.length() to it.lastModified()) }
+
+    /**
+     * Records [profile]'s model as compiled, with the cache file the compile wrote or changed since
+     * [before]. When it wrote nothing (LiteRT found the model in its cache), the previous record's file
+     * is this model's compile and stays; nothing is pruned then, as nothing tells which file is whose.
+     */
+    fun markCompiled(profile: DepthEngine.Profile, modelKey: String, before: Map<String, Pair<Long, Long>>) = synchronized(compileLock) {
+        val written = cacheDir.walkTopDown().filter { it.isFile }
+            .filter { before[it.relativeTo(cacheDir).path] != (it.length() to it.lastModified()) }
+            .maxByOrNull { it.lastModified() }
+        val file = written?.relativeTo(cacheDir)?.path
+            ?: prefs.getString(compiledKey(profile), null)?.substringAfterLast('|')?.takeIf { it.isNotEmpty() && File(cacheDir, it).isFile }
+            ?: return@synchronized log("NPU: no compiled model in the cache for ${profile.name}; not recorded")
+        prefs.edit().putString(compiledKey(profile), compiledRecord(modelKey) + "|" + file).commit()
+        if (written != null) pruneCache()
+    }
+
+    /**
+     * Deletes what no compile record points to: another model's compile after a model change (#57),
+     * or a profile's older compile. Each record keeps the one cache file it uses.
+     */
+    private fun pruneCache() {
+        val keep = DepthEngine.Profile.entries.mapNotNull { prefs.getString(compiledKey(it), null)?.substringAfterLast('|') }
+            .filter { it.isNotEmpty() }.map { File(cacheDir, it).canonicalFile }.toSet()
+        var freed = 0L
+        cacheDir.walkBottomUp().forEach { f ->
+            when {
+                f.isFile && f.canonicalFile !in keep -> { freed += f.length(); f.delete() }
+                f.isDirectory && f != cacheDir && f.list()?.isEmpty() == true -> f.delete()
+            }
+        }
+        if (freed > 0) log("NPU: removed ${freed shr 20} MB of compiled models no record uses")
     }
 
     private fun compiledRecord(modelKey: String) =
@@ -376,11 +413,12 @@ class NpuRuntime(private val context: Context, private val log: (String) -> Unit
         compiler.execute {
             var ok = false
             try {
-                if (dir != null) {
+                if (dir != null) compiling {
                     val t = SystemClock.elapsedRealtime()
+                    val before = cacheSnapshot()
                     val env = environment()
                     try { compile(env).close() } finally { env.close() }
-                    markCompiled(profile, modelKey)
+                    markCompiled(profile, modelKey, before)
                     log("NPU: ${profile.name} model compiled in the background in ${SystemClock.elapsedRealtime() - t} ms")
                     ok = true
                 }
