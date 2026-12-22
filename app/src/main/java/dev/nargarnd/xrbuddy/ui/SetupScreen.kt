@@ -22,6 +22,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -129,7 +131,13 @@ internal fun SetupScreen(onBack: () -> Unit, onWizard: () -> Unit) {
 @Composable
 private fun SetupItem(title: String, ok: Boolean, detail: String, action: String, divider: Boolean = true, onAction: () -> Unit) {
     Column {
-        Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 20.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            // The state in words for TalkBack, not only the dot's colour (#175); the fix button stays its own item.
+            Modifier.fillMaxWidth().heightIn(min = 64.dp)
+                .semantics(mergeDescendants = true) { stateDescription = if (ok) "Ready" else "Needs a fix" }
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             StatusDot(if (ok) Xr.Good else Xr.Bad)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
