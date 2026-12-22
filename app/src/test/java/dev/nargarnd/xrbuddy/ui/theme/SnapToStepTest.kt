@@ -8,8 +8,8 @@ class SnapToStepTest {
         // Brightness: 0..8 with 7 steps between, so whole numbers.
         assertEquals(5f, snapToStep(5.4f, 0f..8f, 7), 1e-4f)
         assertEquals(6f, snapToStep(5.6f, 0f..8f, 7), 1e-4f)
-        // Screen distance: 1..10 with 8 steps.
-        assertEquals(4f, snapToStep(3.7f, 1f..10f, 8), 1e-4f)
+        // Screen distance: 1..9 with 7 steps.
+        assertEquals(4f, snapToStep(3.7f, 1f..9f, 7), 1e-4f)
     }
 
     @Test fun `TalkBack's swipe, the value plus one step, moves to the next step`() {

@@ -48,7 +48,7 @@ without waiting for the reply. HidLink waits briefly for those and treats a miss
 | Bypass display mode | | 0x3141 | | |
 | DoF | 0x0143 `[0 off, 1 anchor, 2 follow]` | 0x3143 | 0x7143 | set, get |
 | Side mode | 0x0144 `[0/1]` | 0x3144 | | set, get |
-| Display distance | 0x0127 `[1..10]`, no wait | 0x3127 | | set, get |
+| Display distance | 0x0127 `[1..9]` (10 is rejected, firmware 20.0.01.026), no wait | 0x3127 | | set, get |
 | Display size | 0x0128 `[0..4]`, no wait | 0x3128 | | set, get |
 | Lens tint (film) | 0x0330 `[steps 0..8]`, no wait | 0x3330 | 0x7330 (steps) | set, get, report (button) |
 | Duty cycle | 0x0125 `[1..99]`, no wait | 0x3125 | | get |
