@@ -76,6 +76,10 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
+import kotlin.math.roundToInt
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 
 /** Palette of the "Calm cockpit" design (docs/design/Main.dc.html and siblings). */
 object Xr {
@@ -361,6 +365,14 @@ fun ToggleRow(label: String, checked: Boolean, caption: String? = null, onChange
     }
 }
 
+/** [value] on the nearest of the [steps] marks between the ends of [range] (none: any value), inside it. */
+internal fun snapToStep(value: Float, range: ClosedFloatingPointRange<Float>, steps: Int): Float {
+    val v = value.coerceIn(range.start, range.endInclusive)
+    if (steps <= 0) return v
+    val step = (range.endInclusive - range.start) / (steps + 1)
+    return (range.start + ((v - range.start) / step).roundToInt() * step).coerceIn(range.start, range.endInclusive)
+}
+
 /** Label + value row, 52 dp, for read-only values or ones that open a menu. */
 @Composable
 fun ValueRow(label: String, value: String, modifier: Modifier = Modifier, mono: Boolean = false, onClick: (() -> Unit)? = null) {
@@ -395,11 +407,21 @@ fun ValueSlider(
     var dragging by remember { mutableStateOf<Float?>(null) }
     val shown = dragging ?: value.coerceIn(range.start, range.endInclusive)
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth()) {
+        // For TalkBack the slider says its name and its value itself (#171): the line above is for the eye.
+        Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
             Text(label, Modifier.weight(1f), color = Xr.Text, fontSize = XrType.Body)
             Text(valueText(shown), color = Xr.TextDim, fontSize = XrType.Small, fontFamily = XrType.Readout)
         }
+        // One TalkBack item with the name, the value as the line above shows it, and its range: the
+        // Slider's own semantics put the name on a node apart from the one that moves (#171). A change
+        // from TalkBack (swipe up or down, volume keys) goes to the next step and is committed at once.
         Slider(
+            modifier = Modifier.clearAndSetSemantics {
+                contentDescription = label
+                stateDescription = valueText(shown)
+                progressBarRangeInfo = ProgressBarRangeInfo(shown, range, steps)
+                if (enabled) setProgress { v -> onCommit(snapToStep(v, range, steps)); true } else disabled()
+            },
             value = shown,
             onValueChange = { dragging = it },
             onValueChangeFinished = { val v = dragging; dragging = null; if (v != null) onCommit(v) },
