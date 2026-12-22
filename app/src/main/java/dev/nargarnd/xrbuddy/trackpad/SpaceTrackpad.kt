@@ -8,12 +8,15 @@ import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import dev.nargarnd.xrbuddy.ui.theme.RemoteAction
 import dev.nargarnd.xrbuddy.ui.theme.RemoteHints
+import dev.nargarnd.xrbuddy.ui.theme.LocalRemoteWide
 import dev.nargarnd.xrbuddy.ui.theme.RemoteScaffold
 import dev.nargarnd.xrbuddy.ui.theme.RemoteSurface
+import dev.nargarnd.xrbuddy.ui.theme.WIDE_ROW_A
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -105,9 +108,13 @@ internal fun SpaceTrackpad(
             if (suggest) QuietButton("Windows drifting? Calibrate", Modifier.padding(top = 4.dp), color = Xr.Accent, onClick = onCalibrate)
             ExternalInputBar(app, Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp))
         },
+        // On a wide screen the windows are in the top row, and the surface keeps the height (#189).
+        strip = { Box(Modifier.tourAnchor("space.windows")) { WindowStrip(app, chips, wide = true) } },
+        // The screen is the XR Space remote: the row says only the tracking, and the windows get its room.
+        statusWide = if (space.paused) "Paused" else if (tracking) "Tracking" else "Not tracking",
     ) {
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.tourAnchor("space.windows")) { WindowStrip(app, chips) }
+            if (!LocalRemoteWide.current) Box(Modifier.tourAnchor("space.windows")) { WindowStrip(app, chips) }
             RemoteSurface(Modifier.weight(1f).tourAnchor("space.surface")) {
                 if (pointer != null) AndroidView(
                     factory = { ctx -> TrackpadView(ctx) },
@@ -132,9 +139,28 @@ internal fun SpaceTrackpad(
     }
 }
 
-/** One chip per window; it scrolls sideways above [STRIP_FIT] windows. */
+/**
+ * One chip per window; it scrolls sideways above [STRIP_FIT] windows. [wide]: in the top row of the
+ * wide layout, where the chips are as high as the row and share its width, and scroll when a chip
+ * would be narrower than [WIDE_CHIP_MIN].
+ */
 @Composable
-private fun WindowStrip(app: XrBuddyApp, chips: List<SpaceWindows.Chip>) {
+private fun WindowStrip(app: XrBuddyApp, chips: List<SpaceWindows.Chip>, wide: Boolean = false) {
+    if (wide) {
+        if (chips.isEmpty()) Text("No windows yet · Apps opens one", color = Xr.TextDim, fontSize = XrType.Small, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        else BoxWithConstraints {
+            // The chips share the row while each keeps a width its name can be read in; more scroll.
+            val share = (maxWidth - WIDE_CHIP_GAP * (chips.size - 1)) / chips.size
+            val fit = share >= WIDE_CHIP_MIN
+            Row(
+                if (fit) Modifier else Modifier.horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(WIDE_CHIP_GAP),
+            ) {
+                chips.forEach { c -> WindowChip(app, c, Modifier.height(WIDE_ROW_A).width(if (fit) minOf(share, CHIP_W) else WIDE_CHIP_MIN)) }
+            }
+        }
+        return
+    }
     if (chips.isEmpty()) {
         Box(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(14.dp)).background(Xr.Surface), contentAlignment = Alignment.Center) {
             Text("No windows yet · Apps opens one", color = Xr.TextDim, fontSize = XrType.Small)
@@ -169,4 +195,7 @@ private fun WindowChip(app: XrBuddyApp, chip: SpaceWindows.Chip, modifier: Modif
 /** Up to this many chips share the width; more scroll. */
 private const val STRIP_FIT = 4
 private val CHIP_W = 120.dp
+private val WIDE_CHIP_GAP = 8.dp
+/** The narrowest chip of the wide layout's top row: its icon and about six letters. */
+private val WIDE_CHIP_MIN = 92.dp
 private const val SUGGEST_POLL_MS = 5_000L

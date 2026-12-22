@@ -755,7 +755,8 @@ fun SubScreenHeader(title: String, onBack: () -> Unit) {
  * A step of a screen's tour (#122): the screen dims except [target] (in this box's coordinates),
  * which an accent ring marks, and a card next to it says [text], "[step] of [steps]", with Skip tour
  * and Next (Done on the last step). A tap anywhere is Next; the controls under it take no taps. The
- * card goes under the control, else over it, else (a control that fills the screen) in the middle.
+ * card goes under the control, else over it, else beside it (a column as high as the screen), else
+ * (a control that fills the screen) in the middle: [tourCardPlace].
  * With no [target] (between two steps) the screen is only dim, and takes no taps.
  */
 @Composable
@@ -800,23 +801,40 @@ fun TourSpotlight(target: androidx.compose.ui.geometry.Rect?, text: String, step
             val up = ms[1].measure(Constraints())
             val down = ms[2].measure(Constraints())
             val hole = target.inflate(TOUR_HOLE_PAD.toPx())
-            val below = hole.bottom + gap + card.height <= c.maxHeight - margin
-            val above = hole.top - gap - card.height >= margin
-            val x = (hole.center.x - w / 2f).toInt().coerceIn(margin, (c.maxWidth - margin - w).coerceAtLeast(margin))
-            val y = when {
-                below -> hole.bottom.toInt() + gap
-                above -> hole.top.toInt() - gap - card.height
-                else -> (c.maxHeight - card.height) / 2
-            }
+            val at = tourCardPlace(hole, w, card.height, c.maxWidth, c.maxHeight, margin, gap)
+            val (x, y) = at
             // The arrow points at the control's middle, inside the card's rounded corners.
             val ax = (hole.center.x - up.width / 2f).toInt().coerceIn(x + 18.dp.roundToPx(), (x + w - 18.dp.roundToPx() - up.width).coerceAtLeast(x))
             layout(c.maxWidth, c.maxHeight) {
                 card.place(x, y)
-                if (below) up.place(ax, y - up.height + 1)
-                else if (above) down.place(ax, y + card.height - 1)
+                when (at.side) {
+                    TourCardSide.Below -> up.place(ax, y - up.height + 1)
+                    TourCardSide.Above -> down.place(ax, y + card.height - 1)
+                    TourCardSide.Beside, TourCardSide.Middle -> Unit
+                }
             }
         }
     }
+}
+
+/** Where a [TourSpotlight]'s card is, seen from its control; an arrow joins them when it is below or above. */
+internal enum class TourCardSide { Below, Above, Beside, Middle }
+
+internal data class TourCardPlace(val x: Int, val y: Int, val side: TourCardSide)
+
+/**
+ * Where a tour's card of [cardW] x [cardH] goes in a box of [boxW] x [boxH] (pixels), for a control
+ * whose spotlight is [hole]: under it, else over it, else beside it (a control as high as the box, as
+ * a column of the wide remotes, #189), else in the middle. Free of Compose's layout, for unit tests.
+ */
+internal fun tourCardPlace(hole: androidx.compose.ui.geometry.Rect, cardW: Int, cardH: Int, boxW: Int, boxH: Int, margin: Int, gap: Int): TourCardPlace {
+    val x = (hole.center.x - cardW / 2f).toInt().coerceIn(margin, (boxW - margin - cardW).coerceAtLeast(margin))
+    if (hole.bottom + gap + cardH <= boxH - margin) return TourCardPlace(x, hole.bottom.toInt() + gap, TourCardSide.Below)
+    if (hole.top - gap - cardH >= margin) return TourCardPlace(x, hole.top.toInt() - gap - cardH, TourCardSide.Above)
+    val y = (hole.center.y - cardH / 2f).toInt().coerceIn(margin, (boxH - margin - cardH).coerceAtLeast(margin))
+    if (hole.left - gap - cardW >= margin) return TourCardPlace(hole.left.toInt() - gap - cardW, y, TourCardSide.Beside)
+    if (hole.right + gap + cardW <= boxW - margin) return TourCardPlace(hole.right.toInt() + gap, y, TourCardSide.Beside)
+    return TourCardPlace(x, (boxH - cardH) / 2, TourCardSide.Middle)
 }
 
 /** The small triangle between a [TourSpotlight]'s card and its control. */
