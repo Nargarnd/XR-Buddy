@@ -141,12 +141,13 @@ internal fun SpaceTrackpad(
 
 /**
  * One chip per window; it scrolls sideways above [STRIP_FIT] windows. [wide]: in the top row of the
- * wide layout, where the chips keep their width, are as high as the row and always scroll.
+ * wide layout, where the chips are as high as the row and share its width, and scroll when a chip
+ * would be narrower than [WIDE_CHIP_MIN].
  */
 @Composable
 private fun WindowStrip(app: XrBuddyApp, chips: List<SpaceWindows.Chip>, wide: Boolean = false) {
     if (wide) {
-        if (chips.isEmpty()) Text("No windows yet · Apps opens one", color = Xr.TextDim, fontSize = XrType.Small, maxLines = 2)
+        if (chips.isEmpty()) Text("No windows yet · Apps opens one", color = Xr.TextDim, fontSize = XrType.Small, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
         else BoxWithConstraints {
             // The chips share the row while each keeps a width its name can be read in; more scroll.
             val share = (maxWidth - WIDE_CHIP_GAP * (chips.size - 1)) / chips.size

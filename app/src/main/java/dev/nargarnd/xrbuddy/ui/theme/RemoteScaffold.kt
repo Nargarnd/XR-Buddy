@@ -29,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
@@ -93,8 +94,9 @@ data class RemoteAction(
  * A wide window (a phone held sideways, a handheld console: [RemoteLayout.isWide]) has the same parts
  * in other places (#189), so that the surface keeps most of the screen: C is a column on the left,
  * D a column on the right (Back, the main action, the list, from the top), and A is a row above the
- * surface, between them. [strip] is in that row; [message] too, or over the top of the surface when
- * [strip] takes the row. TalkBack reads A and B first, then C, then D, as in the upright layout.
+ * surface, between them, with [strip] in it. A is then next to Back, not away from the thumb.
+ * [message] shows over the top of the surface, as wide as it needs. TalkBack reads A and B first,
+ * then C, then D, as in the upright layout.
  */
 @Composable
 fun RemoteScaffold(
@@ -145,6 +147,7 @@ fun RemoteScaffold(
         val wide = RemoteLayout.isWide(maxWidth.value, maxHeight.value)
         val size = "${maxWidth.value.toInt()}x${maxHeight.value.toInt()} dp"
         SideEffect { RemoteLayout.shown = "$paneTitle: ${if (wide) "wide" else "upright"} layout, $size" }
+        DisposableEffect(Unit) { onDispose { RemoteLayout.shown = RemoteLayout.NONE } }
         // One line, always there: TalkBack reads a live region when its text changes.
         // A reason that went away (the film plays now, the session started) is not left on the line.
         val shownWhy = why?.takeIf { w -> (tools + listOfNotNull(exit, back, main, list)).any { it.unavailable == w } }
@@ -169,14 +172,13 @@ fun RemoteScaffold(
                     tools.forEach { t -> RemoteTool(t, Modifier.weight(1f).fillMaxWidth()) { press(t, HapticFeedbackConstants.VIRTUAL_KEY) } }
                 }
                 Column(Modifier.weight(1f).fillMaxHeight().semantics { isTraversalGroup = true; traversalIndex = 0f }) {
-                    // ---- A: status, the strip or the message, exit, lock
+                    // ---- A: status, the strip, exit, lock
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        RemoteStatus(statusWide ?: status, statusOn)
-                        Box(Modifier.weight(1f)) {
-                            if (strip != null) strip() else Text(
-                                line, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                color = lineColor, fontSize = XrType.Caption, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                            )
+                        // Exit and Lock keep their size, as in the upright layout: the status and the strip share
+                        // the room they leave, and the status is cut only when that is too little.
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            RemoteStatus(statusWide ?: status, statusOn)
+                            Box(Modifier.weight(1f)) { strip?.invoke() }
                         }
                         exitButton()
                         lockButton()
@@ -186,10 +188,11 @@ fun RemoteScaffold(
                     Box(Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp)) {
                         surface()
                         panel?.let { Box(Modifier.align(Alignment.BottomCenter).padding(8.dp)) { it() } }
-                        // With the strip in row A, the line is over the top of the surface; touches fall through it.
-                        if (strip != null) Text(
+                        // The line is over the top of the surface, as wide as it needs: row A has no room for a
+                        // long reason. Touches fall through it.
+                        Text(
                             line,
-                            Modifier.align(Alignment.TopCenter).padding(top = 10.dp)
+                            Modifier.align(Alignment.TopCenter).padding(start = 12.dp, end = 12.dp, top = 10.dp)
                                 .then(if (line.isEmpty()) Modifier else Modifier.clip(RoundedCornerShape(999.dp)).background(Xr.SurfaceHi).padding(horizontal = 14.dp, vertical = 6.dp))
                                 .semantics { liveRegion = LiveRegionMode.Polite },
                             color = lineColor, fontSize = XrType.Small, textAlign = TextAlign.Center,
@@ -251,11 +254,21 @@ object RemoteLayout {
     /** A window wider than high and lower than this (dp) is wide: a phone held sideways, a handheld console. */
     const val WIDE_BELOW_HEIGHT = 600f
 
-    /** A tablet held sideways is high enough for the upright layout: its surface is large there. */
-    fun isWide(widthDp: Float, heightDp: Float): Boolean = widthDp > heightDp && heightDp < WIDE_BELOW_HEIGHT
+    /** The wide layout's two columns and row A need this width (dp); a narrower window keeps the upright layout. */
+    const val WIDE_FROM_WIDTH = 600f
+
+    /**
+     * A tablet held sideways is high enough for the upright layout: its surface is large there. A
+     * window that is wide but narrow (half of a split screen, a square cover screen) keeps it too.
+     * Under about 290 dp of height neither layout has room for its buttons.
+     */
+    fun isWide(widthDp: Float, heightDp: Float): Boolean =
+        widthDp > heightDp && heightDp < WIDE_BELOW_HEIGHT && widthDp >= WIDE_FROM_WIDTH
+
+    const val NONE = "no remote on screen"
 
     /** The remote on screen and its layout, as last drawn (diag `remote`). */
-    @Volatile var shown: String = "no remote shown yet"
+    @Volatile var shown: String = NONE
 }
 
 /** Whether the remote around this content has the wide layout ([RemoteLayout.isWide]). */

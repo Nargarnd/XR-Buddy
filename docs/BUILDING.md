@@ -480,6 +480,13 @@ apps, tracks, apps), always in those places. A tap with two fingers is Back and 
 centre button on every surface; one finger does nothing on the film remote. Each button gives
 haptic feedback, the centre button and the exit their own.
 
+A window wider than high, lower than 600 dp and at least 600 dp wide (a phone held sideways, a
+handheld console: `RemoteLayout.isWide`, #189) has the same parts in other places, so that the
+surface keeps most of the screen: the four tools in a column on the left; Back, the main action
+and the list in a column on the right, from the top; the status, XR Space's windows, the exit
+and Lock in a row above the surface, where they are next to Back; the line over the top of the
+surface. Diag `remote`.
+
 The trackpad (`TrackpadActivity`) is in the main screen's task, above it, so Recents shows one
 XR Buddy card; the activities on the glasses have tasks of their own and are not in Recents. Back
 from the trackpad shows the main screen, and the trackpad closes when the session ends. The

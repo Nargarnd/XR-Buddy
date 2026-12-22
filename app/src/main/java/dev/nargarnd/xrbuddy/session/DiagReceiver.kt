@@ -516,13 +516,17 @@ class DiagReceiver : BroadcastReceiver() {
                 "passthrough:off" -> dev.nargarnd.xrbuddy.trackpad.TouchPassthrough.enabled.value = false
                 else -> app.log.log("a11y: passthrough ${dev.nargarnd.xrbuddy.trackpad.TouchPassthrough.enabled.value}, area ${dev.nargarnd.xrbuddy.trackpad.TouchPassthrough.area.value?.toShortString()} (${dev.nargarnd.xrbuddy.trackpad.TouchPassthrough.describe()}), touch exploration ${(context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)).isTouchExplorationEnabled}")
             }
+            // The session remote on the phone and its layout, upright or wide (#189). open: brings it to the
+            // front first; the line is logged once the remote had the time to draw.
+            "remote" -> {
+                val say = { app.log.log("diag: remote: ${dev.nargarnd.xrbuddy.ui.theme.RemoteLayout.shown}") }
+                if (arg == "open") {
+                    app.session.openTrackpad()
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(say, 1_000)
+                } else say()
+            }
             // The idle cursor's window: "transparent" (default) leaves no layer to compose, "keep" draws
             // nothing in it as before, "hide" makes it invisible and frees its buffers.
-            // The session remote on the phone and its layout, upright or wide (#189); open: brings it to the front.
-            "remote" -> {
-                if (arg == "open") app.session.openTrackpad()
-                app.log.log("diag: remote: ${dev.nargarnd.xrbuddy.ui.theme.RemoteLayout.shown}")
-            }
             "cursor" -> {
                 val mode = rawArg?.removePrefix("idlewindow:")?.let { m -> dev.nargarnd.xrbuddy.trackpad.CursorDebug.IdleWindow.entries.firstOrNull { it.name.equals(m, true) } }
                 if (mode != null) dev.nargarnd.xrbuddy.trackpad.CursorDebug.idleWindow = mode

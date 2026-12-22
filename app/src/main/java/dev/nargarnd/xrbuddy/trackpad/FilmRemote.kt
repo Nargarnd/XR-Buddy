@@ -4,6 +4,7 @@ import android.view.HapticFeedbackConstants
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ViewInAr
 import androidx.compose.ui.platform.LocalView
+import dev.nargarnd.xrbuddy.ui.theme.LocalRemoteWide
 import dev.nargarnd.xrbuddy.ui.theme.RemoteAction
 import dev.nargarnd.xrbuddy.ui.theme.RemoteHints
 import dev.nargarnd.xrbuddy.ui.theme.RemoteScaffold
@@ -228,13 +229,15 @@ internal fun FilmRemote(app: XrBuddyApp) {
                 onThree = { if (sbs.state.value is SbsSession.State.Playing) { view.performHapticFeedback(HapticFeedbackConstants.CONFIRM); sbs.togglePause() } },
             )) {
                 // The film at the top; a panel docks under it in the room that is left (it scrolls),
-                // so it never covers the seek bar (#142).
-                Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 20.dp)) {
-                    Column(Modifier.fillMaxWidth().tapToClose(panel != null) { panel = null }, verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                // so it never covers the seek bar (#142). The wide layout's surface is low: the film takes
+                // less of it there, so that a panel has room under it (#189).
+                val wide = LocalRemoteWide.current
+                Column(Modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = if (wide) 12.dp else 20.dp)) {
+                    Column(Modifier.fillMaxWidth().tapToClose(panel != null) { panel = null }, verticalArrangement = Arrangement.spacedBy(if (wide) 12.dp else 18.dp)) {
                         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 playing?.title ?: sbs.lastTitle.value, color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.Bold,
-                                maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, letterSpacing = (-0.01).em,
+                                maxLines = if (wide) 1 else 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, letterSpacing = (-0.01).em,
                             )
                             Text(
                                 when (val s = state) {

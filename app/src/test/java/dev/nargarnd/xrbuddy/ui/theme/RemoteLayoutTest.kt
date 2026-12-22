@@ -29,7 +29,10 @@ class RemoteLayoutTest {
         assertFalse(RemoteLayout.isWide(500f, 500f))
     }
 
-    @Test fun `a split window that is wide and low gets the wide layout`() {
-        assertTrue(RemoteLayout.isWide(869f, 190f))
+    @Test fun `a window too narrow for the two columns keeps the upright layout`() {
+        // Half of a split screen on a phone held sideways, a square cover screen.
+        assertFalse(RemoteLayout.isWide(430f, 400f))
+        assertFalse(RemoteLayout.isWide(599f, 400f))
+        assertTrue(RemoteLayout.isWide(600f, 400f))
     }
 }

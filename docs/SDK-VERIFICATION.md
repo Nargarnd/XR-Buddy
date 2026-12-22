@@ -57,7 +57,7 @@ doesn't pass; `recompile` forgets the compiled models, so the next AI 3D start r
 GPU-then-NPU path; `test` runs the setup's check on demand, the video model or the debug override in
 `files/models/depth.tflite` (`test:game` the game model) compiled for the NPU and one inference
 compared with the CPU's, logged as `NPU test: passed|failed, …`),
-`pointer` (where the trackpad's pointer is on the glasses, to see whether a touch moved it), `remote[:open]` (the session remote on the phone, trackpad, film remote or XR Space remote, and its layout, upright or wide, with the window's size; `open` brings it to the front first), `a11y[:passthrough:<on|off>]` (TalkBack and the trackpad, #172: whether the trackpad's area takes plain touches while explore by touch is on, the area, and whether explore by touch is on; on by default), `cursor[:idlewindow:<transparent|keep|hide>]`
+`pointer` (where the trackpad's pointer is on the glasses, to see whether a touch moved it), `remote[:open]` (the session remote on the phone, trackpad, film remote or XR Space remote, and its layout, upright or wide, with the window's size; `open` brings it to the front first and logs a second later), `a11y[:passthrough:<on|off>]` (TalkBack and the trackpad, #172: whether the trackpad's area takes plain touches while explore by touch is on, the area, and whether explore by touch is on; on by default), `cursor[:idlewindow:<transparent|keep|hide>]`
 (what the cursor's full-screen window does while the cursor has idled away: transparent, the
 default, leaves no layer to compose; keep is the old behaviour; hide also frees its buffers but
 shows the next move later), `density:<dpi>` and
