@@ -156,7 +156,10 @@ uses them and defines none of its own.
 - Design mockups of the chosen "Calm cockpit" direction are in `docs/design/` (`Main.dc.html`,
   `Cockpit*.dc.html`); palette and shared controls in `app/.../ui/theme/XrTheme.kt`. The phone's
   three session remotes (trackpad, film remote, XR Space remote) are in `SessionRemotes.dc.html`
-  (`ui/theme/RemoteScaffold.kt`).
+  (`ui/theme/RemoteScaffold.kt`). On a wide window lower than 600 dp (a phone held sideways, a
+  handheld console) they have the layout of `SessionRemotesWide.dc.html`: the four tools in a
+  column on the left, Back, the main action and the list in a column on the right, and the status,
+  Exit and Lock in a row above the surface.
 - XR Space mockups are next to them: `XrSpaceEntry.dc.html` (the entry in Glasses Home),
   `XrSpaceGlasses.dc.html` (the space on the glasses: window ring, handle bar, dock, status line),
   `XrSpaceCalibration.dc.html` and `XrSpaceSettings.dc.html` (phone screens).

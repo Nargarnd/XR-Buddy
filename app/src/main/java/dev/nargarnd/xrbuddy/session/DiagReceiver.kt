@@ -518,6 +518,11 @@ class DiagReceiver : BroadcastReceiver() {
             }
             // The idle cursor's window: "transparent" (default) leaves no layer to compose, "keep" draws
             // nothing in it as before, "hide" makes it invisible and frees its buffers.
+            // The session remote on the phone and its layout, upright or wide (#189); open: brings it to the front.
+            "remote" -> {
+                if (arg == "open") app.session.openTrackpad()
+                app.log.log("diag: remote: ${dev.nargarnd.xrbuddy.ui.theme.RemoteLayout.shown}")
+            }
             "cursor" -> {
                 val mode = rawArg?.removePrefix("idlewindow:")?.let { m -> dev.nargarnd.xrbuddy.trackpad.CursorDebug.IdleWindow.entries.firstOrNull { it.name.equals(m, true) } }
                 if (mode != null) dev.nargarnd.xrbuddy.trackpad.CursorDebug.idleWindow = mode

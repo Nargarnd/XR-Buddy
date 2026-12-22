@@ -7,10 +7,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,6 +28,9 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +48,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.isTraversalGroup
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
@@ -82,6 +89,12 @@ data class RemoteAction(
  *   with three the centre button, on every surface.
  *
  * Each button gives haptic feedback: the centre button and [exit] their own.
+ *
+ * A wide window (a phone held sideways, a handheld console: [RemoteLayout.isWide]) has the same parts
+ * in other places (#189), so that the surface keeps most of the screen: C is a column on the left,
+ * D a column on the right (Back, the main action, the list, from the top), and A is a row above the
+ * surface, between them. [strip] is in that row; [message] too, or over the top of the surface when
+ * [strip] takes the row. TalkBack reads A and B first, then C, then D, as in the upright layout.
  */
 @Composable
 fun RemoteScaffold(
@@ -102,6 +115,10 @@ fun RemoteScaffold(
     message: String? = null,
     navModifier: Modifier = Modifier,
     top: @Composable ColumnScope.() -> Unit = {},
+    /** What the wide layout shows in row A, after the status (XR Space's windows); the upright layout does not show it. */
+    strip: (@Composable () -> Unit)? = null,
+    /** A shorter [status] for the wide layout's row A, to leave the [strip] more room ("Tracking"). */
+    statusWide: String? = null,
     panel: (@Composable () -> Unit)? = null,
     surface: @Composable BoxScope.() -> Unit,
 ) {
@@ -121,69 +138,102 @@ fun RemoteScaffold(
         if (wasLocked && !locked) { unlocked = true; kotlinx.coroutines.delay(UNLOCKED_NOTE_MS); unlocked = false }
         wasLocked = locked
     }
-    Box(
+    BoxWithConstraints(
         Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Xr.Glow, Xr.BgDeep), center = Offset.Unspecified, radius = 1400f))
             .semantics { this.paneTitle = paneTitle },
     ) {
-        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 22.dp)) {
-            // ---- A: status, exit, lock
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                // The status takes the room the exit and the lock leave; it is cut only when that is too little.
-                Box(Modifier.weight(1f)) {
-                    Row(
-                        // A live region: a change of display mode, a film's state or XR Space's tracking is read (#173).
-                        Modifier.clip(RoundedCornerShape(999.dp)).background(Xr.SurfaceHi.copy(alpha = 0.9f))
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        StatusDot(if (statusOn) Xr.Good else Xr.TextDim)
-                        // A live region on the text itself, as the message line has it: a change of display mode or of
-                        // XR Space's tracking is read (#173).
-                        Text(
-                            status, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                            color = Xr.TextMuted, fontSize = XrType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        val wide = RemoteLayout.isWide(maxWidth.value, maxHeight.value)
+        val size = "${maxWidth.value.toInt()}x${maxHeight.value.toInt()} dp"
+        SideEffect { RemoteLayout.shown = "$paneTitle: ${if (wide) "wide" else "upright"} layout, $size" }
+        // One line, always there: TalkBack reads a live region when its text changes.
+        // A reason that went away (the film plays now, the session started) is not left on the line.
+        val shownWhy = why?.takeIf { w -> (tools + listOfNotNull(exit, back, main, list)).any { it.unavailable == w } }
+        val line = message ?: (if (unlocked) "Unlocked" else null) ?: shownWhy.orEmpty()
+        val lineColor = if (message != null || unlocked) Xr.Text else Xr.TextDim
+        // Row A's controls are a little higher in the wide layout, which has the room: a full touch target.
+        val rowA = if (wide) WIDE_ROW_A else 44.dp
+        val exitButton: @Composable () -> Unit = { exit?.let { e -> RemoteExit(e, rowA) { press(e, HapticFeedbackConstants.LONG_PRESS) } } }
+        val lockButton: @Composable () -> Unit = {
+            RemoteLock(lockModifier, rowA, lockEnabled, lockDescription) { view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK); onLock() }
+        }
+        CompositionLocalProvider(LocalRemoteWide provides wide) {
+            if (wide) Row(
+                Modifier.fillMaxSize().safeDrawingPadding().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // ---- C: four tools with labels, a column on the left
+                Column(
+                    Modifier.width(WIDE_TOOLS).fillMaxHeight().semantics { isTraversalGroup = true; traversalIndex = 1f },
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    tools.forEach { t -> RemoteTool(t, Modifier.weight(1f).fillMaxWidth()) { press(t, HapticFeedbackConstants.VIRTUAL_KEY) } }
+                }
+                Column(Modifier.weight(1f).fillMaxHeight().semantics { isTraversalGroup = true; traversalIndex = 0f }) {
+                    // ---- A: status, the strip or the message, exit, lock
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        RemoteStatus(statusWide ?: status, statusOn)
+                        Box(Modifier.weight(1f)) {
+                            if (strip != null) strip() else Text(
+                                line, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                color = lineColor, fontSize = XrType.Caption, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        exitButton()
+                        lockButton()
+                    }
+                    top()
+                    // ---- B: the surface; a panel at its bottom
+                    Box(Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp)) {
+                        surface()
+                        panel?.let { Box(Modifier.align(Alignment.BottomCenter).padding(8.dp)) { it() } }
+                        // With the strip in row A, the line is over the top of the surface; touches fall through it.
+                        if (strip != null) Text(
+                            line,
+                            Modifier.align(Alignment.TopCenter).padding(top = 10.dp)
+                                .then(if (line.isEmpty()) Modifier else Modifier.clip(RoundedCornerShape(999.dp)).background(Xr.SurfaceHi).padding(horizontal = 14.dp, vertical = 6.dp))
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                            color = lineColor, fontSize = XrType.Small, textAlign = TextAlign.Center,
                         )
                     }
                 }
-                exit?.let { e ->
-                    Row(
-                        e.modifier.height(44.dp).clip(RoundedCornerShape(999.dp)).border(1.dp, Xr.Border, RoundedCornerShape(999.dp))
-                            .clickable(role = Role.Button) { press(e, HapticFeedbackConstants.LONG_PRESS) }.padding(horizontal = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(e.icon, null, Modifier.size(18.dp), tint = Xr.TextMuted)
-                        Text(e.label, color = Xr.Text, fontSize = XrType.Small, fontWeight = FontWeight.SemiBold, maxLines = 1)
-                    }
+                // ---- D: Back, the main action, a list, a column on the right
+                Column(
+                    navModifier.width(WIDE_NAV).fillMaxHeight().semantics { isTraversalGroup = true; traversalIndex = 2f },
+                    verticalArrangement = Arrangement.SpaceEvenly, horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    RemoteRound(back, 56.dp, slot = 56.dp) { press(back, HapticFeedbackConstants.VIRTUAL_KEY) }
+                    RemoteRound(main, 76.dp, primary = true, slot = 76.dp) { press(main, HapticFeedbackConstants.CONFIRM) }
+                    RemoteRound(list, 56.dp, slot = 56.dp) { press(list, HapticFeedbackConstants.VIRTUAL_KEY) }
                 }
-                Box(
-                    lockModifier.size(44.dp).clip(CircleShape).background(Xr.SurfaceHi.copy(alpha = 0.9f))
-                        .clickable(role = Role.Button, enabled = lockEnabled) { view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK); onLock() },
-                    contentAlignment = Alignment.Center,
-                ) { Icon(Icons.Filled.Lock, lockDescription, Modifier.size(22.dp), tint = if (lockEnabled) Xr.TextMuted else Xr.TextFaint) }
-            }
-            top()
-            // ---- B: the surface, and a panel above C
-            Box(Modifier.fillMaxWidth().weight(1f).padding(top = 12.dp)) {
-                surface()
-                panel?.let { Box(Modifier.align(Alignment.BottomCenter).padding(8.dp)) { it() } }
-            }
-            // One line, always there: TalkBack reads a live region when its text changes.
-            // A reason that went away (the film plays now, the session started) is not left on the line.
-            val shownWhy = why?.takeIf { w -> (tools + listOfNotNull(exit, back, main, list)).any { it.unavailable == w } }
-            Text(
-                message ?: (if (unlocked) "Unlocked" else null) ?: shownWhy.orEmpty(),
-                Modifier.fillMaxWidth().heightIn(min = 20.dp).padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                color = if (message != null || unlocked) Xr.Text else Xr.TextDim, fontSize = XrType.Small, textAlign = TextAlign.Center,
-            )
-            // ---- C: four tools with labels
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                tools.forEach { t -> RemoteTool(t, Modifier.weight(1f)) { press(t, HapticFeedbackConstants.VIRTUAL_KEY) } }
-            }
-            // ---- D: Back, the main action, a list
-            Row(navModifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
-                RemoteRound(back, 64.dp) { press(back, HapticFeedbackConstants.VIRTUAL_KEY) }
-                RemoteRound(main, 80.dp, primary = true) { press(main, HapticFeedbackConstants.CONFIRM) }
-                RemoteRound(list, 64.dp) { press(list, HapticFeedbackConstants.VIRTUAL_KEY) }
+            } else Column(Modifier.fillMaxSize().safeDrawingPadding().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 22.dp)) {
+                // ---- A: status, exit, lock
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    // The status takes the room the exit and the lock leave; it is cut only when that is too little.
+                    Box(Modifier.weight(1f)) { RemoteStatus(status, statusOn) }
+                    exitButton()
+                    lockButton()
+                }
+                top()
+                // ---- B: the surface, and a panel above C
+                Box(Modifier.fillMaxWidth().weight(1f).padding(top = 12.dp)) {
+                    surface()
+                    panel?.let { Box(Modifier.align(Alignment.BottomCenter).padding(8.dp)) { it() } }
+                }
+                Text(
+                    line,
+                    Modifier.fillMaxWidth().heightIn(min = 20.dp).padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                    color = lineColor, fontSize = XrType.Small, textAlign = TextAlign.Center,
+                )
+                // ---- C: four tools with labels
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    tools.forEach { t -> RemoteTool(t, Modifier.weight(1f)) { press(t, HapticFeedbackConstants.VIRTUAL_KEY) } }
+                }
+                // ---- D: Back, the main action, a list
+                Row(navModifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
+                    RemoteRound(back, 64.dp) { press(back, HapticFeedbackConstants.VIRTUAL_KEY) }
+                    RemoteRound(main, 80.dp, primary = true) { press(main, HapticFeedbackConstants.CONFIRM) }
+                    RemoteRound(list, 64.dp) { press(list, HapticFeedbackConstants.VIRTUAL_KEY) }
+                }
             }
         }
         if (locked) {
@@ -192,6 +242,64 @@ fun RemoteScaffold(
             }
         }
     }
+}
+
+/**
+ * Which layout a session remote has (#189). The rule is free of Android, so it runs in unit tests.
+ */
+object RemoteLayout {
+    /** A window wider than high and lower than this (dp) is wide: a phone held sideways, a handheld console. */
+    const val WIDE_BELOW_HEIGHT = 600f
+
+    /** A tablet held sideways is high enough for the upright layout: its surface is large there. */
+    fun isWide(widthDp: Float, heightDp: Float): Boolean = widthDp > heightDp && heightDp < WIDE_BELOW_HEIGHT
+
+    /** The remote on screen and its layout, as last drawn (diag `remote`). */
+    @Volatile var shown: String = "no remote shown yet"
+}
+
+/** Whether the remote around this content has the wide layout ([RemoteLayout.isWide]). */
+val LocalRemoteWide = staticCompositionLocalOf { false }
+
+/** Row A's status: a dot and one line. */
+@Composable
+private fun RemoteStatus(status: String, on: Boolean) {
+    Row(
+        Modifier.clip(RoundedCornerShape(999.dp)).background(Xr.SurfaceHi.copy(alpha = 0.9f))
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        StatusDot(if (on) Xr.Good else Xr.TextDim)
+        // A live region on the text itself, as the message line has it: a change of display mode, a film's
+        // state or XR Space's tracking is read (#173).
+        Text(
+            status, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            color = Xr.TextMuted, fontSize = XrType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Row A's exit: what ends the screen's activity (Stop film, Exit space). */
+@Composable
+private fun RemoteExit(e: RemoteAction, height: Dp, onClick: () -> Unit) {
+    Row(
+        e.modifier.height(height).clip(RoundedCornerShape(999.dp)).border(1.dp, Xr.Border, RoundedCornerShape(999.dp))
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(e.icon, null, Modifier.size(18.dp), tint = Xr.TextMuted)
+        Text(e.label, color = Xr.Text, fontSize = XrType.Small, fontWeight = FontWeight.SemiBold, maxLines = 1)
+    }
+}
+
+/** Row A's Lock. */
+@Composable
+private fun RemoteLock(modifier: Modifier, size: Dp, enabled: Boolean, description: String, onClick: () -> Unit) {
+    Box(
+        modifier.size(size).clip(CircleShape).background(Xr.SurfaceHi.copy(alpha = 0.9f))
+            .clickable(role = Role.Button, enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { Icon(Icons.Filled.Lock, description, Modifier.size(22.dp), tint = if (enabled) Xr.TextMuted else Xr.TextFaint) }
 }
 
 /** The surface of a remote: a rounded card, the same on the three screens. */
@@ -235,10 +343,10 @@ private fun RemoteTool(t: RemoteAction, modifier: Modifier, onClick: () -> Unit)
 }
 
 @Composable
-private fun RemoteRound(a: RemoteAction, size: Dp, primary: Boolean = false, onClick: () -> Unit) {
+private fun RemoteRound(a: RemoteAction, size: Dp, primary: Boolean = false, slot: Dp = ROUND_SLOT, onClick: () -> Unit) {
     Column(a.modifier.width(96.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        // The three circles share one centre line and their labels one baseline.
-        Box(Modifier.size(ROUND_SLOT), contentAlignment = Alignment.Center) {
+        // In a row the three circles share one centre line and their labels one baseline ([slot]).
+        Box(Modifier.size(slot), contentAlignment = Alignment.Center) {
             Box(
                 Modifier.size(size).clip(CircleShape).alpha(if (a.unavailable != null) 0.45f else 1f)
                     // The list button lights up while its panel is open, as a tool does.
@@ -256,6 +364,13 @@ private fun RemoteRound(a: RemoteAction, size: Dp, primary: Boolean = false, onC
 
 /** The height of the round buttons' row: the centre button's size. */
 private val ROUND_SLOT = 80.dp
+
+/** The wide layout's columns: the tools on the left, the round buttons on the right. */
+private val WIDE_TOOLS = 88.dp
+private val WIDE_NAV = 96.dp
+
+/** The height of Exit and Lock in the wide layout's row A; what a remote puts in that row has it too. */
+val WIDE_ROW_A = 48.dp
 
 /** How long the message line says "Unlocked" after an unlock. */
 private const val UNLOCKED_NOTE_MS = 3_000L
