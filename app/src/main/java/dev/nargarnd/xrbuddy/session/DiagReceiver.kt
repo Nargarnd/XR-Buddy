@@ -511,6 +511,13 @@ class DiagReceiver : BroadcastReceiver() {
             "tap" -> app.session.pointer?.click() ?: app.log.log("diag: no pointer")
             // The idle cursor's window: "transparent" (default) leaves no layer to compose, "keep" draws
             // nothing in it as before, "hide" makes it invisible and frees its buffers.
+            // #172: where the pointer is (the trackpad moved it, or not), and TalkBack's passthrough.
+            "pointer" -> app.log.log((app.session.pointer as? dev.nargarnd.xrbuddy.trackpad.PointerController)?.let { "pointer at %.0f,%.0f".format(it.x, it.y) } ?: "pointer: none")
+            "a11y" -> when (arg) {
+                "passthrough:on" -> dev.nargarnd.xrbuddy.trackpad.TouchPassthrough.enabled.value = true
+                "passthrough:off" -> dev.nargarnd.xrbuddy.trackpad.TouchPassthrough.enabled.value = false
+                else -> app.log.log("a11y: passthrough ${dev.nargarnd.xrbuddy.trackpad.TouchPassthrough.enabled.value}, area ${dev.nargarnd.xrbuddy.trackpad.TouchPassthrough.area.value?.toShortString()}, touch exploration ${(context.getSystemService(android.view.accessibility.AccessibilityManager::class.java)).isTouchExplorationEnabled}")
+            }
             "cursor" -> {
                 val mode = rawArg?.removePrefix("idlewindow:")?.let { m -> dev.nargarnd.xrbuddy.trackpad.CursorDebug.IdleWindow.entries.firstOrNull { it.name.equals(m, true) } }
                 if (mode != null) dev.nargarnd.xrbuddy.trackpad.CursorDebug.idleWindow = mode

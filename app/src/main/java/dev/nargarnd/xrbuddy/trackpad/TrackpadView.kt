@@ -59,6 +59,46 @@ class TrackpadView(context: Context) : View(context) {
         }
     }
 
+    // Where the surface is on the screen, for TalkBack's passthrough (#172).
+    private val shown = android.graphics.Rect()
+    private var reported: android.graphics.Rect? = null
+
+    private var seen = false
+
+    /**
+     * The surface's area goes to [TouchPassthrough] only while it shows and its window has the focus:
+     * a sheet, a dialog or another app over it keeps TalkBack's own touch handling.
+     */
+    private fun report() {
+        val rect = if (seen && hasWindowFocus() && getGlobalVisibleRect(shown)) android.graphics.Rect(shown) else null
+        if (rect == reported) return
+        TouchPassthrough.hide(reported)
+        rect?.let { TouchPassthrough.show(it) }
+        reported = rect
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        report()
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        seen = isVisible
+        report()
+    }
+
+    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+        super.onWindowFocusChanged(hasWindowFocus)
+        report()
+    }
+
+    override fun onDetachedFromWindow() {
+        seen = false
+        report()
+        super.onDetachedFromWindow()
+    }
+
     /** Tint while dragging. The hint text lives in the Compose layer above this view. */
     private val dragColor = Color.argb(60, 124, 199, 255)
 
