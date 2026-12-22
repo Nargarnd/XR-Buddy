@@ -55,7 +55,7 @@ state, chip, compiled models, the last setup failure; `install:` takes a file th
 the next setups fail after the NPU has compiled and run the model, as on a phone where the test
 doesn't pass; `recompile` forgets the compiled models, so the next AI 3D start runs the
 GPU-then-NPU path),
-`cursor[:idlewindow:<transparent|keep|hide>]`
+`pointer` (where the trackpad's pointer is on the glasses, to see whether a touch moved it), `a11y[:passthrough:<on|off>]` (TalkBack and the trackpad, #172: whether the trackpad's area takes plain touches while explore by touch is on, the area, and whether explore by touch is on; on by default), `cursor[:idlewindow:<transparent|keep|hide>]`
 (what the cursor's full-screen window does while the cursor has idled away: transparent, the
 default, leaves no layer to compose; keep is the old behaviour; hide also frees its buffers but
 shows the next move later), `density:<dpi>` and

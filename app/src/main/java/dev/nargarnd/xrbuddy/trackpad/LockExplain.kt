@@ -17,6 +17,8 @@ import dev.nargarnd.xrbuddy.ui.theme.XrType
  */
 @Composable
 internal fun LockExplainDialog(onGotIt: () -> Unit) {
+    // Over the trackpad: TalkBack's touches must reach it (#172).
+    CoverTouchPassthrough(true)
     AlertDialog(
         onDismissRequest = {},
         properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),

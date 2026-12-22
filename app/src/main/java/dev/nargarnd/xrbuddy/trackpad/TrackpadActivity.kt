@@ -352,6 +352,8 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
         }
     }
 
+    // The glasses' sheet and the Type dialog are over the trackpad: TalkBack's touches must reach them (#172).
+    CoverTouchPassthrough(showGlasses || showTyping)
     if (showGlasses) {
         GlassesSheet(app) { showGlasses = false }
     }

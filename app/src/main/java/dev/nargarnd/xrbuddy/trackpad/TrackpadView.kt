@@ -59,6 +59,48 @@ class TrackpadView(context: Context) : View(context) {
         }
     }
 
+    // Where the surface is on the screen, for TalkBack's passthrough (#172).
+    private val shown = android.graphics.Rect()
+    private var reported: android.graphics.Rect? = null
+
+    private var seen = false
+
+    /**
+     * The surface's area goes to [TouchPassthrough] only while it shows. Not while another app is over
+     * it (the activity stops). A sheet, a dialog or a panel over it covers it ([CoverTouchPassthrough]).
+     * Window focus is no test here: with the glasses' display focused, the trackpad has none.
+     */
+    private val window = IntArray(2)
+
+    private fun report() {
+        // In screen pixels: the visible part in the window, moved by the window's place on the screen
+        // (not at 0,0 in split screen).
+        val rect = if (seen && getGlobalVisibleRect(shown)) {
+            rootView.getLocationOnScreen(window)
+            android.graphics.Rect(shown).apply { offset(window[0], window[1]) }
+        } else null
+        if (rect == reported) return
+        TouchPassthrough.set(this, rect)
+        reported = rect
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        report()
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        seen = isVisible
+        report()
+    }
+
+    override fun onDetachedFromWindow() {
+        seen = false
+        report()
+        super.onDetachedFromWindow()
+    }
+
     /** Tint while dragging. The hint text lives in the Compose layer above this view. */
     private val dragColor = Color.argb(60, 124, 199, 255)
 

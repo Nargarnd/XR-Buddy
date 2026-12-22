@@ -106,6 +106,8 @@ fun RemoteScaffold(
     surface: @Composable BoxScope.() -> Unit,
 ) {
     val view = LocalView.current
+    // A panel is drawn over the surface: TalkBack's touch handling must reach it (#172).
+    dev.nargarnd.xrbuddy.trackpad.CoverTouchPassthrough(panel != null)
     var why by remember { mutableStateOf<String?>(null) }
     // A tap on a greyed control says why; a tap on any control clears it.
     fun press(a: RemoteAction, haptic: Int) {
