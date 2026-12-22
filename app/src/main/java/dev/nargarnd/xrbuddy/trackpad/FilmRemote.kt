@@ -189,6 +189,7 @@ internal fun FilmRemote(app: XrBuddyApp) {
         // The shared layout of the session remotes (#143): Stop at the top, the film's place in the
         // middle, four tools, then Back, Play/Pause and the tracks in the trackpad's places.
         RemoteScaffold(
+            paneTitle = "Film remote",
             status = pill, statusOn = playing != null,
             exit = RemoteAction(Icons.Filled.Stop, "Stop film") { sbs.stop() },
             lockEnabled = session is SessionManager.State.Active, lockDescription = "Turn the phone screen off",

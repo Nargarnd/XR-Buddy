@@ -50,6 +50,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.paneTitle
 
 /**
  * One control of a session remote (#143): its icon and label, why it can't be used now (greyed; a
@@ -83,6 +85,8 @@ data class RemoteAction(
  */
 @Composable
 fun RemoteScaffold(
+    /** The remote's name for TalkBack ("Trackpad", "Film remote"): a change of remote is announced (#173). */
+    paneTitle: String,
     status: String,
     statusOn: Boolean,
     exit: RemoteAction?,
@@ -108,18 +112,35 @@ fun RemoteScaffold(
         view.performHapticFeedback(haptic)
         if (a.unavailable != null) why = a.unavailable else { why = null; a.onClick() }
     }
-    Box(Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Xr.Glow, Xr.BgDeep), center = Offset.Unspecified, radius = 1400f))) {
+    // After an unlock, the message line says so for a moment: TalkBack reads it (#173).
+    var unlocked by remember { mutableStateOf(false) }
+    var wasLocked by remember { mutableStateOf(locked) }
+    LaunchedEffect(locked) {
+        if (wasLocked && !locked) { unlocked = true; kotlinx.coroutines.delay(UNLOCKED_NOTE_MS); unlocked = false }
+        wasLocked = locked
+    }
+    Box(
+        Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Xr.Glow, Xr.BgDeep), center = Offset.Unspecified, radius = 1400f))
+            .semantics { this.paneTitle = paneTitle },
+    ) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(start = 18.dp, end = 18.dp, top = 14.dp, bottom = 22.dp)) {
             // ---- A: status, exit, lock
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 // The status takes the room the exit and the lock leave; it is cut only when that is too little.
                 Box(Modifier.weight(1f)) {
                     Row(
-                        Modifier.clip(RoundedCornerShape(999.dp)).background(Xr.SurfaceHi.copy(alpha = 0.9f)).padding(horizontal = 14.dp, vertical = 10.dp),
+                        // A live region: a change of display mode, a film's state or XR Space's tracking is read (#173).
+                        Modifier.clip(RoundedCornerShape(999.dp)).background(Xr.SurfaceHi.copy(alpha = 0.9f))
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         StatusDot(if (statusOn) Xr.Good else Xr.TextDim)
-                        Text(status, color = Xr.TextMuted, fontSize = XrType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // A live region on the text itself, as the message line has it: a change of display mode or of
+                        // XR Space's tracking is read (#173).
+                        Text(
+                            status, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            color = Xr.TextMuted, fontSize = XrType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
                 exit?.let { e ->
@@ -148,9 +169,9 @@ fun RemoteScaffold(
             // A reason that went away (the film plays now, the session started) is not left on the line.
             val shownWhy = why?.takeIf { w -> (tools + listOfNotNull(exit, back, main, list)).any { it.unavailable == w } }
             Text(
-                message ?: shownWhy.orEmpty(),
+                message ?: (if (unlocked) "Unlocked" else null) ?: shownWhy.orEmpty(),
                 Modifier.fillMaxWidth().heightIn(min = 20.dp).padding(top = 6.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                color = if (message != null) Xr.Text else Xr.TextDim, fontSize = XrType.Small, textAlign = TextAlign.Center,
+                color = if (message != null || unlocked) Xr.Text else Xr.TextDim, fontSize = XrType.Small, textAlign = TextAlign.Center,
             )
             // ---- C: four tools with labels
             Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -233,3 +254,6 @@ private fun RemoteRound(a: RemoteAction, size: Dp, primary: Boolean = false, onC
 
 /** The height of the round buttons' row: the centre button's size. */
 private val ROUND_SLOT = 80.dp
+
+/** How long the message line says "Unlocked" after an unlock. */
+private const val UNLOCKED_NOTE_MS = 3_000L

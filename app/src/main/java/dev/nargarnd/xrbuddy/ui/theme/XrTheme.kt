@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -72,10 +73,16 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
+import kotlin.math.roundToInt
+import androidx.compose.ui.semantics.setProgress
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 
 /** Palette of the "Calm cockpit" design (docs/design/Main.dc.html and siblings). */
 object Xr {
@@ -343,22 +350,40 @@ internal fun chevronRowWidths(room: Int, gap: Int, title: Int, trailing: Int?): 
 @Composable
 fun Divider(modifier: Modifier = Modifier) { Box(modifier.fillMaxWidth().height(1.dp).background(Xr.Line)) }
 
-/** Label + switch, 52 dp tall. Optional caption under the label. */
+/**
+ * Label + switch, 52 dp tall. Optional caption under the label. The whole row is the switch (#170):
+ * a tap anywhere on it changes it, and TalkBack reads it as one item, its label, caption and state.
+ */
 @Composable
 fun ToggleRow(label: String, checked: Boolean, caption: String? = null, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+    // One press for the row and the switch: the thumb still grows while the row is pressed.
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp))
+            .toggleable(value = checked, interactionSource = press, indication = androidx.compose.foundation.LocalIndication.current, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
             Text(label, color = Xr.Text, fontSize = XrType.Body)
             if (caption != null) Text(caption, color = Xr.TextDim, fontSize = XrType.Small)
         }
         Switch(
-            checked = checked, onCheckedChange = onChange,
+            // The row takes the taps; the switch only shows the state.
+            checked = checked, onCheckedChange = null, interactionSource = press,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Xr.OnAccent, checkedTrackColor = Xr.Accent,
                 uncheckedThumbColor = Xr.TextDim, uncheckedTrackColor = Xr.Line, uncheckedBorderColor = Color.Transparent,
             ),
         )
     }
+}
+
+/** [value] on the nearest of the [steps] marks between the ends of [range] (none: any value), inside it. */
+internal fun snapToStep(value: Float, range: ClosedFloatingPointRange<Float>, steps: Int): Float {
+    val v = value.coerceIn(range.start, range.endInclusive)
+    if (steps <= 0) return v
+    val step = (range.endInclusive - range.start) / (steps + 1)
+    return (range.start + ((v - range.start) / step).roundToInt() * step).coerceIn(range.start, range.endInclusive)
 }
 
 /** Label + value row, 52 dp, for read-only values or ones that open a menu. */
@@ -395,11 +420,21 @@ fun ValueSlider(
     var dragging by remember { mutableStateOf<Float?>(null) }
     val shown = dragging ?: value.coerceIn(range.start, range.endInclusive)
     Column(modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth()) {
+        // For TalkBack the slider says its name and its value itself (#171): the line above is for the eye.
+        Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
             Text(label, Modifier.weight(1f), color = Xr.Text, fontSize = XrType.Body)
             Text(valueText(shown), color = Xr.TextDim, fontSize = XrType.Small, fontFamily = XrType.Readout)
         }
+        // One TalkBack item with the name, the value as the line above shows it, and its range: the
+        // Slider's own semantics put the name on a node apart from the one that moves (#171). A change
+        // from TalkBack (swipe up or down, volume keys) goes to the next step and is committed at once.
         Slider(
+            modifier = Modifier.clearAndSetSemantics {
+                contentDescription = label
+                stateDescription = valueText(shown)
+                progressBarRangeInfo = ProgressBarRangeInfo(shown, range, steps)
+                if (enabled) setProgress { v -> onCommit(snapToStep(v, range, steps)); true } else disabled()
+            },
             value = shown,
             onValueChange = { dragging = it },
             onValueChangeFinished = { val v = dragging; dragging = null; if (v != null) onCommit(v) },
@@ -622,14 +657,25 @@ fun AppChip(
     modifier: Modifier = Modifier,
     glyph: ImageVector = Icons.Filled.Apps,
     onDoubleClick: (() -> Unit)? = null,
+    /** What the double tap does, as TalkBack lists it among the chip's actions (#174): its own double tap is a click. */
+    doubleClickLabel: String? = null,
+    /** What a tap does, as TalkBack says it ("double tap to …"). */
+    clickLabel: String = label,
     onClick: () -> Unit,
 ) {
+    // A double tap needs its words, or TalkBack users can't reach it (#174).
+    require(onDoubleClick == null || doubleClickLabel != null) { "AppChip: onDoubleClick needs a doubleClickLabel" }
     val shape = RoundedCornerShape(14.dp)
     Row(
         // Selected: a fill and a mark as well as the border, not the colour alone (#143).
         modifier.height(54.dp).clip(shape).background(if (selected) Xr.AccentSoft else Xr.SurfaceHi).border(1.5.dp, if (selected) Xr.Accent else Xr.Line, shape)
-            .semantics { this.selected = selected }
-            .combinedClickable(role = Role.Button, onClickLabel = label, onDoubleClick = onDoubleClick, onClick = onClick)
+            .semantics {
+                this.selected = selected
+                if (onDoubleClick != null && doubleClickLabel != null) {
+                    customActions = listOf(CustomAccessibilityAction(doubleClickLabel) { onDoubleClick(); true })
+                }
+            }
+            .combinedClickable(role = Role.Button, onClickLabel = clickLabel, onDoubleClick = onDoubleClick, onClick = onClick)
             .padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
     ) {

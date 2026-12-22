@@ -84,6 +84,7 @@ internal fun SpaceTrackpad(
     val noPointer = if (pointer == null) "The space's pointer is not ready" else null
 
     RemoteScaffold(
+        paneTitle = "XR Space remote",
         status = "XR Space · " + if (space.paused) "Paused" else if (tracking) "Tracking" else "Not tracking",
         statusOn = tracking,
         exit = RemoteAction(Icons.AutoMirrored.Filled.ExitToApp, "Exit space", modifier = Modifier.tourAnchor("space.exit")) { app.session.exitSpace() },
@@ -160,6 +161,7 @@ private fun WindowChip(app: XrBuddyApp, chip: SpaceWindows.Chip, modifier: Modif
         // Moonlight's window: the game controller of Glasses Home's row and of the dock.
         glyph = if (chip.moonlight) Icons.Filled.SportsEsports else Icons.Filled.Apps,
         onDoubleClick = { app.session.space.windows.bringHere(chip.id) },
+        doubleClickLabel = "Bring here", clickLabel = "Bring to front",
         onClick = { app.session.space.windows.focus(chip.id) },
     )
 }
