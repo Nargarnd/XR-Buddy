@@ -61,6 +61,10 @@ class LockController(
     private fun showBlocker() {
         if (blocker != null || !android.provider.Settings.canDrawOverlays(context)) return
         val v = object : View(context) {
+            init {
+                // A pane that TalkBack announces as it shows, before the panel goes dark (#173).
+                accessibilityPaneTitle = LOCK_PANE_TITLE
+            }
             private var threeDownAt = 0L
             override fun onTouchEvent(event: MotionEvent): Boolean {
                 // Emergency unlock without volume keys: hold three fingers for 4 s.
@@ -95,3 +99,6 @@ class LockController(
         blocker = null
     }
 }
+
+/** What TalkBack says as the lock blocker shows (#173). */
+private const val LOCK_PANE_TITLE = "Phone screen off. Hold Volume Down to unlock."

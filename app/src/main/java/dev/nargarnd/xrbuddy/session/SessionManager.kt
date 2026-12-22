@@ -185,8 +185,35 @@ class SessionManager(
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state
 
+    private val _restarting = MutableStateFlow(false)
+    /**
+     * A running session is being restarted (a display mode change, a re-plug, a new picture path):
+     * from the stop until it is active again, or fails, or the user stops it. The remotes and the
+     * main screen say "Restarting" meanwhile, not the Restoring, Idle and Starting it goes through (#173).
+     */
+    val restarting: StateFlow<Boolean> = _restarting
+
+    /** A running session is about to stop for a restart or a display mode switch (#173). */
+    private fun markRestarting() {
+        if (_state.value !is State.Active || _restarting.value) return
+        _restarting.value = true
+        log("Session: restarting")
+    }
+
     private val _settings = MutableStateFlow(loadSettings())
-    init { camera.setSmooth(_settings.value.cameraSmooth) }
+    init {
+        camera.setSmooth(_settings.value.cameraSmooth)
+        // A restart ends when the session is active again or fails; a restart that never starts again
+        // (the display did not come back) ends after a while.
+        scope.launch {
+            _state.collect { s ->
+                if (s is State.Active || s is State.Error) _restarting.value = false
+            }
+        }
+        scope.launch {
+            _restarting.collect { on -> if (on) { delay(RESTARTING_MAX_MS); _restarting.value = false } }
+        }
+    }
     val settings: StateFlow<Settings> = _settings
 
     /**
@@ -665,6 +692,7 @@ class SessionManager(
         val asked = canvasTarget
         val ticket = newPick()
         switchingUntil = android.os.SystemClock.uptimeMillis() + SWITCH_GRACE_MS
+        markRestarting()
         scope.launch {
             if (rememberAppsForSwitch(ticket)) switchDesktop(s, on, asked)
         }
@@ -783,10 +811,11 @@ class SessionManager(
         }
         canvasTarget = canvas
         switchingUntil = android.os.SystemClock.uptimeMillis() + SWITCH_GRACE_MS
+        markRestarting()
         scope.launch {
             if (!rememberAppsForSwitch(ticket)) return@launch
             canvasTarget = null
-            if (canvas == glasses.currentCanvas) { carryOver = emptyList(); switchingUntil = 0L; return@launch }
+            if (canvas == glasses.currentCanvas) { carryOver = emptyList(); switchingUntil = 0L; _restarting.value = false; return@launch }
             carryOverCanvas = canvas
             canvasTo(canvas)
         }
@@ -880,6 +909,7 @@ class SessionManager(
         if (s.desktopGame == game) return
         val ticket = newPick()
         switchingUntil = android.os.SystemClock.uptimeMillis() + SWITCH_GRACE_MS
+        markRestarting()
         scope.launch {
             if (!rememberAppsForSwitch(ticket)) return@launch
             updateSettings { it.copy(desktopGame = game) }
@@ -903,6 +933,7 @@ class SessionManager(
         if (s.hud == on) return
         val ticket = newPick()
         switchingUntil = android.os.SystemClock.uptimeMillis() + SWITCH_GRACE_MS
+        markRestarting()
         scope.launch {
             if (!rememberAppsForSwitch(ticket)) return@launch
             val now = glasses.currentCanvas ?: s.canvas
@@ -938,12 +969,13 @@ class SessionManager(
         if (waiting) return // the job below has not sent anything yet and takes the newest choice
         val ticket = newPick()
         switchingUntil = android.os.SystemClock.uptimeMillis() + SWITCH_GRACE_MS
+        markRestarting()
         scope.launch {
             // A mode picked meanwhile replaces this choice.
             if (!rememberAppsForSwitch(ticket)) { refreshTarget = null; return@launch }
             val target = refreshTarget ?: return@launch
             refreshTarget = null
-            if (target == _settings.value.refresh120) { carryOver = emptyList(); switchingUntil = 0L; return@launch }
+            if (target == _settings.value.refresh120) { carryOver = emptyList(); switchingUntil = 0L; _restarting.value = false; return@launch }
             log("Refresh rate: ${if (target) 120 else 60} Hz; expect a display re-plug")
             updateSettings { it.copy(refresh120 = target) }
         }
@@ -1359,6 +1391,7 @@ class SessionManager(
         if (glassesHostApps() != sessionHostApps) {
             log("Glasses picture: ${path.key}; restarting the session")
             switchingUntil = android.os.SystemClock.uptimeMillis() + SWITCH_GRACE_MS
+            markRestarting()
             rememberAppsForSwitch(pick) // not a mode pick: one in flight keeps its place
             restartNow()
         } else {
@@ -1556,6 +1589,7 @@ class SessionManager(
     }
 
     fun requestStop() {
+        _restarting.value = false
         viaStandard?.cancel()
         holding = false
         scope.launch {
@@ -2154,6 +2188,8 @@ class SessionManager(
      * an unplug or after a crash.
      */
     private suspend fun stopSession(userRequested: Boolean = false, keepDisplayConfig: Boolean = false) = withContext(NonCancellable) {
+        // Keeping the display's configuration is a restart: a start follows.
+        if (keepDisplayConfig && !userRequested) markRestarting()
         sessionMutex.withLock { stopSessionLocked(userRequested, keepDisplayConfig) }
     }
 
@@ -2216,6 +2252,8 @@ class SessionManager(
     val hasPendingRestore: Boolean get() = displayConfig.journal != null
 
     companion object {
+        /** A restart that has not become active again by then is no longer called one. */
+        const val RESTARTING_MAX_MS = 20_000L
         /**
          * Whether a screen on [displayId] is drawn through the HUD shader: the HUD is on and the
          * screen is on the virtual display the 3D desktop shows. Its controls then take their HUD

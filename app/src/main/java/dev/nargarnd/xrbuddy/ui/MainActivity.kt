@@ -85,6 +85,9 @@ import dev.nargarnd.xrbuddy.ui.theme.XrType
 import androidx.compose.ui.semantics.Role
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
 
 /** Phone-side control panel: one hero card answers "is it working, what next?"; everything else is a row away. */
 class MainActivity : ComponentActivity() {
@@ -331,7 +334,10 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
         XrCard(Modifier.tourAnchor("main.session"), raised = true, radius = 24.dp, padding = 22.dp) {
             SectionLabel("Session")
             Spacer(Modifier.height(12.dp))
-            val (word, color) = when (val s = session) {
+            val restarting by app.session.restarting.collectAsStateWithLifecycle()
+            // One word through a restart (#173), not Restoring, Idle and Starting in two seconds.
+            val (word, color) = if (restarting && session !is SessionManager.State.Active && session !is SessionManager.State.Error) "Restarting" to Xr.Warn
+            else when (val s = session) {
                 SessionManager.State.Idle -> "Idle" to Xr.TextDim
                 is SessionManager.State.Starting -> "Starting" to Xr.Warn
                 is SessionManager.State.Active -> "Active" to Xr.Good
@@ -340,7 +346,8 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 StatusDot(color, size = 12.dp, halo = true)
-                Text(word, style = HeroNumber)
+                // A live region: TalkBack reads the session starting, active or stopped (#173).
+                Text(word, style = HeroNumber, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             }
             Spacer(Modifier.height(8.dp))
             Text(
