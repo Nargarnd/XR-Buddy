@@ -66,15 +66,16 @@ class TrackpadView(context: Context) : View(context) {
     private var seen = false
 
     /**
-     * The surface's area goes to [TouchPassthrough] only while it shows and its window has the focus:
-     * a sheet, a dialog or another app over it keeps TalkBack's own touch handling.
+     * The surface's area goes to [TouchPassthrough] only while it shows. Not while another app is over
+     * it (the activity stops). A sheet, a dialog or a panel over it covers it ([CoverTouchPassthrough]).
+     * Window focus is no test here: with the glasses' display focused, the trackpad has none.
      */
     private val window = IntArray(2)
 
     private fun report() {
         // In screen pixels: the visible part in the window, moved by the window's place on the screen
         // (not at 0,0 in split screen).
-        val rect = if (seen && hasWindowFocus() && getGlobalVisibleRect(shown)) {
+        val rect = if (seen && getGlobalVisibleRect(shown)) {
             rootView.getLocationOnScreen(window)
             android.graphics.Rect(shown).apply { offset(window[0], window[1]) }
         } else null
@@ -91,11 +92,6 @@ class TrackpadView(context: Context) : View(context) {
     override fun onVisibilityAggregated(isVisible: Boolean) {
         super.onVisibilityAggregated(isVisible)
         seen = isVisible
-        report()
-    }
-
-    override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
-        super.onWindowFocusChanged(hasWindowFocus)
         report()
     }
 
