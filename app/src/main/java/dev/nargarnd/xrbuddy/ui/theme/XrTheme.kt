@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -343,16 +344,23 @@ internal fun chevronRowWidths(room: Int, gap: Int, title: Int, trailing: Int?): 
 @Composable
 fun Divider(modifier: Modifier = Modifier) { Box(modifier.fillMaxWidth().height(1.dp).background(Xr.Line)) }
 
-/** Label + switch, 52 dp tall. Optional caption under the label. */
+/**
+ * Label + switch, 52 dp tall. Optional caption under the label. The whole row is the switch (#170):
+ * a tap anywhere on it changes it, and TalkBack reads it as one item, its label, caption and state.
+ */
 @Composable
 fun ToggleRow(label: String, checked: Boolean, caption: String? = null, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
             Text(label, color = Xr.Text, fontSize = XrType.Body)
             if (caption != null) Text(caption, color = Xr.TextDim, fontSize = XrType.Small)
         }
         Switch(
-            checked = checked, onCheckedChange = onChange,
+            // The row takes the taps; the switch only shows the state.
+            checked = checked, onCheckedChange = null,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Xr.OnAccent, checkedTrackColor = Xr.Accent,
                 uncheckedThumbColor = Xr.TextDim, uncheckedTrackColor = Xr.Line, uncheckedBorderColor = Color.Transparent,
