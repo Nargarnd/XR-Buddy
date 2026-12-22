@@ -72,6 +72,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -622,14 +623,23 @@ fun AppChip(
     modifier: Modifier = Modifier,
     glyph: ImageVector = Icons.Filled.Apps,
     onDoubleClick: (() -> Unit)? = null,
+    /** What the double tap does, as TalkBack lists it among the chip's actions (#174): its own double tap is a click. */
+    doubleClickLabel: String? = null,
+    /** What a tap does, as TalkBack says it ("double tap to …"). */
+    clickLabel: String = label,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(14.dp)
     Row(
         // Selected: a fill and a mark as well as the border, not the colour alone (#143).
         modifier.height(54.dp).clip(shape).background(if (selected) Xr.AccentSoft else Xr.SurfaceHi).border(1.5.dp, if (selected) Xr.Accent else Xr.Line, shape)
-            .semantics { this.selected = selected }
-            .combinedClickable(role = Role.Button, onClickLabel = label, onDoubleClick = onDoubleClick, onClick = onClick)
+            .semantics {
+                this.selected = selected
+                if (onDoubleClick != null && doubleClickLabel != null) {
+                    customActions = listOf(androidx.compose.ui.semantics.CustomAccessibilityAction(doubleClickLabel) { onDoubleClick(); true })
+                }
+            }
+            .combinedClickable(role = Role.Button, onClickLabel = clickLabel, onDoubleClick = onDoubleClick, onClick = onClick)
             .padding(horizontal = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
     ) {
