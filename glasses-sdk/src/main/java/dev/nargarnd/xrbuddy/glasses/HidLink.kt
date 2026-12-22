@@ -459,7 +459,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
         nativeOnly { if (size in 0..4) set(0x0128, b(size), ackRequired = false) else Viture.ERROR_INVALID_PARAM }
     override fun nativeGetDisplayDistance() = nativeOnly { get(0x3127) }
     override fun nativeSetDisplayDistance(distance: Int) =
-        nativeOnly { if (distance in 1..10) set(0x0127, b(distance), ackRequired = false) else Viture.ERROR_INVALID_PARAM }
+        nativeOnly { if (distance in 1..Viture.BEAST_DISTANCE_MAX) set(0x0127, b(distance), ackRequired = false) else Viture.ERROR_INVALID_PARAM }
     override fun nativeGetSideMode() = nativeOnly { get(0x3144) }
     override fun nativeSetSideMode(enabled: Int) = nativeOnly { set(0x0144, b(enabled)) }
     override fun nativeRecenter() = nativeOnly { set(0x0130, b(0), ackRequired = false) }
