@@ -160,6 +160,7 @@ private fun WindowChip(app: XrBuddyApp, chip: SpaceWindows.Chip, modifier: Modif
         // Moonlight's window: the game controller of Glasses Home's row and of the dock.
         glyph = if (chip.moonlight) Icons.Filled.SportsEsports else Icons.Filled.Apps,
         onDoubleClick = { app.session.space.windows.bringHere(chip.id) },
+        doubleClickLabel = "Bring here", clickLabel = "Bring to front",
         onClick = { app.session.space.windows.focus(chip.id) },
     )
 }
