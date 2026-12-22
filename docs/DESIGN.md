@@ -122,7 +122,9 @@ uses them and defines none of its own.
   choice of one among several uses `Modifier.selectable` with `Role.RadioButton`; a dim layer that
   closes a dialog is a button labelled "Close"; a dialog's card keeps taps from reaching the dim
   layer with `Modifier.consumeTaps()`, which is no control and keeps the card's text out of that
-  button. A control greyed out by `AvailableWhen` is one disabled item that says why.
+  button. A control greyed out by `AvailableWhen` is one disabled item that says why. A row with
+  a switch (`ToggleRow`) is one item: the whole row is the switch, and TalkBack reads its label,
+  caption and state.
 - **The Wide canvas** (`glassesViewWidth`, `ui/theme/GlassesView.kt`): the glasses pan its 3840 px
   with head tracking, so looking ahead shows its centre half. XR Buddy's screens on it (Glasses
   Home, the Moonlight library, the running-apps overlay, the small camera peek) keep the Standard
