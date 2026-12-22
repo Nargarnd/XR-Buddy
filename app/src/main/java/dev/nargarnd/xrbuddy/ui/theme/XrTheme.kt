@@ -350,8 +350,11 @@ fun Divider(modifier: Modifier = Modifier) { Box(modifier.fillMaxWidth().height(
  */
 @Composable
 fun ToggleRow(label: String, checked: Boolean, caption: String? = null, onChange: (Boolean) -> Unit) {
+    // One press for the row and the switch: the thumb still grows while the row is pressed.
+    val press = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 52.dp).toggleable(value = checked, role = Role.Switch, onValueChange = onChange),
+        Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(12.dp))
+            .toggleable(value = checked, interactionSource = press, indication = androidx.compose.foundation.LocalIndication.current, role = Role.Switch, onValueChange = onChange),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
@@ -360,7 +363,7 @@ fun ToggleRow(label: String, checked: Boolean, caption: String? = null, onChange
         }
         Switch(
             // The row takes the taps; the switch only shows the state.
-            checked = checked, onCheckedChange = null,
+            checked = checked, onCheckedChange = null, interactionSource = press,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = Xr.OnAccent, checkedTrackColor = Xr.Accent,
                 uncheckedThumbColor = Xr.TextDim, uncheckedTrackColor = Xr.Line, uncheckedBorderColor = Color.Transparent,
