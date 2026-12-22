@@ -297,7 +297,7 @@ internal fun FilmRemote(app: XrBuddyApp) {
                                     note?.let { Text(it, color = Xr.Warn, fontSize = XrType.Small, modifier = Modifier.padding(top = 8.dp, start = 4.dp)) }
                                 }
                             }
-                            null -> RemoteHints(listOf("Back: tap with two fingers", "Play or pause: tap with three"), Modifier.align(Alignment.BottomCenter))
+                            null -> RemoteHints(listOf("Back: tap with two fingers", "Play or pause: tap with three"), label = "Gestures", modifier = Modifier.align(Alignment.BottomCenter))
                         }
                     }
                 }

@@ -342,7 +342,7 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
                     }
                     // The gestures; pointer events fall through to the view underneath.
                     if (active) {
-                        RemoteHints(listOf("Move: one finger", "Click: tap", "Drag: hold, then move", "Scroll: two fingers"), Modifier.align(Alignment.Center))
+                        RemoteHints(listOf("Move: one finger", "Click: tap", "Drag: hold, then move", "Scroll: two fingers"), label = "Trackpad", modifier = Modifier.align(Alignment.Center))
                         RemoteHints(listOf("Back: tap with two fingers", "Glasses Home: tap with three"), Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
                     } else {
                         RemoteHints(listOf("No session", "Start it from the XR Buddy main screen"), Modifier.align(Alignment.Center))
