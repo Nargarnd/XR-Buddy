@@ -130,12 +130,16 @@ fun RemoteScaffold(
                     Row(
                         // A live region: a change of display mode, a film's state or XR Space's tracking is read (#173).
                         Modifier.clip(RoundedCornerShape(999.dp)).background(Xr.SurfaceHi.copy(alpha = 0.9f))
-                            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         StatusDot(if (statusOn) Xr.Good else Xr.TextDim)
-                        Text(status, color = Xr.TextMuted, fontSize = XrType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // A live region on the text itself, as the message line has it: a change of display mode or of
+                        // XR Space's tracking is read (#173).
+                        Text(
+                            status, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                            color = Xr.TextMuted, fontSize = XrType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
                 exit?.let { e ->

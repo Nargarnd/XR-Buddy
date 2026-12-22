@@ -266,6 +266,7 @@ private val dev.nargarnd.xrbuddy.media.SbsSession.State.isFilm: Boolean
 @Composable
 private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibrate: () -> Unit, onSpaceSettings: () -> Unit) {
     val session by app.session.state.collectAsStateWithLifecycle()
+    val restarting by app.session.restarting.collectAsStateWithLifecycle()
     val settings by app.session.settings.collectAsStateWithLifecycle()
     val glasses by app.glasses.state.collectAsStateWithLifecycle()
     val locked by app.session.lock.locked.collectAsStateWithLifecycle()
@@ -291,14 +292,15 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
             val dof = dofName(glasses.dof)
             RemoteScaffold(
                 paneTitle = "Trackpad",
-                status = when (session) {
-                    is SessionManager.State.Active -> mode.label + (if (dof.isNotEmpty()) " · $dof" else "")
+                status = when {
+                    session is SessionManager.State.Active -> mode.label + (if (dof.isNotEmpty()) " · $dof" else "")
                     // A change of display mode restarts the session (#173): not "Idle" meanwhile.
-                    is SessionManager.State.Starting -> "Starting…"
+                    restarting -> "Restarting…"
+                    session is SessionManager.State.Starting -> "Starting…"
                     else -> "Idle"
                 },
                 // Read by TalkBack (the message line is a live region): the picture is gone for a moment.
-                message = if (session is SessionManager.State.Starting) "The glasses' picture is off for a few seconds" else null,
+                message = if (restarting && session !is SessionManager.State.Active) "The glasses' picture is off for a few seconds" else null,
                 statusOn = active, exit = null,
                 lockEnabled = active, lockDescription = "Lock phone screen", lockModifier = Modifier.tourAnchor("trackpad.lock"),
                 onLock = { app.session.lockRequested(onTrackpad = true) },
