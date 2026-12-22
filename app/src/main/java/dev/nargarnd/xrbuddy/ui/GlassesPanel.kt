@@ -296,7 +296,7 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
                     }
                 } }
                 if (s.displayDistance >= 1) {
-                    // 1..9 most likely spans 1.0–5.0 m in 0.5 m steps (inference, see SDK-VERIFICATION); the glasses refuse 10 (#183).
+                    // 1..9 most likely spans 1.0–5.0 m in 0.5 m steps (inference); the glasses refuse 10 (#183, docs/VITURE-PROTOCOL.md).
                     ValueSlider("Screen distance", s.displayDistance.toFloat(), 1f..Viture.BEAST_DISTANCE_MAX.toFloat(), Viture.BEAST_DISTANCE_MAX - 2, { v -> "${v.toInt()} · ~${"%.1f".format(1.0 + (v.toInt() - 1) * 0.5)} m" }) { glasses.setDisplayDistance(it.toInt()) }
                 }
                 AvailableWhen(missing(caps.sideMode), showReason = !displayOnly) {
