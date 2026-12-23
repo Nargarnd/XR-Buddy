@@ -34,7 +34,7 @@ command by command; if something misbehaves on yours, a build with the SDK is th
 
 To see what your build uses, go to Settings › Diagnostics & logs › This phone › **Copy device report**. The line
 `Glasses layer:` reads `VITURE (hid, no SDK in this build)`, `VITURE (sdk, ...)` or `display-only`.
-If you have one of the untested models, please run Check head tracking and send the device report:
+If you have one of the untested models, please run Settings › Diagnostics & logs › Check head tracking and send the device report:
 it lets your model be verified and fine-tuned in XR Buddy's own protocol.
 [SUPPORTED-DEVICES.md](SUPPORTED-DEVICES.md) has the steps.
 
@@ -108,7 +108,7 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
   keys while locked" in Setup & permissions. Without it XR Buddy reads them only while the trackpad
   is in front.
 - **Some characters do not arrive from an external keyboard.** Characters that a US keyboard can't
-  type, such as ñ, á or €, are dropped.
+  type, such as ñ, á or €, are dropped in the apps on the glasses.
 - **Camera peek stays black after installing an update.** Android asks again for USB access to the
   camera after every install. Accept the dialog on the phone.
 - **An AYANEO console's screen goes black when the glasses are plugged in.** AYANEO's Android

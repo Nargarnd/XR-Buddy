@@ -5,24 +5,21 @@
   <img src="https://img.shields.io/github/license/Nargarnd/XR-Buddy" alt="License">
 </p>
 
-
 ## Highlights
 
 <p align="center">
-  <img src="docs/images/banner.jpg" alt="XR Buddy: Glasses Home on the glasses and the trackpad on the phone">
+  <img src="docs/images/banner.jpg" alt="XR Buddy: Glasses Home on the glasses and the trackpad on the phone"><br>
   <b>Run any Android app on your glasses, use your phone as a trackpad and lock the phone screen when you no longer need it.</b>
 </p>
 <p align="center">
-  <img src="docs/images/sbs_player.jpg" alt="XR Buddy: Movie on the glasses and media controls on the phone">
-  <b>Media player with multi-language and subtitle support. Turn your 2D movie into SBS 3D!</b>
+  <img src="docs/images/sbs_player.jpg" alt="XR Buddy: a film on the glasses and its remote on the phone"><br>
+  <b>Media player with multi-language and subtitle support. Turn your 2D film into SBS 3D!</b>
 </p>
 <p align="center">
-  <img src="docs/images/xr-space.jpg" alt="XR Buddy: XR Space on the glasses and the trackpad on the phone">
+  <img src="docs/images/xr-space.jpg" alt="XR Buddy: XR Space on the glasses and the trackpad on the phone"><br>
   <b>Don't limit yourself to using one app at a time. Unleash maximum productivity by creating a virtual space with multiple apps running at the same time.</b><br>
-  XR Space needs VITURE glasses; only the Beast is verified.
+  XR Space needs VITURE glasses (not the Luma Ultra); only the Beast is verified.
 </p>
-
-
 
 ## Even More Features
 
@@ -41,12 +38,12 @@
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/images/phone_control.png" alt="Glasses Controls: Adjust the glasses configuration"><br>
+      <img src="docs/images/phone_control.png" width="240" alt="Glasses controls: adjust the glasses' settings"><br>
       <b>Glasses Controls</b><br>
-      Adjust the glasses settings and save as preset.
+      Adjust the glasses' settings and save them as presets.
     </td>
     <td width="50%" align="center">
-      <img src="docs/images/phone_setup.png" alt="Setup & permissions with the app tour"><br>
+      <img src="docs/images/phone_setup.png" width="240" alt="Setup & permissions with the app tour"><br>
       <b>Simplified setup</b><br>
       Included app tours for first-time users.
     </td>
@@ -150,15 +147,17 @@ vibe coded: AI helped, but I directed the implementation.
 <summary><b>Does it work with phone X and glasses Y?</b></summary>
 
 You tell me! I've tried to make it device-agnostic: it talks to VITURE glasses with its own
-implementation of their USB protocol, and other USB-C glasses work as plain displays. But my testing only goes as far as the devices I own. If something is off, the device report in Diagnostics helps me add support.
+implementation of their USB protocol, and other USB-C glasses work as plain displays. But my
+testing only goes as far as the devices I own. If something is off, the device report in
+Diagnostics helps me add support.
 </details>
 
 <details open>
 <summary><b>Why is Shizuku required?</b></summary>
 
-Android lets only the system or the shell user open other apps on a second display, send touches to
-them and change display settings. Shizuku gives XR Buddy the shell user. Without it, no phone can
-show apps on the glasses.
+Android lets only the system or the shell user send touches to other apps, change display settings
+and run apps on a display that it creates. Shizuku gives XR Buddy the shell user. Without it,
+XR Buddy can't drive apps on the glasses.
 </details>
 
 <details>
