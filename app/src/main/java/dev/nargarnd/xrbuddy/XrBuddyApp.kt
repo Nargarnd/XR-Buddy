@@ -29,6 +29,8 @@ class XrBuddyApp : Application() {
     /** Closes the phone maker's DisplayPort error tip on plug-in. */
     lateinit var vendorTip: dev.nargarnd.xrbuddy.session.VendorTip
     lateinit var session: SessionManager
+    /** Settings › Display: AYANEO consoles keep their screen on with the glasses (experimental, #187). */
+    val ayaneoFix by lazy { dev.nargarnd.xrbuddy.session.AyaneoScreenFix(this, log::log) }
     /** The head tracker on the glasses in use (XR Space, and its diag checks). */
     val headTracking by lazy {
         dev.nargarnd.xrbuddy.space.tracking.HeadTracking(glasses, dev.nargarnd.xrbuddy.space.tracking.SpaceCalibrationStore(this), log::log)

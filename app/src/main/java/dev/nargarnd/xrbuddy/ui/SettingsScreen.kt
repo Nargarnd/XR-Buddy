@@ -46,6 +46,12 @@ import dev.nargarnd.xrbuddy.ui.theme.ValueSlider
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import dev.nargarnd.xrbuddy.ui.theme.QuietButton
 import dev.nargarnd.xrbuddy.ui.theme.AvailableWhen
 import dev.nargarnd.xrbuddy.tour.Tours
 import dev.nargarnd.xrbuddy.tour.tourAnchor
@@ -141,7 +147,68 @@ internal fun DisplaySettingsScreen(onBack: () -> Unit) {
             ToggleRow("Dim the phone screen", settings.dimTrackpad, caption = "Saves battery; the glasses are the screen") { v -> app.session.updateSettings { it.copy(dimTrackpad = v) } }
             Divider()
             ToggleRow("Draw cursor on the glasses", settings.drawCursor, caption = "Needs a session restart") { v -> app.session.updateSettings { it.copy(drawCursor = v) } }
+            Divider()
+            AyaneoScreenFixRow(app)
         }
+    }
+}
+
+/**
+ * Settings › Display, experimental (#187): an AYANEO console keeps its own screen on while a display
+ * is connected ([dev.nargarnd.xrbuddy.session.AyaneoScreenFix]). The user applies it by hand, after a
+ * warning, and Revert puts the console's own value back. It needs Shizuku, not the glasses.
+ */
+@Composable
+private fun AyaneoScreenFixRow(app: XrBuddyApp) {
+    val fix = app.ayaneoFix
+    val applied by fix.applied.collectAsStateWithLifecycle()
+    val shell by app.shell.state.collectAsStateWithLifecycle()
+    var confirm by remember { mutableStateOf(false) }
+    var working by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val service = (shell as? dev.nargarnd.xrbuddy.shell.ShellClient.State.Ready)?.service
+    fun run(action: (dev.nargarnd.xrbuddy.shell.IShellService) -> String?) {
+        val s = service ?: return
+        working = true
+        scope.launch { problem = withContext(Dispatchers.IO) { action(s) }; working = false }
+    }
+    val reason = when {
+        !dev.nargarnd.xrbuddy.session.PhoneProfile.isAyaneo -> "AYANEO consoles only"
+        service == null -> "Needs Shizuku"
+        else -> null
+    }
+    AvailableWhen(reason) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                Text("Keep the console's screen on", color = Xr.Text, fontSize = XrType.Body)
+                Text(
+                    problem ?: if (applied) "Applied: the screen stays on while a display is connected. Revert puts the console's own setting back."
+                    else "Experimental. AYANEO consoles turn their screen off while the glasses are connected.",
+                    color = if (problem != null) Xr.Warn else Xr.TextDim, fontSize = XrType.Small,
+                )
+            }
+            when {
+                working -> QuietButton("Working…") {}
+                applied -> QuietButton("Revert", color = Xr.Accent) { run(fix::revert) }
+                else -> QuietButton("Apply", color = Xr.Accent) { confirm = true }
+            }
+        }
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Change a setting of the console?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("AYANEO's system turns the console's screen off while a display is connected. XR Buddy can stop this: through Shizuku, it sets the console's setting off_brightness_when_dp_connected to 0.")
+                    Text("This is experimental. It was tested on one AYANEO Pocket DS only, and it changes the console's system, not only XR Buddy.")
+                    Text("Revert, in this same place, puts the console's own value back. AYANEO's settings have the same option, in Casting Settings.")
+                }
+            },
+            confirmButton = { TextButton(onClick = { confirm = false; run(fix::apply) }) { Text("Apply") } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+        )
     }
 }
 

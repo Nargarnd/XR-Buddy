@@ -527,6 +527,22 @@ class DiagReceiver : BroadcastReceiver() {
             }
             // The idle cursor's window: "transparent" (default) leaves no layer to compose, "keep" draws
             // nothing in it as before, "hide" makes it invisible and frees its buffers.
+            // AYANEO consoles (#187, Settings › Display): the state; apply and revert as the setting's buttons do;
+            // pretend:<on|off> shows the setting on a phone that is not an AYANEO console.
+            "ayaneo" -> {
+                val fix = app.ayaneoFix
+                val shell = app.shell.service
+                when {
+                    arg == "pretend:on" -> PhoneProfile.ayaneoOverride = true
+                    arg == "pretend:off" -> PhoneProfile.ayaneoOverride = null
+                    arg == "apply" || arg == "revert" -> kotlin.concurrent.thread(name = "diag-ayaneo") {
+                        val problem = if (shell == null) "no shell service" else if (arg == "apply") fix.apply(shell) else fix.revert(shell)
+                        app.log.log("diag: ayaneo $arg: ${problem ?: "done"}")
+                        app.log.log(fix.describe(shell))
+                    }
+                }
+                if (arg != "apply" && arg != "revert") kotlin.concurrent.thread(name = "diag-ayaneo") { app.log.log(fix.describe(shell)) }
+            }
             "cursor" -> {
                 val mode = rawArg?.removePrefix("idlewindow:")?.let { m -> dev.nargarnd.xrbuddy.trackpad.CursorDebug.IdleWindow.entries.firstOrNull { it.name.equals(m, true) } }
                 if (mode != null) dev.nargarnd.xrbuddy.trackpad.CursorDebug.idleWindow = mode
