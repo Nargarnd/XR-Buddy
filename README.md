@@ -1,59 +1,54 @@
 <p align="center">
-  <img src="docs/images/banner.jpg" alt="XR Buddy: Glasses Home on the glasses and the trackpad on the phone">
-</p>
-
-<p align="center">
   <img src="https://img.shields.io/badge/Android-15%2B-2f6fb3" alt="Android 15+">
   <img src="https://img.shields.io/badge/glasses-VITURE%20%C2%B7%20USB--C%20display-6f52b5" alt="Glasses: VITURE and USB-C display glasses">
   <img src="https://img.shields.io/badge/needs-Shizuku-b0712b" alt="Needs Shizuku">
   <img src="https://img.shields.io/github/license/Nargarnd/XR-Buddy" alt="License">
 </p>
 
-<p align="center">
-  <b>Run any Android app on your glasses, drive it with the phone as a trackpad, turn any picture into 3D and stream your PC games — with the phone screen off.</b>
-</p>
 
 ## Highlights
+
+<p align="center">
+  <img src="docs/images/banner.jpg" alt="XR Buddy: Glasses Home on the glasses and the trackpad on the phone">
+  <b>Run any Android app on your glasses, use your phone as a trackpad and lock the phone screen when you no longer need it.</b>
+</p>
+<p align="center">
+  <img src="docs/images/sbs_player.jpg" alt="XR Buddy: Movie on the glasses and media controls on the phone">
+  <b>Media player with multi-language and subtitle support. Turn your 2D movie into SBS 3D!</b>
+</p>
+<p align="center">
+  <img src="docs/images/xr-space.jpg" alt="XR Buddy: XR Space on the glasses and the trackpad on the phone">
+  <b>Don't limit yourself to using one app at a time. Unleash maximum productivity by creating a virtual space with multiple apps running at the same time.</b><br>
+  XR Space needs VITURE glasses; only the Beast is verified.
+</p>
+
+
+
+## Even More Features
 
 <table>
   <tr>
     <td width="50%" align="center">
       <img src="docs/images/glasses_game3d.jpg" alt="Monster Hunter Outlanders in 3D Game mode, side by side"><br>
       <b>AI 3D for anything</b><br>
-      A depth model on the phone's GPU turns games, apps, videos and the whole desktop into stereo 3D.
+      A depth model on the phone turns games, apps, videos, etc. into stereo 3D.
     </td>
     <td width="50%" align="center">
       <img src="docs/images/glasses_moonlight.jpg" alt="Moonlight library on the glasses"><br>
       <b>PC streaming built in</b><br>
-      A Moonlight / Artemis client made for the glasses, with the phone as trackpad and an in-stream menu.
+      A Moonlight client made for the glasses, with the phone as trackpad and an in-stream menu.
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/images/glasses_hud.jpg" alt="HUD mode: green outlines on black"><br>
-      <b>HUD mode</b><br>
-      An outline-only rendering that keeps the world visible behind it.
+      <img src="docs/images/phone_control.png" alt="Glasses Controls: Adjust the glasses configuration"><br>
+      <b>Glasses Controls</b><br>
+      Adjust the glasses settings and save as preset.
     </td>
     <td width="50%" align="center">
-      <img src="docs/images/glasses_home.jpg" alt="Glasses Home launcher"><br>
-      <b>Glasses Home</b><br>
-      A launcher on the glasses with favourites, folders and running apps.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/images/glasses_space.jpg" alt="XR Space: app windows around the wearer, with their handle bars and the status line"><br>
-      <b>XR Space</b><br>
-      Each app in a window of its own, placed around you and fixed in the room: turn your head to
-      look from one to the next. The phone tracks the head through the glasses' own motion sensor.
-      Up to six windows, a Moonlight stream among them, and the space brings its windows back the
-      next time. It needs VITURE glasses; only the Beast is verified.
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/images/phone_space.png" width="240" alt="The trackpad in XR Space: window chips, the trackpad, Back, Recenter and Apps"><br>
-      <b>Windows from the trackpad</b><br>
-      Click and scroll in a window, hold its bar to move it, pull a corner to resize it, and switch
-      windows from the chips on the phone.
+      <img src="docs/images/phone_setup.png" alt="Setup & permissions with the app tour"><br>
+      <b>Simplified setup</b><br>
+      Included app tours for first-time users.
     </td>
   </tr>
 </table>
@@ -75,27 +70,6 @@ On phones that can only run the model slowly on the CPU, both modes are greyed o
 The two models share most of their weights, so the game model is built on the phone the first time
 3D Game starts and kept in the app's storage (~99 MB); the download is ~98 MB
 smaller for it.
-
-## Presets: your setups in one tap
-
-<table>
-  <tr>
-    <td width="260"><img src="docs/images/phone_controls.png" width="240" alt="Glasses controls on the phone, with the presets row"></td>
-    <td>
-      Set up the glasses once for each situation, then switch with a single tap from XR Buddy's main
-      screen. Each preset stores:
-      <ul>
-        <li><b>Head tracking</b>: Anchor, Follow or Off</li>
-        <li><b>Brightness</b>, <b>volume</b> and <b>lens tint</b></li>
-        <li><b>Screen size</b>, <b>screen distance</b> and <b>side mode</b></li>
-      </ul>
-      Adjust the glasses however you like and tap <b>+ Save current</b> to keep them as a new preset.
-      With <b>Edit</b> you can rename, overwrite or delete presets. The app comes with four to start
-      from: <i>Work</i>, <i>Movie</i>, <i>Walk</i> and <i>Night</i>. A preset is applied as one checked
-      batch, so the glasses end up exactly as saved.
-    </td>
-  </tr>
-</table>
 
 ## And much more…
 
@@ -175,11 +149,16 @@ vibe coded: AI helped, but I directed the implementation.
 <details>
 <summary><b>Does it work with phone X and glasses Y?</b></summary>
 
-You tell me! I've tried to make it device agnostic: it talks to VITURE glasses with its own
-implementation of their USB protocol, and other USB-C glasses work as plain displays. But I only
-have one phone and one pair of glasses. With a Xiaomi phone and VITURE Beast glasses it definitely
-works; with anything else it hopefully should. If something is off, the device report in
-Diagnostics helps me add support.
+You tell me! I've tried to make it device-agnostic: it talks to VITURE glasses with its own
+implementation of their USB protocol, and other USB-C glasses work as plain displays. But my testing only goes as far as the devices I own. If something is off, the device report in Diagnostics helps me add support.
+</details>
+
+<details open>
+<summary><b>Why is Shizuku required?</b></summary>
+
+Android lets only the system or the shell user open other apps on a second display, send touches to
+them and change display settings. Shizuku gives XR Buddy the shell user. Without it, no phone can
+show apps on the glasses.
 </details>
 
 <details>
@@ -208,6 +187,9 @@ Kotlin; its licence is in `FusionAhrs.kt`. The SBS player decodes with
 [FFmpeg](https://ffmpeg.org) built as LGPL-3.0+, and libass, FreeType, HarfBuzz, FriBidi,
 fontconfig, expat and libunibreak; their source is at those links, and their licences are in the
 APK under `assets/native-dependencies/`.
+
+The film in the SBS player picture is [Tears of Steel](https://mango.blender.org) © Blender
+Foundation, licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
 ## Support
 
