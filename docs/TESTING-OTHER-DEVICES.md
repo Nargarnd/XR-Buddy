@@ -12,8 +12,10 @@ After every change to the glasses, display or phone layers:
 ANDROID_SERIAL=<serial> tools/regression/smoke.sh
 ```
 
-It drives the debug build through its diag broadcasts: session, glasses info through the SDK, every
-display mode (HUD, Wide, 3D, 3D Game, Standard), the SBS player and the camera. After an install
+It drives the debug build through its diag broadcasts: session, glasses info, every display mode
+(HUD, Wide, 3D, 3D Game, Standard), the SBS player and the camera. On glasses whose motion sensor
+the app reads, it also checks the head tracking stream and XR Space. It needs the test clip
+`files/test/mono.mp4` in the debug build's storage. After an install
 Android asks again for USB access to the camera: accept the dialog on the phone, or the camera step
 fails.
 

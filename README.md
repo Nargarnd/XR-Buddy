@@ -1,57 +1,51 @@
 <p align="center">
-  <img src="docs/images/banner.jpg" alt="XR Buddy: Glasses Home on the glasses and the trackpad on the phone">
-</p>
-
-<p align="center">
   <img src="https://img.shields.io/badge/Android-15%2B-2f6fb3" alt="Android 15+">
   <img src="https://img.shields.io/badge/glasses-VITURE%20%C2%B7%20USB--C%20display-6f52b5" alt="Glasses: VITURE and USB-C display glasses">
   <img src="https://img.shields.io/badge/needs-Shizuku-b0712b" alt="Needs Shizuku">
   <img src="https://img.shields.io/github/license/Nargarnd/XR-Buddy" alt="License">
 </p>
 
+## Highlights
+
 <p align="center">
-  <b>Run any Android app on your glasses, drive it with the phone as a trackpad, turn any picture into 3D and stream your PC games — with the phone screen off.</b>
+  <img src="docs/images/banner.jpg" alt="XR Buddy: Glasses Home on the glasses and the trackpad on the phone"><br>
+  <b>Run any Android app on your glasses, use your phone as a trackpad and lock the phone screen when you no longer need it.</b>
+</p>
+<p align="center">
+  <img src="docs/images/sbs_player.jpg" alt="XR Buddy: a film on the glasses and its remote on the phone"><br>
+  <b>Media player with multi-language and subtitle support. Turn your 2D film into SBS 3D!</b>
+</p>
+<p align="center">
+  <img src="docs/images/xr-space.jpg" alt="XR Buddy: XR Space on the glasses and the trackpad on the phone"><br>
+  <b>Don't limit yourself to using one app at a time. Unleash maximum productivity by creating a virtual space with multiple apps running at the same time.</b><br>
+  XR Space needs VITURE glasses (not the Luma Ultra); only the Beast is verified.
 </p>
 
-## Highlights
+## Even More Features
 
 <table>
   <tr>
     <td width="50%" align="center">
       <img src="docs/images/glasses_game3d.jpg" alt="Monster Hunter Outlanders in 3D Game mode, side by side"><br>
       <b>AI 3D for anything</b><br>
-      A depth model on the phone's GPU turns games, apps, videos and the whole desktop into stereo 3D.
+      A depth model on the phone turns games, apps, videos, etc. into stereo 3D.
     </td>
     <td width="50%" align="center">
       <img src="docs/images/glasses_moonlight.jpg" alt="Moonlight library on the glasses"><br>
       <b>PC streaming built in</b><br>
-      A Moonlight / Artemis client made for the glasses, with the phone as trackpad and an in-stream menu.
+      A Moonlight client made for the glasses, with the phone as trackpad and an in-stream menu.
     </td>
   </tr>
   <tr>
     <td width="50%" align="center">
-      <img src="docs/images/glasses_hud.jpg" alt="HUD mode: green outlines on black"><br>
-      <b>HUD mode</b><br>
-      An outline-only rendering that keeps the world visible behind it.
+      <img src="docs/images/phone_control.png" width="240" alt="Glasses controls: adjust the glasses' settings"><br>
+      <b>Glasses Controls</b><br>
+      Adjust the glasses' settings and save them as presets.
     </td>
     <td width="50%" align="center">
-      <img src="docs/images/glasses_home.jpg" alt="Glasses Home launcher"><br>
-      <b>Glasses Home</b><br>
-      A launcher on the glasses with favourites, folders and running apps.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="docs/images/glasses_space.jpg" alt="XR Space: app windows around the wearer, with their handle bars and the status line"><br>
-      <b>XR Space</b><br>
-      Each app in a window of its own, placed around you and fixed in the room: turn your head to
-      look from one to the next. The phone tracks the head through the glasses' own motion sensor.
-    </td>
-    <td width="50%" align="center">
-      <img src="docs/images/phone_space.png" width="240" alt="The trackpad in XR Space: window chips, the trackpad, Back, Recenter and Apps"><br>
-      <b>Windows from the trackpad</b><br>
-      Click and scroll in a window, hold its bar to move it, pull a corner to resize it, and switch
-      windows from the chips on the phone.
+      <img src="docs/images/phone_setup.png" width="240" alt="Setup & permissions with the app tour"><br>
+      <b>Simplified setup</b><br>
+      Included app tours for first-time users.
     </td>
   </tr>
 </table>
@@ -74,37 +68,20 @@ The two models share most of their weights, so the game model is built on the ph
 3D Game starts and kept in the app's storage (~99 MB); the download is ~98 MB
 smaller for it.
 
-## Presets: your setups in one tap
-
-<table>
-  <tr>
-    <td width="260"><img src="docs/images/phone_controls.png" width="240" alt="Glasses controls on the phone, with the presets row"></td>
-    <td>
-      Set up the glasses once for each situation, then switch with a single tap from the phone's home
-      screen. Each preset stores:
-      <ul>
-        <li><b>Head tracking</b>: Anchor, Follow or Off</li>
-        <li><b>Brightness</b>, <b>volume</b> and <b>lens tint</b></li>
-        <li><b>Screen size</b>, <b>screen distance</b> and <b>side mode</b></li>
-      </ul>
-      Adjust the glasses however you like and tap <b>+ Save current</b> to keep them as a new preset.
-      With <b>Edit</b> you can rename, overwrite or delete presets. The app comes with four to start
-      from: <i>Work</i>, <i>Movie</i>, <i>Walk</i> and <i>Night</i>. A preset is applied as one checked
-      batch, so the glasses end up exactly as saved.
-    </td>
-  </tr>
-</table>
-
 ## And much more…
 
 - **Starts by itself**: plug the glasses in and the session starts, with the trackpad open on the
   phone. Optionally an app of your choice opens on the glasses too.
 - **Leaves no trace**: unplug, and display settings, density and glasses mode go back to how they were.
 - **Trackpad**: tap, drag, two-finger scroll, two-finger tap for Back, three-finger tap for Home, and a keyboard.
+- **Sideways too**: on a phone held sideways or a handheld console, the trackpad and the remotes put
+  their buttons at the sides, so the trackpad keeps most of the screen.
+- **Mouse and keyboard**: a Bluetooth or USB mouse and keyboard work on the glasses during a session,
+  also in XR Space and in a Moonlight stream. Ctrl+Alt+Esc gives them back to the phone.
 - **Lock mode**: the phone panel turns off while the glasses keep working. Hold Volume Down to
   unlock, and hold Volume Up to answer a call without looking at the phone.
 - **Five ways to show**: Standard 1920×1200 at 120 Hz, Wide 3840×1200, 3D, 3D Game and HUD, switched
-  from the trackpad, even in the middle of a stream.
+  from the trackpad or the main screen, even in the middle of a stream.
 - **Play a video**: side-by-side and top-and-bottom 3D films, or any 2D film made 3D. While a film
   plays the phone is its remote: timeline, ±10 s, the AI 3D strength, the glasses' volume, audio
   tracks, and subtitles (the film's own, or an .srt, .vtt or .ass file), drawn in both eyes.
@@ -114,6 +91,10 @@ smaller for it.
   window over the desktop or across the whole view.
 - **Head tracking**: Anchor, Follow or Off, and recenter from the phone or the notification.
 - **Portrait apps** letterboxed instead of stretched.
+- **A tour of each screen**: the first time a screen opens, short popups point at its controls.
+  Settings › App tour skips them or shows them again.
+- **TalkBack**: the controls have labels and say their state, and the trackpad takes plain touches
+  while TalkBack is on (with "Volume keys while locked" turned on in Setup & permissions).
 - **Other glasses and phones**: anything the hardware can't do is greyed out with the reason, and a
   device report helps add support.
 
@@ -135,7 +116,7 @@ other than the Beast, or something not working: [Troubleshooting](docs/TROUBLESH
 |---|---|
 | Shizuku | Everything privileged: launching apps on the glasses, input injection, display config, panel power |
 | Draw over other apps | Cursor on the glasses, touch blocker while locked, incoming-call card, running-apps overlay |
-| Accessibility (key filter only) | Volume keys while the panel is off: hold Volume Down to unlock, hold Volume Up to answer. Android drops this service after an app update or a force-stop (swiping the app away on HyperOS); XR Buddy re-enables it through Shizuku when a session starts. If "Vol −" only changes the volume while locked, the filter is down: three fingers on the screen for 4 s unlocks |
+| Accessibility (keys and mouse; it reads no screen content) | Volume keys while the panel is off: hold Volume Down to unlock, hold Volume Up to answer. During a session it also sends an external mouse and keyboard to the glasses, and with TalkBack on it lets the trackpad take plain touches. Android drops this service after an app update or a force-stop (swiping the app away on HyperOS); XR Buddy re-enables it through Shizuku when a session starts. If "Vol −" only changes the volume while locked, the filter is down: three fingers on the screen for 4 s unlocks |
 | Phone / Answer calls | Detect ringing, answer or reject from the glasses |
 | Notifications | The session notification with Lock / Recenter / Stop actions |
 | Wake lock | Keeps the phone, and so the glasses display, awake while SBS video plays |
@@ -165,10 +146,18 @@ vibe coded: AI helped, but I directed the implementation.
 <details>
 <summary><b>Does it work with phone X and glasses Y?</b></summary>
 
-You tell me! I've tried to make it device agnostic and it uses the official VITURE SDK, but I only
-have one phone and one pair of glasses. With a Xiaomi phone and VITURE Beast glasses it definitely
-works; with anything else it hopefully should. If something is off, the device report in
+You tell me! I've tried to make it device-agnostic: it talks to VITURE glasses with its own
+implementation of their USB protocol, and other USB-C glasses work as plain displays. But my
+testing only goes as far as the devices I own. If something is off, the device report in
 Diagnostics helps me add support.
+</details>
+
+<details open>
+<summary><b>Why is Shizuku required?</b></summary>
+
+Android lets only the system or the shell user send touches to other apps, change display settings
+and run apps on a display that it creates. Shizuku gives XR Buddy the shell user. Without it,
+XR Buddy can't drive apps on the glasses.
 </details>
 
 <details>
@@ -197,6 +186,9 @@ Kotlin; its licence is in `FusionAhrs.kt`. The SBS player decodes with
 [FFmpeg](https://ffmpeg.org) built as LGPL-3.0+, and libass, FreeType, HarfBuzz, FriBidi,
 fontconfig, expat and libunibreak; their source is at those links, and their licences are in the
 APK under `assets/native-dependencies/`.
+
+The film in the SBS player picture is [Tears of Steel](https://mango.blender.org) © Blender
+Foundation, licensed [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
 ## Support
 

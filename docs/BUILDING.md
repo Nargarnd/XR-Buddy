@@ -6,7 +6,7 @@
 |---|---|
 | `app` | Phone UI (Compose), session state machine, Glasses Home, trackpad, lock mode, SBS player, depth models, foreground service |
 | `shell` | Shizuku `UserService` running as the shell uid: input injection per display, `wm` / `am` / `settings` commands, SurfaceControl panel power. AIDL contract in `IShellService.aidl` |
-| `glasses-sdk` | `GlassesController` over a `VitureLink`: XR Buddy's own Gen2 USB protocol (`HidLink`, see [VITURE-PROTOCOL.md](VITURE-PROTOCOL.md)) or, when present, a JNI bridge over VITURE's `libglasses` 2.4.0 (`SdkLink`). Also the `XrGlasses` interface and the display-only implementation for other glasses |
+| `glasses-sdk` | `GlassesController` over a `VitureLink`: XR Buddy's own USB protocol for VITURE Gen1 and Gen2 glasses (`HidLink`, see [VITURE-PROTOCOL.md](VITURE-PROTOCOL.md)) or, when present, a JNI bridge over VITURE's `libglasses` 2.4.0 (`SdkLink`). Also the `XrGlasses` interface and the display-only implementation for other glasses |
 | `moonlight` | The Moonlight / Artemis client, built as a library from the `third_party/artemis` submodule (a fork of [ClassicOldSong/moonlight-android](https://github.com/ClassicOldSong/moonlight-android), GPL-3.0) |
 
 ## Requirements
@@ -15,12 +15,13 @@
 - Clone with submodules: `git clone --recursive`, or `git submodule update --init --recursive` in an
   existing checkout (Artemis has nested submodules of its own).
 - VITURE's proprietary `libglasses.so` is **optional** and not committed. Without it the build drives
-  the Beast with XR Buddy's own protocol and greys out what only the SDK does (VITURE models other
-  than the Beast); camera peek uses XR Buddy's own UVC capture. With it, copy the library from the VITURE
-  Android SDK zip to `glasses-sdk/src/main/jniLibs/arm64-v8a/libglasses.so` and its `include/*.h` to
+  VITURE glasses other than the Luma Ultra with XR Buddy's own protocol (the Beast is verified, the
+  other models are untested); the Luma Ultra is display-only. Camera peek uses XR Buddy's own UVC
+  capture. With it, copy the library from the VITURE Android SDK zip to
+  `glasses-sdk/src/main/jniLibs/arm64-v8a/libglasses.so` and its `include/*.h` to
   `glasses-sdk/src/main/cpp/include/` (both git-ignored); the JNI bridge is then built and the SDK is
-  used by default ([TROUBLESHOOTING.md](TROUBLESHOOTING.md) has the steps for users). After adding or removing the SDK files, delete `glasses-sdk/.cxx` (CMake caches
-  the choice). The diag
+  used by default ([TROUBLESHOOTING.md](TROUBLESHOOTING.md) has the steps for users). After adding
+  or removing the SDK files, delete `glasses-sdk/.cxx` (CMake caches the choice). The diag
   `glasses:link:hid|sdk|auto` switches between the two at the next connect.
 - On the phone: [Shizuku](https://github.com/RikkaApps/Shizuku/releases) started via Wireless debugging.
 
@@ -101,9 +102,8 @@ Central), downloaded by the app with Android's download manager or picked by the
 build, and its cache file is there. Otherwise (after a system or app update) it starts on the GPU,
 compiles in the background and switches (`Depth: switched to the NPU`); any NPU error falls back to
 the GPU. If the compile-cache option can't be set (a LiteRT update), the NPU isn't used at all:
-compiling at every start would hold up depth for about 9 s. On the POCO F8 Ultra (SM8850):
-setup about 25 s from the tap, 234 MB kept; the model loads from the cache in about 0.1 s and runs
-in 16–19 ms against 31 ms on the GPU.
+compiling at every start would hold up depth for about 9 s. On the POCO F8 Ultra (SM8850) the
+compile cache keeps 112 MB, and the model runs in 25–27 ms against 34–35 ms on the GPU.
 
 An input equal to one of the last two, value for value, skips the model: `DepthEngine` keeps the last
 two inputs with their outputs (`SameInputs`) and normalises the kept output again, so the map and the
@@ -355,16 +355,16 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
       the way (HUD, the 3D desktop, the Wide canvas) and Standard can be shown, the row says
       "Switches to Standard, then opens" and a tap does both (#147).
     - On the phone (mockups 3A, 4B, 5A): while the space is open the trackpad shows its own layout
-      (`trackpad/SpaceTrackpad`): the tracking state, a chip per window (tap: focus; double tap:
-      bring it to where the head looks), the trackpad, Back / Recenter / Settings, and Keyboard /
-      Lock phone / Exit space; three fingers recenter. Settings opens Settings › XR Space above
-      the trackpad (`MainLaunch.Above`), so Back returns to the trackpad; windows open from the
-      dock on the glasses. Settings › XR Space (`ui/SpaceSettingsScreen`,
-      `SpaceSettings` under `space_*` keys): Calibrate sensor (a three-step screen: the sensor's
-      rate, 5 s of resting drift with a progress ring, then look ahead), Pause tracking (while the
-      space is open; not kept), Text size (the windows' density, applied at once), Restore last
-      space (on: the space opens with the windows it had), and, under Advanced on the same screen: ring
-      height, tilt, pointer speed in the space.
+      (`trackpad/SpaceTrackpad`): the tracking state, Exit space and Lock at the top; a chip per
+      window (tap: focus; double tap: bring it to where the head looks); the trackpad; Type,
+      Glasses, Space and XR Buddy; then Back, Recenter and Apps; three fingers recenter. Apps opens
+      the app picker in a window, as the dock's "+" does. Space opens Settings › XR Space above
+      the trackpad (`MainLaunch.Above`), so Back returns to the trackpad. Settings › XR Space
+      (`ui/SpaceSettingsScreen`, `SpaceSettings` under `space_*` keys): Calibrate sensor (a
+      three-step screen: the sensor's rate, 5 s of resting drift with a progress ring, then look
+      ahead), Pause tracking (while the space is open; not kept), Text size (the windows' density,
+      applied at once), Restore last space (on: the space opens with the windows it had), and,
+      under Advanced on the same screen: ring height, tilt, pointer speed in the space.
 
     While it is open the other display modes are greyed out ("Exit XR Space first"); the
     120 Hz switch stays. A session restart (a re-plug, the shell service started again) closes only
