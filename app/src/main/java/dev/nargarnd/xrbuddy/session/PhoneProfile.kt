@@ -55,7 +55,7 @@ object PhoneProfile {
      * An AYANEO console: its Android turns the console's screens off while a display is connected
      * ([AyaneoScreenFix], #187). [ayaneoOverride]: the diag `ayaneo:pretend`, to see the setting on another phone.
      */
-    val isAyaneo get() = ayaneoOverride ?: AyaneoScreenFix.isAyaneo(Build.MANUFACTURER.orEmpty(), Build.BRAND.orEmpty())
+    val isAyaneo get() = ayaneoOverride ?: AyaneoScreenFix.isAyaneo(Build.MANUFACTURER, Build.BRAND, Build.MODEL, Build.PRODUCT, Build.DEVICE)
     @Volatile var ayaneoOverride: Boolean? = null
 
     /**

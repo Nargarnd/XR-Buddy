@@ -106,8 +106,9 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
   turns the console's own screens off while a display is connected, also without XR Buddy. In
   AYANEO's settings, Casting Settings, choose "Display on both handheld and external monitor". Or,
   in XR Buddy, Settings › Display › Keep the console's screen on › Apply (experimental, needs
-  Shizuku; Revert puts the console's own setting back). Seen on a Pocket DS; other AYANEO consoles
-  are expected to do the same.
+  Shizuku). Revert puts the console's own setting back: do it before you remove XR Buddy, which
+  keeps that value. Seen on a Pocket DS, from a computer; other AYANEO consoles are expected to do
+  the same, and the control itself was not yet tried on a console.
 - **Hold Volume Down doesn't unlock the dark phone.** Android dropped the accessibility key filter,
   which happens after an update or a force-stop. XR Buddy re-enables it at the next session start.
   Until then, three fingers held on the screen for 4 s unlock.

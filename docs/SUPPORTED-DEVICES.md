@@ -45,7 +45,8 @@ screens off while a display is connected, and goes on reporting them on. The glo
 `off_brightness_when_dp_connected` set to 0 stops this ("Display on both handheld and external
 monitor" in AYANEO's Casting Settings); Settings › Display › Keep the console's screen on sets it
 through Shizuku and puts the console's value back on Revert (experimental). Seen on a Pocket DS
-with the VITURE Beast; that console has Android 13, so XR Buddy itself does not install on it.
+with the VITURE Beast, from a computer; that console has Android 13, so XR Buddy itself does not
+install on it, and the control was not yet tried on a console.
 
 ## Glasses
 
