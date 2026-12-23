@@ -5,7 +5,7 @@
 XR Buddy talks to VITURE glasses in one of two ways:
 
 - **XR Buddy's own protocol**, built into every APK. It covers the **VITURE Beast** in full
-  (verified): canvas switching, head tracking, brightness, volume, tint, screen size and distance,
+  (verified): display mode switching, head tracking, brightness, volume, tint, screen size and distance,
   side mode, wear sensor and camera peek. The other models are implemented but untested (table
   below). See [VITURE-PROTOCOL.md](VITURE-PROTOCOL.md).
 - **VITURE's SDK** (`libglasses.so`). It covers every VITURE model, but it is proprietary, so it
@@ -34,8 +34,9 @@ command by command; if something misbehaves on yours, a build with the SDK is th
 
 To see what your build uses, go to Settings › Diagnostics & logs › This phone › **Copy device report**. The line
 `Glasses layer:` reads `VITURE (hid, no SDK in this build)`, `VITURE (sdk, ...)` or `display-only`.
-If you have one of the untested models, please send that report together with a log taken with
-`glasses:link:hid`: it lets your model be verified and fine-tuned in XR Buddy's own protocol.
+If you have one of the untested models, please run Check head tracking and send the device report:
+it lets your model be verified and fine-tuned in XR Buddy's own protocol.
+[SUPPORTED-DEVICES.md](SUPPORTED-DEVICES.md) has the steps.
 
 ## Building XR Buddy with VITURE's SDK
 
@@ -99,7 +100,15 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
   itself.
 
 - **Nothing happens after a phone restart.** Shizuku stops when the phone restarts. Open Shizuku
-  and tap Start, or run the guided setup again (Setup & permissions › Run guided setup).
+  and tap Start, or run the guided setup again (Setup & permissions › Run guided setup). The main
+  screen shows "Shizuku stopped · Start it": tap it to open Shizuku.
+- **The windows of XR Space move by themselves.** Open Settings › XR Space › Calibrate sensor. It
+  takes three steps: the glasses lie still on a table for 5 s, then you put them on and look ahead.
+- **An external mouse or keyboard only works while the trackpad screen is open.** Turn on "Volume
+  keys while locked" in Setup & permissions. Without it XR Buddy reads them only while the trackpad
+  is in front.
+- **Some characters do not arrive from an external keyboard.** Characters that a US keyboard can't
+  type, such as ñ, á or €, are dropped.
 - **Camera peek stays black after installing an update.** Android asks again for USB access to the
   camera after every install. Accept the dialog on the phone.
 - **An AYANEO console's screen goes black when the glasses are plugged in.** AYANEO's Android
@@ -107,8 +116,10 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
   AYANEO's settings, Casting Settings, choose "Display on both handheld and external monitor". Or,
   in XR Buddy, Settings › Display › Keep the console's screen on › Apply (experimental, needs
   Shizuku). Revert puts the console's own setting back: do it before you remove XR Buddy, which
-  keeps that value. Seen on a Pocket DS, from a computer; other AYANEO consoles are expected to do
-  the same, and the control itself was not yet tried on a console.
+  keeps that value. If the console's setting is 0 already, the button says Reset: it removes the
+  setting, and the console's default returns. XR Buddy needs Android 15 or later, so use AYANEO's
+  own setting on an older console such as the Pocket DS. Seen on a Pocket DS, from a computer; other
+  AYANEO consoles are expected to do the same, and the control itself was not yet tried on a console.
 - **Hold Volume Down doesn't unlock the dark phone.** Android dropped the accessibility key filter,
   which happens after an update or a force-stop. XR Buddy re-enables it at the next session start.
   Until then, three fingers held on the screen for 4 s unlock.

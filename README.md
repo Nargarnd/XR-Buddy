@@ -46,6 +46,8 @@
       <b>XR Space</b><br>
       Each app in a window of its own, placed around you and fixed in the room: turn your head to
       look from one to the next. The phone tracks the head through the glasses' own motion sensor.
+      Up to six windows, a Moonlight stream among them, and the space brings its windows back the
+      next time. It needs VITURE glasses; only the Beast is verified.
     </td>
     <td width="50%" align="center">
       <img src="docs/images/phone_space.png" width="240" alt="The trackpad in XR Space: window chips, the trackpad, Back, Recenter and Apps"><br>
@@ -80,7 +82,7 @@ smaller for it.
   <tr>
     <td width="260"><img src="docs/images/phone_controls.png" width="240" alt="Glasses controls on the phone, with the presets row"></td>
     <td>
-      Set up the glasses once for each situation, then switch with a single tap from the phone's home
+      Set up the glasses once for each situation, then switch with a single tap from XR Buddy's main
       screen. Each preset stores:
       <ul>
         <li><b>Head tracking</b>: Anchor, Follow or Off</li>
@@ -101,10 +103,14 @@ smaller for it.
   phone. Optionally an app of your choice opens on the glasses too.
 - **Leaves no trace**: unplug, and display settings, density and glasses mode go back to how they were.
 - **Trackpad**: tap, drag, two-finger scroll, two-finger tap for Back, three-finger tap for Home, and a keyboard.
+- **Sideways too**: on a phone held sideways or a handheld console, the trackpad and the remotes put
+  their buttons at the sides, so the trackpad keeps most of the screen.
+- **Mouse and keyboard**: a Bluetooth or USB mouse and keyboard work on the glasses during a session,
+  also in XR Space and in a Moonlight stream. Ctrl+Alt+Esc gives them back to the phone.
 - **Lock mode**: the phone panel turns off while the glasses keep working. Hold Volume Down to
   unlock, and hold Volume Up to answer a call without looking at the phone.
 - **Five ways to show**: Standard 1920×1200 at 120 Hz, Wide 3840×1200, 3D, 3D Game and HUD, switched
-  from the trackpad, even in the middle of a stream.
+  from the trackpad or the main screen, even in the middle of a stream.
 - **Play a video**: side-by-side and top-and-bottom 3D films, or any 2D film made 3D. While a film
   plays the phone is its remote: timeline, ±10 s, the AI 3D strength, the glasses' volume, audio
   tracks, and subtitles (the film's own, or an .srt, .vtt or .ass file), drawn in both eyes.
@@ -114,6 +120,10 @@ smaller for it.
   window over the desktop or across the whole view.
 - **Head tracking**: Anchor, Follow or Off, and recenter from the phone or the notification.
 - **Portrait apps** letterboxed instead of stretched.
+- **A tour of each screen**: the first time a screen opens, short popups point at its controls.
+  Settings › App tour skips them or shows them again.
+- **TalkBack**: the controls have labels and say their state, and the trackpad takes plain touches
+  while TalkBack is on (with "Volume keys while locked" turned on in Setup & permissions).
 - **Other glasses and phones**: anything the hardware can't do is greyed out with the reason, and a
   device report helps add support.
 
@@ -135,7 +145,7 @@ other than the Beast, or something not working: [Troubleshooting](docs/TROUBLESH
 |---|---|
 | Shizuku | Everything privileged: launching apps on the glasses, input injection, display config, panel power |
 | Draw over other apps | Cursor on the glasses, touch blocker while locked, incoming-call card, running-apps overlay |
-| Accessibility (key filter only) | Volume keys while the panel is off: hold Volume Down to unlock, hold Volume Up to answer. Android drops this service after an app update or a force-stop (swiping the app away on HyperOS); XR Buddy re-enables it through Shizuku when a session starts. If "Vol −" only changes the volume while locked, the filter is down: three fingers on the screen for 4 s unlocks |
+| Accessibility (keys and mouse; it reads no screen content) | Volume keys while the panel is off: hold Volume Down to unlock, hold Volume Up to answer. During a session it also sends an external mouse and keyboard to the glasses, and with TalkBack on it lets the trackpad take plain touches. Android drops this service after an app update or a force-stop (swiping the app away on HyperOS); XR Buddy re-enables it through Shizuku when a session starts. If "Vol −" only changes the volume while locked, the filter is down: three fingers on the screen for 4 s unlocks |
 | Phone / Answer calls | Detect ringing, answer or reject from the glasses |
 | Notifications | The session notification with Lock / Recenter / Stop actions |
 | Wake lock | Keeps the phone, and so the glasses display, awake while SBS video plays |
@@ -165,7 +175,8 @@ vibe coded: AI helped, but I directed the implementation.
 <details>
 <summary><b>Does it work with phone X and glasses Y?</b></summary>
 
-You tell me! I've tried to make it device agnostic and it uses the official VITURE SDK, but I only
+You tell me! I've tried to make it device agnostic: it talks to VITURE glasses with its own
+implementation of their USB protocol, and other USB-C glasses work as plain displays. But I only
 have one phone and one pair of glasses. With a Xiaomi phone and VITURE Beast glasses it definitely
 works; with anything else it hopefully should. If something is off, the device report in
 Diagnostics helps me add support.

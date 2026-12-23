@@ -21,15 +21,15 @@ Needs Android 15 or later (arm64), USB-C video output (DisplayPort alt mode), an
 | Running apps on the glasses | Verified | Expected; every home-screen app is left out of the list |
 | Xiaomi Recents on the glasses (experiment) | Verified | Greyed (Xiaomi only) |
 | Lock mode (phone panel off) | Verified | Not guaranteed: falls back to a black overlay if the panel can't be powered off |
-| AI 3D (depth model) | GPU, ~14–30 ms per map | Measured on first use; greyed when only the CPU can run it (over 100 ms) |
-| AI 3D on the NPU (Qualcomm runtime supplied by the user) | Verified: 16–19 ms per map (SM8850, Hexagon v81) | Verified on the Galaxy Tab S8 (SM8450, Hexagon v69): 45–48 ms per map, against 86–88 ms on its GPU. Other Snapdragon 8 Gen 1 to 8 Elite Gen 5 expected; greyed with the reason on other chips |
+| AI 3D (depth model) | GPU, 33–35 ms per map in 3D | Measured on first use; greyed when only the CPU can run it (over 100 ms) |
+| AI 3D on the NPU (Qualcomm runtime supplied by the user) | Verified: 25–27 ms per map in 3D and 15–17 ms in 3D Game (SM8850, Hexagon v81) | Verified on the Galaxy Tab S8 (SM8450, Hexagon v69): 45–48 ms per map, against 86–88 ms on its GPU, with the model before 0.5.0 (Depth Anything V2 Small). Other Snapdragon 8 Gen 1 to 8 Elite Gen 5 expected; greyed with the reason on other chips |
 | 3840-wide output for 3D | Verified | Some phones only mirror their own screen; then 3D can't work |
 | XR Space (apps in head-tracked windows) | Verified on Android 17 (overlay host, 120 frames/s) | Verified on the Galaxy Tab S8 (Android 15, activity host). While the space is open the tablet's own screen is held at 120 Hz, so the space draws 120 frames/s and the picture is 23–31 ms behind the head (p50), as on the POCO (#93). Needs glasses whose motion sensor XR Buddy reads. Before the space opens, XR Buddy checks the first second of the sensor (its scale, the direction of gravity, its clock); when one is wrong, the space does not open and Glasses Home says why (#101). Phones that host apps on the glasses display use the activity host; the others use the overlay |
 
 Also tested with the VITURE Beast: **Samsung Galaxy Tab S8** (SM-X700, Snapdragon 8 Gen 1, One UI,
 Android 15). Guided setup, session, Glasses Home, trackpad, every display mode, SBS player, camera
-peek and lock mode work; the regression smoke test passes. The depth model takes ~94 ms (3D) and
-~34 ms (3D Game) on its GPU, and 45–48 ms (3D) on its NPU. DeX did not take over the glasses display. Pixel's desktop mode is
+peek and lock mode work; the regression smoke test passes. With the model before 0.5.0 (Depth Anything V2 Small) the depth model took ~94 ms (3D) and
+~34 ms (3D Game) on its GPU, and 45–48 ms (3D) on its NPU; the model of 0.5.0 is not measured on it. DeX did not take over the glasses display. Pixel's desktop mode is
 untried.
 
 Also tested with the VITURE Beast: **Honor Magic V3** (foldable, MagicOS, Android 17). Its external
@@ -50,16 +50,16 @@ install on it, and the control was not yet tried on a console.
 
 ## Glasses
 
-| | VITURE Beast | Other VITURE (same SDK) | Other USB-C glasses (XREAL, RayNeo, Rokid, INMO…) |
+| | VITURE Beast | Other VITURE | Other USB-C glasses (XREAL, RayNeo, Rokid, INMO…) |
 |---|---|---|---|
 | Recognised on plug-in | Yes | Yes | By product name (unverified names) or after "Use as XR glasses" |
 | Session, Home, trackpad, Moonlight, HUD | Yes | Expected | Expected |
-| Switch Standard / Wide / 3D from the app | Yes | Expected (modes the firmware takes) | No: use the glasses' buttons; the app follows |
+| Switch Standard / Wide / 3D from the app | Yes | Standard and 3D (untested); Wide greyed | No: use the glasses' buttons; the app follows |
 | SBS video, 3D desktop, 3D Game | Yes | Expected | When the glasses output 3840-wide side-by-side |
-| 120 Hz | Yes | Model-dependent | Set on the glasses |
-| Head tracking, recenter, size, distance, side mode | Yes | Model-dependent | Greyed |
+| 120 Hz | Yes | Greyed: set on the glasses | Set on the glasses |
+| Head tracking, recenter, size, distance, side mode | Yes | Greyed | Greyed |
 | XR Space (head tracking by the app, over the glasses' motion sensor) | Yes | Implemented, not verified (below); the Luma Ultra: greyed | Greyed with the reason |
-| Brightness, volume, lens tint | Yes | Expected | Greyed (glasses' buttons) |
+| Brightness, volume, lens tint | Yes | Brightness and volume; tint on or off, none on the Pro 2 (untested) | Greyed (glasses' buttons) |
 | Unlock when the glasses come off | Yes | If they have a wear sensor | Greyed |
 | Camera peek | Yes | No | No |
 
