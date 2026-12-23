@@ -40,6 +40,14 @@ DisplayPort link needs a second try on plug-in; XR Buddy closes it, as it takes 
 trackpad and has no setting. Lock mode powers off the panel in use (inner or outer); not yet tried
 on the device.
 
+**AYANEO handheld consoles** (untested with XR Buddy): AYANEO's Android turns the console's own
+screens off while a display is connected, and goes on reporting them on. The global setting
+`off_brightness_when_dp_connected` set to 0 stops this ("Display on both handheld and external
+monitor" in AYANEO's Casting Settings); Settings › Display › Keep the console's screen on sets it
+through Shizuku and puts the console's value back on Revert (experimental). Seen on a Pocket DS
+with the VITURE Beast, from a computer; that console has Android 13, so XR Buddy itself does not
+install on it, and the control was not yet tried on a console.
+
 ## Glasses
 
 | | VITURE Beast | Other VITURE (same SDK) | Other USB-C glasses (XREAL, RayNeo, Rokid, INMO…) |

@@ -46,6 +46,17 @@ import dev.nargarnd.xrbuddy.ui.theme.ValueSlider
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import dev.nargarnd.xrbuddy.ui.theme.QuietButton
 import dev.nargarnd.xrbuddy.ui.theme.AvailableWhen
 import dev.nargarnd.xrbuddy.tour.Tours
 import dev.nargarnd.xrbuddy.tour.tourAnchor
@@ -141,7 +152,82 @@ internal fun DisplaySettingsScreen(onBack: () -> Unit) {
             ToggleRow("Dim the phone screen", settings.dimTrackpad, caption = "Saves battery; the glasses are the screen") { v -> app.session.updateSettings { it.copy(dimTrackpad = v) } }
             Divider()
             ToggleRow("Draw cursor on the glasses", settings.drawCursor, caption = "Needs a session restart") { v -> app.session.updateSettings { it.copy(drawCursor = v) } }
+            Divider()
+            AyaneoScreenFixRow(app)
         }
+    }
+}
+
+/**
+ * Settings › Display, experimental (#187): an AYANEO console keeps its own screen on while a display
+ * is connected ([dev.nargarnd.xrbuddy.session.AyaneoScreenFix]). The user applies it by hand, after a
+ * warning, and Revert puts the console's own value back. It needs Shizuku, not the glasses. The row
+ * shows the console's setting as read now, which its own settings can change too.
+ */
+@Composable
+private fun AyaneoScreenFixRow(app: XrBuddyApp) {
+    val fix = app.ayaneoFix
+    val status by fix.status.collectAsStateWithLifecycle()
+    val shell by app.shell.state.collectAsStateWithLifecycle()
+    var confirm by remember { mutableStateOf(false) }
+    var working by remember { mutableStateOf(false) }
+    var problem by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val service = (shell as? dev.nargarnd.xrbuddy.shell.ShellClient.State.Ready)?.service
+    val ayaneo = dev.nargarnd.xrbuddy.session.PhoneProfile.isAyaneo
+    fun run(action: ((String) -> String) -> String?) {
+        val s = service ?: return
+        working = true
+        scope.launch { problem = withContext(Dispatchers.IO) { action(s::exec) }; working = false }
+    }
+    // The console's setting now: it may have changed in AYANEO's settings since the last look.
+    LaunchedEffect(service, ayaneo) { if (ayaneo && service != null) withContext(Dispatchers.IO) { fix.refresh(service::exec) } }
+    val reason = when {
+        !ayaneo -> "AYANEO consoles only"
+        service == null -> "Needs Shizuku"
+        else -> null
+    }
+    val s = status
+    val label = "Keep the console's screen on"
+    AvailableWhen(reason) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                Text(label, color = Xr.Text, fontSize = XrType.Body)
+                Text(
+                    problem ?: when {
+                        s?.applied == true -> "Applied (experimental): the console's setting is 0. Revert puts the console's own value back."
+                        s?.on == true -> "Experimental. The console's setting is 0 already, so its screen stays on. Reset removes the setting: the console's default returns."
+                        else -> "Experimental. AYANEO consoles turn their screen off while the glasses are connected."
+                    },
+                    // TalkBack reads the result of Apply, Revert and Reset.
+                    Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    color = if (problem != null) Xr.Warn else Xr.TextDim, fontSize = XrType.Small,
+                )
+            }
+            // Each button says what it acts on: TalkBack reads it apart from the label.
+            fun named(action: String) = Modifier.semantics { contentDescription = "$action: $label" }
+            when {
+                working -> Text("Working…", Modifier.padding(horizontal = 12.dp), color = Xr.TextDim, fontSize = XrType.Small)
+                s?.applied == true -> QuietButton("Revert", named("Revert"), color = Xr.Accent) { run(fix::revert) }
+                s?.on == true -> QuietButton("Reset", named("Reset"), color = Xr.Accent) { run(fix::reset) }
+                else -> QuietButton("Apply", named("Apply"), color = Xr.Accent) { confirm = true }
+            }
+        }
+    }
+    if (confirm) {
+        AlertDialog(
+            onDismissRequest = { confirm = false },
+            title = { Text("Change a setting of the console?") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("AYANEO's system turns the console's screen off while a display is connected. XR Buddy can stop this: through Shizuku, it sets the console's setting off_brightness_when_dp_connected to 0.")
+                    Text("This is experimental. It changes the console's system, not only XR Buddy. The setting was tested from a computer on one AYANEO Pocket DS; this control was not yet tried on a console.")
+                    Text("Revert, in this same place, puts the console's own value back. Do it before you remove XR Buddy. AYANEO's settings have the same option, in Casting Settings.")
+                }
+            },
+            confirmButton = { TextButton(onClick = { confirm = false; run(fix::apply) }) { Text("Apply") } },
+            dismissButton = { TextButton(onClick = { confirm = false }) { Text("Cancel") } },
+        )
     }
 }
 
