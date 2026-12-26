@@ -2,10 +2,10 @@ package dev.nargarnd.xrbuddy.session
 
 /**
  * Stops a session that restarts itself again and again (#193). [SessionManager] counts each
- * restart it does by itself (a display re-plug, a lost renderer, a new shell service), never one
- * the user asked for. More than [limit] counted restarts in [windowMs] trip the guard: the session
+ * restart it does by itself (a display re-plugged into the same mode, a lost renderer, a new shell
+ * service), never one the user asked for, nor a display that comes back in another mode. More than [limit] counted restarts in [windowMs] trip the guard: the session
  * stops with [tripped] as its error, and nothing starts it by itself until [reset] (the glasses are
- * unplugged, or the user taps Start or Connect).
+ * unplugged for 5 s, or the user taps Start or Connect).
  *
  * A mode the app asked of the glasses (a canvas, the refresh rate) re-plugs the display and
  * restarts the session, once or twice. The restarts in [EXCUSE_MS] after such a request
@@ -16,7 +16,6 @@ class RestartGuard(private val limit: Int = LIMIT, private val windowMs: Long = 
     enum class Cause(val label: String) {
         Replugged("the glasses display was re-plugged"),
         Replaced("the glasses display was replaced"),
-        Resized("the glasses display changed its size"),
         Removed("the glasses display went away with the glasses on USB"),
         CanvasChanged("the glasses changed their canvas without a display event"),
         Renderer("the picture lost its renderer"),
@@ -90,6 +89,8 @@ class RestartGuard(private val limit: Int = LIMIT, private val windowMs: Long = 
         const val WINDOW_MS = 60_000L
         /** How long after the app asked the glasses for a mode a restart is not counted. */
         const val EXCUSE_MS = 20_000L
+        /** How to start again after the guard stopped the session ([SessionManager.UNPLUG_MS]). */
+        const val TRY_AGAIN = "To try again, unplug the glasses for 5 s, or tap Start session."
 
         /** "re-plugged 3, shell 2", the most frequent first. */
         fun describe(counts: Map<Cause, Int>): String =
@@ -99,8 +100,7 @@ class RestartGuard(private val limit: Int = LIMIT, private val windowMs: Long = 
         fun reason(counts: Map<Cause, Int>, windowMs: Long = WINDOW_MS): String {
             val n = counts.values.sum()
             val top = counts.maxByOrNull { it.value }?.key?.label ?: "unknown"
-            return "The session restarted $n times in ${windowMs / 1000} s ($top), so XR Buddy stopped it. " +
-                "Unplug the glasses or tap Start to try again."
+            return "The session restarted $n times in ${windowMs / 1000} s ($top), so XR Buddy stopped it. $TRY_AGAIN"
         }
     }
 }

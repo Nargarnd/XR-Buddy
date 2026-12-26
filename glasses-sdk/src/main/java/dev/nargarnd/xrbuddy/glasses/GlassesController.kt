@@ -233,23 +233,25 @@ class GlassesController(
      * The modes [sendDisplayModeAcross] sent its detour for. Kept until [forgetModeTries] (the
      * glasses unplugged, Start or Connect), not reset when the USB link opens again: a phone that
      * enumerates the link again at each display re-plug would otherwise get the detour, and its
-     * re-plug, at each session start (#193). Worker thread only.
+     * re-plug, at each session start (#193). Changed on the worker only; thread-safe for [modeTriesDiag].
      */
-    private val nudged = mutableSetOf<Int>()
+    private val nudged: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /**
      * The mode [applyStandardModeLocked] sent that the display has not shown since; null when none.
      * A session start that still finds the display in another mode after the settle time does not
-     * send it again: each send re-plugs the display and restarts the session (#193). Worker thread only.
+     * send it again while the USB link stays open: each send re-plugs the display and restarts the
+     * session (#193). Reset when the link opens. Changed on the worker only.
      */
-    private var standardSent: Int? = null
+    @Volatile private var standardSent: Int? = null
 
-    /** [onModeNotShown] was called since [forgetModeTries]: once per plug-in. Worker thread only. */
+    /** [onModeNotShown] was called since the link opened. Worker thread only. */
     private var notShownReported = false
 
     /**
      * [applyStandardMode] sent a mode and, after the settle time, the phone's display shows its
-     * width at another refresh rate: (glasses model, mode, display). Once per plug-in, on the worker.
+     * width at another refresh rate: (glasses model, mode, display). Once per link opened, on the
+     * worker; the session counts it once per plug-in.
      */
     @Volatile var onModeNotShown: ((model: String, mode: Int, shown: Shown) -> Unit)? = null
 
@@ -266,9 +268,9 @@ class GlassesController(
         notShownReported = false
     }
 
-    /** For diag `loop` (read off the worker: a rough view). What the mode tries hold now. */
+    /** For diag `loop`: what the mode tries hold now. */
     fun modeTriesDiag(): String {
-        val detours = runCatching { nudged.toList() }.getOrDefault(emptyList())
+        val detours = nudged.toList()
         return "detour sent for ${detours.joinToString { Viture.nativeDisplayModeName(it) }.ifEmpty { "none" }}; " +
             "sent by a session start and not shown: ${standardSent?.let(Viture::nativeDisplayModeName) ?: "none"}"
     }
@@ -603,6 +605,10 @@ class GlassesController(
                 connection?.close()
                 val conn = usb.openDevice(device) ?: throw IllegalStateException("openDevice returned null")
                 connection = conn
+                // A link opened again (a re-seated cable, a USB link that enumerates again) tries a
+                // session start's mode once more; the detours stay until [forgetModeTries].
+                standardSent = null
+                notShownReported = false
                 val pid = device.productId
                 checkReadBack = VitureModel.of(pid)?.name == "Beast"
                 link = chooseLink(pid)

@@ -1130,7 +1130,7 @@ class SessionManager(
                 else -> {
                     // Nothing to turn off (the plain work display): setDesktop3D(false) did nothing
                     // here, and the session restarted again and again.
-                    restartGuard.trip("The $what lost its picture 3 times in 60 s, so XR Buddy stopped the session. Unplug the glasses or tap Start to try again.")
+                    restartGuard.trip("The $what lost its picture 3 times in 60 s, so XR Buddy stopped the session. ${RestartGuard.TRY_AGAIN}")
                     stopForLoop()
                 }
             }
@@ -1163,7 +1163,7 @@ class SessionManager(
         val why = restartGuard.tripped ?: return@withContext
         val counted = restartGuard.counts(android.os.SystemClock.uptimeMillis())
         log("Session restart loop: ${if (counted.isEmpty()) why else RestartGuard.describe(counted)}; the session stops " +
-            "and does not start by itself until the glasses are unplugged or Start or Connect is tapped")
+            "and does not start by itself until the glasses are unplugged for 5 s or Start or Connect is tapped")
         stopSession()
         glasses.closeImu()
         closeKeptSpace("the session keeps restarting")
@@ -1206,10 +1206,27 @@ class SessionManager(
     /** Diag `loop:reset`, as an unplug. */
     fun diagClearLoop() = clearRestartGuard("diag loop:reset")
 
-    /** Diag `loop:forget`: the display modes this phone did not show are tried again. */
+    /**
+     * The display modes this phone did not show are tried again: a start by hand ([requestStart]),
+     * Connect, diag `loop:forget`.
+     */
     fun forgetUnshownModes() {
-        unshownModes.forget()
+        if (unshownModes.forget()) log("Display modes not shown before are tried again")
         glasses.setPrefer120Hz(prefer120())
+    }
+
+    /** A display mode not shown was counted since the glasses were plugged in ([UnshownModes]: one per plug-in). */
+    @Volatile private var unshownCounted = false
+
+    /**
+     * Whether the glasses display offers a mode [width] wide at about [hz] (Display.getSupportedModes):
+     * then the phone can drive it, and a display at another rate is not the phone's limit.
+     */
+    private fun offersRate(width: Int, hz: Int): Boolean {
+        if (hz <= 0) return false
+        val id = displays.display.value?.displayId ?: return false
+        val modes = displayManager.getDisplay(id)?.supportedModes ?: return false
+        return modes.any { it.physicalWidth == width && kotlin.math.abs(it.refreshRate - hz) < 10f }
     }
 
     /**
@@ -1226,12 +1243,12 @@ class SessionManager(
 
     /**
      * A USB attach of the glasses does not bring the main screen to the front ([dev.nargarnd.xrbuddy.ui.UsbAttachActivity]):
-     * a session runs, starts, stops or restarts, or the guard stopped it. Some phones enumerate the
-     * USB link again at each display re-plug.
+     * a session runs, starts, stops or restarts. Some phones enumerate the USB link again at each
+     * display re-plug. After the guard stopped the session (state Error) the main screen opens, with why.
      */
     fun quietUsbAttach(): Boolean {
         val s = _state.value
-        return s is State.Active || s is State.Starting || s is State.Restoring || _restarting.value || restartGuard.tripped != null
+        return s is State.Active || s is State.Starting || s is State.Restoring || (_restarting.value && s !is State.Error)
     }
 
     fun updateSettings(transform: (Settings) -> Settings) {
@@ -1268,10 +1285,21 @@ class SessionManager(
         // A display mode this phone did not show (#193): after UnshownModes.PLUGS plug-ins, 120 Hz is
         // greyed out with why, and the glasses are asked for 60 Hz. Each line is in the user's log.
         viture.onModeNotShown = { model, mode, shown ->
-            val greyed = unshownModes.notShown(model, mode, shown.hz)
-            log("Display mode ${Viture.nativeDisplayModeName(mode)} not shown by this phone (the display is $shown)" +
-                if (greyed) "; 120 Hz is greyed out for $model on this phone" else "")
-            if (greyed) scope.launch { glasses.setPrefer120Hz(prefer120()) }
+            val name = Viture.nativeDisplayModeName(mode)
+            val offered = offersRate(shown.width, Viture.nativeDisplayRefresh(mode))
+            when {
+                // The phone can drive it: the miss was the glasses' (a stale switch), not the phone's.
+                unshownModes.wasShown(model, mode) -> log("Display mode $name not shown now (the display is $shown); this phone showed it before, so it is not remembered")
+                offered -> log("Display mode $name not shown now (the display is $shown); the display offers that rate, so it is not remembered")
+                unshownCounted -> log("Display mode $name not shown now (the display is $shown); already counted for this plug-in")
+                else -> {
+                    unshownCounted = true
+                    val greyed = unshownModes.notShown(model, mode, shown.hz)
+                    log("Display mode $name not shown by this phone (the display is $shown)" +
+                        if (greyed) "; 120 Hz is greyed out for $model on this phone" else "")
+                    if (greyed) scope.launch { glasses.setPrefer120Hz(prefer120()) }
+                }
+            }
         }
         viture.onModeShown = { model, mode -> unshownModes.shown(model, mode) }
         // The glasses' model is known once their link opens: the rate asked of them follows what this phone shows.
@@ -1352,7 +1380,7 @@ class SessionManager(
                     // longer exists. Same as a re-plug: start again on the new one, keeping the display
                     // configuration when it is the same glasses (DisplayConfig.apply checks).
                     log("Glasses display replaced ${current.displayId} -> ${info.displayId}; restarting the session")
-                    if (mayRestart(RestartGuard.Cause.Replaced)) {
+                    if (!sameMode(info) || mayRestart(RestartGuard.Cause.Replaced)) {
                         stopSession(keepDisplayConfig = true) // apply() restores first if it isn't the same glasses
                         withContext(NonCancellable) { startSession(info) }
                     }
@@ -1362,7 +1390,7 @@ class SessionManager(
                     // with the old one (HyperOS then mirrors the phone). On Android 17 every canvas
                     // or refresh change on the Beast is such a re-plug, about 1.1 s long.
                     log("Glasses display ${info.displayId} was re-plugged (${info.width}x${info.height} @${"%.0f".format(info.refreshRate)} Hz); restarting the session")
-                    if (mayRestart(RestartGuard.Cause.Replugged)) {
+                    if (!sameMode(info) || mayRestart(RestartGuard.Cause.Replugged)) {
                         stopSession(keepDisplayConfig = true)
                         withContext(NonCancellable) { startSession(info) }
                     }
@@ -1373,10 +1401,9 @@ class SessionManager(
                     // place. The session must still restart: Android moved Glasses Home off the display
                     // (leaving HyperOS to mirror the phone) and the 3D desktop depends on the new size.
                     log("Glasses display resized ${sessionSize?.let { "${it.first}x${it.second}" }} -> ${info.width}x${info.height}; restarting the session")
-                    if (mayRestart(RestartGuard.Cause.Resized)) {
-                        stopSession(keepDisplayConfig = true)
-                        withContext(NonCancellable) { startSession(info) }
-                    }
+                    // Another size is another mode (the glasses' own 2D/3D button, too): not counted.
+                    stopSession(keepDisplayConfig = true)
+                    withContext(NonCancellable) { startSession(info) }
                 }
                 if (info == null && lastDisplayId >= 0 && glasses.usbPresent.value && PhoneProfile.reenablesDisplay) reenableDisplay(lastDisplayId)
             }
@@ -1401,10 +1428,8 @@ class SessionManager(
                     holding = false
                     // A session that stopped for a re-plug kept the space for the display's return.
                     closeKeptSpace("the glasses were unplugged")
-                    // Longer for the guard: a phone whose display and USB link both drop for a few
-                    // seconds at each re-plug must not clear it on each one.
-                    delay(GUARD_UNPLUG_MS - UNPLUG_MS)
                     clearRestartGuard("the glasses were unplugged")
+                    unshownCounted = false
                 }
             }
         }
@@ -1605,6 +1630,17 @@ class SessionManager(
 
     /** Size of the glasses display when the current session started; null when no session runs. */
     private var sessionSize: Pair<Int, Int>? = null
+    /** Refresh rate of the glasses display when the current session started. */
+    private var sessionHz = 0f
+
+    /**
+     * Whether [info] shows the mode the session started in (size and refresh rate): a re-plug into
+     * the same mode is what a loop does (#193). A re-plug into another mode is a mode change, by the
+     * app or the glasses' own buttons, and is not counted ([RestartGuard]).
+     */
+    private fun sameMode(info: GlassesDisplayMonitor.Info): Boolean =
+        sessionSize == info.width to info.height && kotlin.math.abs(sessionHz - info.refreshRate) < 5f
+
     /** [GlassesDisplayMonitor.Info.plug] of the glasses display the current session started on. */
     private var sessionPlug = 0
     private val powerManager = context.getSystemService(android.os.PowerManager::class.java)
@@ -1722,6 +1758,7 @@ class SessionManager(
      */
     fun requestStart(onRefused: (String) -> Unit = {}) {
         clearRestartGuard("Start was tapped")
+        forgetUnshownModes()
         val info = displays.display.value
         if (info == null) {
             _state.value = State.Error("Glasses display not connected")
@@ -2153,6 +2190,7 @@ class SessionManager(
             State.Active(info.displayId, work, plainWork = look == Desktop3D.Look.Plain && work != info.displayId).let { setupPointer(pointerTarget(it)); _state.value = it }
             sbsAfterUnplug(look)
             sessionSize = info.width to info.height
+            sessionHz = info.refreshRate
             sessionPlug = info.plug
             log("Session active on display ${info.displayId}" + if (work != info.displayId) " (${look?.let(::lookName)} on display $work)" else "")
             // A canvas switch for SBS video can restart the session under the player; Home was just
@@ -2253,6 +2291,7 @@ class SessionManager(
      */
     fun connectGlasses() {
         clearRestartGuard("Connect was tapped")
+        forgetUnshownModes()
         // A new request clears the refusal, so the retries below go on.
         if (glasses.permissionPending) glasses.askPermissionAgain() else if (glasses.permissionDenied) glasses.connect()
         // The retries run only with a session; without one, one attempt asks for the permission.
@@ -2435,8 +2474,6 @@ class SessionManager(
         const val LINK_CLOSE_MS = 3_000L
         /** Glasses gone (no display, not on USB) this long: unplugged, the hold goes. */
         const val UNPLUG_MS = 5_000L
-        /** Glasses gone this long: the restart guard counts from zero ([RestartGuard]). */
-        const val GUARD_UNPLUG_MS = 15_000L
         /** Longest a mode switch (canvas re-plug plus session restart) is expected to take. */
         const val SWITCH_GRACE_MS = 45_000L
         /**

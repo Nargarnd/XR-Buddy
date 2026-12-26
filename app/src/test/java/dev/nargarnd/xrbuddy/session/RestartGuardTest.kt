@@ -21,10 +21,11 @@ class RestartGuardTest {
         assertNotNull(g.tripped)
         assertTrue(g.tripped!!.contains("5 times in 60 s"))
         assertTrue(g.tripped!!.contains(Cause.Replugged.label))
+        assertTrue(g.tripped!!.endsWith(RestartGuard.TRY_AGAIN))
     }
 
     @Test
-    fun oncTrippedNothingIsAllowedUntilReset() {
+    fun onceTrippedNothingIsAllowedUntilReset() {
         val g = RestartGuard(limit = 1)
         g.allow(Cause.Shell, 0)
         assertFalse(g.allow(Cause.Shell, 1))
@@ -48,11 +49,11 @@ class RestartGuardTest {
     fun theReasonNamesTheCauseThatRepeatedMost() {
         val g = RestartGuard()
         g.allow(Cause.Shell, 0)
-        repeat(3) { g.allow(Cause.Resized, 1_000L + it) }
-        assertFalse(g.allow(Cause.Resized, 2_000))
-        assertEquals(mapOf(Cause.Shell to 1, Cause.Resized to 4), g.counts(2_000))
-        assertTrue(g.tripped!!.contains(Cause.Resized.label))
-        assertTrue(RestartGuard.describe(g.counts(2_000)).startsWith(Cause.Resized.label))
+        repeat(3) { g.allow(Cause.Replaced, 1_000L + it) }
+        assertFalse(g.allow(Cause.Replaced, 2_000))
+        assertEquals(mapOf(Cause.Shell to 1, Cause.Replaced to 4), g.counts(2_000))
+        assertTrue(g.tripped!!.contains(Cause.Replaced.label))
+        assertTrue(RestartGuard.describe(g.counts(2_000)).startsWith(Cause.Replaced.label))
     }
 
     @Test
@@ -102,6 +103,6 @@ class RestartGuardTest {
         assertEquals(1 to "?", UnshownModes.parse("1"))
         assertNull(UnshownModes.parse("x"))
         assertNull(UnshownModes.parse(null))
-        assertEquals("This phone shows the glasses at 60 Hz only", UnshownModes.reasonText("60"))
+        assertTrue(UnshownModes.reasonText("60").startsWith("This phone showed the glasses at 60 Hz only."))
     }
 }
