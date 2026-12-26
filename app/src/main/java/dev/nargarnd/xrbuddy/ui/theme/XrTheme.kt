@@ -804,7 +804,10 @@ fun TourSpotlight(target: androidx.compose.ui.geometry.Rect?, text: String, step
             val at = tourCardPlace(hole, w, card.height, c.maxWidth, c.maxHeight, margin, gap)
             val (x, y) = at
             // The arrow points at the control's middle, inside the card's rounded corners.
-            val ax = (hole.center.x - up.width / 2f).toInt().coerceIn(x + 18.dp.roundToPx(), (x + w - 18.dp.roundToPx() - up.width).coerceAtLeast(x))
+            // A card narrower than its two rounded corners and the arrow (a very small window) has no
+            // room left: coerceIn with an empty range would throw (#194).
+            val axMin = x + 18.dp.roundToPx()
+            val ax = (hole.center.x - up.width / 2f).toInt().coerceIn(axMin, (x + w - 18.dp.roundToPx() - up.width).coerceAtLeast(axMin))
             layout(c.maxWidth, c.maxHeight) {
                 card.place(x, y)
                 when (at.side) {

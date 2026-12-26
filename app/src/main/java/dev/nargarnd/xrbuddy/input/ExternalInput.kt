@@ -77,12 +77,14 @@ class ExternalInput(
         val trackpadFront: Boolean = false,
         /** The trackpad screen holds the mouse (pointer capture). */
         val trackpadCapture: Boolean = false,
+        /** Why this phone's mice and keyboards can't be watched (#194), or null: nothing reaches the glasses then. */
+        val unavailable: String? = null,
     ) {
         val devices: Int get() = mice + keyboards
 
         /** Where the events come in from now, or [Path.None]: they stay on the phone. */
         val path: Path get() = when {
-            !session || !on || devices == 0 -> Path.None
+            !session || !on || devices == 0 || unavailable != null -> Path.None
             keyService -> Path.KeyService
             trackpadFront -> Path.Trackpad
             else -> Path.None
@@ -90,7 +92,8 @@ class ExternalInput(
 
         /** Why the mouse and keyboard reach the glasses only while the trackpad screen is in front, or null. */
         val why: String? get() =
-            if (session && on && devices > 0 && !keyService) "Turn on the key service to use a mouse and keyboard everywhere" else null
+            if (unavailable != null) unavailable
+            else if (session && on && devices > 0 && !keyService) "Turn on the key service to use a mouse and keyboard everywhere" else null
     }
 
     private val _state = MutableStateFlow(State())
@@ -156,21 +159,11 @@ class ExternalInput(
     private val last = ArrayDeque<String>()
 
     init {
-        inputManager.registerInputDeviceListener(object : InputManager.InputDeviceListener {
-            override fun onInputDeviceAdded(deviceId: Int) = countDevices()
-            override fun onInputDeviceRemoved(deviceId: Int) {
-                layouts.remove(deviceId)
-                // A keyboard or mouse that goes away may not send the release of what it held:
-                // everything held on the glasses goes up, and no key repeats on.
-                if (_state.value.session) letGo()
-                countDevices()
-            }
-            override fun onInputDeviceChanged(deviceId: Int) {
-                layouts.remove(deviceId) // its layout may have changed in Settings
-                countDevices()
-            }
-        }, main)
-        countDevices()
+        // A phone whose input devices can't be listed (#194): the feature stays off, with its reason.
+        try { watchDevices() } catch (e: Exception) {
+            log("External input: not available: $e")
+            _state.update { it.copy(unavailable = "This phone's mouse and keyboard list can't be read") }
+        }
         session.onEach { active ->
             if (active == _state.value.session) return@onEach
             if (!active) letGo()
@@ -180,6 +173,27 @@ class ExternalInput(
         }.launchIn(scope)
         KeyAccessibilityService.connected.onEach { c -> _state.update { it.copy(keyService = c) } }.launchIn(scope)
     }
+
+    private fun watchDevices() {
+        inputManager.registerInputDeviceListener(object : InputManager.InputDeviceListener {
+            override fun onInputDeviceAdded(deviceId: Int) = recount()
+            override fun onInputDeviceRemoved(deviceId: Int) {
+                layouts.remove(deviceId)
+                // A keyboard or mouse that goes away may not send the release of what it held:
+                // everything held on the glasses goes up, and no key repeats on.
+                if (_state.value.session) letGo()
+                recount()
+            }
+            override fun onInputDeviceChanged(deviceId: Int) {
+                layouts.remove(deviceId) // its layout may have changed in Settings
+                recount()
+            }
+        }, main)
+        countDevices()
+    }
+
+    /** [countDevices] for a change Android reports: a device that can't be read is logged, not a crash. */
+    private fun recount() = try { countDevices() } catch (e: Exception) { log("External input: devices can't be counted: $e") }
 
     // ---- switch ------------------------------------------------------------------------------
 
@@ -485,6 +499,11 @@ class ExternalInput(
         val devices = inputManager.inputDeviceIds.toList().mapNotNull { id -> InputDevice.getDevice(id) }
         val mice = devices.count(::isExternalMouse)
         val keyboards = devices.count(::isExternalKeyboard)
+        // The list could not be read before and can now (#194): the feature is back.
+        if (_state.value.unavailable != null) {
+            _state.update { it.copy(unavailable = null) }
+            log("External input: the device list can be read again")
+        }
         val s = _state.value
         if (mice == s.mice && keyboards == s.keyboards) return
         _state.update { it.copy(mice = mice, keyboards = keyboards) }
@@ -521,7 +540,7 @@ class ExternalInput(
 
     /** One line for the device report: the path and how many devices, no names. */
     fun summary(): String = _state.value.let { s ->
-        "path ${s.path.label}, ${s.mice} external mouse/mice, ${s.keyboards} external keyboard(s), passthrough ${if (s.on) "on" else "off"}, key service ${if (s.keyService) "on" else "off"}"
+        s.unavailable?.let { "not available: $it" } ?: "path ${s.path.label}, ${s.mice} external mouse/mice, ${s.keyboards} external keyboard(s), passthrough ${if (s.on) "on" else "off"}, key service ${if (s.keyService) "on" else "off"}"
     }
 
     companion object {
@@ -547,7 +566,7 @@ class ExternalInput(
 
 /** Where the mouse and keyboard are, for the notification and the trackpad screen. */
 fun ExternalInput.State.label(): String = when {
-    !on -> "Mouse and keyboard on the phone"
+    !on || unavailable != null -> "Mouse and keyboard on the phone"
     keyService -> "Mouse and keyboard on the glasses"
     else -> "Mouse and keyboard on the glasses while the trackpad is in front"
 }

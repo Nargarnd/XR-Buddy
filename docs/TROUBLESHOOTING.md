@@ -75,6 +75,18 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
 
 ## Other common problems
 
+- **XR Buddy closes as soon as it opens.** Open XR Buddy again. If the main screen shows "XR Buddy
+  closed last time", tap Copy and paste the text into a bug report on GitHub. The text gives the
+  app's version, the phone's model, Android version and build, and the error. File paths and
+  network addresses are removed from it, but read it before you post it. The same text is in Settings › Diagnostics & logs (Copy last crash) and at the end
+  of the device report. If the main screen does not open at all, connect the phone to a computer
+  with USB debugging on, open XR Buddy once, and send the output of these two commands:
+  ```
+  adb shell dumpsys activity exit-info dev.nargarnd.xrbuddy
+  adb logcat -b crash -d
+  ```
+  Also say the phone's Android version, and whether XR Buddy was installed new or as an update.
+
 - **Wide, 3D and 3D Game are greyed, and the Glasses panel shows a message with Connect.** XR Buddy
   switches VITURE glasses through their USB control link, and the link can't open now. The message
   says why:

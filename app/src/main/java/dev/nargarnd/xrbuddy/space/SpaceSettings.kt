@@ -32,10 +32,16 @@ data class SpaceSettings(
 }
 
 /** Keeps [SpaceSettings] with the session's settings (`SessionManager.Settings`), under `space_*` keys. */
-class SpaceSettingsStore(context: Context) {
+class SpaceSettingsStore(context: Context, private val log: (String) -> Unit = {}) {
     private val prefs = context.getSharedPreferences("session", Context.MODE_PRIVATE)
 
-    fun load() = SpaceSettings(
+    /** The defaults when the stored settings can't be read (#194): XR Space still opens. */
+    fun load(): SpaceSettings = runCatching { read() }.getOrElse { e ->
+        log("XR Space: the stored settings can't be read ($e); the defaults apply")
+        SpaceSettings()
+    }
+
+    private fun read() = SpaceSettings(
         densityDpi = prefs.getInt("space_density", SpaceSettings.DEFAULT_DENSITY_DPI)
             .coerceIn(SpaceSettings.DENSITY_RANGE.first, SpaceSettings.DENSITY_RANGE.last),
         restoreLastSpace = prefs.getBoolean("space_restore", true),
