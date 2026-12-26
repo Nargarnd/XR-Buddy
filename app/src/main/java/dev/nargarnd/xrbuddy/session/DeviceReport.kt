@@ -54,6 +54,8 @@ object DeviceReport {
         appendLine("Head tracking:")
         val caps = app.glasses.capabilities.value
         appendLine("  by the app on these glasses: ${when { !caps.hostImu -> "no (${app.glasses.hostImuUnavailable ?: "not available"})"; caps.hostImuVerified -> "yes, verified on this model"; else -> "yes, NOT verified on this model" }}")
+        // The axes in use, and whether the owner stored their own for this pair (#195).
+        appendLine("  axes: ${app.glasses.hostImuAxes?.describe() ?: "not known (no glasses connected whose motion sensor XR Buddy reads)"}")
         viture?.hostImuReport()?.forEach { appendLine("  $it") }
         appendLine("  start check (XR Space): ${app.headTracking.lastCheck}")
         // Diagnostics › Check head tracking (#118): what the owner's glasses showed, move by move.

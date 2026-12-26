@@ -20,7 +20,8 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *
  * The debug build's id has a `.debug` suffix and its classes don't, so the class name is written out.
  *
- * Checks: info | imu_pose | imu_raw[:<rate code 0..5>[:<seconds>]] | imu_bypass | imu_stream:<rate code|off> | imu_tap[:<reports>] | hostimu[:<seconds>|on|off] | duty:<0..100> | mode:<hex code> | keep |
+ * Checks: info | imu_pose | imu_raw[:<rate code 0..5>[:<seconds>]] | imu_bypass | imu_stream:<rate code|off> | imu_tap[:<reports>] | hostimu[:<seconds>|on|off] |
+ *         axes[:set:<x>,<y>,<z> | clear] | duty:<0..100> | mode:<hex code> | keep |
  *         standard | usb | sdklog:<0..3> | link:<ondemand|session|always> | connect | wear | hz120:<0|1> |
  *         display | state | start | autostart:<on|off> | home | tasks | launch:<package/class> | stop | gc | recovery[:reset] |
  *         sbs:<play | file:<path> | preview:<path> | pause | seek:<ms> | stop | format:<name> | zoom:<x> |
@@ -74,6 +75,19 @@ class DiagReceiver : BroadcastReceiver() {
                 "go" -> { app.log.log("headcheck: ${app.headCheck.state.value}"); app.headCheck.go() }
                 "cancel" -> app.headCheck.cancel()
                 else -> app.log.log("diag: headcheck takes start, go or cancel")
+            }
+            // The IMU axes of the glasses in use (#195): logs them; set:<x>,<y>,<z> stores a pair's own
+            // (each 1..3 with a sign, a rotation; the stored bias goes when they change); clear goes back to the model's.
+            "axes" -> {
+                val refused = when {
+                    arg == null -> null
+                    arg == "clear" -> app.headTracking.setAxes(null)
+                    arg.startsWith("set:") -> dev.nargarnd.xrbuddy.glasses.ImuAxes.parse(arg.removePrefix("set:"))
+                        ?.let { app.headTracking.setAxes(it) } ?: "set takes three axes 1..3 with a sign that make a rotation, e.g. set:-1,2,-3"
+                    else -> "axes takes set:<x>,<y>,<z> or clear"
+                }
+                refused?.let { app.log.log("diag: axes: $it") }
+                app.log.log("axes: ${app.glasses.hostImuAxes?.describe() ?: "not known (no glasses connected whose motion sensor XR Buddy reads)"}")
             }
             // The head-tracking stream's rate fallback (#105): rates above <hz> refused, or started and silent.
             "imu_fault" -> {

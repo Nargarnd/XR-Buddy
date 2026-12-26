@@ -27,6 +27,7 @@ import dev.nargarnd.xrbuddy.space.tracking.HeadCheckRunner
 import dev.nargarnd.xrbuddy.ui.theme.AvailableWhen
 import dev.nargarnd.xrbuddy.ui.theme.PrimaryButton
 import dev.nargarnd.xrbuddy.ui.theme.ProgressRing
+import dev.nargarnd.xrbuddy.ui.theme.SecondaryButton
 import dev.nargarnd.xrbuddy.ui.theme.SectionLabel
 import dev.nargarnd.xrbuddy.ui.theme.StatusDot
 import dev.nargarnd.xrbuddy.ui.theme.StepCard
@@ -131,7 +132,38 @@ internal fun HeadCheckScreen(onBack: () -> Unit) {
                     color = Xr.TextDim, fontSize = XrType.Small, modifier = Modifier.padding(top = 6.dp),
                 )
             }
+            done.axes?.let { AxesCard(it, onUse = check::useFoundAxes, onStandard = check::standardAxes) }
         }
+    }
+}
+
+/**
+ * The axes the moves gave (#195). Some units of a model turn their motion sensor another way: when
+ * the moves give other axes than the ones in use, these glasses can keep them. Shown only when
+ * there is something to do: axes to use, or stored axes to remove.
+ */
+@Composable
+private fun AxesCard(axes: HeadCheckRunner.Axes, onUse: () -> Unit, onStandard: () -> Unit) {
+    val offer = axes.offer
+    if (offer == null && !axes.canReset && axes.note == null) return
+    XrCard {
+        SectionLabel("Motion sensor axes")
+        Text(
+            when {
+                offer != null -> "Your moves show that the motion sensor of these glasses is turned another way than this model's. " +
+                    "XR Buddy can read it with the axes your moves show. Only these glasses keep them."
+                axes.canReset -> "These glasses use their own axes, stored from an earlier check, not this model's."
+                else -> "These glasses use this model's axes."
+            },
+            color = Xr.TextMuted, fontSize = XrType.Body, modifier = Modifier.padding(top = 8.dp),
+        )
+        Text(
+            "In use: ${axes.now.inUse.text}" + (offer?.let { ". From your moves: ${it.text}" } ?: ""),
+            color = Xr.TextDim, fontSize = XrType.Small, modifier = Modifier.padding(top = 6.dp),
+        )
+        axes.note?.let { Text(it, color = Xr.Text, fontSize = XrType.Small, modifier = Modifier.padding(top = 6.dp)) }
+        if (offer != null) PrimaryButton("Use these axes for these glasses", modifier = Modifier.padding(top = 12.dp), onClick = onUse)
+        if (axes.canReset) SecondaryButton("Go back to the standard axes", modifier = Modifier.padding(top = 8.dp), onClick = onStandard)
     }
 }
 
