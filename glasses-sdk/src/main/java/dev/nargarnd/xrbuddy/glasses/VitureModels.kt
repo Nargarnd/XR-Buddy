@@ -31,6 +31,15 @@ data class ImuAxes(val x: Int, val y: Int, val z: Int) {
     fun y(sx: Float, sy: Float, sz: Float) = pick(y, sx, sy, sz)
     fun z(sx: Float, sy: Float, sz: Float) = pick(z, sx, sy, sz)
 
+    /** The sensor's axis, with its sign, of the app's axis [i]: 0 is x, 1 is y, 2 is z. */
+    fun axis(i: Int): Int = when (i) { 0 -> x; 1 -> y; else -> z }
+
+    /** For a log, a report and a diag: `(1, -2, -3)`. */
+    val text: String get() = "($x, $y, $z)"
+
+    /** For a store: `1,-2,-3`; [parse] reads it back. */
+    fun encode(): String = "$x,$y,$z"
+
     private fun pick(axis: Int, sx: Float, sy: Float, sz: Float): Float {
         val v = when (kotlin.math.abs(axis)) { 1 -> sx; 2 -> sy; else -> sz }
         return if (axis < 0) -v else v
@@ -46,6 +55,16 @@ data class ImuAxes(val x: Int, val y: Int, val z: Int) {
     companion object {
         /** m/s² in one g: the accelerometer's values arrive in g. */
         const val STANDARD_GRAVITY = 9.80665f
+
+        /** The mapping, or null when it is not a rotation (an axis used twice, a mirror, a value out of 1..3). */
+        fun orNull(x: Int, y: Int, z: Int): ImuAxes? = try { ImuAxes(x, y, z) } catch (e: IllegalArgumentException) { null }
+
+        /** Reads [encode]'s text, also with spaces or brackets around it (`(-1, 2, -3)`); null when it is not a rotation. */
+        fun parse(s: String?): ImuAxes? {
+            val p = s?.trim()?.removePrefix("(")?.removeSuffix(")")?.split(',')?.map { it.trim().toIntOrNull() } ?: return null
+            if (p.size != 3 || p.any { it == null }) return null
+            return orNull(p[0]!!, p[1]!!, p[2]!!)
+        }
     }
 }
 
@@ -66,7 +85,10 @@ enum class ImuFormat {
  */
 data class ImuStream(
     val format: ImuFormat,
-    /** Where the sensor's axes point: found by hand on the Beast, a candidate on the other models. */
+    /**
+     * Where the sensor's axes point: found by hand on the Beast, a candidate on the other models. A
+     * pair whose sensor turns another way keeps its own, chosen in Check head tracking ([ImuAxesStore], #195).
+     */
     val axes: ImuAxes,
     /**
      * The rate codes ([Viture.IMU_60HZ]..) VITURE's library takes for this model's raw stream. A

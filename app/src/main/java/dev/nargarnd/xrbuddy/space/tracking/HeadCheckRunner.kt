@@ -3,6 +3,8 @@ package dev.nargarnd.xrbuddy.space.tracking
 import android.content.Context
 import android.os.SystemClock
 import dev.nargarnd.xrbuddy.glasses.GlassesController
+import dev.nargarnd.xrbuddy.glasses.HostImuAxes
+import dev.nargarnd.xrbuddy.glasses.ImuAxes
 import dev.nargarnd.xrbuddy.glasses.XrGlasses
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,10 +44,28 @@ class HeadCheckRunner(
          * then the move is watched, [progress] 0..1 of [HeadCheck.MOVE_MS].
          */
         data class Moving(val move: HeadCheck.Move, val leadIn: Boolean, val progress: Float, val lines: List<HeadCheck.Line>) : State
-        /** Finished: every line, and the summary that went to the log and the report. */
-        data class Done(val lines: List<HeadCheck.Line>, val summary: List<String>) : State
+        /**
+         * Finished: every line, and the summary that went to the log and the report. [axes]: what the
+         * moves say of the IMU axes (#195); null when the moves were not made or the axes are not known.
+         */
+        data class Done(val lines: List<HeadCheck.Line>, val summary: List<String>, val axes: Axes? = null) : State
         /** It could not run or stopped: [reason]. No result is kept. */
         data class Stopped(val reason: String) : State
+    }
+
+    /**
+     * The IMU axes after a run (#195): [now] the glasses' ([XrGlasses.hostImuAxes]), [fit] what the
+     * moves gave, and [note] what the last action on them did, or why it could not.
+     */
+    data class Axes(val now: HostImuAxes, val fit: ImuAxesFit.Result, val note: String? = null) {
+        /** Axes from the moves that differ from the ones in use: "Use these axes for these glasses" stores them. */
+        val offer: ImuAxes? get() = (fit as? ImuAxesFit.Result.Found)?.axes?.takeIf { it != now.inUse }
+
+        /** Axes stored for these glasses: "Go back to the standard axes" removes them. */
+        val canReset: Boolean get() = now.stored != null
+
+        /** The moves give the model's own axes, and other ones are stored: only "Go back to the standard axes" applies. */
+        val offerIsStandard: Boolean get() = offer != null && offer == now.model
     }
 
     private val prefs = context.getSharedPreferences("head_check", Context.MODE_PRIVATE)
@@ -63,8 +83,14 @@ class HeadCheckRunner(
     /** This run, for its stream's callbacks: one that comes after the run ended is not the next run's. */
     private var run: Any? = null
     private var bias = FloatArray(3)
+    /** The accelerometer's mean in the still part, as read: [ImuAxesFit] checks the found axes against it. */
+    private var stillGravity = FloatArray(3)
     private var lines: List<HeadCheck.Line> = emptyList()
     private var stillCount = 0
+    /** Each move's turn as read, in degrees: what [ImuAxesFit] works from. */
+    private val moveDegrees = HashMap<HeadCheck.Move, FloatArray>()
+    /** The axes the moves were read with, taken while the stream is open. */
+    private var axesOfRun: HostImuAxes? = null
 
     /** Why the check can't run now, for a greyed-out button; null when it can. */
     val unavailable: String?
@@ -82,6 +108,7 @@ class HeadCheckRunner(
         unavailable?.let { _state.value = State.Stopped(it); log("Check head tracking: not started ($it)"); return }
         val token = Any()
         still = null; turn = null; lines = emptyList()
+        moveDegrees.clear(); axesOfRun = null
         // From here XR Space's tracker does not start: it would take the stream.
         tracking.heldBy = HELD
         lastSampleAt = SystemClock.uptimeMillis()
@@ -114,6 +141,7 @@ class HeadCheckRunner(
             }
             still = null
             bias = s.bias()
+            stillGravity = s.gravity()
             lines = s.lines()
             stillCount = lines.size
             // With no stream there is nothing for the moves to show.
@@ -143,7 +171,11 @@ class HeadCheckRunner(
             turn = t
             progress(HeadCheck.MOVE_MS) { _state.value = State.Moving(move, leadIn = false, it, lines) }
             turn = null
-            lines = lines + HeadCheck.judge(move, t.degrees())
+            val deg = t.degrees()
+            moveDegrees[move] = deg
+            // The stream is open: these are the axes the move was read with.
+            if (axesOfRun == null) axesOfRun = glasses.hostImuAxes
+            lines = lines + HeadCheck.judge(move, deg)
             val next = HeadCheck.Move.entries.getOrNull(move.ordinal + 1)
             if (next == null) finish() else ready(next)
         }
@@ -166,10 +198,45 @@ class HeadCheckRunner(
 
     private fun finish() {
         close()
-        val summary = HeadCheck.summary(model(), lines.take(stillCount), lines.drop(stillCount))
+        // What the moves say of the axes (#195): only when every move was made, with known axes.
+        val read = axesOfRun
+        val axes = if (read != null && moveDegrees.size == HeadCheck.Move.entries.size) Axes(read, ImuAxesFit.fit(read.read, moveDegrees, stillGravity)) else null
+        val summary = HeadCheck.summary(model(), lines.take(stillCount), lines.drop(stillCount)) + listOfNotNull(axes?.let { axesLine(it) })
         summary.forEach(log)
         prefs.edit().putString(KEY_RESULT, summary.joinToString("\n")).putLong(KEY_AT, System.currentTimeMillis()).apply()
-        _state.value = State.Done(lines, summary)
+        _state.value = State.Done(lines, summary, axes)
+    }
+
+    /** The summary's axes line: those in use, and those the moves gave. No identifiers. */
+    private fun axesLine(a: Axes): String {
+        val fit = when (val f = a.fit) {
+            is ImuAxesFit.Result.Found -> if (f.axes == a.now.inUse) "${f.axes.text}, the same" else "${f.axes.text}, not the same"
+            is ImuAxesFit.Result.NotFound -> "none (${f.reason})"
+        }
+        return "  axes: in use ${a.now.describe()}; from the moves $fit"
+    }
+
+    /** "Use these axes for these glasses": stores the axes the moves gave (#195). */
+    fun useFoundAxes() {
+        val done = _state.value as? State.Done ?: return
+        val axes = done.axes?.offer ?: return
+        applyAxes(done, axes, "These axes are stored for these glasses. Run the check again to confirm them.")
+    }
+
+    /** "Go back to the standard axes": removes the axes stored for these glasses (#195). */
+    fun standardAxes() {
+        val done = _state.value as? State.Done ?: return
+        if (done.axes?.canReset != true) return
+        applyAxes(done, null, "The standard axes of this model are back.")
+    }
+
+    private fun applyAxes(done: State.Done, axes: ImuAxes?, ok: String) {
+        val a = done.axes ?: return
+        val refused = tracking.setAxes(axes)
+        if (refused != null) log("Check head tracking: axes not changed ($refused)")
+        else log("Check head tracking: ${axes?.let { "axes ${it.text} stored for these glasses" } ?: "the model's axes are back"}")
+        val now = glasses.hostImuAxes ?: a.now
+        _state.value = done.copy(axes = a.copy(now = now, note = refused ?: ok))
     }
 
     private fun close() {

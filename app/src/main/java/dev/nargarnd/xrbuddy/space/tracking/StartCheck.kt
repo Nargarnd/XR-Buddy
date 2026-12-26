@@ -9,8 +9,9 @@ import kotlin.math.sqrt
  * checks, wide enough for a head that moves or glasses that lie on a table:
  * - the accelerometer's mean is about 1 g ([G_MIN]..[G_MAX]): its scaling;
  * - gravity is not more than [MAX_TILT_DEG] from up (+y in the app's frame): an up axis the wrong
- *   way. Glasses that lie upside down fail it too, and the reason says so. Two axes swapped give
- *   about 90° and pass;
+ *   way. Glasses that lie upside down fail it too, and the reason says so; worn glasses whose
+ *   sensor is turned (#195) get Check head tracking named, which finds their axes. Two axes
+ *   swapped give about 90° and pass;
  * - the glasses' clock runs at the phone's rate ([CLOCK_MIN]..[CLOCK_MAX]): the timestamps.
  * The gyroscope is not checked: a turn read the wrong way passes.
  *
@@ -84,7 +85,12 @@ class StartCheck(private val windowNs: Long = WINDOW_NS, private val minSamples:
         val figures = "%d samples; accelerometer %.2f g; gravity %.0f° from up; the glasses' clock %.2f× the phone's".format(n, g, tiltDeg, clock)
         return when {
             g !in G_MIN..G_MAX -> Verdict.Failed("Head tracking reads %.2f g, not 1 g. Send a device report.".format(g), figures)
-            tiltDeg > MAX_TILT_DEG -> Verdict.Failed("Gravity reads %.0f° from up. Put the glasses on and try again.".format(tiltDeg), figures)
+            // About 1 g, the wrong way: glasses upside down, or a unit whose sensor is turned (#195).
+            tiltDeg > MAX_TILT_DEG -> Verdict.Failed(
+                ("Gravity reads %.0f° from up. Put the glasses on and try again. If you wear them, run Settings › Diagnostics & logs › " +
+                    "Check head tracking: it finds the axes of your glasses.").format(tiltDeg),
+                figures,
+            )
             clock !in CLOCK_MIN..CLOCK_MAX -> Verdict.Failed("The sensor's clock runs %.2f× the phone's. Send a device report.".format(clock), figures)
             else -> Verdict.Passed(figures)
         }

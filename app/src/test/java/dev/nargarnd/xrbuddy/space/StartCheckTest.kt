@@ -42,6 +42,16 @@ class StartCheckTest {
         assertTrue(v is StartCheck.Verdict.Failed && v.reason.contains("Put the glasses on"))
     }
 
+    /** #195: about 1 g, 150° from up, as on a worn Beast whose sensor is turned: the check that finds the axes is named. */
+    @Test fun `gravity the wrong way at 1 g names Check head tracking`() {
+        val a = Math.toRadians(150.0)
+        val v = run(0f, (g * cos(a)).toFloat(), (g * sin(a)).toFloat())
+        assertTrue(v.toString(), v is StartCheck.Verdict.Failed && "150° from up" in v.reason && "Settings › Diagnostics & logs › Check head tracking" in v.reason)
+        // The wrong size keeps its own message.
+        val scale = run(0f, -g * 2, 0f)
+        assertTrue(scale.toString(), scale is StartCheck.Verdict.Failed && "not 1 g" in scale.reason && "Check head tracking" !in scale.reason)
+    }
+
     @Test fun `a clock at twice the phone's rate fails`() {
         val v = run(0f, g, 0f, clock = 2.0)
         assertTrue(v is StartCheck.Verdict.Failed && v.reason.contains("clock"))

@@ -187,6 +187,26 @@ class HeadTracking(
         log("Head tracking: stored bias forgotten")
     }
 
+    /**
+     * Stores [axes] for the glasses in use ([XrGlasses.setHostImuAxes], #195); null goes back to the
+     * model's. The stored bias is in the old axes: when the axes change it goes, and the next start
+     * learns it again. Not while the tracker runs: its stream keeps the old axes, and what it learned
+     * would be stored in them. Null when done, else why not.
+     */
+    @Synchronized fun setAxes(axes: dev.nargarnd.xrbuddy.glasses.ImuAxes?): String? {
+        if (tracker != null) return "Exit XR Space first: it uses the motion sensor now"
+        heldBy?.let { return it }
+        val before = glasses.hostImuAxes ?: return glasses.hostImuUnavailable ?: XrGlasses.NO_HOST_IMU
+        glasses.setHostImuAxes(axes)?.let { return it }
+        val after = glasses.hostImuAxes ?: return null
+        if (after.inUse != before.inUse && store.load(glassesKey()) != null) {
+            store.forget(glassesKey())
+            stored = null
+            log("Head tracking: stored bias forgotten (it was measured with the axes before)")
+        }
+        return null
+    }
+
     /** [manual]: the value comes from a capture by hand. A learned value replaces a captured one only where they agree. */
     @Synchronized private fun save(t: HeadTracker, manual: Boolean) {
         val b = SpaceCalibrationStore.Bias(t.bias.value[0], t.bias.value[1], t.bias.value[2], t.tempC, System.currentTimeMillis(), manual)

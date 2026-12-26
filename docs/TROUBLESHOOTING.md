@@ -102,6 +102,15 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
 - **Nothing happens after a phone restart.** Shizuku stops when the phone restarts. Open Shizuku
   and tap Start, or run the guided setup again (Setup & permissions › Run guided setup). The main
   screen shows "Shizuku stopped · Start it": tap it to open Shizuku.
+- **XR Space does not open: "Gravity reads … from up".** Before XR Space opens, XR Buddy checks
+  that the motion sensor of the glasses shows gravity from above. Put the glasses on, look ahead
+  and try again. If you wear them and it still says so, the motion sensor of your glasses may be
+  turned another way than XR Buddy expects for this model: some VITURE Beast units read it turned
+  half a turn about the forward axis. Run Settings › Diagnostics & logs › Check head tracking. When
+  your moves show other axes, the result offers "Use these axes for these glasses": tap it, then run
+  the check again; the three moves now pass, and XR Space opens. Only these glasses keep these
+  axes. "Go back to the standard axes" removes them. Then please send the device report, so that
+  the model's axes can be corrected if more units do the same.
 - **The windows of XR Space move by themselves.** Open Settings › XR Space › Calibrate sensor. It
   takes three steps: the glasses lie still on a table for 5 s, then you put them on and look ahead.
 - **An external mouse or keyboard only works while the trackpad screen is open.** Turn on "Volume

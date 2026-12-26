@@ -83,8 +83,9 @@ sent. The device report's "Head tracking" section has the same lines, kept acros
 
 | Line | What it tells |
 |---|---|
+| `axes: <axes>, the model's; none stored for these glasses` | the IMU axes in use, and whether the owner stored their own for this pair (#195) |
 | `Host IMU stream: <model> pid … (<family>, <packet>), firmware …, link …, report format …` | which glasses and which protocol; "NOT verified" on a model nobody checked |
-| `native DoF yes / no …; raw stream asked at <n> Hz (code <c>); before it: …` | whether the DoF steps ran, the rate, and each rate that was refused or not kept |
+| `native DoF yes / no …; raw stream asked at <n> Hz (code <c>); before it: …; axes <axes>, the model's / stored for these glasses …` | whether the DoF steps ran, the rate, each rate that was refused or not kept, and the IMU axes the stream reads with |
 | `link hid: HID interface …; IMU reports from interface <n>; <n> IMU report(s)` | Gen1: which interface carried the reports |
 | `start: 0x…. [..] -> reply 0x…. [..]` or `-> no reply` | how the glasses answered each start command |
 | `report: interface <n>: <64 bytes>` | the first 4 reports byte for byte: the layout, the byte order, the time fields |
@@ -116,9 +117,20 @@ runs. Its result is in the report under "Check head tracking on <model>: PASSED 
   what turned ("It turned about -x (look up), expected +y: the axes are wrong in the model table")
   or the sign that is wrong, and a turn of more than 200° says that the gyroscope is in another
   unit. With these three lines the model's `ImuAxes` can be corrected from one report.
+- Axes from the moves (`space/tracking/ImuAxesFit.kt`, #195): the axis that turned most in each
+  move, with its sign, gives one axis of a mapping. The mapping must be a rotation (each sensor
+  axis once, no mirror), and it must put gravity of the still part within 45° of up: two moves
+  made the wrong way also give a rotation. Else the line says why there is none. The report has
+  it after the moves:
+  `axes: in use <axes>, the model's …; from the moves <axes>, the same / not the same`. When it is
+  not the same, the result offers "Use these axes for these glasses": the axes are stored for that
+  pair only (product id and serial hash, `ImuAxesStore`), the stored bias goes, and the next
+  stream reads with them. "Go back to the standard axes" removes them. A model whose every unit
+  gives other axes needs its `ImuAxes` corrected; one unit that differs keeps its own.
 - The check holds the motion sensor's stream: XR Space is greyed while it runs, and it does not
   start while XR Space is open. A run whose samples stop (an unplug, a session stop) ends with
   that reason and keeps no result.
 
 In a debug build on the Beast, diag `imu_fault:scale`, `imu_fault:axes`, `imu_fault:silent:<hz>`
-and `imu_garble:<n>` force these lines ([SDK-VERIFICATION.md](SDK-VERIFICATION.md)).
+and `imu_garble:<n>` force these lines, and `axes:set:-1,2,-3` reads the Beast as a unit with a
+turned sensor ([SDK-VERIFICATION.md](SDK-VERIFICATION.md)).
