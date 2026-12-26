@@ -22,7 +22,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *
  * Checks: info | imu_pose | imu_raw[:<rate code 0..5>[:<seconds>]] | imu_bypass | imu_stream:<rate code|off> | imu_tap[:<reports>] | hostimu[:<seconds>|on|off] | duty:<0..100> | mode:<hex code> | keep |
  *         standard | usb | sdklog:<0..3> | link:<ondemand|session|always> | connect | wear | hz120:<0|1> |
- *         display | state | start | autostart:<on|off> | home | tasks | launch:<package/class> | stop | gc | recovery[:reset] |
+ *         display | state | start | autostart:<on|off> | home[:where|simulate-refused|clear] | tasks | launch:<package/class> | stop | gc | recovery[:reset] |
  *         sbs:<play | file:<path> | preview:<path> | pause | seek:<ms> | stop | format:<name> | zoom:<x> |
  *              strength:<weak|medium|strong> | depthview:<0|1> | depthinvert:<0|1> | gpuprep:<0|1> |
  *              depthredraw:<0|1> | depthoverlap:<0|1> | depthsame:<0|1>> |
@@ -594,7 +594,7 @@ class DiagReceiver : BroadcastReceiver() {
             // pretends Shizuku is not installed (to walk the install step), "state" logs every check.
             // Android 17 work display: "on" always runs apps on a virtual display shown by an overlay,
             // "off" never, "auto" decides from the platform. Takes effect when the session next starts
-            // (a canvas change restarts it).
+            // (a canvas change restarts it). A refusal of the glasses display (diag `home`) drops "off".
             "workdisplay" -> {
                 app.session.forceWorkDisplay = when (arg) { "on" -> true; "off" -> false; else -> null }
                 app.log.log("work display: ${arg ?: "auto"} (glasses host apps now: ${app.session.glassesHostApps()})")
@@ -696,8 +696,25 @@ class DiagReceiver : BroadcastReceiver() {
             "card" -> app.log.log("Card: " + (dev.nargarnd.xrbuddy.ui.onGlassesNow(app)?.let { "on the glasses: ${it.line}; button: ${it.button}" } ?: "no session"))
             // Settings › Session › Start when the glasses connect, for tests that switch the canvas without a session.
             "autostart" -> app.session.updateSettings { it.copy(autoStart = arg != "off") }
-            // As the trackpad's Home button: Glasses Home to the front.
-            "home" -> app.session.goHome()
+            // As the trackpad's Home button: Glasses Home to the front, then where it is (#197). "where"
+            // only says where it is; "simulate-refused" makes the next Glasses Home act as if Android
+            // opened it on the phone's display (a session start or restart makes one); "clear" forgets
+            // a recorded refusal, as Settings › Advanced › Glasses picture does.
+            "home" -> when (arg) {
+                null, "where" -> {
+                    if (arg == null) app.session.goHome()
+                    val shell = app.shell.service
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+                        kotlin.concurrent.thread(name = "diag-home", isDaemon = true) {
+                            val tasks = shell?.let { s -> runCatching { TaskLister.displaysOfActivity(s, app.packageName, dev.nargarnd.xrbuddy.home.GlassesHomeActivity::class.java.name) }.getOrNull() }
+                            app.log.log(app.session.homeDiag(tasks))
+                        }
+                    }, if (arg == null) 1_000L else 0L)
+                }
+                "simulate-refused" -> app.session.simulateHomeRefusal()
+                "clear" -> { app.session.forgetHomeRefusal(); app.log.log("home: refusal ${app.session.homeRefusal.value?.where ?: "none"}") }
+                else -> app.log.log("diag: home needs nothing, where, simulate-refused or clear")
+            }
             // How often the running apps were listed (`am stack list`), and what it cost: #8.
             "tasks" -> {
                 val n = TaskLister.calls.get()

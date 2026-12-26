@@ -151,7 +151,7 @@ class SessionManager(
     private val prefs = context.getSharedPreferences("session", Context.MODE_PRIVATE)
     private val displayConfig = DisplayConfig(context, log)
     private val displayManager = context.getSystemService(DisplayManager::class.java)
-    val launcher = AppLauncher(context, log)
+    val launcher = AppLauncher(context, log).apply { onHomeRefused = { id, _ -> onHomeLanded(id, HomeRefusal.NOWHERE) } }
     val lock = LockController(context, shell, log)
     val calls = CallMonitor(context, shell, log)
     /** Media on the glasses' DisplayPort audio during a session. */
@@ -216,19 +216,29 @@ class SessionManager(
     }
     val settings: StateFlow<Settings> = _settings
 
+    /** What is kept per Android build is kept for this one. */
+    private val build = android.os.Build.FINGERPRINT
+
+    /**
+     * The glasses display refused Glasses Home ([HomeRefusal], #197), as recorded; it applies only on
+     * the Android build it was recorded on ([homeRefusedHere]). Settings › Advanced › Glasses picture
+     * shows it and forgets it ([forgetHomeRefusal]). Before [letterboxForced]: [glassesHostApps] reads it.
+     */
+    private val _homeRefusal = MutableStateFlow(HomeRefusal.decode(prefs.getString(KEY_HOME_REFUSAL, null)))
+    val homeRefusal: StateFlow<HomeRefusal?> = _homeRefusal
+
     /**
      * What Android did with "Letterbox portrait-only apps" on the glasses display and on the work
      * display, for this Android build and the value asked for ([LetterboxCheck]). A session skips the
      * commands whose result is known; where Android keeps its own value (Android 17), the setting is
      * greyed out. A system update or another value checks again.
      */
-    private val build = android.os.Build.FINGERPRINT
     private val _letterboxPhysical = MutableStateFlow(LetterboxCheck.decode(prefs.getString(KEY_LETTERBOX_PHYSICAL, null)))
     private val _letterboxWork = MutableStateFlow(LetterboxCheck.decode(prefs.getString(KEY_LETTERBOX_WORK, null)))
     val letterboxChecks: Pair<LetterboxCheck?, LetterboxCheck?> get() = _letterboxPhysical.value to _letterboxWork.value
 
     /** The value Android applies whatever is set, on the display apps run on; null when the setting works there (or nothing is known yet). */
-    val letterboxForced: StateFlow<Boolean?> = combine(_settings, _letterboxPhysical, _letterboxWork) { s, physical, work ->
+    val letterboxForced: StateFlow<Boolean?> = combine(_settings, _letterboxPhysical, _letterboxWork, _homeRefusal) { s, physical, work, _ ->
         LetterboxCheck.forcedValue(physical, work, appsOnWorkDisplay = !glassesHostApps(), build, s.display.ignoreOrientation)
     }.stateIn(scope, SharingStarted.Eagerly, null)
 
@@ -252,6 +262,27 @@ class SessionManager(
         _letterboxPhysical.value = null
         _letterboxWork.value = null
         prefs.edit().remove(KEY_LETTERBOX_PHYSICAL).remove(KEY_LETTERBOX_WORK).apply()
+    }
+
+    /** The glasses display refused Glasses Home on this Android build: [PicturePath.Auto] uses the work display. */
+    fun homeRefusedHere(r: HomeRefusal? = _homeRefusal.value): Boolean = r?.appliesTo(build) == true
+
+    private fun recordHomeRefusal(landed: Int) {
+        HomeRefusal(build, landed).let { _homeRefusal.value = it; prefs.edit().putString(KEY_HOME_REFUSAL, it.encode()).apply() }
+        // The debug override "apps on the glasses display" would start the same refusal again.
+        if (forceWorkDisplay == false) { forceWorkDisplay = null; log("Work display: the diag override 'off' is dropped: the glasses display refused apps") }
+    }
+
+    /**
+     * Forgets the refusal: the next session tries the glasses display again. A running session on the
+     * work display restarts there, as a new glasses picture does.
+     */
+    fun forgetHomeRefusal() {
+        if (_homeRefusal.value == null) return
+        _homeRefusal.value = null
+        prefs.edit().remove(KEY_HOME_REFUSAL).apply()
+        log("Glasses Home refusal forgotten; the next session tries the glasses display again")
+        setPicturePath(_settings.value.picturePath)
     }
 
     /** Native display modes probed from Diagnostics: code -> accepted by this firmware. */
@@ -1363,6 +1394,7 @@ class SessionManager(
     fun glassesHostApps(): Boolean = forceWorkDisplay?.not() ?: _settings.value.picturePath.hostsApps(
         android.os.Build.VERSION.SDK_INT,
         android.provider.Settings.Secure.getInt(context.contentResolver, "mirror_built_in_display", 0),
+        refused = homeRefusedHere(),
     )
 
     /**
@@ -1401,7 +1433,8 @@ class SessionManager(
 
     /** For the diag log and the device report: the glasses picture as it is now. */
     fun pictureDiag(): String =
-        "path=${_settings.value.picturePath.key} hostApps=${glassesHostApps()} forced=$forceWorkDisplay mirror=${desktop.mirrorState}"
+        "path=${_settings.value.picturePath.key} hostApps=${glassesHostApps()} forced=$forceWorkDisplay mirror=${desktop.mirrorState} " +
+            "homeRefused=${_homeRefusal.value?.let { "${it.where}${if (homeRefusedHere(it)) "" else " (another Android build)"}" } ?: "no"} inUse=${pictureInUse()}"
 
     /** Debug override: true = always the virtual work display, false = never, null = automatic. */
     @Volatile var forceWorkDisplay: Boolean? = null
@@ -1734,7 +1767,7 @@ class SessionManager(
     /** Brings Glasses Home to the front on the glasses. */
     fun goHome() {
         val id = (_state.value as? State.Active)?.workDisplayId ?: displays.display.value?.displayId ?: return
-        launcher.launchHome(id, shell.service)
+        launcher.launchHome(id)
     }
 
     /**
@@ -1749,7 +1782,7 @@ class SessionManager(
         }
         if (runningOverlay?.isShown == true) { hideRunningOverlay(); return }
         val display = displayManager.getDisplay(id) ?: return
-        if (!android.provider.Settings.canDrawOverlays(context)) { launcher.launchHome(id, shell.service, showRunning = true); return }
+        if (!android.provider.Settings.canDrawOverlays(context)) { launcher.launchHome(id, showRunning = true); return }
         scope.launch {
             val service = shell.service ?: return@launch
             val cards = withContext(Dispatchers.IO) {
@@ -1911,9 +1944,103 @@ class SessionManager(
                 val stillThere = displayId == desktop.displayId || displays.display.value?.displayId == displayId
                 if (_state.value is State.Active && stillThere) {
                     log("Glasses Home was closed; relaunching")
-                    launcher.launchHome(displayId, shell.service)
+                    launcher.launchHome(displayId)
                 }
             }
+        }
+    }
+
+    // ---- Glasses Home that does not open on its display (#197) ---------------------------------
+
+    /** A report of [onHomeLanded] is being judged: the next ones are dropped meanwhile ([checkHome] sees what is left). */
+    private var homeLanding = false
+
+    /** [checkHome] of the running session. */
+    private var homeCheck: Job? = null
+
+    /** Diag `home:simulate-refused`: the next Glasses Home acts as if Android opened it on the phone's display. */
+    @Volatile private var homeRefusalSimulated = false
+
+    /** Debug builds: arms [homeRefusalSimulated]. */
+    fun simulateHomeRefusal() { homeRefusalSimulated = true; log("Glasses Home: the next one acts as if it opened on the phone's display") }
+
+    /** For GlassesHomeActivity: true once after [simulateHomeRefusal]. */
+    fun takeSimulatedHomeRefusal(): Boolean = homeRefusalSimulated.also { homeRefusalSimulated = false }
+
+    /**
+     * Glasses Home, started on [asked], opened on [landed] ([HomeRefusal.NOWHERE]: not at all, or
+     * Android refused the start). Called by GlassesHomeActivity, by the launcher and by [checkHome].
+     * Judged once the start or stop under way is done: the session start launches Glasses Home before
+     * it is Active. [HomeRefusal.verdict] says what to do.
+     */
+    fun onHomeLanded(asked: Int, landed: Int) {
+        if (homeLanding) return
+        homeLanding = true
+        scope.launch {
+            val verdict = try {
+                sessionMutex.withLock { }
+                val s = _state.value as? State.Active
+                val askedValid = displayManager.getDisplay(asked)?.isValid == true
+                HomeRefusal.verdict(asked, landed, s?.displayId, s?.workDisplayId, askedValid, sessionHostApps)
+            } finally {
+                // The restarted session's Glasses Home reports in its turn.
+                homeLanding = false
+            }
+            when (verdict) {
+                HomeRefusal.Verdict.Fine, HomeRefusal.Verdict.Ignore -> Unit
+                HomeRefusal.Verdict.FallBack -> {
+                    // Also drops the debug override that would put apps there again: the next session is on the work display.
+                    recordHomeRefusal(landed)
+                    log("Glasses display $asked refuses apps: Glasses Home opened on ${HomeRefusal.where(landed)}; recorded for this Android build; restarting the session on the work display")
+                    markRestarting()
+                    restartNow()
+                }
+                HomeRefusal.Verdict.GiveUp -> {
+                    log("Glasses Home can't stay on display $asked: it opened on ${HomeRefusal.where(landed)}; stopping the session")
+                    stopSession(userRequested = true)
+                    _state.value = State.Error("Glasses Home can't open on the glasses: this phone keeps XR Buddy's screens on its own display")
+                }
+            }
+        }
+    }
+
+    /**
+     * A moment after the session start launched Glasses Home on [asked]: it must be there. Where it
+     * is not, it is launched once more; still not there, it counts as opened elsewhere ([onHomeLanded]).
+     */
+    private suspend fun checkHome(asked: Int) {
+        repeat(2) { attempt ->
+            delay(HOME_CHECK_MS)
+            if ((_state.value as? State.Active)?.workDisplayId != asked || homeLanding) return
+            val on = dev.nargarnd.xrbuddy.home.GlassesHomeActivity.current?.takeUnless { it.isFinishing }?.display?.displayId
+            if (on == asked) return
+            if (on != null) { onHomeLanded(asked, on); return }
+            if (attempt == 0) {
+                log("Glasses Home is not on display $asked ${HOME_CHECK_MS} ms after its launch; launching it again")
+                launcher.launchHome(asked)
+            } else {
+                log("Glasses Home is still not on display $asked")
+                onHomeLanded(asked, HomeRefusal.NOWHERE)
+            }
+        }
+    }
+
+    /** Diag `home`: where Glasses Home is, the recorded refusal and the glasses picture in use. [tasks]: Android's own list (`am stack list`). */
+    fun homeDiag(tasks: Set<Int>?): String {
+        val s = _state.value as? State.Active
+        val on = dev.nargarnd.xrbuddy.home.GlassesHomeActivity.current?.display?.displayId
+        val refusal = _homeRefusal.value?.let { r -> "Home opened on ${r.where}" + if (homeRefusedHere(r)) " (this Android build)" else " (another Android build; not used)" } ?: "none"
+        return "home: session display ${s?.displayId ?: "none"}, Home asked on ${s?.workDisplayId ?: "none"}; Home on display ${on ?: "none"}; " +
+            "Home tasks on displays ${tasks?.sorted() ?: "unknown"}; refusal: $refusal; simulated refusal armed: $homeRefusalSimulated; picture in use: ${pictureInUse()}"
+    }
+
+    /** The picture path of the running session, for the diag and the device report. */
+    fun pictureInUse(): String {
+        val s = _state.value as? State.Active ?: return "no session"
+        return when {
+            s.workDisplayId == s.displayId -> "apps on the glasses display"
+            s.plainWork -> "work display (mirror ${desktop.mirrorState})"
+            else -> sessionLook?.let(::lookName) ?: "work display"
         }
     }
 
@@ -2002,9 +2129,10 @@ class SessionManager(
                 recordLetterbox(work = true, wanted, outcome)
             }
             _state.value = State.Starting(info.displayId, "launching Glasses Home")
-            launcher.launchHome(work, service)
+            launcher.launchHome(work)
             context.startForegroundService(Intent(context, SessionService::class.java))
             State.Active(info.displayId, work, plainWork = look == Desktop3D.Look.Plain && work != info.displayId).let { setupPointer(pointerTarget(it)); _state.value = it }
+            homeCheck = scope.launch { checkHome(work) }
             sbsAfterUnplug(look)
             sessionSize = info.width to info.height
             sessionPlug = info.plug
@@ -2200,6 +2328,7 @@ class SessionManager(
         glasses.autoConnect = false
         glassesJob?.cancel()
         trackpadJob?.cancel()
+        homeCheck?.cancel()
         lock.unlock("session stopping")
         hideCallCard()
         hideRunningOverlay()
@@ -2276,6 +2405,9 @@ class SessionManager(
         private const val KEY_SBS_LEFT = "sbsLeftByUnplug"
         private const val KEY_LETTERBOX_PHYSICAL = "letterboxPhysical"
         private const val KEY_LETTERBOX_WORK = "letterboxWork"
+        private const val KEY_HOME_REFUSAL = "homeRefusal"
+        /** How long after its launch Glasses Home must be on its display ([checkHome]). */
+        private const val HOME_CHECK_MS = 2_000L
         const val HOLD_MS = 700L
         /** How long after a film stops a session start leaves the trackpad closed (the canvas revert re-plugs within seconds). */
         const val TRACKPAD_HOLD_MS = 20_000L
