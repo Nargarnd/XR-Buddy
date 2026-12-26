@@ -265,6 +265,17 @@ class DepthNormalizerTest {
         for (i in raw.indices) if (i != 1 && i != 5) assertEquals("value $i", want[i], got[i])
     }
 
+    /** With the curve on too: a NaN goes to the screen plane (128), not to the curve's middle level. */
+    @Test fun nanValuesSitOnTheScreenPlaneWithTheCurve() {
+        val w = 300; val h = 200
+        // 80 % crowded far, so the curve moves level 128 well away from 128.
+        val raw = FloatArray(w * h) { i -> if (i % w < 240) 1f + 0.5f * (i / w) / h else 5f }
+        val want = bytes(DepthNormalizer(curve = 1f), raw, w, h)
+        val got = bytes(DepthNormalizer(curve = 1f), raw.copyOf().also { it[1] = Float.NaN; it[5] = Float.NaN }, w, h)
+        assertEquals(128, got[1]); assertEquals(128, got[5])
+        for (i in raw.indices) if (i != 1 && i != 5) assertEquals("value $i", want[i], got[i])
+    }
+
     /** A flat map in a film leaves the smoothing as it was: the next map gets the bytes it would have got. */
     @Test fun aFlatMapDoesNotMoveTheRange() {
         val w = 300; val h = 200

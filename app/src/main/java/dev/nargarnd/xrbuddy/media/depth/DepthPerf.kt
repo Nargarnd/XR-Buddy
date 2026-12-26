@@ -36,6 +36,7 @@ object DepthPerf {
     data class Fallback(val step: Step, val why: String, val forced: Boolean)
 
     private var prefs: SharedPreferences? = null
+    private var context: Context? = null
     private val _measures = MutableStateFlow<Map<DepthEngine.Profile, Measure>>(emptyMap())
     val measures: StateFlow<Map<DepthEngine.Profile, Measure>> = _measures
     private val _fallback = MutableStateFlow<Fallback?>(null)
@@ -50,6 +51,7 @@ object DepthPerf {
     fun init(context: Context) {
         val p = context.getSharedPreferences("depth_perf", Context.MODE_PRIVATE)
         prefs = p
+        this.context = context.applicationContext
         _measures.value = DepthEngine.Profile.entries.mapNotNull { profile ->
             val acc = p.getString("${profile.name}.acc", null) ?: return@mapNotNull null
             profile to Measure(acc, p.getLong("${profile.name}.ms", 0))
@@ -97,9 +99,14 @@ object DepthPerf {
     /** The path [DepthEngine] starts on (the NPU, when set up, comes before all of them). */
     val startStep: Step get() = _fallback.value?.step ?: Step.Gpu
 
-    /** Why AI 3D is off on this phone: no depth path gave usable maps; null otherwise. */
-    fun broken(): String? = _fallback.value?.takeIf { it.step == Step.Off }?.let {
-        "The depth model gives no usable depth on this phone's GPU or CPU"
+    /**
+     * Why AI 3D with [profile] is off on this phone: no path gave usable maps, and the NPU won't
+     * run it either (its setup checked it against the CPU); null otherwise.
+     */
+    fun broken(profile: DepthEngine.Profile): String? {
+        if (_fallback.value?.step != Step.Off) return null
+        if (context?.let { DepthEngine.npuReady(it, profile) } == true) return null
+        return "The depth model gives no usable depth on this phone's GPU or CPU"
     }
 
     /**
@@ -112,7 +119,7 @@ object DepthPerf {
 
     /** Why live 3D with [profile] is off on this phone; null when it runs (or hasn't been measured yet). */
     fun tooSlow(profile: DepthEngine.Profile): String? {
-        broken()?.let { return it }
+        broken(profile)?.let { return it }
         val m = _measures.value[profile] ?: return null
         // The NPU counts as an accelerator like the GPU.
         val accelerated = m.accelerator.contains("GPU", ignoreCase = true) || m.accelerator.contains("NPU", ignoreCase = true)

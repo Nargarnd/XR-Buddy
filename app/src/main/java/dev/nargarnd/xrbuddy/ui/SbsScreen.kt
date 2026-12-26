@@ -228,7 +228,7 @@ internal fun SbsScreen(onBack: () -> Unit) {
             // AI 3D on a phone that can only run the depth model slowly: say so (it still plays).
             // On a phone where it gives no usable depth at all (#196), the film plays flat.
             val depthFallback by dev.nargarnd.xrbuddy.media.depth.DepthPerf.fallback.collectAsStateWithLifecycle()
-            val depthOff = remember(depthFallback) { dev.nargarnd.xrbuddy.media.depth.DepthPerf.broken() }
+            val depthOff = remember(depthFallback) { dev.nargarnd.xrbuddy.media.depth.DepthPerf.broken(dev.nargarnd.xrbuddy.media.depth.DepthEngine.Profile.Video) }
             val depthSlow = remember(format, depthFallback) { dev.nargarnd.xrbuddy.media.depth.DepthPerf.tooSlow(dev.nargarnd.xrbuddy.media.depth.DepthEngine.Profile.Video) }
             if (format == SbsSession.Format.Immersive && depthOff != null) {
                 Text("$depthOff: AI 3D shows the film flat.", color = Xr.Warn, fontSize = XrType.Small, modifier = Modifier.padding(bottom = 6.dp))

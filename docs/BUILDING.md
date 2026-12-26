@@ -133,12 +133,14 @@ A GPU or its driver can give a depth map that is not usable: values that are not
 infinite), or one value for all pixels (#196, a PowerVR GPU with a beta driver). Then Weak, Medium
 and Strong all give the same flat picture.
 
-`DepthNormalizer` does not use values that are not numbers for the range, and puts them at the
-middle of the range. A map with no usable range goes to the screen plane (level 128). The range of
+`DepthNormalizer` does not use values that are not numbers for the range. It puts NaN on the
+screen plane and the infinities at the ends. A map with no usable range goes to the screen plane (level 128). The range of
 the map before it stays as it was. The finite check is in the sampling pass that was there before:
 there is no new pass over the map.
 
-`DepthEngine` checks each map after the normaliser (`checkMap`). A map is unusable when:
+`DepthEngine` checks each map of a model run after the normaliser (`checkMap`). A kept output used
+again for an equal input (`SameInputs`) is not checked: on a still picture, one odd output would
+otherwise count many times. A map is unusable when:
 
 - more than 1 in 1,000 sampled values are not numbers. A working model never gives one.
 - it has no usable range and its input has detail: the luma of the input samples has a standard
@@ -146,19 +148,25 @@ there is no new pass over the map.
   thus not start a fallback. On the PC's CPU the bundled models give a range of 0.08 of the value
   size or more, also for a grey or black picture; the limit is 0.0001 (`DepthNormalizer.FLAT`).
 
-After 5 unusable maps in a row from the same model, the engine falls back, one log line per step:
+After 5 unusable maps in a row from the same model, the model in use runs once on the fixed test
+picture of the NPU setup (about 0.1 s). If that map is usable, the film caused the alarm: the log
+says `… the picture caused it; no fallback`, and that model is not checked again. If not, the
+engine falls back, one log line per step:
 
 1. The NPU goes to the GPU, as after an NPU error.
 2. The GPU at LiteRT's default precision goes to the GPU in fp32
-   (`GpuOptions(precision = FP32)`). Before the swap, the new model runs once on the fixed test
-   picture of the NPU setup (`Depth: test picture on GPU (fp32): usable (… ms)`).
-3. Then the CPU. A CPU slower than 100 ms per map greys out the 3D modes, as before.
-4. With no path left, the engine stops, puts a flat map in place of the last one, and the 3D modes
-   are greyed out with the reason. The SBS player shows the reason and plays the film flat.
+   (`GpuOptions(precision = FP32)`). Before the swap, the new model runs once on the test picture
+   (`Depth: test picture on GPU (fp32): usable (… ms)`).
+3. Then the CPU, also checked on the test picture. A CPU slower than 100 ms per map greys out the
+   3D modes, as before.
+4. With no path left (the CPU, the reference, fails the test picture too), the engine stops, puts a
+   flat map in place of the last one, and the 3D modes are greyed out with the reason, unless the
+   NPU is set up and has the model compiled. The SBS player shows the reason and plays the film flat.
 
 `DepthPerf` keeps the step for this phone build and app build, so the next start begins on the
 path that worked. A system update or an app update tries the GPU again. Diag `depthperf:reset`
-forgets the step and the speed measures.
+forgets the step and the speed measures. A model that is not the bundled planar one (a debug
+override) always passes the test picture, so it never falls back.
 
 The device report (and diag `depth`) shows the path of the last AI 3D run, the GPU precision, the
 last raw map's min and max, the count of sampled values that are not numbers, the unusable maps,
@@ -167,8 +175,9 @@ the fallbacks taken, the stored step and the GL renderer and version.
 Diag `depth:badmap:<nan|inf|const>[:<gpu|gpu32|cpu>]` makes the model give unusable maps on a phone
 where it works: `nan` all values, `inf` every 50th value, `const` one value. It applies to the NPU
 and to each path up to the one given (`gpu32` when not given), also to the test picture. `gpu`
-shows the fp32 recovery, `gpu32` the CPU fallback, `cpu` the 3D greyed out. A fallback it causes
-is kept in memory only, and the engine does not record its speed. `depth:badmap:off` stops it and
+shows the fp32 recovery, `gpu32` the CPU fallback, `cpu` the 3D greyed out. A fallback is kept in
+memory only when any map of its run was corrupted or the switch is on, and the engine does not
+record its speed then. A change of the switch clears the kept outputs. `depth:badmap:off` stops it and
 forgets that fallback; stop and start AI 3D to go back to the first path.
 
 Costs in normal use: no extra work at load. Per map, about 10,000 additions for `hasDetail` and a

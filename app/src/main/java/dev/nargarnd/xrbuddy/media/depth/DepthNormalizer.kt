@@ -22,8 +22,8 @@ import kotlin.math.abs
  * the screen plane: the model gives them an arbitrary depth, which would otherwise take a share of
  * the range away from the picture.
  *
- * Values that aren't numbers (NaN, infinite) are left out of the statistics, and sit in the middle
- * of the range. A map with no usable range (the same value everywhere, or no finite value) goes
+ * Values that aren't numbers (NaN, infinite) are left out of the statistics; NaN sits on the
+ * screen plane, the infinities at the ends. A map with no usable range (the same value everywhere, or no finite value) goes
  * to the screen plane as a whole, and the smoothing keeps the range it had (#196). [lastFlat] and
  * [lastNonFinite] tell [DepthEngine] about such a map: a GPU that gives them is broken.
  */
@@ -127,7 +127,8 @@ class DepthNormalizer(
 
         if (bytes.size < n) bytes = ByteArray(n)
         // ((v - lo) * scale) clamped to 0..255 and rounded, as one multiply-add per value. NaN fails
-        // both comparisons that a level passes, and goes to the middle level (the infinities clamp).
+        // both comparisons that a level passes, and goes to the screen plane, after the curve too (the
+        // infinities clamp to the ends).
         val scale = inv * 255f
         val offset = 0.5f - lo * scale
         val b = bytes
@@ -137,12 +138,12 @@ class DepthNormalizer(
             val t = lut
             for (j in 0 until n) {
                 val v = raw[j] * scale + offset
-                b[j] = t[if (v <= 0.5f) 0 else if (v < 255.5f) v.toInt() else if (v != v) MID else 255]
+                b[j] = if (v <= 0.5f) t[0] else if (v < 255.5f) t[v.toInt()] else if (v != v) SCREEN else t[255]
             }
         } else {
             for (j in 0 until n) {
                 val v = raw[j] * scale + offset
-                b[j] = (if (v <= 0.5f) 0 else if (v < 255.5f) v.toInt() else if (v != v) MID else 255).toByte()
+                b[j] = (if (v <= 0.5f) 0 else if (v < 255.5f) v.toInt() else if (v != v) 128 else 255).toByte()
             }
         }
         if (bars) {
@@ -213,8 +214,6 @@ class DepthNormalizer(
         const val CURVE_CLIP = 2f
         /** The screen plane, where black bars sit. */
         private const val SCREEN: Byte = 128.toByte()
-        /** The linear level of a value that isn't a number. */
-        private const val MID = 128
         /**
          * A map whose finite values span less than this share of their size has no usable range.
          * The bundled models' maps span 0.08 of their values' size or more, also for a picture of
