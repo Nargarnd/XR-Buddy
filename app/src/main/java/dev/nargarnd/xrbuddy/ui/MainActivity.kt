@@ -218,8 +218,10 @@ private fun Root(start: Screen = Screen.Home, onExit: (() -> Unit)? = null) {
     val film by app.sbs.state.collectAsStateWithLifecycle()
     val filmOn = film is dev.nargarnd.xrbuddy.media.SbsSession.State.Playing || film is dev.nargarnd.xrbuddy.media.SbsSession.State.Preparing
     val unknownDisplay by app.displays.unknown.collectAsStateWithLifecycle()
-    // Nor while the notice of the last crash shows (#194): it may have been the tour.
-    val crash by dev.nargarnd.xrbuddy.util.CrashRecord.unseen.collectAsStateWithLifecycle()
+    // Nor while the notice of the last crash shows (#194): it may have been the tour. Only the main
+    // instance shows the notice; a screen above the trackpad keeps its tour.
+    val crashNotice by dev.nargarnd.xrbuddy.util.CrashRecord.unseen.collectAsStateWithLifecycle()
+    val crash = crashNotice.takeIf { onExit == null }
     // The pages change with a short cross-fade, not in one frame: on the POCO F8 Ultra a one-frame
     // swap after the phone's Back button made its panel flash between the two pages for about a
     // second (below the composed picture: a screen recording does not show it; not the refresh
@@ -332,7 +334,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                 Text(r.headline, color = Xr.Text, fontSize = XrType.Body, fontWeight = FontWeight.Bold, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    "An error closed XR Buddy. Copy the details and add them to a bug report on GitHub. They name the app's version, the phone and the error, nothing personal.",
+                    "An error closed XR Buddy. Copy the details and add them to a bug report on GitHub. They give the app's version, the phone and the error, with file paths and network addresses removed. Read the text before you post it.",
                     color = Xr.TextMuted, fontSize = XrType.Body,
                 )
                 Spacer(Modifier.height(14.dp))

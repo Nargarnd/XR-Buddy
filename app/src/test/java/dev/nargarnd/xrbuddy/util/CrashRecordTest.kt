@@ -47,4 +47,17 @@ class CrashRecordTest {
         // Any other end (closed from Recents, an update, low memory).
         assertFalse(CrashRecord.recordsExit(null, at, fileAt = null))
     }
+
+    @Test fun `file paths in shared storage and network addresses are removed`() {
+        assertEquals(
+            "java.io.FileNotFoundException: <file>.mkv: open failed: ENOENT",
+            CrashRecord.scrub("java.io.FileNotFoundException: /storage/emulated/0/Download/My Holiday 2026.mkv: open failed: ENOENT"),
+        )
+        assertEquals("can't open <file> (a folder)", CrashRecord.scrub("can't open /sdcard/Movies/Private (a folder)"))
+        assertEquals("connect to <address>:47989 failed", CrashRecord.scrub("connect to 192.168.1.23:47989 failed"))
+        // The app's own files and the stack stay as they are.
+        val own = "at dev.nargarnd.xrbuddy.X.y(X.kt:12) in /data/user/0/dev.nargarnd.xrbuddy/files/models/depth.tflite"
+        assertEquals(own, CrashRecord.scrub(own))
+        assertTrue("<file>.mp4" in record(error = "java.lang.IllegalStateException: /storage/emulated/0/a.mp4"))
+    }
 }

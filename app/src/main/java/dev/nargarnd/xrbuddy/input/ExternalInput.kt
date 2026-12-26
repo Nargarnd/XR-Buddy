@@ -499,6 +499,11 @@ class ExternalInput(
         val devices = inputManager.inputDeviceIds.toList().mapNotNull { id -> InputDevice.getDevice(id) }
         val mice = devices.count(::isExternalMouse)
         val keyboards = devices.count(::isExternalKeyboard)
+        // The list could not be read before and can now (#194): the feature is back.
+        if (_state.value.unavailable != null) {
+            _state.update { it.copy(unavailable = null) }
+            log("External input: the device list can be read again")
+        }
         val s = _state.value
         if (mice == s.mice && keyboards == s.keyboards) return
         _state.update { it.copy(mice = mice, keyboards = keyboards) }

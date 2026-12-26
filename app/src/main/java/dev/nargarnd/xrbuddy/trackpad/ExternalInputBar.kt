@@ -24,8 +24,14 @@ import dev.nargarnd.xrbuddy.ui.theme.XrType
 @Composable
 internal fun ExternalInputBar(app: XrBuddyApp, modifier: Modifier = Modifier) {
     val s by app.session.input.state.collectAsStateWithLifecycle()
-    if (!s.session || s.devices == 0) return
+    if (!s.session || (s.devices == 0 && s.unavailable == null)) return
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // The phone's devices can't be read (#194): greyed, with the reason under it.
+        if (s.unavailable != null) {
+            Pill("Mouse and keyboard: phone", dashed = true)
+            Text(s.unavailable.orEmpty(), color = Xr.TextDim, fontSize = XrType.Caption, textAlign = TextAlign.Center)
+            return@Column
+        }
         // One line: the reason, when there is one, goes under it.
         Pill(if (s.on) "Mouse and keyboard: glasses" else "Mouse and keyboard: phone", selected = s.on) { app.session.input.toggle("trackpad screen") }
         Text(

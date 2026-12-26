@@ -22,8 +22,8 @@ import java.util.Locale
  *    "app not responding", or a crash that the handler did not record. Read at the next start.
  *
  * One small file in the app's no-backup files. It holds the app's version, the phone's model,
- * Android version, chip and build fingerprint, and the error: no app lists, account names or
- * serial numbers.
+ * Android version, chip and build fingerprint, and the error ([scrub]: no paths in shared storage,
+ * no IPv4 addresses): no app lists, account names or serial numbers.
  */
 object CrashRecord {
     /** [id]: when the record was written; Dismiss keeps it, so the notice stays closed for this record. */
@@ -97,7 +97,8 @@ object CrashRecord {
         _unseen.value = null
     }
 
-    private fun write(context: Context, text: String) {
+    /** The handler (any thread) and [load] can write at the same time. */
+    private fun write(context: Context, text: String) = synchronized(this) {
         val f = file(context)
         f.parentFile?.mkdirs()
         f.writeText(text)
@@ -164,8 +165,23 @@ object CrashRecord {
         appendLine("Phone: $phone")
         appendLine("Build: $fingerprint")
         appendLine("During: $during, $where")
-        append("Error: ").append(error.trim().take(MAX_ERROR_CHARS))
+        append("Error: ").append(scrub(error.trim()).take(MAX_ERROR_CHARS))
     }
+
+    /**
+     * [text] without what can name the user's files or network: a path in shared storage keeps
+     * only its extension (a film's name), and an IPv4 address (a Moonlight PC's) becomes a mark.
+     */
+    internal fun scrub(text: String): String = text
+        .replace(STORAGE_FILE) { m -> "<file>.${m.groupValues[1]}" }
+        .replace(STORAGE_PATH, "<file>")
+        .replace(IPV4, "<address>")
+
+    /** A file in shared storage, spaces in its name included, up to its extension. */
+    private val STORAGE_FILE = Regex("""(?:/storage/|/sdcard/|/mnt/media_rw/)[^\n'"<>]*?\.([A-Za-z0-9]{1,5})(?=$|[\s'"),:;\]>])""", RegexOption.MULTILINE)
+    /** Any other path in shared storage (a folder, a name with no extension), up to a space, quote or bracket. */
+    private val STORAGE_PATH = Regex("""(?:/storage/|/sdcard/|/mnt/media_rw/)[^\s'"()\[\]<>,;]*""")
+    private val IPV4 = Regex("""\b(?:\d{1,3}\.){3}\d{1,3}\b""")
 
     /** The first line after "Error: ", or "unknown error". */
     internal fun headlineOf(text: String): String =

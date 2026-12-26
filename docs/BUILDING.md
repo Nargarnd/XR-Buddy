@@ -497,14 +497,16 @@ the trackpad above it (`ui/MainLaunch.kt`):
 - The launcher icon or a USB attach into the running task brings the task to the front as it was.
   When the task's first start was another intent (a USB attach, the tile), Android starts a
   `MainActivity` for it, which closes at once: the task shows what was in front. It closes only
-  when the task's base activity is an XR Buddy activity (`ActivityManager.AppTask`). Some phones
+  when the task's base activity is an XR Buddy activity and the task has more than one activity
+  (`ActivityManager.AppTask`). Some phones
   start an app from the launcher with another app's activity at the root of its task: the main
   screen then shows. The log says which (`Main screen: … activities: Main|Duplicate|Above`).
 
 An uncaught exception is written to `last-crash.txt` in the app's no-backup files
 (`util/CrashRecord`), then Android's handler closes the app. At the next start the app also reads
 Android's record of how its last process ended (`ApplicationExitInfo`): a native crash, an "app not
-responding" or a crash that the handler did not write gets a record too. The main screen then
+responding" or a crash that the handler did not write gets a record too. Paths in shared storage
+(only their extension is kept) and IPv4 addresses are removed from the error. The main screen then
 shows "XR Buddy closed last time" with Copy and Dismiss, and no tour starts while it shows. The
 record is also in the device report and in Settings › Diagnostics & logs.
 
