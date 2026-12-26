@@ -48,6 +48,14 @@ object PhoneProfile {
      */
     val hasProjectionTip get() = family == Family.Honor
 
+    /**
+     * A glasses display that goes away with the glasses still on USB is enabled again through the
+     * shell (`cmd display enable-display`, [DisplayRecovery]): HyperOS re-adds it disabled after a
+     * re-plug. Other phones have their own rules for external displays (Pixel's desktop mode, #193),
+     * and the command must not fight them.
+     */
+    val reenablesDisplay get() = family == Family.Xiaomi
+
     /** Xiaomi's Recents screen can be opened on the glasses (an opt-in experiment). */
     val hasXiaomiRecents get() = family == Family.Xiaomi
 
