@@ -86,8 +86,11 @@ fun sizeName(size: Int) = when (size) {
 fun headTrackingReason(name: String, builtIn: Boolean, appTracking: Boolean): String? = when {
     builtIn -> null
     appTracking -> "No built-in head tracking on $name. For windows that stay in place, open XR Space."
-    else -> "Not available on $name"
+    else -> notAvailableOn(name)
 }
+
+/** The reason for a control the connected glasses don't have. */
+fun notAvailableOn(name: String) = "Not available on $name"
 
 fun dofName(dof: Int) = when (dof) { Viture.DOF_3 -> "Anchor"; Viture.DOF_SMOOTH_FOLLOW -> "Follow"; Viture.DOF_OFF -> "Off"; else -> "" }
 
@@ -226,7 +229,7 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
     val caps by glasses.capabilities.collectAsStateWithLifecycle()
     val name = s.marketName.ifEmpty { "These glasses" }
     val displayOnly = !(caps.dof || caps.recenter || caps.brightness || caps.volume || caps.dimming || caps.displaySize || caps.displayDistance || caps.sideMode)
-    fun missing(has: Boolean) = if (has) null else "Not available on $name"
+    fun missing(has: Boolean) = if (has) null else notAvailableOn(name)
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {

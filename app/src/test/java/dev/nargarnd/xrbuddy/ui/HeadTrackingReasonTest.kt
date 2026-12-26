@@ -12,5 +12,5 @@ class HeadTrackingReasonTest {
         headTrackingReason("Pro", builtIn = false, appTracking = true),
     )
 
-    @Test fun noTrackingKeepsThePlainReason() = assertEquals("Not available on Luma Ultra", headTrackingReason("Luma Ultra", builtIn = false, appTracking = false))
+    @Test fun noTrackingKeepsThePlainReason() = assertEquals("Not available on Pro", headTrackingReason("Pro", builtIn = false, appTracking = false))
 }
