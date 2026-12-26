@@ -210,6 +210,97 @@ class DepthNormalizerTest {
             spread(cut) > spread(smoothed) && spread(smoothed) > spread(linear))
     }
 
+    /** A map of NaN goes to the screen plane, and is reported as having no range (#196). */
+    @Test fun aMapOfNanGoesToTheScreenPlane() {
+        val w = 546; val h = 308
+        val n = DepthNormalizer()
+        val got = bytes(n, FloatArray(w * h) { Float.NaN }, w, h)
+        assertTrue(got.all { it == 128 })
+        assertTrue(n.lastFlat)
+        assertEquals(n.lastSampled, n.lastNonFinite)
+        assertTrue(n.lastMin.isNaN() && n.lastMax.isNaN())
+    }
+
+    /** One value the same everywhere: the screen plane, not one end of the range. */
+    @Test fun aConstantMapGoesToTheScreenPlane() {
+        val w = 546; val h = 308
+        val n = DepthNormalizer()
+        val got = bytes(n, FloatArray(w * h) { 3.25f }, w, h)
+        assertTrue(got.all { it == 128 })
+        assertTrue(n.lastFlat)
+        assertEquals(0, n.lastNonFinite)
+        assertEquals(3.25f, n.lastMin)
+    }
+
+    /**
+     * An infinite value used to make the range NaN and the whole map one level. It is left out of
+     * the statistics now: the other values get the bytes they get without it.
+     */
+    @Test fun infiniteValuesAreLeftOut() {
+        val w = 546; val h = 308
+        val raw = depthMap(w, h)
+        val want = bytes(DepthNormalizer(curve = 0f), raw, w, h)
+        // Index 1 isn't sampled (every 4th value is); 0 and 4000 are.
+        val bad = raw.copyOf().also { it[1] = Float.POSITIVE_INFINITY; it[0] = Float.POSITIVE_INFINITY; it[4000] = Float.NEGATIVE_INFINITY }
+        val withoutSampled = raw.copyOf().also { it[1] = Float.POSITIVE_INFINITY }
+        val n = DepthNormalizer(curve = 0f)
+        val got = bytes(n, bad, w, h)
+        assertEquals(2, n.lastNonFinite)
+        assertTrue(!n.lastFlat)
+        assertTrue("a range, not one level", got.toSet().size > 100)
+        assertEquals("+Inf at the near end", 255, got[1])
+        assertEquals("-Inf at the far end", 0, got[4000])
+        // The unsampled one changes nothing else.
+        val only = bytes(DepthNormalizer(curve = 0f), withoutSampled, w, h)
+        for (i in raw.indices) if (i != 1) assertEquals("value $i", want[i], only[i])
+    }
+
+    /** A NaN among usable values sits in the middle of the range; the others are as without it. */
+    @Test fun nanValuesSitInTheMiddle() {
+        val w = 546; val h = 308
+        val raw = depthMap(w, h)
+        val want = bytes(DepthNormalizer(curve = 0f), raw, w, h)
+        val got = bytes(DepthNormalizer(curve = 0f), raw.copyOf().also { it[1] = Float.NaN; it[5] = Float.NaN }, w, h)
+        assertEquals(128, got[1]); assertEquals(128, got[5])
+        for (i in raw.indices) if (i != 1 && i != 5) assertEquals("value $i", want[i], got[i])
+    }
+
+    /** A flat map in a film leaves the smoothing as it was: the next map gets the bytes it would have got. */
+    @Test fun aFlatMapDoesNotMoveTheRange() {
+        val w = 300; val h = 200
+        val a = depthMap(w, h)
+        val b = depthMap(w, h).also { for (i in it.indices) it[i] = it[i] * 1.3f + 0.4f }
+        val withFlat = DepthNormalizer(0.12f)
+        bytes(withFlat, a, w, h)
+        bytes(withFlat, FloatArray(w * h) { 7f }, w, h, reset = false)
+        val without = DepthNormalizer(0.12f)
+        bytes(without, a, w, h)
+        assertTrue(bytes(withFlat, b, w, h, reset = false).contentEquals(bytes(without, b, w, h, reset = false)))
+    }
+
+    /** The statistics a usable map reports: its sampled finite min and max. */
+    @Test fun aUsableMapReportsItsRange() {
+        val w = 546; val h = 308
+        val raw = depthMap(w, h)
+        val n = DepthNormalizer()
+        bytes(n, raw, w, h)
+        val sampled = raw.indices.filter { it % 4 == 0 }.map { raw[it] }
+        assertEquals(sampled.min(), n.lastMin)
+        assertEquals(sampled.max(), n.lastMax)
+        assertEquals(sampled.size, n.lastSampled)
+        assertEquals(0, n.lastNonFinite)
+        assertTrue(!n.lastFlat)
+    }
+
+    /** The GPU self-test after a fallback ([DepthEngine.mapProblem]). */
+    @Test fun mapProblemTellsUnusableMaps() {
+        val good = depthMap(100, 60)
+        assertEquals(null, DepthEngine.mapProblem(good))
+        assertTrue(DepthEngine.mapProblem(FloatArray(6000) { 0.5f })!!.contains("no usable range"))
+        assertTrue(DepthEngine.mapProblem(FloatArray(6000) { Float.NaN })!!.contains("aren't numbers"))
+        assertTrue(DepthEngine.mapProblem(good.copyOf().also { it[7] = Float.POSITIVE_INFINITY })!!.startsWith("1 of 6000"))
+    }
+
     @Test fun theFloatTargetHoldsTheWholeTensor() {
         assertEquals(546 to 231, DepthEngine.floatTarget(546, 308)) // 504,504 floats exactly
         assertEquals(392 to 168, DepthEngine.floatTarget(392, 224))

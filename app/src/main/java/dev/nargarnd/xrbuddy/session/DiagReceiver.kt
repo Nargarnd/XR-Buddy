@@ -33,7 +33,8 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *               close:<id|all>[:app|phone] | layout | resume | ...> (the full list: the `space` branch below) |
  *         camera:<on | small | full | next | off | dump | uvc | sdk | auto> |
  *         depthmodels[:reset] | sibling | audio | input[:<on|off|toggle>] |
- *         npu[:<on | off | download | install:<path> | failtest:<0|1> | recompile | remove>] | power[:<seconds>]
+ *         npu[:<on | off | download | install:<path> | failtest:<0|1> | recompile | remove>] | power[:<seconds>] |
+ *         depthperf[:reset] | depth[:badmap:<nan|inf|const>[:<gpu|gpu32|cpu>] | :badmap:off]
  */
 class DiagReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -673,6 +674,31 @@ class DiagReceiver : BroadcastReceiver() {
             }
             "depthperf" -> if (arg == "reset") dev.nargarnd.xrbuddy.media.depth.DepthPerf.reset()
                 else app.log.log("depth perf: ${dev.nargarnd.xrbuddy.media.depth.DepthPerf.measures.value}")
+            // AI 3D's depth path (#196): the status (the device report's line), or
+            // badmap:<nan|inf|const>[:<gpu|gpu32|cpu>] to make the model give unusable maps on the NPU
+            // and every path up to that one (gpu32 without it), from the next map; badmap:off ends it.
+            "depth" -> {
+                val a = arg.orEmpty().split(':')
+                if (a[0] == "badmap") {
+                    val kind = dev.nargarnd.xrbuddy.media.depth.DepthDebug.BadMap.Kind.entries.firstOrNull { it.name.equals(a.getOrNull(1), true) }
+                    val upTo = when (a.getOrNull(2)) {
+                        "gpu" -> dev.nargarnd.xrbuddy.media.depth.DepthPerf.Step.Gpu
+                        null, "gpu32" -> dev.nargarnd.xrbuddy.media.depth.DepthPerf.Step.GpuFp32
+                        "cpu" -> dev.nargarnd.xrbuddy.media.depth.DepthPerf.Step.Cpu
+                        else -> null
+                    }
+                    when {
+                        a.getOrNull(1) == "off" -> {
+                            dev.nargarnd.xrbuddy.media.depth.DepthDebug.badMap = null
+                            dev.nargarnd.xrbuddy.media.depth.DepthPerf.clearForced()
+                        }
+                        kind != null && upTo != null -> dev.nargarnd.xrbuddy.media.depth.DepthDebug.badMap = dev.nargarnd.xrbuddy.media.depth.DepthDebug.BadMap(kind, upTo)
+                        else -> app.log.log("diag: depth:badmap takes nan, inf or const, then gpu, gpu32 or cpu; or off")
+                    }
+                    app.log.log("depth: badmap ${dev.nargarnd.xrbuddy.media.depth.DepthDebug.badMap ?: "off"}")
+                }
+                app.log.log(dev.nargarnd.xrbuddy.media.depth.DepthPerf.report())
+            }
             "glasses" -> when (arg) {
                 "generic" -> app.glassesStore.setForceGeneric(true)
                 "auto" -> app.glassesStore.setForceGeneric(false)

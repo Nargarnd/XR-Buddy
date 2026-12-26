@@ -1,6 +1,7 @@
 package dev.nargarnd.xrbuddy.media.depth
 
 import java.nio.ByteBuffer
+import kotlin.math.abs
 
 /**
  * Turns one raw relative-depth frame into stable 0..255 bytes (255 = nearest).
@@ -20,6 +21,11 @@ import java.nio.ByteBuffer
  * Black bars in the picture (a letterboxed film, a pillarboxed clip) are left out of both, and sit on
  * the screen plane: the model gives them an arbitrary depth, which would otherwise take a share of
  * the range away from the picture.
+ *
+ * Values that aren't numbers (NaN, infinite) are left out of the statistics, and sit in the middle
+ * of the range. A map with no usable range (the same value everywhere, or no finite value) goes
+ * to the screen plane as a whole, and the smoothing keeps the range it had (#196). [lastFlat] and
+ * [lastNonFinite] tell [DepthEngine] about such a map: a GPU that gives them is broken.
  */
 class DepthNormalizer(
     /** How fast the range follows each new frame (0..1); lower is steadier but slower to adapt. */
@@ -41,6 +47,15 @@ class DepthNormalizer(
     /** How much of the equalised curve is used. */
     val curveAmount: Float get() = curve
 
+    /** The last map's sampled picture values: the finite ones' min and max (NaN if none). */
+    var lastMin = Float.NaN; private set
+    var lastMax = Float.NaN; private set
+    /** The last map's sampled picture values, and how many of them were NaN or infinite. */
+    var lastSampled = 0; private set
+    var lastNonFinite = 0; private set
+    /** The last map had no usable range: it went to the screen plane as a whole. */
+    var lastFlat = false; private set
+
     fun reset() { lo = Float.NaN; hi = Float.NaN; eq[0] = Float.NaN }
 
     /**
@@ -59,21 +74,47 @@ class DepthNormalizer(
         // skipped; the column and row are carried along, so there is no division per value.
         val stride = if (n >= 4 * MIN_SAMPLES) STRIDE else 1
         if (picked.size < (n + stride - 1) / stride) picked = FloatArray((n + stride - 1) / stride)
+        // The same pass keeps the min and max, and leaves out values that aren't numbers (v - v is
+        // NaN for NaN and for both infinities).
         var count = 0
+        var nonFinite = 0
+        var min = Float.POSITIVE_INFINITY
+        var max = Float.NEGATIVE_INFINITY
         var i = 0
         var x = 0
         var y = 0
         while (i < n) {
-            if (!bars || (x >= left && x < right && y >= top && y < bottom)) picked[count++] = raw[i]
+            if (!bars || (x >= left && x < right && y >= top && y < bottom)) {
+                val v = raw[i]
+                if (v - v == 0f) {
+                    picked[count++] = v
+                    if (v < min) min = v
+                    if (v > max) max = v
+                } else nonFinite++
+            }
             i += stride
             x += stride
             while (x >= width) { x -= width; y++ }
         }
-        var min = Float.POSITIVE_INFINITY
-        var max = Float.NEGATIVE_INFINITY
-        for (k in 0 until count) { val v = picked[k]; if (v < min) min = v; if (v > max) max = v }
-        if (count == 0) { min = 0f; max = 0f } // nothing but bars
-        val span = (max - min).coerceAtLeast(1e-6f)
+        lastSampled = count + nonFinite
+        lastNonFinite = nonFinite
+        lastMin = if (count > 0) min else Float.NaN
+        lastMax = if (count > 0) max else Float.NaN
+        // No usable range: no finite value (or nothing but bars), the same value everywhere, or a
+        // range too large for a float. The whole map goes to the screen plane.
+        val range = max - min
+        lastFlat = count == 0 || !(range > FLAT * maxOf(abs(min), abs(max))) || range == Float.POSITIVE_INFINITY
+        if (lastFlat) {
+            // The next usable map starts afresh if this one came at a cut.
+            if (reset) this.reset()
+            if (bytes.size < n) bytes = ByteArray(n)
+            bytes.fill(SCREEN, 0, n)
+            out.clear()
+            out.put(bytes, 0, n)
+            out.rewind()
+            return
+        }
+        val span = range.coerceAtLeast(1e-6f)
 
         hist.fill(0)
         val toBin = (BINS - 1) / span
@@ -85,7 +126,8 @@ class DepthNormalizer(
         val inv = 1f / (hi - lo).coerceAtLeast(1e-6f)
 
         if (bytes.size < n) bytes = ByteArray(n)
-        // ((v - lo) * scale) clamped to 0..255 and rounded, as one multiply-add per value.
+        // ((v - lo) * scale) clamped to 0..255 and rounded, as one multiply-add per value. NaN fails
+        // both comparisons that a level passes, and goes to the middle level (the infinities clamp).
         val scale = inv * 255f
         val offset = 0.5f - lo * scale
         val b = bytes
@@ -95,12 +137,12 @@ class DepthNormalizer(
             val t = lut
             for (j in 0 until n) {
                 val v = raw[j] * scale + offset
-                b[j] = t[if (v <= 0.5f) 0 else if (v >= 255.5f) 255 else v.toInt()]
+                b[j] = t[if (v <= 0.5f) 0 else if (v < 255.5f) v.toInt() else if (v != v) MID else 255]
             }
         } else {
             for (j in 0 until n) {
                 val v = raw[j] * scale + offset
-                b[j] = (if (v <= 0.5f) 0 else if (v >= 255.5f) 255 else v.toInt()).toByte()
+                b[j] = (if (v <= 0.5f) 0 else if (v < 255.5f) v.toInt() else if (v != v) MID else 255).toByte()
             }
         }
         if (bars) {
@@ -171,5 +213,14 @@ class DepthNormalizer(
         const val CURVE_CLIP = 2f
         /** The screen plane, where black bars sit. */
         private const val SCREEN: Byte = 128.toByte()
+        /** The linear level of a value that isn't a number. */
+        private const val MID = 128
+        /**
+         * A map whose finite values span less than this share of their size has no usable range.
+         * The bundled models' maps span 0.08 of their values' size or more, also for a picture of
+         * one colour (on the PC's CPU: grey 0.08, black 0.2, dark noise 0.14, a scene 0.5); a
+         * broken GPU gives one value.
+         */
+        const val FLAT = 1e-4f
     }
 }

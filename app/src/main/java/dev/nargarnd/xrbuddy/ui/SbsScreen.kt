@@ -226,8 +226,13 @@ internal fun SbsScreen(onBack: () -> Unit) {
                 Text("To see it in 3D: ${sbsReason.replaceFirstChar { it.lowercase() }}.", color = Xr.Warn, fontSize = XrType.Small, modifier = Modifier.padding(bottom = 6.dp))
             }
             // AI 3D on a phone that can only run the depth model slowly: say so (it still plays).
-            val depthSlow = remember(format) { dev.nargarnd.xrbuddy.media.depth.DepthPerf.tooSlow(dev.nargarnd.xrbuddy.media.depth.DepthEngine.Profile.Video) }
-            if (format == SbsSession.Format.Immersive && depthSlow != null) {
+            // On a phone where it gives no usable depth at all (#196), the film plays flat.
+            val depthFallback by dev.nargarnd.xrbuddy.media.depth.DepthPerf.fallback.collectAsStateWithLifecycle()
+            val depthOff = remember(depthFallback) { dev.nargarnd.xrbuddy.media.depth.DepthPerf.broken() }
+            val depthSlow = remember(format, depthFallback) { dev.nargarnd.xrbuddy.media.depth.DepthPerf.tooSlow(dev.nargarnd.xrbuddy.media.depth.DepthEngine.Profile.Video) }
+            if (format == SbsSession.Format.Immersive && depthOff != null) {
+                Text("$depthOff: AI 3D shows the film flat.", color = Xr.Warn, fontSize = XrType.Small, modifier = Modifier.padding(bottom = 6.dp))
+            } else if (format == SbsSession.Format.Immersive && depthSlow != null) {
                 Text("$depthSlow: the 3D will lag behind the picture.", color = Xr.Warn, fontSize = XrType.Small, modifier = Modifier.padding(bottom = 6.dp))
             }
             if (format == SbsSession.Format.Immersive) {

@@ -57,6 +57,13 @@ doesn't pass; `recompile` forgets the compiled models, so the next AI 3D start r
 GPU-then-NPU path; `test` runs the setup's check on demand, the video model or the debug override in
 `files/models/depth.tflite` (`test:game` the game model) compiled for the NPU and one inference
 compared with the CPU's, logged as `NPU test: passed|failed, …`),
+`depth[:badmap:<nan|inf|const>[:<gpu|gpu32|cpu>]|:badmap:off]` (AI 3D's depth path, #196: the
+device report's line, `AI 3D: last run …`, with the path, the GPU precision, the last raw map's
+range and values that are not numbers, the unusable maps, the fallbacks, the stored step and the
+GL renderer; `badmap` makes the model give unusable maps from the next map, on the NPU and each path
+up to the one given, `gpu32` when not given, to show the fallback chain; `off` stops it and forgets
+the fallback it caused; see BUILDING.md › AI 3D: unusable depth maps), `depthperf[:reset]` (the
+depth model's speed per profile; `reset` also forgets the stored fallback),
 `ayaneo[:apply|revert|reset|pretend:<on|off>]` (Settings › Display › Keep the console's screen on, for AYANEO consoles: the console's setting now and XR Buddy's record of the value it had; `apply`, `revert` and `reset` as the setting's buttons; `pretend:on` shows the setting on a phone that is not an AYANEO console), `pointer` (where the trackpad's pointer is on the glasses, to see whether a touch moved it), `remote[:open]` (the session remote on the phone, trackpad, film remote or XR Space remote, and its layout, upright or wide, with the window's size; `open` brings it to the front first and logs a second later), `a11y[:passthrough:<on|off>]` (TalkBack and the trackpad, #172: whether the trackpad's area takes plain touches while explore by touch is on, the area, and whether explore by touch is on; on by default), `cursor[:idlewindow:<transparent|keep|hide>]`
 (what the cursor's full-screen window does while the cursor has idled away: transparent, the
 default, leaves no layer to compose; keep is the old behaviour; hide also frees its buffers but
