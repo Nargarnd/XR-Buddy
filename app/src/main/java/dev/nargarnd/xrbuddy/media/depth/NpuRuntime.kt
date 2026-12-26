@@ -464,11 +464,13 @@ class NpuRuntime(private val context: Context, private val log: (String) -> Unit
         /**
          * Chips LiteRT's Qualcomm NPU support lists (its supported_soc.csv), by the start of
          * Build.SOC_MODEL, and their Hexagon version. A chip variant (SM8650-AC) shares its NPU.
-         * Qualcomm's runtime has the v85 libraries from QAIRT 2.52.0.
+         * SM8950, SM8975, CQ8845 and CQ8850 are only on LiteRT's main branch (December 2026), not in
+         * the LiteRT release the app uses; the compile on the phone lets Qualcomm's runtime find the
+         * chip, and the setup's test decides. Qualcomm's runtime has the v85 libraries from QAIRT 2.52.0.
          */
         private val HEXAGON = listOf(
-            "SM7475" to 69, "SM8450" to 69, "SM8475" to 69,
-            "SM7675" to 73, "SM8550" to 73, "SM8635" to 73,
+            "SM7425" to 69, "SM7450" to 69, "SM7475" to 69, "SM8450" to 69, "SM8475" to 69,
+            "SM6450" to 73, "SM7435" to 73, "SM7550" to 73, "SM7675" to 73, "SM8550" to 73, "SM8635" to 73,
             "SM8650" to 75,
             "SM8750" to 79,
             "SM8845" to 81, "SM8850" to 81, "CQ8845" to 81, "CQ8850" to 81,
@@ -485,7 +487,7 @@ class NpuRuntime(private val context: Context, private val log: (String) -> Unit
         fun unavailableReason(manufacturer: String, model: String): String? = when {
             !isQualcomm(manufacturer) -> "Needs a phone with a Qualcomm Snapdragon chip"
             // A chip that is not in the list can be older or newer than the ones in it (#198).
-            hexagonFor(manufacturer, model) == null -> "XR Buddy doesn't support the NPU of this chip ($model) yet. AI 3D uses the GPU."
+            hexagonFor(manufacturer, model) == null -> "XR Buddy doesn't support the NPU of this chip ($model) yet"
             else -> null
         }
 

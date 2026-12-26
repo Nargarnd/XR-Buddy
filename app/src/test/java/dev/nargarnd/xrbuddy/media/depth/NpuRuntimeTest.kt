@@ -27,14 +27,15 @@ class NpuRuntimeTest {
         assertEquals(73, NpuRuntime.hexagonFor("QTI", "SM8635"))
         assertEquals(73, NpuRuntime.hexagonFor("QTI", "SM7675"))
         assertEquals(69, NpuRuntime.hexagonFor("QTI", "SM7475"))
+        assertEquals(69, NpuRuntime.hexagonFor("QTI", "SM7450"))
+        assertEquals(73, NpuRuntime.hexagonFor("QTI", "SM7550"))
         assertEquals(85, NpuRuntime.hexagonFor("Qualcomm", "SM8975"))
         assertNull(NpuRuntime.unavailableReason("Qualcomm", "SM8975"))
     }
 
     @Test fun otherPhonesGetAReason() {
-        assertNull(NpuRuntime.hexagonFor("QTI", "SM7450"))
-        assertTrue(NpuRuntime.unavailableReason("QTI", "SM7450")!!.contains("SM7450"))
-        assertTrue(NpuRuntime.unavailableReason("QTI", "SM7450")!!.contains("uses the GPU"))
+        assertNull(NpuRuntime.hexagonFor("QTI", "SM6115"))
+        assertTrue(NpuRuntime.unavailableReason("QTI", "SM6115")!!.contains("SM6115"))
         assertNull(NpuRuntime.hexagonFor("Google", "Tensor G4"))
         assertTrue(NpuRuntime.unavailableReason("Google", "Tensor G4")!!.contains("Snapdragon"))
     }
