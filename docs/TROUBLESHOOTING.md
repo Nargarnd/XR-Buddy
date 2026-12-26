@@ -75,6 +75,17 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
 
 ## Other common problems
 
+- **Google Play Protect blocks the install ("App blocked to protect your device").** In many
+  countries, Play Protect blocks apps from outside the Play Store that include an accessibility
+  service. XR Buddy has one for the volume keys while the phone is locked and for the trackpad with
+  TalkBack. It reads no screen content. If the dialog shows **More details › Install anyway**, use
+  it. If it shows only OK:
+  1. Open the Play Store, tap your profile picture, then **Play Protect › Settings** (gear icon).
+  2. Turn off **Scan apps with Play Protect** and install XR Buddy.
+  3. Turn the scan on again at once.
+
+  An update of XR Buddy can need the same steps. Work on a fix: #201.
+
 - **Wide, 3D and 3D Game are greyed, and the Glasses panel shows a message with Connect.** XR Buddy
   switches VITURE glasses through their USB control link, and the link can't open now. The message
   says why:
