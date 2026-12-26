@@ -56,8 +56,9 @@ with `adb shell settings delete global overlay_display_devices`.
 
 ## 5. How fast the depth model is
 
-The 3D modes are greyed on phones that can only run the depth model slowly on the CPU. To see the
-measures, or forget them after a fix:
+The 3D modes are greyed on phones that can only run the depth model slowly on the CPU, or where no
+path gives a usable depth map (#196, BUILDING.md › AI 3D: unusable depth maps). To see the
+measures, or forget them and the stored fallback after a fix:
 
 ```bash
 adb shell am broadcast ... --es check depthperf
@@ -69,7 +70,7 @@ adb shell am broadcast ... --es check depthperf:reset
 Settings › Diagnostics & logs › This phone › **Copy device report** copies what is needed to support a phone or
 glasses: the phone profile and SoC, every display's product name and modes, what is on USB, the
 glasses layer chosen and its capabilities, why modes are unavailable, how the head tracking stream
-did, and the depth model's speed. No serial numbers. With a report from new glasses:
+did, and the depth model's speed, path and last raw map. No serial numbers. With a report from new glasses:
 
 - add their product name to `session/KnownGlasses.kt` so they start without asking, with
   `wideIsSbs` set from what their 3840-wide output is;

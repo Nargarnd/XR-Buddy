@@ -334,6 +334,10 @@ class StereoView(context: Context) : GLSurfaceView(context) {
         private val lag = LagStats()
 
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+            // For the device report (#196): the GPU and its driver, which the depth model runs on too.
+            if (dev.nargarnd.xrbuddy.media.depth.DepthPerf.glRenderer == null) {
+                dev.nargarnd.xrbuddy.media.depth.DepthPerf.glRenderer = "${GLES20.glGetString(GLES20.GL_RENDERER)}, ${GLES20.glGetString(GLES20.GL_VERSION)}"
+            }
             plain = Program(VERTEX, FRAGMENT_PLAIN)
             immersive = Program(VERTEX_PICTURE, FRAGMENT_IMMERSIVE)
             depthGuide = Program(VERTEX_PICTURE, FRAGMENT_DEPTH_GUIDE)
