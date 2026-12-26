@@ -358,8 +358,11 @@ internal fun AdvancedSettingsScreen(onBack: () -> Unit) {
             Divider()
             ValueRow("Glasses picture", "")
             // Up to Android 16 apps run on the glasses display itself; the work display there was only
-            // tried through diag `workdisplay:on`, never tested as a setting.
-            AvailableWhen(if (android.os.Build.VERSION.SDK_INT >= 37) null else "Android 17 and later") {
+            // tried through diag `workdisplay:on`, never tested as a setting. It is the way out on a
+            // phone whose glasses display refused Glasses Home (#197): then the choice is open.
+            val homeRefusal by app.session.homeRefusal.collectAsStateWithLifecycle()
+            val refused = app.session.homeRefusedHere(homeRefusal)
+            AvailableWhen(if (android.os.Build.VERSION.SDK_INT >= 37 || refused) null else "Android 17 and later, or a phone whose glasses display refuses apps") {
                 Column {
                     Segmented(
                         PicturePath.entries.map { it.ordinal to pictureLabel(it) },
@@ -370,6 +373,15 @@ internal fun AdvancedSettingsScreen(onBack: () -> Unit) {
                         color = Xr.TextDim, fontSize = XrType.Caption, modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
                     )
                 }
+            }
+            if (refused) {
+                Text(
+                    "Glasses Home did not open on the glasses (" +
+                        (if (homeRefusal?.landed == dev.nargarnd.xrbuddy.session.HomeRefusal.NOWHERE) "it did not open at all" else "it opened on ${homeRefusal?.where}") +
+                        "). Apps use the work display.",
+                    color = Xr.Warn, fontSize = XrType.Caption, modifier = Modifier.padding(bottom = 4.dp),
+                )
+                QuietButton("Try the glasses display again", modifier = Modifier.padding(bottom = 6.dp), color = Xr.Accent) { app.session.forgetHomeRefusal() }
             }
             Divider()
             AvailableWhen(if (dev.nargarnd.xrbuddy.session.PhoneProfile.hasXiaomiRecents) null else "Xiaomi phones only") { ToggleRow("Xiaomi Recents on the glasses", settings.useXiaomiRecents, caption = "Experimental; replaces the running-apps overlay") { v -> app.session.updateSettings { it.copy(useXiaomiRecents = v) } } }

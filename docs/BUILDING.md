@@ -172,7 +172,30 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
    on-glasses 3DoF, and recenters.
 4. `GlassesHomeActivity` is launched on the glasses display and stays resident (without a task there
    HyperOS mirrors the phone). Apps start from it with `am start --display N` through the shell service.
-5. Where apps can't run on the glasses display (Android 17 without desktop mode), they run on a
+   XR Buddy starts Glasses Home itself, never through the shell: it is not exported, and Android
+   refuses `am start` of an activity that is not exported. The launch tells Glasses Home the display
+   it is for. Some phones open it on their own display, with no error (probably the Galaxy Z Flip6,
+   whose USB-C output only mirrors the phone, #197). This counts as a refusal of the glasses display:
+   - Glasses Home that opens on another display tells the session; on the phone's display it also
+     closes. When Android refuses the start, the same applies. Glasses Home must be on its display
+     2 s after the session start, as an activity or as a task (`am stack list`: Android does not
+     create an activity that a film or XR Space covers); the check waits while the screen is off or
+     the phone is locked. Not there, it is launched once more; after 2 s more it counts as opened
+     nowhere.
+   - A report counts only when its display was there when it came, and when 2 s later the same
+     session runs on the same plug of the glasses: a HyperOS re-plug brings the display back under
+     the same id, and Glasses Home passes through the phone's display meanwhile.
+   - A session with apps on the glasses display records the refusal for this Android build
+     (`HomeRefusal`, like the letterbox check) and restarts once on the work display (step 5), as on
+     the Honor Magic V3. The log says `Glasses display N refuses apps: …`. A session on the work
+     display whose Glasses Home goes elsewhere too stops with the reason, as Stop does (the glasses
+     are let go, XR Space closes): no loop of restarts.
+   - Settings › Advanced › Glasses picture shows the refusal and opens the choice of picture below
+     Android 17; "Try the glasses display again" forgets it (a running session restarts). A system
+     update tries the glasses display again. The device report's `Glasses picture:` line gives
+     `homeRefused=` and `inUse=`. Diag `home`, `home:simulate-refused`, `home:clear`.
+5. Where apps can't run on the glasses display (Android 17 without desktop mode, or a recorded
+   refusal), they run on a
    virtual work display that an overlay window (`RendererOverlay`) shows on the glasses. That costs a
    second composition: the virtual display composes its apps, then the glasses compose the overlay.
    Settings › Advanced › Glasses picture (`PicturePath`) chooses how the picture gets there:
@@ -183,7 +206,8 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
      `READ_FRAME_BUFFER`); the overlay puts it on top of its view, over an opaque black backdrop, so
      the glasses compose the apps' own buffers in one pass. Where the phone refuses the mirror, the
      composed picture stays, and later starts don't ask again until the app starts again (each
-     refusal holds the start for up to 1 s). Settings › Advanced › Glasses picture is for Android 17 and later.
+     refusal holds the start for up to 1 s). Settings › Advanced › Glasses picture is for Android 17
+     and later, and for a phone whose glasses display refused Glasses Home (step 4).
    - **Work display**: always the composed work display, two compositions.
 
    Between the work display and its mirror the switch is live; to or from apps on the glasses display
