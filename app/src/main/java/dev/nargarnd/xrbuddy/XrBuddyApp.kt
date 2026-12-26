@@ -51,6 +51,9 @@ class XrBuddyApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // First: a crash anywhere below is kept for the next start's notice (#194).
+        dev.nargarnd.xrbuddy.util.CrashRecord.install(this) { ready.count > 0 }
+        thread(name = "crash-record", isDaemon = true) { dev.nargarnd.xrbuddy.util.CrashRecord.load(this, log::log) }
         presets = dev.nargarnd.xrbuddy.ui.PresetStore(this)
         tours = dev.nargarnd.xrbuddy.tour.TourStore(this, log::log)
         dev.nargarnd.xrbuddy.media.depth.DepthPerf.init(this)
@@ -99,7 +102,9 @@ class XrBuddyApp : Application() {
         // Moonlight's stream profiles (its own Application class did this).
         if (!com.limelight.profiles.ProfilesManager.getInstance().load(this)) log.log("Moonlight: stream profiles failed to load")
         // Moonlight's screens, for XR Space: a window of the space holds them (#132).
-        dev.nargarnd.xrbuddy.moonlight.MoonlightScreens.register(this, log::log)
+        // Not needed to start: a failure leaves Moonlight out of XR Space's windows, and is logged (#194).
+        try { dev.nargarnd.xrbuddy.moonlight.MoonlightScreens.register(this, log::log) }
+        catch (e: Exception) { log.log("Moonlight: its screens can't be watched, so XR Space can't hold them: $e") }
         // Our in-stream menu instead of Artemis' list dialogs.
         com.limelight.Game.menuFactory = java.util.function.Function { dev.nargarnd.xrbuddy.moonlight.StreamMenu(it) }
         session.bringPlayerToFront = sbs::bringToFront

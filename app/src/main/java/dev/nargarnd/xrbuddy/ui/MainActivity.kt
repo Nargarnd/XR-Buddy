@@ -94,10 +94,23 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val root = isTaskRoot
+        // What is under this instance in its task: read only when it is not the root (#194).
+        val task = if (root) null else runCatching {
+            getSystemService(android.app.ActivityManager::class.java).appTasks
+                .firstNotNullOfOrNull { t -> t.taskInfo.takeIf { it.taskId == taskId } }
+        }.getOrNull()
         val launch = mainLaunch(
-            isTaskRoot, intent?.action, intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true,
+            root, intent?.action, intent?.hasCategory(Intent.CATEGORY_LAUNCHER) == true,
             screenOf(intent?.getStringExtra(EXTRA_SCREEN)),
+            oursBelow = oursBelow(task?.baseActivity?.packageName, packageName, task?.numActivities ?: 0),
         )
+        if (!root) {
+            XrBuddyApp.from(this).log.log(
+                "Main screen: ${intent?.action ?: "no action"} into a task with base ${task?.baseActivity?.flattenToShortString() ?: "unknown"}, " +
+                    "${task?.numActivities ?: "?"} activities: ${launch::class.simpleName}",
+            )
+        }
         if (launch == MainLaunch.Duplicate) {
             handleUsbIntent(intent)
             finish()
@@ -205,6 +218,8 @@ private fun Root(start: Screen = Screen.Home, onExit: (() -> Unit)? = null) {
     val film by app.sbs.state.collectAsStateWithLifecycle()
     val filmOn = film is dev.nargarnd.xrbuddy.media.SbsSession.State.Playing || film is dev.nargarnd.xrbuddy.media.SbsSession.State.Preparing
     val unknownDisplay by app.displays.unknown.collectAsStateWithLifecycle()
+    // Nor while the notice of the last crash shows (#194): it may have been the tour.
+    val crash by dev.nargarnd.xrbuddy.util.CrashRecord.unseen.collectAsStateWithLifecycle()
     // The pages change with a short cross-fade, not in one frame: on the POCO F8 Ultra a one-frame
     // swap after the phone's Back button made its panel flash between the two pages for about a
     // second (below the composed picture: a screen recording does not show it; not the refresh
@@ -212,7 +227,7 @@ private fun Root(start: Screen = Screen.Home, onExit: (() -> Unit)? = null) {
     Crossfade(targetState = screen, animationSpec = tween(SCREEN_FADE_MS), label = "screen") { shown ->
         key(shown) {
             val tour = tourOf(shown)?.let { rememberTourState(it) }
-            TourHost(tour, enabled = setupChecked && shown != Screen.Wizard && !filmOn && unknownDisplay == null, modifier = Modifier.fillMaxSize().background(Xr.Bg)) {
+            TourHost(tour, enabled = setupChecked && shown != Screen.Wizard && !filmOn && unknownDisplay == null && crash == null, modifier = Modifier.fillMaxSize().background(Xr.Bg)) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     when (shown) {
                         Screen.Wizard -> SetupWizard(onFinish = { screen = Screen.Home })
@@ -306,6 +321,29 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
                     ?: if (connected) "Glasses" else "No glasses",
                 color = Xr.TextDim, fontSize = XrType.Small,
             )
+        }
+
+        // ---- XR Buddy closed by an error last time (#194): what to send in a bug report.
+        val crash by dev.nargarnd.xrbuddy.util.CrashRecord.unseen.collectAsStateWithLifecycle()
+        crash?.let { r ->
+            XrCard(raised = true, radius = 24.dp, padding = 22.dp) {
+                SectionLabel("XR Buddy closed last time")
+                Spacer(Modifier.height(10.dp))
+                Text(r.headline, color = Xr.Text, fontSize = XrType.Body, fontWeight = FontWeight.Bold, maxLines = 3, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    "An error closed XR Buddy. Copy the details and add them to a bug report on GitHub. They name the app's version, the phone and the error, nothing personal.",
+                    color = Xr.TextMuted, fontSize = XrType.Body,
+                )
+                Spacer(Modifier.height(14.dp))
+                PrimaryButton("Copy") {
+                    context.getSystemService(android.content.ClipboardManager::class.java)
+                        .setPrimaryClip(android.content.ClipData.newPlainText("XR Buddy crash", r.text))
+                    app.log.log("Crash record: copied")
+                }
+                Spacer(Modifier.height(4.dp))
+                QuietButton("Dismiss", Modifier.fillMaxWidth()) { dev.nargarnd.xrbuddy.util.CrashRecord.dismiss(context) }
+            }
         }
 
         // ---- an external display the app doesn't know: glasses, or a monitor / TV to leave alone?

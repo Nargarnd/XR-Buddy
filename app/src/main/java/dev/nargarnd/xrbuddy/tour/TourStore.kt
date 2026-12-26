@@ -7,12 +7,18 @@ import kotlinx.coroutines.flow.StateFlow
 /** The tours' progress (#122), kept across app restarts. Main thread. */
 class TourStore(context: Context, private val log: (String) -> Unit) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    // Stored progress that can't be read (#194) turns the tours off for this run; the app starts.
     private val _state = MutableStateFlow(
-        TourPrefs(
-            seen = prefs.getStringSet(KEY_SEEN, null)?.toSet() ?: emptySet(),
-            skipAll = prefs.getBoolean(KEY_SKIP_ALL, false),
-            lockExplained = prefs.getBoolean(KEY_LOCK, false),
-        ),
+        runCatching {
+            TourPrefs(
+                seen = prefs.getStringSet(KEY_SEEN, null)?.toSet() ?: emptySet(),
+                skipAll = prefs.getBoolean(KEY_SKIP_ALL, false),
+                lockExplained = prefs.getBoolean(KEY_LOCK, false),
+            )
+        }.getOrElse { e ->
+            log("Tour: the stored progress can't be read ($e); tours off")
+            TourPrefs(skipAll = true, lockExplained = true)
+        },
     )
     val state: StateFlow<TourPrefs> = _state
 
