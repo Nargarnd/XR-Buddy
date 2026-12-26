@@ -18,9 +18,24 @@ class NpuRuntimeTest {
         assertNull(NpuRuntime.unavailableReason("QTI", "SM8850"))
     }
 
+    @Test fun newerAndOtherSnapdragonsFromLiteRtsList() {
+        // Snapdragon 8 Elite Gen 6 and its Extreme version (RedMagic 12 Pro, #198).
+        assertEquals(85, NpuRuntime.hexagonFor("QTI", "SM8975"))
+        assertEquals(85, NpuRuntime.hexagonFor("QTI", "SM8950"))
+        assertEquals(81, NpuRuntime.hexagonFor("QTI", "SM8845P"))
+        assertEquals(81, NpuRuntime.hexagonFor("QTI", "CQ8850NS"))
+        assertEquals(73, NpuRuntime.hexagonFor("QTI", "SM8635"))
+        assertEquals(73, NpuRuntime.hexagonFor("QTI", "SM7675"))
+        assertEquals(69, NpuRuntime.hexagonFor("QTI", "SM7475"))
+        assertEquals(69, NpuRuntime.hexagonFor("QTI", "SM7450"))
+        assertEquals(73, NpuRuntime.hexagonFor("QTI", "SM7550"))
+        assertEquals(85, NpuRuntime.hexagonFor("Qualcomm", "SM8975"))
+        assertNull(NpuRuntime.unavailableReason("Qualcomm", "SM8975"))
+    }
+
     @Test fun otherPhonesGetAReason() {
-        assertNull(NpuRuntime.hexagonFor("QTI", "SM7450"))
-        assertTrue(NpuRuntime.unavailableReason("QTI", "SM7450")!!.contains("8 Gen 1"))
+        assertNull(NpuRuntime.hexagonFor("QTI", "SM6115"))
+        assertTrue(NpuRuntime.unavailableReason("QTI", "SM6115")!!.contains("SM6115"))
         assertNull(NpuRuntime.hexagonFor("Google", "Tensor G4"))
         assertTrue(NpuRuntime.unavailableReason("Google", "Tensor G4")!!.contains("Snapdragon"))
     }

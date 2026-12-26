@@ -89,8 +89,11 @@ Central), downloaded by the app with Android's download manager or picked by the
 1. The file's SHA-256 must be in `NpuRuntime.RELEASES`, before anything in it is opened: native
    code in the app's process could use its Shizuku connection. A new release needs a test on a phone
    and its hash added there.
-2. The libraries for the chip's Hexagon version (`Build.SOC_MODEL`) go to `no_backup/npu/<version>/`
-   with Google's two, copied from the APK: LiteRT takes one folder for both.
+2. The libraries for the chip's Hexagon version go to `no_backup/npu/<version>/` with Google's two,
+   copied from the APK: LiteRT takes one folder for both. `NpuRuntime.HEXAGON` gives the version by
+   the start of `Build.SOC_MODEL`, from the chips in LiteRT's `supported_soc.csv` (four of them,
+   SM8950, SM8975, CQ8845 and CQ8850, from LiteRT's main branch only; the setup's test decides). A
+   chip that is not in it gets a reason, and AI 3D stays on the GPU.
 3. Both depth models are compiled for the NPU into LiteRT's compile cache (`no_backup/npu-cache`,
    environment option 18, `kLiteRtEnvOptionTagCompilerCacheDir`, set through the native call behind
    `Environment.create` because the Kotlin API doesn't name it), and each model's output is
