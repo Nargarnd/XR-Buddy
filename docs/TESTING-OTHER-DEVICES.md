@@ -119,7 +119,9 @@ runs. Its result is in the report under "Check head tracking on <model>: PASSED 
   unit. With these three lines the model's `ImuAxes` can be corrected from one report.
 - Axes from the moves (`space/tracking/ImuAxesFit.kt`, #195): the axis that turned most in each
   move, with its sign, gives one axis of a mapping. The mapping must be a rotation (each sensor
-  axis once, no mirror), else the line says why there is none. The report has it after the moves:
+  axis once, no mirror), and it must put gravity of the still part within 45° of up: two moves
+  made the wrong way also give a rotation. Else the line says why there is none. The report has
+  it after the moves:
   `axes: in use <axes>, the model's …; from the moves <axes>, the same / not the same`. When it is
   not the same, the result offers "Use these axes for these glasses": the axes are stored for that
   pair only (product id and serial hash, `ImuAxesStore`), the stored bias goes, and the next

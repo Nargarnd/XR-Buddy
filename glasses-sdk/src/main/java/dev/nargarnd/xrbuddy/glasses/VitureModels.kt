@@ -57,7 +57,7 @@ data class ImuAxes(val x: Int, val y: Int, val z: Int) {
         const val STANDARD_GRAVITY = 9.80665f
 
         /** The mapping, or null when it is not a rotation (an axis used twice, a mirror, a value out of 1..3). */
-        fun orNull(x: Int, y: Int, z: Int): ImuAxes? = runCatching { ImuAxes(x, y, z) }.getOrNull()
+        fun orNull(x: Int, y: Int, z: Int): ImuAxes? = try { ImuAxes(x, y, z) } catch (e: IllegalArgumentException) { null }
 
         /** Reads [encode]'s text, also with spaces or brackets around it (`(-1, 2, -3)`); null when it is not a rotation. */
         fun parse(s: String?): ImuAxes? {

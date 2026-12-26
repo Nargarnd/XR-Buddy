@@ -144,12 +144,14 @@ internal fun HeadCheckScreen(onBack: () -> Unit) {
  */
 @Composable
 private fun AxesCard(axes: HeadCheckRunner.Axes, onUse: () -> Unit, onStandard: () -> Unit) {
-    val offer = axes.offer
+    // The moves give the model's own axes while other ones are stored: going back is the only action.
+    val offer = axes.offer?.takeIf { !axes.offerIsStandard }
     if (offer == null && !axes.canReset && axes.note == null) return
     XrCard {
         SectionLabel("Motion sensor axes")
         Text(
             when {
+                axes.offerIsStandard -> "The axes stored for these glasses do not agree with your moves. This model's standard axes do."
                 offer != null -> "Your moves show that the motion sensor of these glasses is turned another way than this model's. " +
                     "XR Buddy can read it with the axes your moves show. Only these glasses keep them."
                 axes.canReset -> "These glasses use their own axes, stored from an earlier check, not this model's."
@@ -158,7 +160,7 @@ private fun AxesCard(axes: HeadCheckRunner.Axes, onUse: () -> Unit, onStandard: 
             color = Xr.TextMuted, fontSize = XrType.Body, modifier = Modifier.padding(top = 8.dp),
         )
         Text(
-            "In use: ${axes.now.inUse.text}" + (offer?.let { ". From your moves: ${it.text}" } ?: ""),
+            "In use: ${axes.now.inUse.text}" + (axes.offer?.let { ". From your moves: ${it.text}" } ?: ""),
             color = Xr.TextDim, fontSize = XrType.Small, modifier = Modifier.padding(top = 6.dp),
         )
         axes.note?.let { Text(it, color = Xr.Text, fontSize = XrType.Small, modifier = Modifier.padding(top = 6.dp)) }

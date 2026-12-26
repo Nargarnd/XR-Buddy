@@ -63,6 +63,9 @@ class HeadCheckRunner(
 
         /** Axes stored for these glasses: "Go back to the standard axes" removes them. */
         val canReset: Boolean get() = now.stored != null
+
+        /** The moves give the model's own axes, and other ones are stored: only "Go back to the standard axes" applies. */
+        val offerIsStandard: Boolean get() = offer != null && offer == now.model
     }
 
     private val prefs = context.getSharedPreferences("head_check", Context.MODE_PRIVATE)
@@ -80,6 +83,8 @@ class HeadCheckRunner(
     /** This run, for its stream's callbacks: one that comes after the run ended is not the next run's. */
     private var run: Any? = null
     private var bias = FloatArray(3)
+    /** The accelerometer's mean in the still part, as read: [ImuAxesFit] checks the found axes against it. */
+    private var stillGravity = FloatArray(3)
     private var lines: List<HeadCheck.Line> = emptyList()
     private var stillCount = 0
     /** Each move's turn as read, in degrees: what [ImuAxesFit] works from. */
@@ -136,6 +141,7 @@ class HeadCheckRunner(
             }
             still = null
             bias = s.bias()
+            stillGravity = s.gravity()
             lines = s.lines()
             stillCount = lines.size
             // With no stream there is nothing for the moves to show.
@@ -194,7 +200,7 @@ class HeadCheckRunner(
         close()
         // What the moves say of the axes (#195): only when every move was made, with known axes.
         val read = axesOfRun
-        val axes = if (read != null && moveDegrees.size == HeadCheck.Move.entries.size) Axes(read, ImuAxesFit.fit(read.read, moveDegrees)) else null
+        val axes = if (read != null && moveDegrees.size == HeadCheck.Move.entries.size) Axes(read, ImuAxesFit.fit(read.read, moveDegrees, stillGravity)) else null
         val summary = HeadCheck.summary(model(), lines.take(stillCount), lines.drop(stillCount)) + listOfNotNull(axes?.let { axesLine(it) })
         summary.forEach(log)
         prefs.edit().putString(KEY_RESULT, summary.joinToString("\n")).putLong(KEY_AT, System.currentTimeMillis()).apply()
@@ -204,7 +210,7 @@ class HeadCheckRunner(
     /** The summary's axes line: those in use, and those the moves gave. No identifiers. */
     private fun axesLine(a: Axes): String {
         val fit = when (val f = a.fit) {
-            is ImuAxesFit.Result.Found -> if (f.axes == a.now.read) "${f.axes.text}, the same" else "${f.axes.text}, not the same"
+            is ImuAxesFit.Result.Found -> if (f.axes == a.now.inUse) "${f.axes.text}, the same" else "${f.axes.text}, not the same"
             is ImuAxesFit.Result.NotFound -> "none (${f.reason})"
         }
         return "  axes: in use ${a.now.describe()}; from the moves $fit"
