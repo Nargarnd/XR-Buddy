@@ -461,15 +461,31 @@ class NpuRuntime(private val context: Context, private val log: (String) -> Unit
         /** Qualcomm's terms, as the Maven entry of qnn-runtime names them. */
         const val TERMS_URL = "https://softwarecenter.qualcomm.com/api/download/software/licenses/ai_model_hub/v1/LICENSE.pdf"
 
-        /** Chips LiteRT's Qualcomm NPU support lists, by the start of Build.SOC_MODEL, and their Hexagon version. */
-        private val HEXAGON = listOf("SM8450" to 69, "SM8475" to 69, "SM8550" to 73, "SM8650" to 75, "SM8750" to 79, "SM8850" to 81)
+        /**
+         * Chips LiteRT's Qualcomm NPU support lists (its supported_soc.csv), by the start of
+         * Build.SOC_MODEL, and their Hexagon version. A chip variant (SM8650-AC) shares its NPU.
+         * Qualcomm's runtime has the v85 libraries from QAIRT 2.52.0.
+         */
+        private val HEXAGON = listOf(
+            "SM7475" to 69, "SM8450" to 69, "SM8475" to 69,
+            "SM7675" to 73, "SM8550" to 73, "SM8635" to 73,
+            "SM8650" to 75,
+            "SM8750" to 79,
+            "SM8845" to 81, "SM8850" to 81, "CQ8845" to 81, "CQ8850" to 81,
+            "SM8950" to 85, "SM8975" to 85,
+        )
+
+        /** Android gives "QTI" for Snapdragon chips; LiteRT also accepts "Qualcomm". */
+        private fun isQualcomm(manufacturer: String) =
+            manufacturer.equals("QTI", ignoreCase = true) || manufacturer.equals("Qualcomm", ignoreCase = true)
 
         fun hexagonFor(manufacturer: String, model: String): Int? =
-            if (!manufacturer.equals("QTI", ignoreCase = true)) null else HEXAGON.firstOrNull { model.startsWith(it.first) }?.second
+            if (!isQualcomm(manufacturer)) null else HEXAGON.firstOrNull { model.startsWith(it.first, ignoreCase = true) }?.second
 
         fun unavailableReason(manufacturer: String, model: String): String? = when {
-            !manufacturer.equals("QTI", ignoreCase = true) -> "Needs a phone with a Qualcomm Snapdragon chip"
-            hexagonFor(manufacturer, model) == null -> "Needs a Snapdragon 8 Gen 1 or newer (this phone: $model)"
+            !isQualcomm(manufacturer) -> "Needs a phone with a Qualcomm Snapdragon chip"
+            // A chip that is not in the list can be older or newer than the ones in it (#198).
+            hexagonFor(manufacturer, model) == null -> "XR Buddy doesn't support the NPU of this chip ($model) yet. AI 3D uses the GPU."
             else -> null
         }
 
