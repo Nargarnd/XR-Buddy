@@ -706,7 +706,12 @@ class DiagReceiver : BroadcastReceiver() {
                     val shell = app.shell.service
                     android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
                         kotlin.concurrent.thread(name = "diag-home", isDaemon = true) {
-                            val tasks = shell?.let { s -> runCatching { TaskLister.displaysOfActivity(s, app.packageName, dev.nargarnd.xrbuddy.home.GlassesHomeActivity::class.java.name) }.getOrNull() }
+                            val tasks = try {
+                                shell?.let { s -> TaskLister.displaysOfActivity(s, app.packageName, dev.nargarnd.xrbuddy.home.GlassesHomeActivity::class.java.name) }
+                            } catch (e: android.os.RemoteException) {
+                                app.log.log("home: the tasks could not be listed: $e")
+                                null
+                            }
                             app.log.log(app.session.homeDiag(tasks))
                         }
                     }, if (arg == null) 1_000L else 0L)

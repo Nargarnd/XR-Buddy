@@ -60,7 +60,10 @@ data class HomeRefusal(val build: String, val landed: Int) {
          * What to do when Glasses Home, started on [asked], opened on [landed].
          * [sessionDisplay] and [workDisplay] are the running session's glasses display and the display
          * its apps and Glasses Home use (null: no session runs). [askedValid]: display [asked] is still
-         * there. [sessionHostApps]: the session runs apps on the glasses display itself.
+         * there when the report came. [sameSession]: no session start or stop, and no re-plug of the
+         * glasses display, came between the report and now (HyperOS brings a re-plugged display back
+         * under the same id, and its tasks pass through the phone's display meanwhile).
+         * [sessionHostApps]: the session runs apps on the glasses display itself.
          *
          * The session falls back to the work display once: only a session with apps on the glasses
          * display falls back, and the next one runs them on the work display. When Glasses Home does
@@ -72,9 +75,10 @@ data class HomeRefusal(val build: String, val landed: Int) {
             sessionDisplay: Int?,
             workDisplay: Int?,
             askedValid: Boolean,
+            sameSession: Boolean,
             sessionHostApps: Boolean,
         ): Verdict = when {
-            sessionDisplay == null || workDisplay == null || asked != workDisplay || !askedValid -> Verdict.Ignore
+            sessionDisplay == null || workDisplay == null || asked != workDisplay || !askedValid || !sameSession -> Verdict.Ignore
             landed == asked -> Verdict.Fine
             sessionHostApps && asked == sessionDisplay -> Verdict.FallBack
             else -> Verdict.GiveUp

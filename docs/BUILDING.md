@@ -177,13 +177,19 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
    it is for. Some phones open it on their own display, with no error (probably the Galaxy Z Flip6,
    whose USB-C output only mirrors the phone, #197). This counts as a refusal of the glasses display:
    - Glasses Home that opens on another display tells the session; on the phone's display it also
-     closes. When
-     Glasses Home is not on its display 2 s after the session start, it is launched once more; after
-     2 s more it counts as opened nowhere. When Android refuses the start, the same applies.
+     closes. When Android refuses the start, the same applies. Glasses Home must be on its display
+     2 s after the session start, as an activity or as a task (`am stack list`: Android does not
+     create an activity that a film or XR Space covers); the check waits while the screen is off or
+     the phone is locked. Not there, it is launched once more; after 2 s more it counts as opened
+     nowhere.
+   - A report counts only when its display was there when it came, and when 2 s later the same
+     session runs on the same plug of the glasses: a HyperOS re-plug brings the display back under
+     the same id, and Glasses Home passes through the phone's display meanwhile.
    - A session with apps on the glasses display records the refusal for this Android build
      (`HomeRefusal`, like the letterbox check) and restarts once on the work display (step 5), as on
      the Honor Magic V3. The log says `Glasses display N refuses apps: …`. A session on the work
-     display whose Glasses Home goes elsewhere too stops with the reason: no loop of restarts.
+     display whose Glasses Home goes elsewhere too stops with the reason, as Stop does (the glasses
+     are let go, XR Space closes): no loop of restarts.
    - Settings › Advanced › Glasses picture shows the refusal and opens the choice of picture below
      Android 17; "Try the glasses display again" forgets it (a running session restarts). A system
      update tries the glasses display again. The device report's `Glasses picture:` line gives

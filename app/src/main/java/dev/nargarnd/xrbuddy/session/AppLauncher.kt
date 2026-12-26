@@ -77,7 +77,8 @@ class AppLauncher(private val context: Context, private val log: (String) -> Uni
     }
 
     /**
-     * Android refused to start Glasses Home on a display ([launchHome]): the display and why. The
+     * Android refused to start Glasses Home on a display ([launchHome]): the display and why. Called
+     * at once, so the session reads whether the display is there at that moment; where it is, the
      * session treats it as Glasses Home opening nowhere ([HomeRefusal]).
      */
     var onHomeRefused: ((displayId: Int, why: String) -> Unit)? = null

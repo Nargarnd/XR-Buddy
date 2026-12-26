@@ -17,8 +17,9 @@ class HomeRefusalTest {
         work: Int? = 2,
         hostApps: Boolean = true,
         askedValid: Boolean = true,
+        sameSession: Boolean = true,
         session: Int? = 2,
-    ) = HomeRefusal.verdict(asked, landed, session, work, askedValid, hostApps)
+    ) = HomeRefusal.verdict(asked, landed, session, work, askedValid, sameSession, hostApps)
 
     @Test fun `a record reads back, damaged ones are dropped`() {
         val r = HomeRefusal(build, landed = 0)
@@ -65,6 +66,9 @@ class HomeRefusalTest {
         assertEquals(Verdict.Ignore, verdict(asked = 2, landed = 0, work = null, session = null))
         // The display went away: tasks move to the phone after an unplug.
         assertEquals(Verdict.Ignore, verdict(asked = 2, landed = 0, askedValid = false))
+        // A re-plug, or a session restart, since the report: HyperOS gives the display back its id.
+        assertEquals(Verdict.Ignore, verdict(asked = 2, landed = 0, sameSession = false))
+        assertEquals(Verdict.Ignore, verdict(asked = 7, landed = 0, work = 7, hostApps = false, sameSession = false))
         // An older launch, for a display the session no longer uses.
         assertEquals(Verdict.Ignore, verdict(asked = 5, landed = 0))
         // Asked for nothing known (an intent without the display).

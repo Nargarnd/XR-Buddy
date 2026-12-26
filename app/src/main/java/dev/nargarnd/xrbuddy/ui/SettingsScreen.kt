@@ -376,7 +376,9 @@ internal fun AdvancedSettingsScreen(onBack: () -> Unit) {
             }
             if (refused) {
                 Text(
-                    "This phone opened Glasses Home on its own screen, not on the glasses. Apps use the work display.",
+                    "Glasses Home did not open on the glasses (" +
+                        (if (homeRefusal?.landed == dev.nargarnd.xrbuddy.session.HomeRefusal.NOWHERE) "it did not open at all" else "it opened on ${homeRefusal?.where}") +
+                        "). Apps use the work display.",
                     color = Xr.Warn, fontSize = XrType.Caption, modifier = Modifier.padding(bottom = 4.dp),
                 )
                 QuietButton("Try the glasses display again", modifier = Modifier.padding(bottom = 6.dp), color = Xr.Accent) { app.session.forgetHomeRefusal() }

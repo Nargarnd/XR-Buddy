@@ -151,6 +151,8 @@ class SessionManager(
     private val prefs = context.getSharedPreferences("session", Context.MODE_PRIVATE)
     private val displayConfig = DisplayConfig(context, log)
     private val displayManager = context.getSystemService(DisplayManager::class.java)
+    // A start refused on a display that is not there at that moment (a re-plug under way) is no
+    // refusal of apps: onHomeLanded reads the display's validity when it is called.
     val launcher = AppLauncher(context, log).apply { onHomeRefused = { id, _ -> onHomeLanded(id, HomeRefusal.NOWHERE) } }
     val lock = LockController(context, shell, log)
     val calls = CallMonitor(context, shell, log)
@@ -1955,6 +1957,9 @@ class SessionManager(
     /** A report of [onHomeLanded] is being judged: the next ones are dropped meanwhile ([checkHome] sees what is left). */
     private var homeLanding = false
 
+    /** Counts session starts and stops: a report of [onHomeLanded] is about the session it came in. */
+    private var sessionEpoch = 0
+
     /** [checkHome] of the running session. */
     private var homeCheck: Job? = null
 
@@ -1970,22 +1975,34 @@ class SessionManager(
     /**
      * Glasses Home, started on [asked], opened on [landed] ([HomeRefusal.NOWHERE]: not at all, or
      * Android refused the start). Called by GlassesHomeActivity, by the launcher and by [checkHome].
-     * Judged once the start or stop under way is done: the session start launches Glasses Home before
-     * it is Active. [HomeRefusal.verdict] says what to do.
+     * What the report is about is read when it comes: whether display [asked] is there, and which
+     * session start ([sessionEpoch]) and glasses plug it belongs to. It is judged [HOME_SETTLE_MS]
+     * later, once the start or stop under way is done (the session start launches Glasses Home before
+     * it is Active), and only for the same session on the same plug: a HyperOS re-plug brings the
+     * display back under the same id, and Glasses Home passes through the phone's display meanwhile.
+     * [HomeRefusal.verdict] says what to do.
      */
     fun onHomeLanded(asked: Int, landed: Int) {
-        if (homeLanding) return
+        val askedValid = displayManager.getDisplay(asked)?.isValid == true
+        // A display that is not there (an unplug, a re-plug under way) refuses nothing.
+        if (!askedValid || homeLanding) return
         homeLanding = true
+        val epoch = sessionEpoch
+        val plug = displays.display.value?.plug
         scope.launch {
             val verdict = try {
+                delay(HOME_SETTLE_MS)
                 sessionMutex.withLock { }
                 val s = _state.value as? State.Active
-                val askedValid = displayManager.getDisplay(asked)?.isValid == true
-                HomeRefusal.verdict(asked, landed, s?.displayId, s?.workDisplayId, askedValid, sessionHostApps)
+                val glasses = displays.display.value
+                val same = epoch == sessionEpoch && glasses != null && glasses.displayId == s?.displayId &&
+                    glasses.plug == plug && glasses.plug == sessionPlug
+                HomeRefusal.verdict(asked, landed, s?.displayId, s?.workDisplayId, askedValid, same, sessionHostApps)
             } finally {
                 // The restarted session's Glasses Home reports in its turn.
                 homeLanding = false
             }
+            if (verdict == HomeRefusal.Verdict.Ignore) log("Glasses Home on ${HomeRefusal.where(landed)}, asked for display $asked: not the running session's; nothing to do")
             when (verdict) {
                 HomeRefusal.Verdict.Fine, HomeRefusal.Verdict.Ignore -> Unit
                 HomeRefusal.Verdict.FallBack -> {
@@ -1997,6 +2014,9 @@ class SessionManager(
                 }
                 HomeRefusal.Verdict.GiveUp -> {
                     log("Glasses Home can't stay on display $asked: it opened on ${HomeRefusal.where(landed)}; stopping the session")
+                    // As Stop does: the glasses are let go (the other build may take them), XR Space
+                    // closes and the glasses get their own head tracking back.
+                    holding = false
                     stopSession(userRequested = true)
                     _state.value = State.Error("Glasses Home can't open on the glasses: this phone keeps XR Buddy's screens on its own display")
                 }
@@ -2005,23 +2025,42 @@ class SessionManager(
     }
 
     /**
-     * A moment after the session start launched Glasses Home on [asked]: it must be there. Where it
-     * is not, it is launched once more; still not there, it counts as opened elsewhere ([onHomeLanded]).
+     * A moment after the session start launched Glasses Home on [asked]: it must be there, as an
+     * activity or as a task. Android does not create an activity that is covered (a film or XR Space
+     * opened over it) or while the phone sleeps, so a task of Glasses Home on [asked] counts, and the
+     * check waits while the screen is off or the phone is locked. Where it is not there, it is
+     * launched once more; still not there, it counts as opened elsewhere ([onHomeLanded]). When the
+     * shell can't list the tasks, nothing is judged.
      */
     private suspend fun checkHome(asked: Int) {
-        repeat(2) { attempt ->
+        val keyguard = context.getSystemService(android.app.KeyguardManager::class.java)
+        var attempt = 0
+        while (attempt < 2) {
             delay(HOME_CHECK_MS)
             if ((_state.value as? State.Active)?.workDisplayId != asked || homeLanding) return
+            if (!powerManager.isInteractive || keyguard?.isKeyguardLocked == true) continue
             val on = dev.nargarnd.xrbuddy.home.GlassesHomeActivity.current?.takeUnless { it.isFinishing }?.display?.displayId
             if (on == asked) return
             if (on != null) { onHomeLanded(asked, on); return }
+            val service = shell.service ?: return
+            val tasks = withContext(Dispatchers.IO) {
+                try {
+                    TaskLister.displaysOfActivity(service, context.packageName, dev.nargarnd.xrbuddy.home.GlassesHomeActivity::class.java.name)
+                } catch (e: android.os.RemoteException) {
+                    log("Glasses Home check: the tasks could not be listed ($e); not judged")
+                    null
+                }
+            } ?: return
+            if (asked in tasks) return
+            if ((_state.value as? State.Active)?.workDisplayId != asked || homeLanding) return
             if (attempt == 0) {
-                log("Glasses Home is not on display $asked ${HOME_CHECK_MS} ms after its launch; launching it again")
+                log("Glasses Home is not on display $asked ${HOME_CHECK_MS} ms after its launch (its tasks: displays ${tasks.sorted()}); launching it again")
                 launcher.launchHome(asked)
             } else {
-                log("Glasses Home is still not on display $asked")
+                log("Glasses Home is still not on display $asked (its tasks: displays ${tasks.sorted()})")
                 onHomeLanded(asked, HomeRefusal.NOWHERE)
             }
+            attempt++
         }
     }
 
@@ -2058,6 +2097,7 @@ class SessionManager(
 
     private suspend fun startSessionLocked(info: GlassesDisplayMonitor.Info) {
         if (_state.value is State.Active || _state.value is State.Starting) return
+        sessionEpoch++
         // Every start goes through here, a mode change's restart too: without the hold, this build
         // may only start when the other one doesn't hold the glasses ([SiblingBuild]).
         if (!holding) {
@@ -2323,6 +2363,7 @@ class SessionManager(
 
     private suspend fun stopSessionLocked(userRequested: Boolean, keepDisplayConfig: Boolean = false) {
         if (_state.value is State.Idle || _state.value is State.Restoring) return
+        sessionEpoch++
         _state.value = State.Restoring
         sessionSize = null
         glasses.autoConnect = false
@@ -2408,6 +2449,8 @@ class SessionManager(
         private const val KEY_HOME_REFUSAL = "homeRefusal"
         /** How long after its launch Glasses Home must be on its display ([checkHome]). */
         private const val HOME_CHECK_MS = 2_000L
+        /** How long a report of [onHomeLanded] waits before it is judged: a re-plug shows by then (HyperOS: about 1.1 s). */
+        private const val HOME_SETTLE_MS = 2_000L
         const val HOLD_MS = 700L
         /** How long after a film stops a session start leaves the trackpad closed (the canvas revert re-plugs within seconds). */
         const val TRACKPAD_HOLD_MS = 20_000L
