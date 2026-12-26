@@ -42,7 +42,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.XrBuddy">
 
-        <!-- Phone-side control UI. Also the target of the USB attach intent for VITURE glasses.
+        <!-- Phone-side control UI. UsbAttachActivity passes it the USB attach of VITURE glasses.
              singleTop, not singleTask: the trackpad is in this task, above it, and a singleTask start
              (the launcher icon, a screen opened from the trackpad) would close it (ui/MainLaunch.kt). -->
         <activity
@@ -53,6 +53,17 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+        </activity>
+
+        <!-- The target of the USB attach intent for VITURE glasses: no window, a task of its own. It
+             opens the main screen only when no session runs (#193). -->
+        <activity
+            android:name=".ui.UsbAttachActivity"
+            android:exported="true"
+            android:taskAffinity="${applicationId}.usbattach"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
             <intent-filter>
                 <action android:name="android.hardware.usb.action.USB_DEVICE_ATTACHED" />
             </intent-filter>

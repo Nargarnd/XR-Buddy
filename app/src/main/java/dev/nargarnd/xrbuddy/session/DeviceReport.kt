@@ -46,6 +46,7 @@ object DeviceReport {
         SessionManager.DisplayMode.entries.forEach { m -> app.session.unavailableReason(m)?.let { appendLine("  ${m.label}: $it") } }
         appendLine("Shizuku / shell: ${app.shell.state.value::class.simpleName}")
         appendLine("Display: ${app.session.recovery.summary()}")
+        appendLine("Restart guard: ${app.session.loopDiag()}")
         val (letterboxPhysical, letterboxWork) = app.session.letterboxChecks
         appendLine("Glasses picture: ${app.session.pictureDiag()}")
         appendLine("Apps on the glasses display: ${app.session.glassesHostApps()}; letterbox setting: glasses display ${letterboxPhysical?.let { "${it.wanted} ${it.outcome}" } ?: "not checked"}, work display ${letterboxWork?.let { "${it.wanted} ${it.outcome}" } ?: "not checked"}")
