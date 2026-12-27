@@ -23,16 +23,31 @@ internal sealed interface MainLaunch {
     data object Duplicate : MainLaunch
 }
 
-/** [screen]: the screen an intent asks for ([MainActivity.EXTRA_SCREEN]), or null. */
-internal fun mainLaunch(isTaskRoot: Boolean, action: String?, launcher: Boolean, screen: Screen?): MainLaunch = when {
+/**
+ * [screen]: the screen an intent asks for ([MainActivity.EXTRA_SCREEN]), or null. [oursBelow]: the
+ * task holds another XR Buddy activity under this one ([oursBelow] the function). With none, the
+ * main screen shows: an instance that closed would close the app (#194). Some phones start an app
+ * from the launcher with another app's activity at the root of its task.
+ */
+internal fun mainLaunch(isTaskRoot: Boolean, action: String?, launcher: Boolean, screen: Screen?, oursBelow: Boolean): MainLaunch = when {
     isTaskRoot -> MainLaunch.Main
     screen != null -> MainLaunch.Above(screen)
+    !oursBelow -> MainLaunch.Main
     action == Intent.ACTION_MAIN && launcher -> MainLaunch.Duplicate
     action == UsbManager.ACTION_USB_DEVICE_ATTACHED -> MainLaunch.Duplicate
     // Above the trackpad with no screen asked: the trackpad's "XR Buddy app" button, or Back from a
     // trackpad that is the task's root. Back on the main screen closes this instance.
     else -> MainLaunch.Main
 }
+
+/**
+ * The task of a main screen that is not its root holds another XR Buddy activity, under it: the
+ * task's base activity ([basePackage], from `ActivityManager.AppTask`) is one of [ownPackage] and
+ * the task has more than one activity. Android counts no activity that is finishing. Null
+ * [basePackage]: the task was not found, so nothing is known to be under it.
+ */
+internal fun oursBelow(basePackage: String?, ownPackage: String, activities: Int): Boolean =
+    basePackage == ownPackage && activities > 1
 
 /**
  * An instance above the trackpad that starts from [current] is asked for [asked]: the screen it
