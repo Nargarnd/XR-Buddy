@@ -83,7 +83,7 @@ class DiagReceiver : BroadcastReceiver() {
                     arg == null -> null
                     arg == "clear" -> app.headTracking.setAxes(null)
                     arg.startsWith("set:") -> dev.nargarnd.xrbuddy.glasses.ImuAxes.parse(arg.removePrefix("set:"))
-                        ?.let { app.headTracking.setAxes(it) } ?: "set takes three axes 1..3 with a sign that make a rotation, e.g. set:-1,2,-3"
+                        .let { if (it == null) "set takes three axes 1..3 with a sign that make a rotation, e.g. set:-1,2,-3" else app.headTracking.setAxes(it) }
                     else -> "axes takes set:<x>,<y>,<z> or clear"
                 }
                 refused?.let { app.log.log("diag: axes: $it") }
