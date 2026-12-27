@@ -78,6 +78,20 @@ fun sizeName(size: Int) = when (size) {
     Viture.SIZE_EXTRA -> "Extra large"; Viture.SIZE_ULTRA -> "Ultra"; else -> "—"
 }
 
+/**
+ * Why Anchor, Follow and Off are greyed, or null when the glasses have them. They are the head
+ * tracking built into the glasses. Glasses whose sensor the app can read get XR Space instead, and
+ * the reason says so (#200).
+ */
+fun headTrackingReason(name: String, builtIn: Boolean, appTracking: Boolean): String? = when {
+    builtIn -> null
+    appTracking -> "No built-in head tracking on $name. For windows that stay in place, open XR Space."
+    else -> notAvailableOn(name)
+}
+
+/** The reason for a control the connected glasses don't have. */
+fun notAvailableOn(name: String) = "Not available on $name"
+
 fun dofName(dof: Int) = when (dof) { Viture.DOF_3 -> "Anchor"; Viture.DOF_SMOOTH_FOLLOW -> "Follow"; Viture.DOF_OFF -> "Off"; else -> "" }
 
 
@@ -215,7 +229,7 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
     val caps by glasses.capabilities.collectAsStateWithLifecycle()
     val name = s.marketName.ifEmpty { "These glasses" }
     val displayOnly = !(caps.dof || caps.recenter || caps.brightness || caps.volume || caps.dimming || caps.displaySize || caps.displayDistance || caps.sideMode)
-    fun missing(has: Boolean) = if (has) null else "Not available on $name"
+    fun missing(has: Boolean) = if (has) null else notAvailableOn(name)
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
@@ -260,7 +274,7 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
         if (!caps.dof || s.supportsNativeDof || !connected) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionLabel("Head tracking")
-                AvailableWhen(missing(caps.dof), showReason = !displayOnly) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AvailableWhen(headTrackingReason(name, caps.dof, caps.hostImu), showReason = !displayOnly) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Segmented(
                         listOf(Viture.DOF_3 to "Anchor", Viture.DOF_SMOOTH_FOLLOW to "Follow", Viture.DOF_OFF to "Off"),
                         selected = s.dof, modifier = Modifier.weight(1f),

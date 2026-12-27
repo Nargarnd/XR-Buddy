@@ -88,7 +88,7 @@ class XrSpace(
     /** Called (main thread) when head tracking stopped by itself while the space had it: the space can't go on. */
     var onTrackingLost: ((reason: String) -> Unit)? = null
 
-    private val settingsStore = SpaceSettingsStore(context)
+    private val settingsStore = SpaceSettingsStore(context, log)
     private val _settings = kotlinx.coroutines.flow.MutableStateFlow(settingsStore.load())
     /** Settings › XR Space. */
     val settings: kotlinx.coroutines.flow.StateFlow<SpaceSettings> = _settings
