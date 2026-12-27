@@ -32,7 +32,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *         space:<vd | pose[:<seconds>] | drift | calib[:forget] | latency | filter:<fusion|gyro> | open[:<package[/activity]>|home] |
  *               close:<id|all>[:app|phone] | layout | resume | ...> (the full list: the `space` branch below) |
  *         camera:<on | small | full | next | off | dump | uvc | sdk | auto> |
- *         depthmodels[:reset] | sibling | audio | input[:<on|off|toggle>] |
+ *         depthmodels[:reset] | sibling | audio | input[:<on|off|toggle>] | crash[:test|forget] |
  *         npu[:<on | off | download | install:<path> | failtest:<0|1> | recompile | remove>] | power[:<seconds>]
  */
 class DiagReceiver : BroadcastReceiver() {
@@ -102,6 +102,14 @@ class DiagReceiver : BroadcastReceiver() {
                 app.log.log(UsbInventory.endpoints(context, a[0].toInt(16), a.getOrNull(1)?.toInt(16) ?: 0))
             }
             "report" -> app.log.log(DeviceReport.build(app))
+            // The crash record (#194): the stored record; test throws on the main thread (the app
+            // closes, and the next start shows the notice); forget deletes the record.
+            "crash" -> when (arg) {
+                null -> app.log.log(dev.nargarnd.xrbuddy.util.CrashRecord.last.value?.let { "Crash record (${if (dev.nargarnd.xrbuddy.util.CrashRecord.unseen.value != null) "notice shown" else "dismissed"}):\n${it.text}" } ?: "Crash record: none")
+                "test" -> android.os.Handler(android.os.Looper.getMainLooper()).post { throw IllegalStateException("diag crash:test, thrown on purpose") }
+                "forget" -> { dev.nargarnd.xrbuddy.util.CrashRecord.forget(context); app.log.log("Crash record: deleted") }
+                else -> app.log.log("diag: crash takes test or forget")
+            }
             // External mouse and keyboard (#123): the state, or passthrough on / off / toggle.
             "input" -> when (arg) {
                 null -> app.log.log(app.session.input.report())
