@@ -89,8 +89,11 @@ Central), downloaded by the app with Android's download manager or picked by the
 1. The file's SHA-256 must be in `NpuRuntime.RELEASES`, before anything in it is opened: native
    code in the app's process could use its Shizuku connection. A new release needs a test on a phone
    and its hash added there.
-2. The libraries for the chip's Hexagon version (`Build.SOC_MODEL`) go to `no_backup/npu/<version>/`
-   with Google's two, copied from the APK: LiteRT takes one folder for both.
+2. The libraries for the chip's Hexagon version go to `no_backup/npu/<version>/` with Google's two,
+   copied from the APK: LiteRT takes one folder for both. `NpuRuntime.HEXAGON` gives the version by
+   the start of `Build.SOC_MODEL`, from the chips in LiteRT's `supported_soc.csv` (four of them,
+   SM8950, SM8975, CQ8845 and CQ8850, from LiteRT's main branch only; the setup's test decides). A
+   chip that is not in it gets a reason, and AI 3D stays on the GPU.
 3. Both depth models are compiled for the NPU into LiteRT's compile cache (`no_backup/npu-cache`,
    environment option 18, `kLiteRtEnvOptionTagCompilerCacheDir`, set through the native call behind
    `Environment.create` because the Kotlin API doesn't name it), and each model's output is
@@ -126,6 +129,64 @@ Ultra (GPU):
 
 Diag `sbs:depthsame:0` runs the model on equal inputs too and checks that it gives the kept output
 again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's GPU).
+
+## AI 3D: unusable depth maps
+
+A GPU or its driver can give a depth map that is not usable: values that are not numbers (NaN,
+infinite), or one value for all pixels (#196, a PowerVR GPU with a beta driver). Then Weak, Medium
+and Strong all give the same flat picture.
+
+`DepthNormalizer` does not use values that are not numbers for the range. It puts NaN on the
+screen plane and the infinities at the ends. A map with no usable range goes to the screen plane (level 128). The range of
+the map before it stays as it was. The finite check is in the sampling pass that was there before:
+there is no new pass over the map.
+
+`DepthEngine` checks each map of a model run after the normaliser (`checkMap`). A kept output used
+again for an equal input (`SameInputs`) is not checked: on a still picture, one odd output would
+otherwise count many times. A map is unusable when:
+
+- more than 1 in 1,000 sampled values are not numbers. A working model never gives one.
+- it has no usable range and its input has detail: the luma of the input samples has a standard
+  deviation of 10 levels or more (`hasDetail`, in the scene-cut pass). A black frame or a fade can
+  thus not start a fallback. On the PC's CPU the bundled models give a range of 0.08 of the value
+  size or more, also for a grey or black picture; the limit is 0.0001 (`DepthNormalizer.FLAT`).
+
+After 5 unusable maps in a row from the same model, the model in use runs once on the fixed test
+picture of the NPU setup (about 0.1 s). If that map is usable, the film caused the alarm: the log
+says `… the picture caused it; no fallback`, and that model is not checked again. If not, the
+engine falls back, one log line per step:
+
+1. The NPU goes to the GPU, as after an NPU error.
+2. The GPU at LiteRT's default precision goes to the GPU in fp32
+   (`GpuOptions(precision = FP32)`). Before the swap, the new model runs once on the test picture
+   (`Depth: test picture on GPU (fp32): usable (… ms)`).
+3. Then the CPU, also checked on the test picture. A CPU slower than 100 ms per map greys out the
+   3D modes, as before.
+4. With no path left (the CPU, the reference, fails the test picture too), the engine stops, puts a
+   flat map in place of the last one, and the 3D modes are greyed out with the reason, unless the
+   NPU is set up and has the model compiled. The SBS player shows the reason and plays the film flat.
+
+`DepthPerf` keeps the step for this phone build and app build, so the next start begins on the
+path that worked. A system update or an app update tries the GPU again. Diag `depthperf:reset`
+forgets the step and the speed measures. A model that is not the bundled planar one (a debug
+override) always passes the test picture, so it never falls back.
+
+The device report (and diag `depth`) shows the path of the last AI 3D run, the GPU precision, the
+last raw map's min and max, the count of sampled values that are not numbers, the unusable maps,
+the fallbacks taken, the stored step and the GL renderer and version.
+
+Diag `depth:badmap:<nan|inf|const>[:<gpu|gpu32|cpu>]` makes the model give unusable maps on a phone
+where it works: `nan` all values, `inf` every 50th value, `const` one value. It applies to the NPU
+and to each path up to the one given (`gpu32` when not given), also to the test picture. `gpu`
+shows the fp32 recovery, `gpu32` the CPU fallback, `cpu` the 3D greyed out. A fallback is kept in
+memory only when any map of its run was corrupted or the switch is on, and the engine does not
+record its speed then. A change of the switch clears the kept outputs. `depth:badmap:off` stops it and
+forgets that fallback; stop and start AI 3D to go back to the first path.
+
+Costs in normal use: no extra work at load. Per map, about 10,000 additions for `hasDetail` and a
+few field writes. The normaliser does one comparison more per sampled value and one pass fewer (the
+min and max are now in the sampling pass): on the PC's JVM, 255 µs per video map against 261 µs
+before. Not measured on the phone yet.
 
 ## XR Space: what it costs
 
@@ -520,7 +581,19 @@ the trackpad above it (`ui/MainLaunch.kt`):
   a new `MainActivity` above the trackpad. Back from that screen closes it.
 - The launcher icon or a USB attach into the running task brings the task to the front as it was.
   When the task's first start was another intent (a USB attach, the tile), Android starts a
-  `MainActivity` for it, which closes at once: the task shows what was in front.
+  `MainActivity` for it, which closes at once: the task shows what was in front. It closes only
+  when the task's base activity is an XR Buddy activity and the task has more than one activity
+  (`ActivityManager.AppTask`). Some phones
+  start an app from the launcher with another app's activity at the root of its task: the main
+  screen then shows. The log says which (`Main screen: … activities: Main|Duplicate|Above`).
+
+An uncaught exception is written to `last-crash.txt` in the app's no-backup files
+(`util/CrashRecord`), then Android's handler closes the app. At the next start the app also reads
+Android's record of how its last process ended (`ApplicationExitInfo`): a native crash, an "app not
+responding" or a crash that the handler did not write gets a record too. Paths in shared storage
+(only their extension is kept) and IPv4 addresses are removed from the error. The main screen then
+shows "XR Buddy closed last time" with Copy and Dismiss, and no tour starts while it shows. The
+record is also in the device report and in Settings › Diagnostics & logs.
 
 The phone screens have tours (package `tour`): the first time a screen opens, popups show one at
 a time, each pointing at one control (`TourSpotlight` in `XrTheme.kt`). A step says only what the

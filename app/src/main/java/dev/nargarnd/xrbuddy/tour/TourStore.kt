@@ -7,12 +7,22 @@ import kotlinx.coroutines.flow.StateFlow
 /** The tours' progress (#122), kept across app restarts. Main thread. */
 class TourStore(context: Context, private val log: (String) -> Unit) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    /** The stored progress could not be read (#194): the tours are off for this run, and nothing is saved over it. */
+    private var readFailed = false
+
+    // Stored progress that can't be read (#194) turns the tours off for this run; the app starts.
     private val _state = MutableStateFlow(
-        TourPrefs(
-            seen = prefs.getStringSet(KEY_SEEN, null)?.toSet() ?: emptySet(),
-            skipAll = prefs.getBoolean(KEY_SKIP_ALL, false),
-            lockExplained = prefs.getBoolean(KEY_LOCK, false),
-        ),
+        runCatching {
+            TourPrefs(
+                seen = prefs.getStringSet(KEY_SEEN, null)?.toSet() ?: emptySet(),
+                skipAll = prefs.getBoolean(KEY_SKIP_ALL, false),
+                lockExplained = prefs.getBoolean(KEY_LOCK, false),
+            )
+        }.getOrElse { e ->
+            log("Tour: the stored progress can't be read ($e); tours off for this run")
+            readFailed = true
+            TourPrefs(skipAll = true, lockExplained = true)
+        },
     )
     val state: StateFlow<TourPrefs> = _state
 
@@ -48,6 +58,7 @@ class TourStore(context: Context, private val log: (String) -> Unit) {
 
     private fun save(s: TourPrefs) {
         _state.value = s
+        if (readFailed) return
         prefs.edit().putStringSet(KEY_SEEN, s.seen).putBoolean(KEY_SKIP_ALL, s.skipAll).putBoolean(KEY_LOCK, s.lockExplained).apply()
     }
 

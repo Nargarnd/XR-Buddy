@@ -64,6 +64,11 @@ object DeviceReport {
         appendLine()
         appendLine("External input: ${app.session.input.summary()}")
         appendLine("Depth model: ${DepthPerf.measures.value.entries.joinToString { (p, m) -> "${p.name} ${m.ms} ms on ${m.accelerator}" }.ifEmpty { "not run yet" }}")
+        // Which path the model runs on and what its maps looked like (#196).
+        appendLine("  ${DepthPerf.report()}")
         appendLine(app.npu.report())
+        appendLine()
+        // The last time an error closed the app (#194).
+        appendLine(dev.nargarnd.xrbuddy.util.CrashRecord.last.value?.text?.replaceFirst("XR Buddy closed last time", "Last crash:") ?: "Last crash: none recorded")
     }
 }
