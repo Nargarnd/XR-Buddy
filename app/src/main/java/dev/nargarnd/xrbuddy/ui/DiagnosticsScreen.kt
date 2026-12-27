@@ -87,6 +87,16 @@ internal fun DiagnosticsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
                     clip.setPrimaryClip(android.content.ClipData.newPlainText("XR Buddy device report", report))
                     app.log.log(report)
                 }
+                // The last time an error closed the app (#194), also after its notice was dismissed.
+                val crash by dev.nargarnd.xrbuddy.util.CrashRecord.last.collectAsStateWithLifecycle()
+                crash?.let { r ->
+                    Spacer(Modifier.height(10.dp))
+                    Text("Closed last time by: ${r.headline}", color = Xr.TextMuted, fontSize = XrType.Small, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Spacer(Modifier.height(8.dp))
+                    Pill("Copy last crash") {
+                        context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("XR Buddy crash", r.text))
+                    }
+                }
             }
         }
         item {

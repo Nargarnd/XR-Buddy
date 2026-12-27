@@ -89,8 +89,11 @@ Central), downloaded by the app with Android's download manager or picked by the
 1. The file's SHA-256 must be in `NpuRuntime.RELEASES`, before anything in it is opened: native
    code in the app's process could use its Shizuku connection. A new release needs a test on a phone
    and its hash added there.
-2. The libraries for the chip's Hexagon version (`Build.SOC_MODEL`) go to `no_backup/npu/<version>/`
-   with Google's two, copied from the APK: LiteRT takes one folder for both.
+2. The libraries for the chip's Hexagon version go to `no_backup/npu/<version>/` with Google's two,
+   copied from the APK: LiteRT takes one folder for both. `NpuRuntime.HEXAGON` gives the version by
+   the start of `Build.SOC_MODEL`, from the chips in LiteRT's `supported_soc.csv` (four of them,
+   SM8950, SM8975, CQ8845 and CQ8850, from LiteRT's main branch only; the setup's test decides). A
+   chip that is not in it gets a reason, and AI 3D stays on the GPU.
 3. Both depth models are compiled for the NPU into LiteRT's compile cache (`no_backup/npu-cache`,
    environment option 18, `kLiteRtEnvOptionTagCompilerCacheDir`, set through the native call behind
    `Environment.create` because the Kotlin API doesn't name it), and each model's output is
@@ -554,7 +557,19 @@ the trackpad above it (`ui/MainLaunch.kt`):
   a new `MainActivity` above the trackpad. Back from that screen closes it.
 - The launcher icon or a USB attach into the running task brings the task to the front as it was.
   When the task's first start was another intent (a USB attach, the tile), Android starts a
-  `MainActivity` for it, which closes at once: the task shows what was in front.
+  `MainActivity` for it, which closes at once: the task shows what was in front. It closes only
+  when the task's base activity is an XR Buddy activity and the task has more than one activity
+  (`ActivityManager.AppTask`). Some phones
+  start an app from the launcher with another app's activity at the root of its task: the main
+  screen then shows. The log says which (`Main screen: … activities: Main|Duplicate|Above`).
+
+An uncaught exception is written to `last-crash.txt` in the app's no-backup files
+(`util/CrashRecord`), then Android's handler closes the app. At the next start the app also reads
+Android's record of how its last process ended (`ApplicationExitInfo`): a native crash, an "app not
+responding" or a crash that the handler did not write gets a record too. Paths in shared storage
+(only their extension is kept) and IPv4 addresses are removed from the error. The main screen then
+shows "XR Buddy closed last time" with Copy and Dismiss, and no tour starts while it shows. The
+record is also in the device report and in Settings › Diagnostics & logs.
 
 The phone screens have tours (package `tour`): the first time a screen opens, popups show one at
 a time, each pointing at one control (`TourSpotlight` in `XrTheme.kt`). A step says only what the
