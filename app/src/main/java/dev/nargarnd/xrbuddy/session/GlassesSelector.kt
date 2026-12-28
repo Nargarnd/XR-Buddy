@@ -93,6 +93,8 @@ class GlassesSelector(
         current.openImu(hz, sink, onStopped)
     // Always the VITURE controller too: the glasses in use can change while the stream is open.
     override fun closeImu() { current.closeImu(); if (current !== viture) viture.closeImu() }
+    override val hostImuAxes: dev.nargarnd.xrbuddy.glasses.HostImuAxes? get() = current.hostImuAxes
+    override fun setHostImuAxes(axes: dev.nargarnd.xrbuddy.glasses.ImuAxes?): String? = current.setHostImuAxes(axes)
     // Only VITURE glasses take a refresh rate from the app; the session keeps the preference.
     override fun setPrefer120Hz(on: Boolean) {
         if (current !== viture) return
