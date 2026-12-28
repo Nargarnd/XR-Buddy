@@ -75,6 +75,19 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
 
 ## Other common problems
 
+- **Google Play Protect blocks the install ("App blocked to protect your device").** In many
+  countries, Play Protect blocks apps installed from a browser, a messaging app or a file manager
+  that include an accessibility service. XR Buddy has one for the volume keys while the phone screen
+  is off, an external keyboard and mouse on the glasses, and the trackpad with TalkBack. It filters
+  key and mouse events only; it can't read screen content. If the dialog shows **More details ›
+  Install anyway**, use it. If it has no Install anyway:
+  1. Open the Play Store, tap your profile picture, then **Play Protect › Settings** (gear icon).
+  2. Turn off **Scan apps with Play Protect** and install XR Buddy.
+  3. Turn the scan on again at once.
+
+  An update of XR Buddy can need the same steps. Work on a fix:
+  [#201](https://github.com/Nargarnd/XR-Buddy/issues/201).
+
 - **XR Buddy closes as soon as it opens.** Open XR Buddy again. If the main screen shows "XR Buddy
   closed last time", tap Copy and paste the text into a bug report on GitHub. The text gives the
   app's version, the phone's model, Android version and build, and the error. File paths and
@@ -114,6 +127,15 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
 - **Nothing happens after a phone restart.** Shizuku stops when the phone restarts. Open Shizuku
   and tap Start, or run the guided setup again (Setup & permissions › Run guided setup). The main
   screen shows "Shizuku stopped · Start it": tap it to open Shizuku.
+- **XR Space does not open: "Gravity reads … from up".** Before XR Space opens, XR Buddy checks
+  that the motion sensor of the glasses shows gravity from above. Put the glasses on, look ahead
+  and try again. If you wear them and it still says so, the motion sensor of your glasses may be
+  turned another way than XR Buddy expects for this model: some VITURE Beast units read it turned
+  half a turn about the forward axis. Run Settings › Diagnostics & logs › Check head tracking. When
+  your moves show other axes, the result offers "Use these axes for these glasses": tap it, then run
+  the check again; the three moves now pass, and XR Space opens. Only these glasses keep these
+  axes. "Go back to the standard axes" removes them. Then please send the device report, so that
+  the model's axes can be corrected if more units do the same.
 - **The windows of XR Space move by themselves.** Open Settings › XR Space › Calibrate sensor. It
   takes three steps: the glasses lie still on a table for 5 s, then you put them on and look ahead.
 - **An external mouse or keyboard only works while the trackpad screen is open.** Turn on "Volume

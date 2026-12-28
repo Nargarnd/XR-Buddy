@@ -110,6 +110,15 @@ Payload of a raw report (offsets from the payload's first byte, little endian):
   −0.0063 / 0.0099; accelerometer norm 1.0005 on both), the timestamps continue the SDK's, and a
   quarter turn by hand integrates to 1.64 rad (94°). Rates and losses are in
   [SDK-VERIFICATION.md](SDK-VERIFICATION.md).
+- **Beast units with a turned sensor** (#195): on one user's Beast, gravity reads 150° from up while
+  worn, and Check head tracking's turn and look up fail while the tilt passes. This agrees with a
+  sensor turned 180° about the forward axis (x and y reversed): the axes `ImuAxes(-1, 2, -3)` in
+  place of `(1, -2, -3)`. Its product id and firmware are not known yet. An open-source driver
+  for Linux (XRLinuxDriver, August 2026) saw the same on some Beasts: it first reversed pitch and
+  yaw for product id 0x1211, then replaced that rule with invert switches for the user. The
+  product id alone does not tell these units apart, so XR Buddy keeps the model's axes, and the
+  owner of such a unit stores its own axes from Check head tracking (`ImuAxesStore`, per product
+  id and serial hash).
 
 `HidLink.decodeRaw` is this table; `HidLink.openRawStream` and `closeRawStream` are the two commands.
 

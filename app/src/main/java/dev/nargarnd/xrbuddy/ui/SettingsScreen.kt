@@ -129,8 +129,10 @@ internal fun DisplaySettingsScreen(onBack: () -> Unit) {
     val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
     SettingsPage("Display", onBack) {
         XrCard {
-            AvailableWhen(if (caps.refresh120) null else "The refresh rate is set on these glasses themselves") {
-                ToggleRow("120 Hz", settings.refresh120, caption = "Standard mode only; the glasses blink for a few seconds, the session resumes by itself") { v -> app.session.setRefresh120(v) }
+            // A phone that showed these glasses at 60 Hz after 120 Hz was sent (#193).
+            val no120 = remember(caps, settings) { app.session.refresh120Unavailable() }
+            AvailableWhen(if (!caps.refresh120) "The refresh rate is set on these glasses themselves" else no120) {
+                ToggleRow("120 Hz", settings.refresh120 && no120 == null, caption = "Standard mode only; the glasses blink for a few seconds, the session resumes by itself") { v -> app.session.setRefresh120(v) }
             }
             Divider()
             // Android 17 keeps its own value whatever is set; the switch then shows that value.
