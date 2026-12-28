@@ -51,6 +51,67 @@ object DepthDebug {
      * either way, so the share of equal inputs can be measured with the model running.
      */
     @Volatile var skipSameInput = true
+
+    /**
+     * Makes the model give unusable maps (diag `depth:badmap:<nan|inf|const>[:<gpu|gpu32|cpu>]`), as
+     * the Pixel 11 Pro XL's GPU seems to (#196): on the NPU and every path up to [upTo] in the
+     * fallback order, so the fallback can be seen on a phone whose GPU works. null: off.
+     */
+    @Volatile var badMap: BadMap? = null
+        set(v) { field = v; badMapChanges++ }
+
+    /** Counts the changes of [badMap]: an engine then forgets its kept outputs, which it may have corrupted. */
+    @Volatile var badMapChanges = 0
+        private set
+
+    class BadMap(val kind: Kind, val upTo: DepthPerf.Step) {
+        enum class Kind { Nan, Inf, Const }
+
+        /** Whether it applies to the path [step] (null: the NPU). */
+        fun appliesTo(step: DepthPerf.Step?) = step == null || step <= upTo
+
+        /** Every value NaN; every 50th value +Inf (the rest as it was); or one value everywhere. */
+        fun corrupt(raw: FloatArray) {
+            when (kind) {
+                Kind.Nan -> raw.fill(Float.NaN)
+                Kind.Inf -> for (i in raw.indices step 50) raw[i] = Float.POSITIVE_INFINITY
+                Kind.Const -> raw.fill(1f)
+            }
+        }
+
+        override fun toString() = "${kind.name.lowercase()} up to ${upTo.label}"
+    }
+}
+
+/**
+ * What the depth engine that ran last saw (#196), for the device report: the path it runs on, the
+ * last raw map's range and the maps it found unusable. Written by the engine's threads, read by
+ * the report.
+ */
+class DepthHealth(val profile: DepthEngine.Profile) {
+    @Volatile var path = "loading"
+    @Volatile var maps = 0
+    @Volatile var badMaps = 0
+    @Volatile var lastMin = Float.NaN
+    @Volatile var lastMax = Float.NaN
+    @Volatile var lastNonFinite = 0
+    @Volatile var lastSampled = 0
+    @Volatile var lastFlat = false
+    /** Alarms where the model still gave a usable map of the test picture: the picture caused them. */
+    @Volatile var alarmsCleared = 0
+    /** The fallbacks this engine took, in order. */
+    @Volatile var fallbacks = ""
+
+    override fun toString() = "${profile.name} on $path" + (if (path == "GPU") " (LiteRT's default precision)" else "") + "; last raw map " +
+        (if (lastMin.isNaN()) "no finite value" else "%.4g..%.4g".format(lastMin, lastMax)) +
+        ", $lastNonFinite of $lastSampled sampled values not numbers" + (if (lastFlat) ", no usable range" else "") +
+        "; unusable maps $badMaps of $maps model runs" + (if (alarmsCleared > 0) "; alarms the test picture cleared $alarmsCleared" else "") +
+        fallbacks.ifEmpty { "; no fallback" }
+
+    companion object {
+        /** The engine that ran last. */
+        @Volatile var last: DepthHealth? = null
+    }
 }
 
 /**
@@ -79,6 +140,10 @@ object DepthDebug {
  * instead, from LiteRT's compile cache. When it isn't compiled for this phone build yet (a system
  * or app update), the engine starts on the GPU, compiles for the NPU in the background and switches
  * over; any NPU error falls back to the GPU.
+ *
+ * A model that gives unusable maps (values that aren't numbers, or one depth for a picture with
+ * detail, [checkMap]) a few times in a row falls back: the NPU to the GPU, the GPU to the GPU in
+ * fp32, then to the CPU; with no path left, AI 3D is off on this phone ([DepthPerf.fallback], #196).
  */
 class DepthEngine private constructor(
     private val source: Source,
@@ -209,6 +274,23 @@ class DepthEngine private constructor(
     private var inputs: List<TensorBuffer> = emptyList()
     private var outputs: List<TensorBuffer> = emptyList()
     private var accelerator = Accelerator.NONE
+    /** The path in the fallback order the model runs on; null on the NPU. */
+    @Volatile private var step: DepthPerf.Step? = null
+    /** Counts the models put in place ([swapModel]): a map from an earlier one starts no fallback. */
+    @Volatile private var modelGen = 0
+    /** [normThread]: unusable maps in a row from model [badGen], and whether diag `depth:badmap` made any of them. */
+    private var badRun = 0
+    private var badGen = -1
+    private var badRunForced = false
+    /** The model that gave a usable map of the test picture after an alarm ([onBadMaps]): no more checks for it. */
+    private var clearedGen = -1
+    /** [DepthDebug.badMapChanges] when the kept outputs were last cleared. */
+    private var seenBadMapChanges = 0
+    /** The last input had detail enough ([sceneCut]) that a flat map from it is a broken model's. */
+    private var textured = false
+    /** A fallback came from diag `depth:badmap`: this engine's speed isn't recorded ([DepthPerf]). */
+    @Volatile private var forcedPath = false
+    val health = DepthHealth(profile).also { DepthHealth.last = it }
     /** The signature run, or null for a model without signatures (input/output 0). */
     private var signature: String? = null
     /** Channel-planar input ([1, 3, H, W]) instead of interleaved ([1, H, W, 3]). */
@@ -319,17 +401,34 @@ class DepthEngine private constructor(
             .getOrElse { log("Depth: LiteRT environment failed: ${it.message}"); return }
         env = e
         // The NPU when its model is compiled; then the GPU; the CPU path (XNNPACK) works for any
-        // model but is far slower for a ViT.
+        // model but is far slower for a ViT. A path that gave unusable maps on this phone build is
+        // skipped ([DepthPerf.fallback], #196).
         val useNpu = npuEnv && npu!!.isCompiled(profile, modelKey)
+        val start = DepthPerf.startStep
+        if (start != DepthPerf.Step.Gpu) log("Depth: starting on ${start.label}: ${DepthPerf.fallback.value?.why}")
+        // The paths to try, null for the NPU.
+        val paths = buildList<DepthPerf.Step?> {
+            if (useNpu) add(null)
+            if (start <= DepthPerf.Step.GpuFp32) add(start)
+            if (start <= DepthPerf.Step.Cpu) add(DepthPerf.Step.Cpu)
+        }
         var m: CompiledModel? = null
-        for (a in listOfNotNull(Accelerator.NPU.takeIf { useNpu }, Accelerator.GPU, Accelerator.CPU)) {
+        for (s in paths) {
             // A compile can't be given up, but the next one need not start.
             if (closed) break
-            m = compileFor(a, e)
-            if (m != null) { accelerator = a; break }
+            m = compileFor(s, e)
+            if (m != null) { setPath(s); break }
         }
         if (m == null) {
-            if (closed) log("Depth: closed before the model was compiled") else { log("Depth: model failed to load"); (source as? Source.Rebuilt)?.discard() }
+            when {
+                closed -> log("Depth: closed before the model was compiled")
+                // No path to try, or only the NPU, which rejected it: the model file isn't at fault.
+                start == DepthPerf.Step.Off -> {
+                    log("Depth: AI 3D is off on this phone; " + if (useNpu) "the NPU didn't load the model either" else "the model isn't loaded")
+                    health.path = "none (AI 3D off)"
+                }
+                else -> { log("Depth: model failed to load"); (source as? Source.Rebuilt)?.discard() }
+            }
             env?.close(); env = null; return
         }
 
@@ -344,7 +443,7 @@ class DepthEngine private constructor(
         inputs = if (sig != null) m.createInputBuffers(sig) else m.createInputBuffers()
         outputs = if (sig != null) m.createOutputBuffers(sig) else m.createOutputBuffers()
         model = m
-        log("Depth: ${source.name}${sig?.let { " [$it]" } ?: ""} $inShape -> $outShape on $accelerator")
+        log("Depth: ${source.name}${sig?.let { " [$it]" } ?: ""} $inShape -> $outShape on ${pathName(step)}")
         ready = true
         busy.set(false)
         if (npuEnv && accelerator != Accelerator.NPU) {
@@ -353,24 +452,41 @@ class DepthEngine private constructor(
         }
     }
 
-    private fun compileFor(a: Accelerator, e: Environment): CompiledModel? {
+    /** Compiles the model for the path [s] (null: the NPU); null when it is rejected. */
+    private fun compileFor(s: DepthPerf.Step?, e: Environment): CompiledModel? {
         val t = SystemClock.uptimeMillis()
-        val options = if (a == Accelerator.NPU) NpuRuntime.options() else CompiledModel.Options(a)
+        val options = when (s) {
+            null -> NpuRuntime.options()
+            DepthPerf.Step.Gpu -> CompiledModel.Options(Accelerator.GPU)
+            // fp32 all through: slower, but a GPU whose fp16 gives unusable maps may get it right.
+            DepthPerf.Step.GpuFp32 -> CompiledModel.Options(Accelerator.GPU).apply {
+                gpuOptions = CompiledModel.GpuOptions(precision = CompiledModel.GpuOptions.Precision.FP32)
+            }
+            else -> CompiledModel.Options(Accelerator.CPU)
+        }
         return runCatching { source.compile(options, e) }
-            .onFailure { log("Depth: $a rejected the model (${it.message})") }
+            .onFailure { log("Depth: ${pathName(s)} rejected the model (${it.message})") }
             .getOrNull()
-            ?.also { log("Depth: compiled for $a in ${SystemClock.uptimeMillis() - t} ms") }
+            ?.also { log("Depth: compiled for ${pathName(s)} in ${SystemClock.uptimeMillis() - t} ms") }
+    }
+
+    /** The model now runs on [s] (null: the NPU). */
+    private fun setPath(s: DepthPerf.Step?) {
+        step = s
+        accelerator = when (s) { null -> Accelerator.NPU; DepthPerf.Step.Gpu, DepthPerf.Step.GpuFp32 -> Accelerator.GPU; else -> Accelerator.CPU }
+        health.path = pathName(s)
     }
 
     /** Depth thread: puts [m] in place of the current model (same input and output shapes). */
-    private fun swapModel(m: CompiledModel, a: Accelerator) {
+    private fun swapModel(m: CompiledModel, s: DepthPerf.Step?) {
         (inputs + outputs).forEach { runCatching { it.close() } }
         model?.close()
         val sig = signature
         inputs = if (sig != null) m.createInputBuffers(sig) else m.createInputBuffers()
         outputs = if (sig != null) m.createOutputBuffers(sig) else m.createOutputBuffers()
         model = m
-        accelerator = a
+        setPath(s)
+        modelGen++
         runs = 0; inferMs = 0; stageMs.fill(0); normUs.set(0); normCount.set(0)
         // Another accelerator may give slightly other values: the kept outputs are this model's no longer,
         // and the check that equal inputs give equal outputs starts again for this one.
@@ -383,23 +499,128 @@ class DepthEngine private constructor(
         val e = env ?: return
         // Not after the user turned the NPU off or removed it while it compiled.
         if (!ready || accelerator == Accelerator.NPU || npuFailed || npu?.dir == null) return
-        val m = compileFor(Accelerator.NPU, e) ?: return
-        swapModel(m, Accelerator.NPU)
+        val m = compileFor(null, e) ?: return
+        swapModel(m, null)
         log("Depth: switched to the NPU")
     }
 
     /** Set after an NPU error: this engine stays on the GPU. */
     private var npuFailed = false
 
-    /** Depth thread: the NPU failed during inference; carry on with the GPU. */
+    /** Depth thread: the NPU failed during inference; carry on with the GPU (or the path it falls back to). */
     private fun fallBackFromNpu(error: Throwable) {
         npuFailed = true
         log("Depth: NPU inference failed (${error.message}); switching to the GPU")
         val e = env ?: return
-        val gpu = compileFor(Accelerator.GPU, e)
-        if (gpu != null) { swapModel(gpu, Accelerator.GPU); return }
-        val cpu = compileFor(Accelerator.CPU, e) ?: run { ready = false; return }
-        swapModel(cpu, Accelerator.CPU)
+        val start = DepthPerf.startStep
+        for (s in listOf(start, DepthPerf.Step.Cpu).distinct()) {
+            if (s > DepthPerf.Step.Cpu) break
+            val m = compileFor(s, e) ?: continue
+            swapModel(m, s)
+            return
+        }
+        giveUp()
+    }
+
+    /**
+     * Depth thread: [BAD_RUN] unusable maps in a row ([why]) from model [gen] (#196). First the
+     * model in use runs on the fixed test picture ([selfTest]): a usable map there means the film
+     * caused the alarm, and that model is not checked again. Otherwise it falls back along
+     * [DepthPerf.Step]: the GPU in fp32, then the CPU, each new model checked first on the test
+     * picture; with no path left, AI 3D is off on this phone. Each step is one log line, and the path
+     * stays recorded for this phone build ([DepthPerf.recordFallback]) unless diag `depth:badmap`
+     * caused it.
+     */
+    private fun onBadMaps(gen: Int, why: String, forcedMaps: Boolean) {
+        // Forced if the diag made any of the maps, or is on now: it also corrupts the test picture
+        // below, so the outcome is the diag's either way and isn't stored.
+        val forced = forcedMaps || DepthDebug.badMap != null
+        if (gen != modelGen || !ready || closed || (gen == clearedGen && !forced)) return
+        val current = model ?: return
+        val from = step
+        // First the model in use, on the test picture (about 0.1 s, once per model): a usable map
+        // there means the film's picture caused the alarm, not the GPU.
+        if (selfTest(current, from)) {
+            clearedGen = gen
+            health.alarmsCleared++
+            log("Depth: $why on ${pathName(from)}, but its map of the test picture is usable: the picture caused it; no fallback")
+            return
+        }
+        if (forced) forcedPath = true
+        // The NPU: as an NPU error (its setup checked it against the CPU, so the GPU comes next).
+        if (from == null) {
+            fallBackFromNpu(IllegalStateException(why))
+            health.fallbacks += "; NPU -> ${health.path} ($why)"
+            return
+        }
+        val e = env ?: return
+        log("Depth: $why on ${pathName(from)}; falling back")
+        var next = DepthPerf.Step.entries[from.ordinal + 1]
+        while (next != DepthPerf.Step.Off && !closed) {
+            val m = compileFor(next, e)
+            // The CPU too: it is the reference, so a CPU that fails the test picture means the
+            // model or the check is wrong, and only that turns AI 3D off.
+            if (m != null && selfTest(m, next)) {
+                DepthPerf.recordFallback(next, "${pathName(from)}: $why", forced)
+                swapModel(m, next)
+                health.fallbacks += "; ${pathName(from)} -> ${pathName(next)} ($why)"
+                log("Depth: switched to ${pathName(next)}" + if (forced) " (diag depth:badmap ${DepthDebug.badMap})" else "")
+                return
+            }
+            m?.close()
+            next = DepthPerf.Step.entries[next.ordinal + 1]
+        }
+        if (closed) return
+        DepthPerf.recordFallback(DepthPerf.Step.Off, "${pathName(from)}: $why", forced)
+        health.fallbacks += "; ${pathName(from)} -> none ($why)"
+        log("Depth: no depth path left; AI 3D is off on this phone" + if (forced) " (diag depth:badmap ${DepthDebug.badMap})" else "")
+        giveUp()
+    }
+
+    /**
+     * Depth thread: one run of [m] (for the path [s]) on the fixed test picture ([testPicture]);
+     * whether its map is usable. Only for the planar input of the bundled models; other models pass.
+     */
+    private fun selfTest(m: CompiledModel, s: DepthPerf.Step?): Boolean {
+        if (!planar) return true
+        val t = SystemClock.uptimeMillis()
+        val sig = signature
+        val ins = if (sig != null) m.createInputBuffers(sig) else m.createInputBuffers()
+        val outs = if (sig != null) m.createOutputBuffers(sig) else m.createOutputBuffers()
+        val problem = try {
+            ins[0].writeFloat(testPicture(inputWidth, inputHeight))
+            if (sig != null) m.run(ins, outs, sig) else m.run(ins, outs)
+            val raw = outs[0].readFloat()
+            DepthDebug.badMap?.takeIf { it.appliesTo(s) }?.corrupt(raw)
+            mapProblem(raw)
+        } catch (e: Exception) {
+            "the run failed (${e.message})"
+        } finally { (ins + outs).forEach { runCatching { it.close() } } }
+        log("Depth: test picture on ${pathName(s)}: ${problem ?: "usable"} (${SystemClock.uptimeMillis() - t} ms)")
+        return problem == null
+    }
+
+    /**
+     * Depth thread: no path gives usable maps. The model is released, and the screen plane is
+     * published in place of the last map, which would otherwise stay under every frame that follows.
+     */
+    private fun giveUp() {
+        ready = false
+        (inputs + outputs).forEach { runCatching { it.close() } }
+        inputs = emptyList(); outputs = emptyList()
+        model?.close(); model = null
+        modelGen++
+        health.path = "none (AI 3D off)"
+        val w = inputWidth; val h = inputHeight
+        normHandler.post {
+            val flat = (freeMaps.poll() ?: ByteBuffer.allocateDirect(w * h).order(ByteOrder.nativeOrder()))
+            flat.clear()
+            while (flat.hasRemaining()) flat.put(128.toByte())
+            flat.rewind()
+            // The last map's frame time: the renderer matches maps to the frames it kept.
+            latest.getAndSet(DepthMap(w, h, flat, lastSourceTime))?.let(::recycle)
+            onResult?.invoke()
+        }
     }
 
     /**
@@ -484,6 +705,8 @@ class DepthEngine private constructor(
         } else {
             cut = prepareOnCpu(px)
         }
+        // Kept outputs from before a change of diag depth:badmap may be corrupted, or should be.
+        if (DepthDebug.badMapChanges != seenBadMapChanges) { seenBadMapChanges = DepthDebug.badMapChanges; sameInputs.clear() }
         val tFind = SystemClock.elapsedRealtimeNanos()
         val kept = sameInputs.find(input)
         findUs += (SystemClock.elapsedRealtimeNanos() - tFind) / 1000
@@ -494,7 +717,8 @@ class DepthEngine private constructor(
             // that output, so its smoothing and the map stay as they are with the model running.
             skippedTotal++
             if (cut) log("Depth: scene cut, normalization reset")
-            return dispatch(kept, frameTime, cut, holdMs = lastRunMs - (SystemClock.uptimeMillis() - tPrep))
+            // A replay, not a model run: it doesn't count for the unusable-map check ([checkMap]).
+            return dispatch(kept, frameTime, cut, holdMs = lastRunMs - (SystemClock.uptimeMillis() - tPrep), fromModel = false)
         }
         return runModel(m, frameTime, cut, tPrep, kept)
     }
@@ -532,6 +756,7 @@ class DepthEngine private constructor(
         // A new array each time: LiteRT 2.3 has no read into an existing one.
         val raw = outputs[0].readFloat()
         val t3 = SystemClock.uptimeMillis()
+        val corrupted = DepthDebug.badMap?.takeIf { it.appliesTo(step) }?.also { it.corrupt(raw) } != null
         lastRunMs = t3 - tPrep
         if (kept != null) { comparedTotal++; if (!kept.contentEquals(raw)) differedTotal++ }
         // Kept for an equal input later; the input array is the cache's now, the next goes in another.
@@ -552,26 +777,30 @@ class DepthEngine private constructor(
             log("Depth: ${inferMs / n} ms per inference (model only); stages prep/write/run/read/norm = " +
                 stageMs.joinToString("/") { (it / n).toString() } + " ms; same input " +
                 "$sameSinceReport of $inputsSinceReport" + if (DepthDebug.skipSameInput) " (model skipped)" else " (model run)")
-            DepthPerf.record(profile, accelerator.toString(), inferMs / n)
+            // Not a path diag depth:badmap forced: a slow CPU would grey the 3D out after the test.
+            if (!forcedPath && DepthDebug.badMap == null) DepthPerf.record(profile, accelerator.toString(), inferMs / n)
             inferMs = 0; stageMs.fill(0); inputsSinceReport = 0; sameSinceReport = 0
         }
-        return dispatch(raw, frameTime, cut)
+        return dispatch(raw, frameTime, cut, corrupted = corrupted)
     }
 
     /**
      * Normalises the model output [raw] and publishes the map: on the norm thread while the model
      * takes the next input ([DepthDebug.overlap]), else waiting for it. [raw] is only read: it may be
      * kept ([sameInputs]) for a later input. [holdMs] > 0 keeps the worker that much longer (a
-     * skipped input, [lastRunMs]). [PUBLISHED], or [HANDED_OFF] when it freed the worker.
+     * skipped input, [lastRunMs]). [fromModel]: false for a replay of a kept output, which
+     * [checkMap] doesn't count; [corrupted]: diag `depth:badmap` changed it. [PUBLISHED], or
+     * [HANDED_OFF] when it freed the worker.
      */
-    private fun dispatch(kept: FloatArray, frameTime: Long, cut: Boolean, holdMs: Long = 0): Int {
+    private fun dispatch(kept: FloatArray, frameTime: Long, cut: Boolean, holdMs: Long = 0, fromModel: Boolean = true, corrupted: Boolean = false): Int {
         // Read once: publish() turns an inverted output round in place, so it gets its own copy, and a
         // switch between here and there must not reach the kept array.
         val inverted = invert
         val raw = if (inverted) kept.copyOf() else kept
         val w = inputWidth; val h = inputHeight
         val box = content
-        if (DepthDebug.overlap && normHandler.post { publish(raw, w, h, cut, frameTime, report = true, box, inverted) }) {
+        val gen = modelGen; val tex = textured
+        if (DepthDebug.overlap && normHandler.post { publish(raw, w, h, cut, frameTime, report = true, box, inverted, gen, tex, fromModel, corrupted) }) {
             // The input and the model are free again: the next frame can go in while this one is
             // normalised on the other thread (the normaliser keeps its order there).
             if (holdMs > 0) handler.postDelayed(freeWorker, holdMs) else freeWorker.run()
@@ -579,7 +808,7 @@ class DepthEngine private constructor(
         }
         // Without overlap, as before, but still on the norm thread: the normaliser is never shared.
         val done = CountDownLatch(1)
-        if (normHandler.post { try { publish(raw, w, h, cut, frameTime, report = false, box, inverted) } finally { done.countDown() } }) done.await()
+        if (normHandler.post { try { publish(raw, w, h, cut, frameTime, report = false, box, inverted, gen, tex, fromModel, corrupted) } finally { done.countDown() } }) done.await()
         if (holdMs > 0) SystemClock.sleep(holdMs)
         return PUBLISHED
     }
@@ -592,9 +821,10 @@ class DepthEngine private constructor(
 
     /**
      * [normThread]: normalises [raw] into a pooled buffer and publishes it; with [report], tells
-     * [onResult]. [box]: the picture inside black bars ([content]), or null.
+     * [onResult]. [box]: the picture inside black bars ([content]), or null. [gen]: the model that
+     * gave it ([modelGen]); [tex], [fromModel], [corrupted]: for [checkMap].
      */
-    private fun publish(raw: FloatArray, w: Int, h: Int, cut: Boolean, frameTime: Long, report: Boolean, box: IntArray?, inverted: Boolean) {
+    private fun publish(raw: FloatArray, w: Int, h: Int, cut: Boolean, frameTime: Long, report: Boolean, box: IntArray?, inverted: Boolean, gen: Int, tex: Boolean, fromModel: Boolean, corrupted: Boolean) {
         val t = SystemClock.elapsedRealtimeNanos()
         // Caught here: this thread has no runCatching around it, and a throw would end the app.
         val out = try {
@@ -608,9 +838,49 @@ class DepthEngine private constructor(
         }
         normUs.addAndGet((SystemClock.elapsedRealtimeNanos() - t) / 1000)
         normCount.incrementAndGet()
+        if (fromModel) checkMap(gen, tex, corrupted)
+        lastSourceTime = frameTime
         // A map the renderer never took goes straight back to the pool.
         latest.getAndSet(DepthMap(w, h, out, frameTime))?.let(::recycle)
         if (report) onResult?.invoke()
+    }
+
+    /** The frame time of the last map published ([giveUp]). */
+    @Volatile private var lastSourceTime = 0L
+
+    /**
+     * [normThread]: the statistics of the map just normalised, for the device report, and whether
+     * it was usable (#196). Unusable: more than one value in [NON_FINITE_SHARE] not a number (never
+     * from a working model), or no range at all from an input with detail ([tex]): a black frame or
+     * a fade may give a flat map, a picture with detail never does. [BAD_RUN] in a row from the same
+     * model start the fallback on the depth thread ([onBadMaps]), as forced if diag `depth:badmap`
+     * made any of them ([corrupted]). Model runs only: a replay of a kept output ([sameInputs]) would
+     * count one odd output many times on a still picture. Reads fields the normaliser has already
+     * set: no pass over the map.
+     */
+    private fun checkMap(gen: Int, tex: Boolean, corrupted: Boolean) {
+        val n = normalizer
+        val hl = health
+        hl.maps++
+        hl.lastMin = n.lastMin; hl.lastMax = n.lastMax
+        hl.lastNonFinite = n.lastNonFinite; hl.lastSampled = n.lastSampled; hl.lastFlat = n.lastFlat
+        val why = when {
+            n.lastNonFinite > 0 && n.lastNonFinite.toLong() * NON_FINITE_SHARE > n.lastSampled -> "values that aren't numbers"
+            n.lastFlat && tex -> "the same depth everywhere"
+            else -> null
+        }
+        if (gen != badGen) { badGen = gen; badRun = 0; badRunForced = false }
+        if (why == null) { badRun = 0; badRunForced = false; return }
+        hl.badMaps++
+        badRunForced = badRunForced || corrupted
+        // Counted again from 0 after each alarm: an alarm the depth thread couldn't act on (no model
+        // at that moment) comes back after BAD_RUN more, rather than never.
+        if (++badRun >= BAD_RUN) {
+            val what = "$BAD_RUN maps in a row with $why"
+            val forced = badRunForced
+            badRun = 0; badRunForced = false
+            handler.post { onBadMaps(gen, what, forced) }
+        }
     }
 
     /**
@@ -625,9 +895,12 @@ class DepthEngine private constructor(
         val step = 4
         val rowMax = IntArray((inputHeight + step - 1) / step)
         val colMax = IntArray((inputWidth + step - 1) / step)
+        if (lumas.size < rowMax.size * colMax.size) lumas = IntArray(rowMax.size * colMax.size)
+        val ls = lumas
         var n = 0
         for (y in 0 until inputHeight step step) for (x in 0 until inputWidth step step) {
             val l = lumaAt(y * inputWidth + x)
+            ls[n] = l
             hist[l * HIST_BINS shr 8]++
             n++
             if (l > rowMax[y / step]) rowMax[y / step] = l
@@ -645,7 +918,26 @@ class DepthEngine private constructor(
             b.update(rowMax, colMax, cut)
             content = b.box
         }
+        textured = hasDetail(ls, step, content)
         return cut
+    }
+
+    /** The coarse luma samples of [sceneCut], reused input after input. */
+    private var lumas = IntArray(0)
+
+    /**
+     * Whether the luma samples [ls] (every [step]th pixel, row by row) inside the picture [box]
+     * spread enough that a model's flat map from them is a broken model's ([checkMap]): a standard
+     * deviation of [DETAIL_STD] levels or more. About 10,000 additions per input.
+     */
+    private fun hasDetail(ls: IntArray, step: Int, box: IntArray?): Boolean {
+        var s = 0L; var s2 = 0L; var m = 0; var k = 0
+        for (y in 0 until inputHeight step step) for (x in 0 until inputWidth step step) {
+            val l = ls[k++]
+            if (box == null || (x >= box[0] && x < box[2] && y >= box[1] && y < box[3])) { s += l; s2 += l * l; m++ }
+        }
+        // m² x variance = m x sum of squares - sum²; whole numbers, no division.
+        return m >= 64 && s2 * m - s * s >= DETAIL_STD * DETAIL_STD * m.toLong() * m
     }
 
     /** Diag `sbs:depth`: the depth shaping in use. */
@@ -668,6 +960,41 @@ class DepthEngine private constructor(
         private const val NOTHING = 0
         private const val PUBLISHED = 1
         private const val HANDED_OFF = 2
+        /**
+         * Unusable maps in a row that start a fallback ([checkMap]): a few, not one, so a single odd
+         * map never does. About 0.15 s of film on the GPU.
+         */
+        private const val BAD_RUN = 5
+        /** A map with more than one value in this many not a number is unusable ([checkMap]). */
+        private const val NON_FINITE_SHARE = 1000
+        /** Luma spread (standard deviation, of 255) of an input with detail ([hasDetail]). */
+        private const val DETAIL_STD = 10
+
+        /** A path's name in the log and the device report (null: the NPU). */
+        internal fun pathName(s: DepthPerf.Step?): String = when (s) {
+            null -> "NPU"
+            DepthPerf.Step.Gpu -> "GPU"
+            DepthPerf.Step.GpuFp32 -> "GPU (fp32)"
+            DepthPerf.Step.Cpu -> "CPU"
+            DepthPerf.Step.Off -> "none"
+        }
+
+        /**
+         * Why the model output [o] is no usable depth map, or null when it is ([selfTest]): any value
+         * that isn't a number, or no range ([DepthNormalizer.FLAT]).
+         */
+        internal fun mapProblem(o: FloatArray): String? {
+            var nonFinite = 0
+            var min = Float.POSITIVE_INFINITY
+            var max = Float.NEGATIVE_INFINITY
+            for (v in o) if (v - v == 0f) { if (v < min) min = v; if (v > max) max = v } else nonFinite++
+            val range = max - min
+            return when {
+                nonFinite > 0 -> "$nonFinite of ${o.size} values aren't numbers"
+                !(range > DepthNormalizer.FLAT * maxOf(abs(min), abs(max))) || range == Float.POSITIVE_INFINITY -> "no usable range (%.4g..%.4g)".format(min, max)
+                else -> null
+            }
+        }
 
         /** The model shipped in the APK (assets/, stored uncompressed so it can be memory-mapped). */
         /** The model every profile falls back to. */
@@ -733,6 +1060,15 @@ class DepthEngine private constructor(
          * the bundled model's file is in its key, so a new model is compiled again, also in a build with
          * the same version code.
          */
+        /**
+         * Whether [p]'s model runs on the NPU at the next start: the runtime is set up and the model
+         * is in its compile cache ([DepthPerf.broken] lets AI 3D run there after the GPU and CPU failed).
+         */
+        internal fun npuReady(context: Context, p: Profile): Boolean {
+            val npu = (context.applicationContext as? dev.nargarnd.xrbuddy.XrBuddyApp)?.npu ?: return false
+            return npu.dir != null && npu.isCompiled(profileOverride ?: p, modelKey(context, profileOverride ?: p))
+        }
+
         private fun modelKey(context: Context, p: Profile): String =
             modelFile(context).takeIf { it.isFile }?.let { "file:${it.length()}:${it.lastModified()}" } ?: "${p.name}:${p.asset}"
 
