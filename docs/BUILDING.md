@@ -278,6 +278,19 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
    (Standard, Wide, 3D, HUD, 120 Hz) lists the apps open on the glasses before its command goes out
    (`Mode switch: will reopen …`) and reopens them on the new display once the session runs
    (`Mode switch: reopened N app(s)`).
+
+   `RestartGuard` stops a session that restarts itself again and again (#193). It counts each
+   restart that the session does by itself: the display re-plugged or replaced in the same size
+   and refresh rate, the display gone with the glasses still on USB, a canvas change with no
+   display event, a lost renderer, a new shell service, a failed start tried again. It does not
+   count a display that comes back in another mode (a mode pick, the glasses' own 2D/3D button),
+   nor the restarts in the 20 s after the app asks the glasses for a canvas or a refresh rate.
+   Each counted restart is logged (`Session restart counted: …`). The fifth in 60 s stops the
+   session: the log shows `Session restart loop: <causes>`, the state is Error with the reason,
+   and the session does not start by itself until the glasses are unplugged for 5 s or the user taps
+   Start or Connect. A 3D desktop or HUD that loses its renderer 3 times in 60 s is turned off;
+   the plain work display has nothing to fall back to, so the session stops with the reason. Diag
+   `loop`; the device report has the same line (`Restart guard:`).
 9. The shell service runs in its own process (`<package>:shell`). When that process dies,
    `ShellClient` binds the service again (state `Binding`, then `Ready` with the new service), and a
    running session restarts on it: the work display belonged to the old process, so its apps are back
@@ -562,6 +575,11 @@ the trackpad above it (`ui/MainLaunch.kt`):
   (`ActivityManager.AppTask`). Some phones
   start an app from the launcher with another app's activity at the root of its task: the main
   screen then shows. The log says which (`Main screen: … activities: Main|Duplicate|Above`).
+- Android sends the USB attach of VITURE glasses to `UsbAttachActivity`, which has no window and
+  a task of its own. With no session, or after `RestartGuard` stopped it, it passes the attach to
+  `MainActivity`, as above. While a session runs, starts, stops or restarts, it only gives the
+  glasses to the controller (`USB attached during a session: …`): some phones enumerate the USB
+  link again at each display re-plug, and the main screen must not come to the front each time.
 
 An uncaught exception is written to `last-crash.txt` in the app's no-backup files
 (`util/CrashRecord`), then Android's handler closes the app. At the next start the app also reads

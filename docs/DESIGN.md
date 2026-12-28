@@ -69,7 +69,9 @@ Home, raises the foreground service, builds the pointer and cursor overlay.
   confirmation (`enable_waiting_confirmation_before_mirroring`). A disabled display is invisible to
   apps. The foreground service stays up while the glasses are on USB so the process is never cached
   (Android 16 defers display events to cached processes), and the shell runs
-  `cmd display enable-display <id>` if the display does not come back by itself. Each such run is
+  `cmd display enable-display <id>` if the display does not come back by itself. Only Xiaomi phones
+  run it (`PhoneProfile.reenablesDisplay`): other phones have their own rules for external
+  displays, and the command must not fight them. Each such run is
   recorded with what `dumpsys display` said about the display just before (listed but disabled, not
   listed, listed and enabled): the diag check `recovery` and the device report show the tally.
 - When the phone sleeps, Android turns the external display off too. Lock mode exists for that.

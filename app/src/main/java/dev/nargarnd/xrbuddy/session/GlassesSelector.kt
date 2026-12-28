@@ -94,8 +94,18 @@ class GlassesSelector(
     // Always the VITURE controller too: the glasses in use can change while the stream is open.
     override fun closeImu() { current.closeImu(); if (current !== viture) viture.closeImu() }
     // Only VITURE glasses take a refresh rate from the app; the session keeps the preference.
-    override fun setPrefer120Hz(on: Boolean) { if (current === viture) viture.setPrefer120Hz(on) }
-    override fun setCanvas(canvas: Canvas) = current.setCanvas(canvas)
+    override fun setPrefer120Hz(on: Boolean) {
+        if (current !== viture) return
+        if (viture.prefer120Hz != on) onModeAsked?.invoke()
+        viture.setPrefer120Hz(on)
+    }
+    override fun setCanvas(canvas: Canvas) { onModeAsked?.invoke(); current.setCanvas(canvas) }
+
+    /**
+     * The app asked the glasses for another canvas or refresh rate: the display re-plugs, and the
+     * session restarts that follow are expected ([RestartGuard.excuse]).
+     */
+    @Volatile var onModeAsked: (() -> Unit)? = null
     override fun applyStandardMode(dof: Int) = current.applyStandardMode(dof)
     override fun setDof(dof: Int) = current.setDof(dof)
     override fun recenter() = current.recenter()
