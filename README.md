@@ -102,6 +102,8 @@ smaller for it.
 
 1. Install the APK from [Releases](https://github.com/Nargarnd/XR-Buddy/releases), or
    [build it yourself](docs/BUILDING.md).
+   If Google Play Protect blocks the install, see
+   [Troubleshooting](docs/TROUBLESHOOTING.md#other-common-problems).
 2. Open XR Buddy. A guided setup walks you through installing and starting
    [Shizuku](https://github.com/RikkaApps/Shizuku/releases), then grants every permission in one tap.
 3. Plug the glasses in. The session starts by itself.
