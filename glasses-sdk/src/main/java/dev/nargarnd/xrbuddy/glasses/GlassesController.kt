@@ -215,21 +215,41 @@ class GlassesController(
      * Sends [mode]; when [stale] (the glasses report [mode] while the display shows something else),
      * sends another code of the same canvas first: the Beast ignores a mode it believes it is in
      * (seen: 0x36 sent on a display 3840 wide changed nothing for 40 s; 0x34 re-plugged in 1.3 s).
-     * Once per link opened: seen on the Beast, after such a stall even the detour left them at 60 Hz
-     * until they were plugged in again, and every try re-plugs the display (and restarts the session).
-     * Worker thread only.
+     * Once per mode until [forgetModeTries] ([ModeTries]): seen on the Beast, after such a stall even
+     * the detour left them at 60 Hz until they were plugged in again, and every try re-plugs the
+     * display (and restarts the session). Worker thread only.
      */
     private fun sendDisplayModeAcross(mode: Int, stale: Boolean): Int {
         val other = Canvas.of(mode)?.sibling(mode)
-        if (stale && other != null && !nudged) {
-            nudged = true
+        if (stale && other != null && modeTries.takeDetour(mode)) {
             log("glasses report ${Viture.nativeDisplayModeName(mode)} already but the display is ${displayShown()}; " +
                 "sending ${Viture.nativeDisplayModeName(other)} first")
             sendDisplayMode(other)
         }
         return sendDisplayMode(mode)
     }
-    private var nudged = false
+
+    /** What session starts already sent. Changed on the worker only. */
+    private val modeTries = ModeTries()
+
+    /**
+     * [applyStandardMode] sent a mode and, after the settle time, the phone's display shows its
+     * width at another refresh rate: (glasses model, mode, display). Once until [forgetModeTries], on
+     * the worker; the session counts it once per plug-in.
+     */
+    @Volatile var onModeNotShown: ((model: String, mode: Int, shown: Shown) -> Unit)? = null
+
+    /** The phone's display shows the mode the glasses are in: (glasses model, mode). On the worker. */
+    @Volatile var onModeShown: ((model: String, mode: Int) -> Unit)? = null
+
+    /**
+     * The glasses were unplugged, or the user tapped Start or Connect: a mode that was not shown,
+     * or that got its detour, is tried again once.
+     */
+    fun forgetModeTries() = worker.post { modeTries.forget() }
+
+    /** For diag `loop`: what the mode tries hold now. */
+    fun modeTriesDiag(): String = modeTries.describe()
 
     /** Uptime of the last display-mode command. Worker thread only. */
     private var modeSentAt = 0L
@@ -276,6 +296,7 @@ class GlassesController(
             // The preference was flipped back while this waited: nothing to send.
             if (preferredDisplayMode != target) return@runWhenConnected
             val r = sendDisplayMode(target)
+            modeTries.askedByHand()
             report("native_set_display_mode(${Viture.nativeDisplayModeName(target)})", r)
             log("refresh: ${Viture.nativeDisplayModeName(target)}: ${Viture.describe(r)}")
             refreshAll()
@@ -560,7 +581,6 @@ class GlassesController(
                 connection?.close()
                 val conn = usb.openDevice(device) ?: throw IllegalStateException("openDevice returned null")
                 connection = conn
-                nudged = false
                 val pid = device.productId
                 checkReadBack = VitureModel.of(pid)?.name == "Beast"
                 link = chooseLink(pid)
@@ -697,6 +717,7 @@ class GlassesController(
         val mode = imuOpenMode
         streamStats = null // whoever closes the stream ends the diag's run with it
         hostImuOpen = null
+        streamAxes = null
         val watch = hostImuWatch
         hostImuWatch = null
         if (mode < 0) return Viture.SUCCESS
@@ -784,6 +805,7 @@ class GlassesController(
             }
             var mode = canvas.code(prefer120Hz)
             var r = sendDisplayModeAcross(mode, stale = now == mode)
+            modeTries.askedByHand()
             val fallback = canvas.fallback
             if (r != Viture.SUCCESS && fallback != null) {
                 mode = fallback
@@ -835,14 +857,26 @@ class GlassesController(
         val shown = shownForCheck()
         val currentMode = readDisplayMode(read, shown)
         val stale = isStale(currentMode, preferredDisplayMode, shown)
+        val target = preferredDisplayMode
+        val next = modeTries.next(target, currentMode, stale)
+        if (next == ModeTries.Next.Keep && shown != null) onModeShown?.invoke(_state.value.marketName, target)
         if (probing) {
             log("standard mode: display-mode probe in progress, leaving ${Viture.nativeDisplayModeName(currentMode)} alone")
-        } else if (currentMode != preferredDisplayMode || (stale && !nudged)) {
-            var r = sendDisplayModeAcross(preferredDisplayMode, stale)
-            if (r != Viture.SUCCESS) { Thread.sleep(1500); modeSentAt = 0L; r = sendDisplayMode(preferredDisplayMode) }
-            report("native_set_display_mode(0x${preferredDisplayMode.toString(16)}) from 0x${currentMode.toString(16)}", r)
-            log("standard mode: display mode 0x${currentMode.toString(16)} -> 0x${preferredDisplayMode.toString(16)}: ${Viture.describe(r)}")
-        } else if (stale) {
+        } else if (next == ModeTries.Next.NotShown) {
+            // Sent at an earlier start since the plug-in, and the settle time has passed: this phone
+            // does not show it. Sending it again only re-plugs the display and restarts the session.
+            log("standard mode: ${Viture.nativeDisplayModeName(target)} was sent and the display is still " +
+                "${shown ?: Viture.nativeDisplayModeName(currentMode)}; not sending it again until the glasses are unplugged for 5 s, or Start or Connect is tapped")
+            if (shown != null && rateDiffers(target, shown) && modeTries.firstReport()) {
+                onModeNotShown?.invoke(_state.value.marketName, target, shown)
+            }
+        } else if (next == ModeTries.Next.Send) {
+            var r = sendDisplayModeAcross(target, stale)
+            if (r != Viture.SUCCESS) { Thread.sleep(1500); modeSentAt = 0L; r = sendDisplayMode(target) }
+            if (r == Viture.SUCCESS) modeTries.sent(target)
+            report("native_set_display_mode(0x${target.toString(16)}) from 0x${currentMode.toString(16)}", r)
+            log("standard mode: display mode 0x${currentMode.toString(16)} -> 0x${target.toString(16)}: ${Viture.describe(r)}")
+        } else if (next == ModeTries.Next.Stuck) {
             log("standard mode: the glasses stay at ${displayShown()} instead of ${Viture.nativeDisplayModeName(preferredDisplayMode)}; plugging them in again may help")
         }
         // While the app's head tracking stream is open, the glasses' own tracking stays off across
@@ -1031,14 +1065,16 @@ class GlassesController(
             ?: return giveUpHostImuLocked(want, "The glasses did not stream their motion sensor (${failed.joinToString("; ")})")
         val hz = Viture.imuHz(code)
         val next = codes.getOrNull(1)?.let { "trying ${Viture.imuHz(it)} Hz" } ?: "no slower rate left"
+        // The axes the owner stored for these glasses (#195), else the model's.
+        val axes = axesNow(imu.axes)
         // Debug: the stream read with a wrong unit or wrong axes, to see the warnings (#117).
-        val read = imuFault?.let { f -> imu.copy(accelScale = imu.accelScale * f.accelScale, axes = if (f.turnAxes) ImuAxes(imu.axes.y, -imu.axes.x, imu.axes.z) else imu.axes) } ?: imu
+        val read = imu.copy(accelScale = imu.accelScale * (imuFault?.accelScale ?: 1f), axes = axes.read)
         val deviceClock = imu.format == ImuFormat.Gen2
         var watching: ImuWatch? = null
         val watch = ImuWatch(
-            hostImuHeader(imu, hz, code, failed, dofWas), hz, deviceClock,
-            // Gravity not up is a finding only where nobody checked the axes (or the diag turned them).
-            checkAxes = !imu.verified || imuFault?.turnAxes == true, log = log,
+            hostImuHeader(imu, hz, code, failed, dofWas, axes), hz, deviceClock,
+            // Gravity not up is a finding only where nobody checked the axes (stored ones, or the diag turned them).
+            checkAxes = !imu.verified || axes.stored != null || imuFault?.turnAxes == true, log = log,
             // New figures: kept for a report after an app restart.
             onFigures = { worker.post { watching?.let { w -> if (hostImuWatch === w) keepHostImuReport(w, null) } } },
         )
@@ -1089,6 +1125,7 @@ class GlassesController(
         imuOpenMode = Viture.IMU_MODE_RAW
         hostImuOpen = want
         hostImuWatch = watch
+        streamAxes = axes.read
         log(
             "Host IMU: on at $hz Hz (${link.kind}); " +
                 (dofWas?.let { "the glasses' head tracking is off (it was $it)" } ?: "the glasses have no head tracking of their own") +
@@ -1124,7 +1161,7 @@ class GlassesController(
     @Volatile private var hostImuWatch: ImuWatch? = null
 
     /** The start of a stream, for its log and the device report: what was asked of which glasses, with no identifier. */
-    private fun hostImuHeader(imu: ImuStream, hz: Int, code: Int, failed: List<String>, dofWas: String?): List<String> {
+    private fun hostImuHeader(imu: ImuStream, hz: Int, code: Int, failed: List<String>, dofWas: String?, axes: HostImuAxes): List<String> {
         val s = _state.value
         val pid = s.device?.productId ?: -1
         val model = VitureModel.of(pid)
@@ -1133,8 +1170,54 @@ class GlassesController(
             "Host IMU stream: ${s.marketName.ifEmpty { "VITURE" }} pid 0x${pid.toString(16)} ($packet), firmware ${s.firmware.ifEmpty { "not read" }}, link ${link.kind}, " +
                 "report format ${imu.format}, ${if (imu.verified) "verified" else "NOT verified"} on this model",
             "  native DoF ${dofWas?.let { "yes: turned off for the stream (it was $it)" } ?: "no: no DoF step"}; raw stream asked at $hz Hz (code $code)" +
-                if (failed.isEmpty()) "" else "; before it: ${failed.joinToString("; ")}",
+                (if (failed.isEmpty()) "" else "; before it: ${failed.joinToString("; ")}") + "; axes ${axes.describe()}",
         )
+    }
+
+    // ---- IMU axes of each pair (#195) ---------------------------------------------
+
+    private val axesStore by lazy { ImuAxesStore(context) }
+
+    /** The axes the open stream of the app's head tracking reads with; null while none is open. */
+    @Volatile private var streamAxes: ImuAxes? = null
+
+    /**
+     * The product id and serial hash of the glasses in use, or null: none is plugged in, or the link
+     * has not opened yet (no serial read). An idle link that let go of USB keeps them.
+     */
+    private fun axesOwner(): Pair<Int, String>? {
+        val s = _state.value
+        val pid = s.device?.productId ?: return null
+        return if (s.phase == Phase.Connected || s.marketName.isNotEmpty()) pid to s.snHash else null
+    }
+
+    /** The axes of the next stream on [model]'s glasses: stored, else the model's; turned by the diag `imu_fault:axes`. */
+    private fun axesNow(model: ImuAxes): HostImuAxes {
+        val stored = axesOwner()?.let { (pid, sn) -> axesStore.load(pid, sn) }
+        val use = stored ?: model
+        val read = if (imuFault?.turnAxes == true) ImuAxes(use.y, -use.x, use.z) else use
+        return HostImuAxes(model, stored, read)
+    }
+
+    override val hostImuAxes: HostImuAxes?
+        get() {
+            val (pid, _) = axesOwner() ?: return null
+            val model = VitureModel.of(pid)?.imu?.axes ?: return null
+            val now = axesNow(model)
+            return streamAxes?.let { now.copy(read = it) } ?: now
+        }
+
+    override fun setHostImuAxes(axes: ImuAxes?): String? {
+        val (pid, sn) = axesOwner() ?: return "Connect the glasses first"
+        val model = VitureModel.of(pid)?.imu?.axes ?: return XrGlasses.NO_HOST_IMU
+        val keep = axes?.takeIf { it != model }
+        axesStore.save(pid, sn, keep)
+        log(
+            "Host IMU axes: " + (keep?.let { "${it.text} stored for these glasses (the model's: ${model.text})" } ?: "the model's ${model.text}, none stored") +
+                (if (sn.isEmpty()) "; no serial read: for every pair of this model" else "") +
+                (if (streamAxes != null) "; the open stream keeps its axes until it starts again" else ""),
+        )
+        return null
     }
 
     /** Worker thread only. Keeps [watch]'s report across an app restart, with what ended it ([ended]; null while it runs). */
@@ -1425,6 +1508,17 @@ class GlassesController(
             val widthFits = shown.width <= 0 || w < 0 || w == shown.width
             val rateFits = shown.hz <= 0f || hz < 0 || kotlin.math.abs(shown.hz - hz) < 10f
             return widthFits && rateFits
+        }
+
+        /**
+         * True when [shown] has the width of [code] but another refresh rate (10 Hz or more off): the
+         * phone shows the canvas, at a rate it can drive.
+         */
+        fun rateDiffers(code: Int, shown: Shown): Boolean {
+            val w = Viture.nativeDisplayWidth(code)
+            val hz = Viture.nativeDisplayRefresh(code)
+            val widthFits = shown.width <= 0 || w < 0 || w == shown.width
+            return widthFits && shown.hz > 0f && hz >= 0 && kotlin.math.abs(shown.hz - hz) >= 10f
         }
 
         /**

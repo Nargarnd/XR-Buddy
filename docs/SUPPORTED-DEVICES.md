@@ -93,6 +93,8 @@ sensor's units). To report how your model does, with any build of the app:
 1. On the phone, open Settings › Diagnostics & logs and tap "Check head tracking". It takes about
    a minute: the glasses lie still on a table for 10 s, then you put them on and make three head
    moves, one at a time, as the screen asks (turn left, look up, tilt to the left shoulder).
+   When the moves show other axes than the model's, the result offers "Use these axes for these
+   glasses". Tap it, then run the check again: the three moves now pass.
 2. Go back and tap "Copy device report". The report has the check's result and what the glasses'
    motion sensor sent.
 3. Open a [device report](https://github.com/Nargarnd/XR-Buddy/issues/new?template=device-report.yml)

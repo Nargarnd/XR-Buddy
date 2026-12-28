@@ -20,9 +20,11 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *
  * The debug build's id has a `.debug` suffix and its classes don't, so the class name is written out.
  *
- * Checks: info | imu_pose | imu_raw[:<rate code 0..5>[:<seconds>]] | imu_bypass | imu_stream:<rate code|off> | imu_tap[:<reports>] | hostimu[:<seconds>|on|off] | duty:<0..100> | mode:<hex code> | keep |
+ * Checks: info | imu_pose | imu_raw[:<rate code 0..5>[:<seconds>]] | imu_bypass | imu_stream:<rate code|off> | imu_tap[:<reports>] | hostimu[:<seconds>|on|off] |
+ *         axes[:set:<x>,<y>,<z> | clear] | duty:<0..100> | mode:<hex code> | keep |
  *         standard | usb | sdklog:<0..3> | link:<ondemand|session|always> | connect | wear | hz120:<0|1> |
  *         display | state | start | autostart:<on|off> | home | tasks | launch:<package/class> | stop | gc | recovery[:reset] |
+ *         loop[:restart | reset | forget] |
  *         sbs:<play | file:<path> | preview:<path> | pause | seek:<ms> | stop | format:<name> | zoom:<x> |
  *              strength:<weak|medium|strong> | depthview:<0|1> | depthinvert:<0|1> | gpuprep:<0|1> |
  *              depthredraw:<0|1> | depthoverlap:<0|1> | depthsame:<0|1>> |
@@ -33,7 +35,8 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *               close:<id|all>[:app|phone] | layout | resume | ...> (the full list: the `space` branch below) |
  *         camera:<on | small | full | next | off | dump | uvc | sdk | auto> |
  *         depthmodels[:reset] | sibling | audio | input[:<on|off|toggle>] | crash[:test|forget] |
- *         npu[:<on | off | download | install:<path> | failtest:<0|1> | recompile | remove>] | power[:<seconds>]
+ *         npu[:<on | off | download | install:<path> | failtest:<0|1> | recompile | remove>] | power[:<seconds>] |
+ *         depthperf[:reset] | depth[:badmap:<nan|inf|const>[:<gpu|gpu32|cpu>] | :badmap:off]
  */
 class DiagReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -74,6 +77,19 @@ class DiagReceiver : BroadcastReceiver() {
                 "go" -> { app.log.log("headcheck: ${app.headCheck.state.value}"); app.headCheck.go() }
                 "cancel" -> app.headCheck.cancel()
                 else -> app.log.log("diag: headcheck takes start, go or cancel")
+            }
+            // The IMU axes of the glasses in use (#195): logs them; set:<x>,<y>,<z> stores a pair's own
+            // (each 1..3 with a sign, a rotation; the stored bias goes when they change); clear goes back to the model's.
+            "axes" -> {
+                val refused = when {
+                    arg == null -> null
+                    arg == "clear" -> app.headTracking.setAxes(null)
+                    arg.startsWith("set:") -> dev.nargarnd.xrbuddy.glasses.ImuAxes.parse(arg.removePrefix("set:"))
+                        .let { if (it == null) "set takes three axes 1..3 with a sign that make a rotation, e.g. set:-1,2,-3" else app.headTracking.setAxes(it) }
+                    else -> "axes takes set:<x>,<y>,<z> or clear"
+                }
+                refused?.let { app.log.log("diag: axes: $it") }
+                app.log.log("axes: ${app.glasses.hostImuAxes?.describe() ?: "not known (no glasses connected whose motion sensor XR Buddy reads)"}")
             }
             // The head-tracking stream's rate fallback (#105): rates above <hz> refused, or started and silent.
             "imu_fault" -> {
@@ -571,6 +587,20 @@ class DiagReceiver : BroadcastReceiver() {
                 if (arg == "reset") app.session.recovery.reset()
                 app.log.log(app.session.recovery.summary())
             }
+            // The guard that stops a session restarting itself again and again (#193): the restarts
+            // counted, the mode tries, the display modes this phone did not show. restart: one restart
+            // counted as the session's own (the fifth in 60 s stops the session); reset: as an unplug;
+            // forget: the modes not shown are tried again.
+            "loop" -> {
+                when (arg) {
+                    null -> Unit
+                    "restart" -> app.session.diagRestart()
+                    "reset" -> app.session.diagClearLoop()
+                    "forget" -> app.session.forgetUnshownModes()
+                    else -> app.log.log("diag: loop takes restart, reset or forget")
+                }
+                app.log.log("loop: ${app.session.loopDiag()}")
+            }
             // "Letterbox portrait-only apps": whether Android overrides it on this phone (the setting is
             // then greyed out); "reset" forgets that, so the next session tries the setting again.
             // Settings › Display › Density (applied at the next session start).
@@ -681,6 +711,31 @@ class DiagReceiver : BroadcastReceiver() {
             }
             "depthperf" -> if (arg == "reset") dev.nargarnd.xrbuddy.media.depth.DepthPerf.reset()
                 else app.log.log("depth perf: ${dev.nargarnd.xrbuddy.media.depth.DepthPerf.measures.value}")
+            // AI 3D's depth path (#196): the status (the device report's line), or
+            // badmap:<nan|inf|const>[:<gpu|gpu32|cpu>] to make the model give unusable maps on the NPU
+            // and every path up to that one (gpu32 without it), from the next map; badmap:off ends it.
+            "depth" -> {
+                val a = arg.orEmpty().split(':')
+                if (a[0] == "badmap") {
+                    val kind = dev.nargarnd.xrbuddy.media.depth.DepthDebug.BadMap.Kind.entries.firstOrNull { it.name.equals(a.getOrNull(1), true) }
+                    val upTo = when (a.getOrNull(2)) {
+                        "gpu" -> dev.nargarnd.xrbuddy.media.depth.DepthPerf.Step.Gpu
+                        null, "gpu32" -> dev.nargarnd.xrbuddy.media.depth.DepthPerf.Step.GpuFp32
+                        "cpu" -> dev.nargarnd.xrbuddy.media.depth.DepthPerf.Step.Cpu
+                        else -> null
+                    }
+                    when {
+                        a.getOrNull(1) == "off" -> {
+                            dev.nargarnd.xrbuddy.media.depth.DepthDebug.badMap = null
+                            dev.nargarnd.xrbuddy.media.depth.DepthPerf.clearForced()
+                        }
+                        kind != null && upTo != null -> dev.nargarnd.xrbuddy.media.depth.DepthDebug.badMap = dev.nargarnd.xrbuddy.media.depth.DepthDebug.BadMap(kind, upTo)
+                        else -> app.log.log("diag: depth:badmap takes nan, inf or const, then gpu, gpu32 or cpu; or off")
+                    }
+                    app.log.log("depth: badmap ${dev.nargarnd.xrbuddy.media.depth.DepthDebug.badMap ?: "off"}")
+                }
+                app.log.log(dev.nargarnd.xrbuddy.media.depth.DepthPerf.report())
+            }
             "glasses" -> when (arg) {
                 "generic" -> app.glassesStore.setForceGeneric(true)
                 "auto" -> app.glassesStore.setForceGeneric(false)

@@ -47,6 +47,9 @@ object HeadCheck {
         /** The gyroscope at rest (rad/s): what [Turn] takes off each sample. */
         fun bias(): FloatArray = FloatArray(3) { if (n > 0) (sum[it] / n).toFloat() else 0f }
 
+        /** The accelerometer's mean (m/s², the app's frame as read): where gravity is, for [ImuAxesFit]. */
+        fun gravity(): FloatArray = FloatArray(3) { if (n > 0) (sum[3 + it] / n).toFloat() else 0f }
+
         /** Samples a second, by the phone's clock. */
         val hz: Double get() = if (n > 1 && lastNs > firstNs) (n - 1) * 1e9 / (lastNs - firstNs) else 0.0
 

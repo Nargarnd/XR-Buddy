@@ -46,6 +46,7 @@ object DeviceReport {
         SessionManager.DisplayMode.entries.forEach { m -> app.session.unavailableReason(m)?.let { appendLine("  ${m.label}: $it") } }
         appendLine("Shizuku / shell: ${app.shell.state.value::class.simpleName}")
         appendLine("Display: ${app.session.recovery.summary()}")
+        appendLine("Restart guard: ${app.session.loopDiag()}")
         val (letterboxPhysical, letterboxWork) = app.session.letterboxChecks
         appendLine("Glasses picture: ${app.session.pictureDiag()}")
         appendLine("Apps on the glasses display: ${app.session.glassesHostApps()}; letterbox setting: glasses display ${letterboxPhysical?.let { "${it.wanted} ${it.outcome}" } ?: "not checked"}, work display ${letterboxWork?.let { "${it.wanted} ${it.outcome}" } ?: "not checked"}")
@@ -54,6 +55,8 @@ object DeviceReport {
         appendLine("Head tracking:")
         val caps = app.glasses.capabilities.value
         appendLine("  by the app on these glasses: ${when { !caps.hostImu -> "no (${app.glasses.hostImuUnavailable ?: "not available"})"; caps.hostImuVerified -> "yes, verified on this model"; else -> "yes, NOT verified on this model" }}")
+        // The axes in use, and whether the owner stored their own for this pair (#195).
+        appendLine("  axes: ${app.glasses.hostImuAxes?.describe() ?: "not known (no glasses connected whose motion sensor XR Buddy reads)"}")
         viture?.hostImuReport()?.forEach { appendLine("  $it") }
         appendLine("  start check (XR Space): ${app.headTracking.lastCheck}")
         // Diagnostics › Check head tracking (#118): what the owner's glasses showed, move by move.
@@ -64,6 +67,8 @@ object DeviceReport {
         appendLine()
         appendLine("External input: ${app.session.input.summary()}")
         appendLine("Depth model: ${DepthPerf.measures.value.entries.joinToString { (p, m) -> "${p.name} ${m.ms} ms on ${m.accelerator}" }.ifEmpty { "not run yet" }}")
+        // Which path the model runs on and what its maps looked like (#196).
+        appendLine("  ${DepthPerf.report()}")
         appendLine(app.npu.report())
         appendLine()
         // The last time an error closed the app (#194).

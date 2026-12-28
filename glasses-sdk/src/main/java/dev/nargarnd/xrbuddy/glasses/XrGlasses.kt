@@ -57,6 +57,22 @@ data class GlassesCapabilities(
 }
 
 /**
+ * The IMU axes of the glasses in use (#195): the model's ([ImuStream.axes]), the ones stored for
+ * this pair ([ImuAxesStore]; null when none is), and the ones the samples are read with: the
+ * stream's that is open now, or the next stream's. [read] is [inUse] but while a debug diag turns
+ * the axes (`imu_fault:axes`), or for a stream that opened before the stored axes changed.
+ */
+data class HostImuAxes(val model: ImuAxes, val stored: ImuAxes?, val read: ImuAxes) {
+    /** What the next stream reads with, debug faults aside. */
+    val inUse: ImuAxes get() = stored ?: model
+
+    /** One line for the log and the device report. No identifiers. */
+    fun describe(): String =
+        (if (stored == null) "${model.text}, the model's; none stored for these glasses" else "${stored.text}, stored for these glasses (the model's: ${model.text})") +
+            if (read != inUse) "; the samples are read with ${read.text} now" else ""
+}
+
+/**
  * Receives the glasses' raw IMU samples ([XrGlasses.openImu]), on a thread of the glasses' link.
  * The values are primitives so that nothing is allocated per sample (up to 500 a second).
  */
@@ -159,6 +175,16 @@ interface XrGlasses {
 
     /** Stops [openImu]'s stream and puts the glasses' own head tracking back. */
     fun closeImu() {}
+
+    /** The IMU axes of the glasses in use; null with no glasses connected, or none whose motion sensor the app reads. */
+    val hostImuAxes: HostImuAxes? get() = null
+
+    /**
+     * Stores [axes] for the glasses in use, in place of the model's; null (or the model's own) goes
+     * back to the model's. Used from the next start of [openImu]'s stream. Null when stored, else
+     * why not.
+     */
+    fun setHostImuAxes(axes: ImuAxes?): String? = NO_HOST_IMU
 
     fun setPrefer120Hz(on: Boolean)
     fun setCanvas(canvas: Canvas)
