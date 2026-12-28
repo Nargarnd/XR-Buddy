@@ -1592,7 +1592,7 @@ class SessionManager(
                         log("The shell service was started again; restarting the session")
                         if (mayRestart(RestartGuard.Cause.Shell)) restartNow()
                     }
-                    ShellReady.Action.AutoStart -> if (!loopStopped() && _settings.value.autoStart && mayAutoStart()) {
+                    ShellReady.Action.AutoStart -> if (!loopStopped() && SessionReturn.starts(_settings.value.autoStart, returning) && mayAutoStart()) {
                         log(if (was == ShellReady.Before.Ready || was == ShellReady.Before.Failed) "The shell service is back; starting the session"
                             else "Shizuku ready with the glasses already plugged in; starting the session")
                         startSession(info)
@@ -2006,6 +2006,8 @@ class SessionManager(
                     log("${sibling.name} takes the glasses; stopping the session")
                     stopSession(userRequested = true)
                 }
+                // Also for a session already stopped (Idle) that waits for its display.
+                returning = false
                 closeKeptSpace("${sibling.name} takes the glasses")
                 // Let go of the USB control link too, so the debug build can open it at once.
                 viture.disconnect()
@@ -2626,7 +2628,10 @@ class SessionManager(
     private suspend fun stopSessionLocked(userRequested: Boolean, keepDisplayConfig: Boolean = false) {
         returning = SessionReturn.waits(
             was = returning, running = _state.value is State.Active || _state.value is State.Starting,
-            userRequested = userRequested, glassesThere = glasses.usbPresent.value || switching,
+            userRequested = userRequested,
+            // The guard's excuse also covers the switches that don't go through a mode pick (a film's).
+            glassesThere = glasses.usbPresent.value || switching ||
+                restartGuard.excused(RestartGuard.Cause.Removed, android.os.SystemClock.uptimeMillis()),
         )
         if (_state.value is State.Idle || _state.value is State.Restoring) return
         sessionEpoch++
