@@ -132,7 +132,7 @@ class SessionManager(
         /** The 3D desktop runs the game depth profile (DisplayMode.Game3D). */
         val desktopGame: Boolean = false,
         /** Depth strength of the 3D desktop; UI text reads best at Weak. */
-        val desktopStrength: SbsSession.Strength = SbsSession.Strength.Weak,
+        val desktopStrength: SbsSession.Strength = SbsSession.Strength.Default,
         /** Canvas to go back to when the 3D desktop is turned off. */
         val desktopRevertCanvas: Canvas = Canvas.Standard,
         /** HUD mode: apps on a virtual display drawn as neon outlines (Standard canvas; excludes the 3D desktop). */
@@ -2780,8 +2780,7 @@ class SessionManager(
         cameraSmooth = prefs.getBoolean("cameraSmooth", true),
         desktop3d = prefs.getBoolean("desktop3d", false),
         desktopGame = prefs.getBoolean("desktopGame", false),
-        desktopStrength = prefs.getString("desktopStrength", null)?.let { n -> SbsSession.Strength.entries.firstOrNull { it.name == n } }
-            ?: SbsSession.Strength.Weak,
+        desktopStrength = SbsSession.Strength.ofDesktop(prefs.getString("desktopStrength", null), film = SbsSession.Strength.storedForFilms(context)),
         desktopRevertCanvas = prefs.getString("desktopRevertCanvas", null)?.let { n -> Canvas.entries.firstOrNull { it.name == n } }
             ?: Canvas.Standard,
         hud = prefs.getBoolean("hud", false),
