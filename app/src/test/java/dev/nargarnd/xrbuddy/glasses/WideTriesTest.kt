@@ -38,6 +38,17 @@ class WideTriesTest {
         assertNull(WideTries().pick(Canvas.UltraWide) { true })
     }
 
+    @Test fun `1080 is kept only while 1200 has failed or is remembered`() {
+        val t = WideTries()
+        // One missed switch, then a new plug-in: 1200 again.
+        assertTrue(t.better(Canvas.UltraWide, wide1080, none))
+        t.failed(wide1200)
+        assertFalse(t.better(Canvas.UltraWide, wide1080, none))
+        assertFalse(WideTries().better(Canvas.UltraWide, wide1080) { it == wide1200 })
+        assertFalse(WideTries().better(Canvas.UltraWide, wide1200, none))
+        assertFalse(WideTries().better(Canvas.Standard, Viture.NATIVE_DISPLAY_1920_1200_60, none))
+    }
+
     @Test fun `Standard has no wide modes`() = assertTrue(Canvas.Standard.wideCodes.isEmpty())
 
     @Test fun `the size asked for is shown, at once`() {

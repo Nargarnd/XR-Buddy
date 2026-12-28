@@ -221,7 +221,9 @@ internal fun SbsScreen(onBack: () -> Unit) {
             val glassesDisplay by app.displays.display.collectAsStateWithLifecycle()
             // The link's state too: without it the app can't switch the glasses to 3D either.
             val link = glassesControlInputs(app)
-            val sbsReason = remember(caps, glassesDisplay, *link) { app.session.canvasUnavailable(dev.nargarnd.xrbuddy.glasses.Canvas.Sbs3D) }
+            // The session's: a Start tries 3D again on a phone that did not show it (#199).
+            val sessionNow by app.session.state.collectAsStateWithLifecycle()
+            val sbsReason = remember(caps, glassesDisplay, sessionNow, *link) { app.session.canvasUnavailable(dev.nargarnd.xrbuddy.glasses.Canvas.Sbs3D) }
             if (format != SbsSession.Format.Mono && sbsReason != null) {
                 Text("To see it in 3D: ${sbsReason.replaceFirstChar { it.lowercase() }}.", color = Xr.Warn, fontSize = XrType.Small, modifier = Modifier.padding(bottom = 6.dp))
             }

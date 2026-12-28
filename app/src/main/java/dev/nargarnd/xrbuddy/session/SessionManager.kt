@@ -745,7 +745,7 @@ class SessionManager(
      * canvas re-plug takes it down a few seconds before the display itself goes), not a failure.
      * Cleared once a session starts in the new mode.
      */
-    private var switchingUntil = 0L
+    @Volatile private var switchingUntil = 0L
     private val switching get() = android.os.SystemClock.uptimeMillis() < switchingUntil
 
     /**
@@ -1261,7 +1261,7 @@ class SessionManager(
     private val wideGivenUp: MutableSet<Canvas> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /** Why [canvas], 3840 wide, is greyed out: this phone did not show it. Null when it may be tried. */
-    private fun wideNotShown(canvas: Canvas): String? {
+    fun wideNotShown(canvas: Canvas): String? {
         if (canvas.wideCodes.isEmpty()) return null
         val model = glasses.state.value.marketName
         val remembered = model.isNotEmpty() && canvas.wideCodes.all { unshownModes.isNotShown(model, it) }

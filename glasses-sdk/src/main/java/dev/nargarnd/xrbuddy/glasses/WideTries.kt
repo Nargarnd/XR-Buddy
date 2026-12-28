@@ -18,6 +18,16 @@ class WideTries {
     /** The mode to send for [canvas], or null when none is left. [blocked]: remembered as not shown by this phone. */
     fun pick(canvas: Canvas, blocked: (Int) -> Boolean): Int? = canvas.wideCodes.firstOrNull { it !in failed && !blocked(it) }
 
+    /**
+     * Whether the glasses, in [current], should get another mode of [canvas]: a better one is left. After
+     * a plug-in or a start by hand 3840x1200 is tried again, so one missed switch does not leave the
+     * glasses on 3840x1080 for good.
+     */
+    fun better(canvas: Canvas, current: Int, blocked: (Int) -> Boolean): Boolean {
+        val next = pick(canvas, blocked) ?: return false
+        return canvas.wideCodes.indexOf(next) < canvas.wideCodes.indexOf(current)
+    }
+
     /** [mode] was sent and the phone did not show it. */
     fun failed(mode: Int) { failed.add(mode) }
 

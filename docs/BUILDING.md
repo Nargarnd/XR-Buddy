@@ -321,8 +321,8 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
    When another size stays for 8 s, or no display comes back for 20 s, it sends 3840x1080 and stays
    there; when that is not shown either, the glasses go back to Standard and Wide (or 3D) is greyed
    out with the reason until the glasses are unplugged for 5 s or the user taps Start. The rules are
-   in `WideTries`. `UnshownModes` remembers a mode not shown at two plug-ins, per phone build and
-   glasses model; a mode the phone showed once is never remembered as not shown, and is sent once more
+   in `WideTries`; after an unplug or a Start 3840x1200 is tried again. `UnshownModes` remembers a mode
+   not shown at two plug-ins, per phone build and glasses model, and only Start or Connect tries it again; a mode the phone showed once is never remembered as not shown, and is sent once more
    before 3840x1080, as the miss is then a stalled switch of the glasses. Log: `… not shown by this
    phone (the display is …; it offers …)`. Diag `loop:unshown:<1200|both|gone|off>` plays such a phone.
 9. The shell service runs in its own process (`<package>:shell`). When that process dies,

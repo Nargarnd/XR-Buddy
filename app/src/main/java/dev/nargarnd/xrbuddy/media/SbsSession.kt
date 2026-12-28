@@ -694,11 +694,15 @@ class SbsSession(private val app: XrBuddyApp) {
                 if (plain == null) { log("SBS: the session did not come back in Standard; giving up"); stop(); return@launch }
                 switchToSbs()
             }
-            val display = withTimeoutOrNull(45_000) {
+            // Long enough for a phone that shows no 3840x1200 and gets 3840x1080 next (#199).
+            val display = withTimeoutOrNull(60_000) {
                 combine(app.session.state, app.displays.display) { s, d ->
                     // Android 17+: only a plain session will do (a 3D desktop on UltraWide is 3840 wide too).
-                    if (s is SessionManager.State.Active && d != null && d.width >= 3840 && (!overlayOnly || s.plainWork)) d else null
-                }.first { it != null }
+                    val ready = s is SessionManager.State.Active && d != null && d.width >= 3840 && (!overlayOnly || s.plainWork)
+                    // The phone showed neither, and the session is back in Standard: no use waiting.
+                    val givenUp = s is SessionManager.State.Active && !ready && app.session.wideNotShown(Canvas.Sbs3D) != null
+                    (if (ready) d else null) to givenUp
+                }.first { (d, givenUp) -> d != null || givenUp }.first
             }
             if (display == null) {
                 log("SBS: the glasses did not come back in 3D SBS; giving up" + (app.session.canvasUnavailable(Canvas.Sbs3D)?.let { " ($it)" } ?: ""))

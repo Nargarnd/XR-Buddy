@@ -9,7 +9,7 @@ import android.content.SharedPreferences
  * update tries again) and glasses model.
  *
  * A mode counts as not shown after [PLUGS] plug-ins where it was sent and the display stayed at
- * another rate (the session counts one per plug-in). A mode the display showed once on this build
+ * another rate or size, or did not come back (the session counts one per plug-in). A mode the display showed once on this build
  * is never counted again: the phone can drive it, and a miss was the glasses' (the POCO F8 Ultra
  * shows the Beast at 120 Hz). A start by hand forgets what was counted ([forget]).
  */
@@ -76,7 +76,7 @@ class UnshownModes(private val prefs: SharedPreferences, private val build: Stri
         }
 
         /** [name]: "Wide" or "3D". */
-        fun wideReason(name: String) = "This phone did not show $name on the glasses, at 3840×1200 or 3840×1080. To try again, stop the session and tap Start session."
+        fun wideReason(name: String) = "This phone did not show $name on the glasses, at 3840×1200 or 3840×1080. To try again, stop the session and tap Start session"
 
         fun reasonText(hz: String) = "This phone showed the glasses at $hz Hz only. To try 120 Hz again, stop the session and tap Start session."
     }
