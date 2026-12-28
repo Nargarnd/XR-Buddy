@@ -215,13 +215,13 @@ class GlassesController(
      * Sends [mode]; when [stale] (the glasses report [mode] while the display shows something else),
      * sends another code of the same canvas first: the Beast ignores a mode it believes it is in
      * (seen: 0x36 sent on a display 3840 wide changed nothing for 40 s; 0x34 re-plugged in 1.3 s).
-     * Once per mode until [forgetModeTries]: seen on the Beast, after such a stall even the detour
-     * left them at 60 Hz until they were plugged in again, and every try re-plugs the display (and
-     * restarts the session). Worker thread only.
+     * Once per mode until [forgetModeTries] ([ModeTries]): seen on the Beast, after such a stall even
+     * the detour left them at 60 Hz until they were plugged in again, and every try re-plugs the
+     * display (and restarts the session). Worker thread only.
      */
     private fun sendDisplayModeAcross(mode: Int, stale: Boolean): Int {
         val other = Canvas.of(mode)?.sibling(mode)
-        if (stale && other != null && nudged.add(mode)) {
+        if (stale && other != null && modeTries.takeDetour(mode)) {
             log("glasses report ${Viture.nativeDisplayModeName(mode)} already but the display is ${displayShown()}; " +
                 "sending ${Viture.nativeDisplayModeName(other)} first")
             sendDisplayMode(other)
@@ -229,29 +229,13 @@ class GlassesController(
         return sendDisplayMode(mode)
     }
 
-    /**
-     * The modes [sendDisplayModeAcross] sent its detour for. Kept until [forgetModeTries] (the
-     * glasses unplugged, Start or Connect), not reset when the USB link opens again: a phone that
-     * enumerates the link again at each display re-plug would otherwise get the detour, and its
-     * re-plug, at each session start (#193). Changed on the worker only; thread-safe for [modeTriesDiag].
-     */
-    private val nudged: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
-
-    /**
-     * The mode [applyStandardModeLocked] sent that the display has not shown since; null when none.
-     * A session start that still finds the display in another mode after the settle time does not
-     * send it again while the USB link stays open: each send re-plugs the display and restarts the
-     * session (#193). Reset when the link opens. Changed on the worker only.
-     */
-    @Volatile private var standardSent: Int? = null
-
-    /** [onModeNotShown] was called since the link opened. Worker thread only. */
-    private var notShownReported = false
+    /** What session starts already sent. Changed on the worker only. */
+    private val modeTries = ModeTries()
 
     /**
      * [applyStandardMode] sent a mode and, after the settle time, the phone's display shows its
-     * width at another refresh rate: (glasses model, mode, display). Once per link opened, on the
-     * worker; the session counts it once per plug-in.
+     * width at another refresh rate: (glasses model, mode, display). Once until [forgetModeTries], on
+     * the worker; the session counts it once per plug-in.
      */
     @Volatile var onModeNotShown: ((model: String, mode: Int, shown: Shown) -> Unit)? = null
 
@@ -262,18 +246,10 @@ class GlassesController(
      * The glasses were unplugged, or the user tapped Start or Connect: a mode that was not shown,
      * or that got its detour, is tried again once.
      */
-    fun forgetModeTries() = worker.post {
-        nudged.clear()
-        standardSent = null
-        notShownReported = false
-    }
+    fun forgetModeTries() = worker.post { modeTries.forget() }
 
     /** For diag `loop`: what the mode tries hold now. */
-    fun modeTriesDiag(): String {
-        val detours = nudged.toList()
-        return "detour sent for ${detours.joinToString { Viture.nativeDisplayModeName(it) }.ifEmpty { "none" }}; " +
-            "sent by a session start and not shown: ${standardSent?.let(Viture::nativeDisplayModeName) ?: "none"}"
-    }
+    fun modeTriesDiag(): String = modeTries.describe()
 
     /** Uptime of the last display-mode command. Worker thread only. */
     private var modeSentAt = 0L
@@ -320,7 +296,7 @@ class GlassesController(
             // The preference was flipped back while this waited: nothing to send.
             if (preferredDisplayMode != target) return@runWhenConnected
             val r = sendDisplayMode(target)
-            standardSent = null // asked for by hand: a session start may try it again once
+            modeTries.askedByHand()
             report("native_set_display_mode(${Viture.nativeDisplayModeName(target)})", r)
             log("refresh: ${Viture.nativeDisplayModeName(target)}: ${Viture.describe(r)}")
             refreshAll()
@@ -605,10 +581,6 @@ class GlassesController(
                 connection?.close()
                 val conn = usb.openDevice(device) ?: throw IllegalStateException("openDevice returned null")
                 connection = conn
-                // A link opened again (a re-seated cable, a USB link that enumerates again) tries a
-                // session start's mode once more; the detours stay until [forgetModeTries].
-                standardSent = null
-                notShownReported = false
                 val pid = device.productId
                 checkReadBack = VitureModel.of(pid)?.name == "Beast"
                 link = chooseLink(pid)
@@ -832,7 +804,7 @@ class GlassesController(
             }
             var mode = canvas.code(prefer120Hz)
             var r = sendDisplayModeAcross(mode, stale = now == mode)
-            standardSent = null // asked for by hand: a session start may try it again once
+            modeTries.askedByHand()
             val fallback = canvas.fallback
             if (r != Viture.SUCCESS && fallback != null) {
                 mode = fallback
@@ -885,29 +857,25 @@ class GlassesController(
         val currentMode = readDisplayMode(read, shown)
         val stale = isStale(currentMode, preferredDisplayMode, shown)
         val target = preferredDisplayMode
-        val differs = currentMode != target || stale
-        if (!differs) {
-            standardSent = null
-            if (shown != null) onModeShown?.invoke(_state.value.marketName, target)
-        }
+        val next = modeTries.next(target, currentMode, stale)
+        if (next == ModeTries.Next.Keep && shown != null) onModeShown?.invoke(_state.value.marketName, target)
         if (probing) {
             log("standard mode: display-mode probe in progress, leaving ${Viture.nativeDisplayModeName(currentMode)} alone")
-        } else if (differs && standardSent == target) {
+        } else if (next == ModeTries.Next.NotShown) {
             // Sent at an earlier start since the plug-in, and the settle time has passed: this phone
             // does not show it. Sending it again only re-plugs the display and restarts the session.
             log("standard mode: ${Viture.nativeDisplayModeName(target)} was sent and the display is still " +
-                "${shown ?: Viture.nativeDisplayModeName(currentMode)}; not sending it again until the glasses are plugged in again")
-            if (!notShownReported && shown != null && rateDiffers(target, shown)) {
-                notShownReported = true
+                "${shown ?: Viture.nativeDisplayModeName(currentMode)}; not sending it again until the glasses are unplugged for 5 s, or Start or Connect is tapped")
+            if (shown != null && rateDiffers(target, shown) && modeTries.firstReport()) {
                 onModeNotShown?.invoke(_state.value.marketName, target, shown)
             }
-        } else if (currentMode != target || (stale && target !in nudged)) {
+        } else if (next == ModeTries.Next.Send) {
             var r = sendDisplayModeAcross(target, stale)
             if (r != Viture.SUCCESS) { Thread.sleep(1500); modeSentAt = 0L; r = sendDisplayMode(target) }
-            if (r == Viture.SUCCESS) standardSent = target
+            if (r == Viture.SUCCESS) modeTries.sent(target)
             report("native_set_display_mode(0x${target.toString(16)}) from 0x${currentMode.toString(16)}", r)
             log("standard mode: display mode 0x${currentMode.toString(16)} -> 0x${target.toString(16)}: ${Viture.describe(r)}")
-        } else if (stale) {
+        } else if (next == ModeTries.Next.Stuck) {
             log("standard mode: the glasses stay at ${displayShown()} instead of ${Viture.nativeDisplayModeName(preferredDisplayMode)}; plugging them in again may help")
         }
         // While the app's head tracking stream is open, the glasses' own tracking stays off across
