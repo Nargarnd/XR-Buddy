@@ -48,6 +48,9 @@ class ModeTries {
     /** True the first time for [mode]: another code of its canvas may be sent before it. */
     fun takeDetour(mode: Int): Boolean = detours.add(mode)
 
+    /** Whether [takeDetour] would still be true for [mode]. */
+    fun detourLeft(mode: Int): Boolean = mode !in detours
+
     /** True the first time: a mode not shown is reported once. */
     fun firstReport(): Boolean = !reported.also { reported = true }
 

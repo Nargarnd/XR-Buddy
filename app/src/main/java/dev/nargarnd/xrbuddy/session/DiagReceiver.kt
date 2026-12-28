@@ -24,7 +24,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *         axes[:set:<x>,<y>,<z> | clear] | duty:<0..100> | mode:<hex code> | keep |
  *         standard | usb | sdklog:<0..3> | link:<ondemand|session|always> | connect | wear | hz120:<0|1> |
  *         display | state | start | autostart:<on|off> | home[:where|simulate-refused|clear] | tasks | launch:<package/class> | stop | gc | recovery[:reset] |
- *         loop[:restart | reset | forget] |
+ *         loop[:restart | reset | forget | unshown:<1200|both|gone|off>] |
  *         sbs:<play | file:<path> | preview:<path> | pause | seek:<ms> | stop | format:<name> | zoom:<x> |
  *              strength:<weak|medium|strong> | depthview:<0|1> | depthinvert:<0|1> | gpuprep:<0|1> |
  *              depthredraw:<0|1> | depthoverlap:<0|1> | depthsame:<0|1>> |
@@ -590,14 +590,16 @@ class DiagReceiver : BroadcastReceiver() {
             // The guard that stops a session restarting itself again and again (#193): the restarts
             // counted, the mode tries, the display modes this phone did not show. restart: one restart
             // counted as the session's own (the fifth in 60 s stops the session); reset: as an unplug;
-            // forget: the modes not shown are tried again.
+            // forget: the modes not shown are tried again; unshown: acts as a phone that does not show
+            // the 3840-wide modes (#199), with a memory of its own.
             "loop" -> {
-                when (arg) {
-                    null -> Unit
-                    "restart" -> app.session.diagRestart()
-                    "reset" -> app.session.diagClearLoop()
-                    "forget" -> app.session.forgetUnshownModes()
-                    else -> app.log.log("diag: loop takes restart, reset or forget")
+                when {
+                    arg == null -> Unit
+                    arg == "restart" -> app.session.diagRestart()
+                    arg == "reset" -> app.session.diagClearLoop()
+                    arg == "forget" -> app.session.forgetUnshownModes()
+                    arg.startsWith("unshown:") && app.session.simulateUnshown(arg.substringAfter(':')) -> Unit
+                    else -> app.log.log("diag: loop takes restart, reset, forget or unshown:<1200|both|gone|off>")
                 }
                 app.log.log("loop: ${app.session.loopDiag()}")
             }

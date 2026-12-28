@@ -314,7 +314,10 @@ class SessionManager(
     val restartGuard = RestartGuard()
 
     /** Display modes this phone did not show (#193): 120 Hz is greyed out with why ([refresh120Unavailable]). */
-    private val unshownModes = UnshownModes(context.getSharedPreferences("unshown_modes", Context.MODE_PRIVATE), android.os.Build.FINGERPRINT)
+    private val unshownModesReal = UnshownModes(context.getSharedPreferences("unshown_modes", Context.MODE_PRIVATE), android.os.Build.FINGERPRINT)
+    /** While diag `loop:unshown` plays a phone that lacks a mode: its own memory, so the test leaves nothing behind. */
+    @Volatile private var unshownModesTest: UnshownModes? = null
+    private val unshownModes get() = unshownModesTest ?: unshownModesReal
 
     // ---- XR Space ---------------------------------------------------------------------------
 
@@ -907,7 +910,7 @@ class SessionManager(
      */
     fun canvasUnavailable(canvas: Canvas): String? {
         if (canvas in glasses.capabilities.value.canvases) {
-            val why = glasses.controlUnavailable ?: return null
+            val why = glasses.controlUnavailable ?: wideNotShown(canvas) ?: return null
             return if (canvasShown(canvas, displays.display.value?.width, glasses.currentCanvas, glasses.wideCanvas)) null else why
         }
         if (glasses.currentCanvas == canvas) return null
@@ -1228,7 +1231,8 @@ class SessionManager(
     /** Diag `loop` and the device report: the guard, and the display modes this phone did not show. */
     fun loopDiag(): String =
         "${restartGuard.summary(android.os.SystemClock.uptimeMillis())}; mode tries: ${viture.modeTriesDiag()}; " +
-            "modes not shown on this phone: ${unshownModes.summary()}"
+            "modes not shown on this phone${if (unshownModesTest != null) " (simulated)" else ""}: ${unshownModes.summary()}" +
+            (if (wideGivenUp.isEmpty()) "" else "; given up: ${wideGivenUp.joinToString { it.userLabel }}")
 
     /** Diag `loop:restart`: one restart counted as the session's own, then done as it does them. */
     fun diagRestart() = scope.launch {
@@ -1244,12 +1248,60 @@ class SessionManager(
      * Connect, diag `loop:forget`.
      */
     fun forgetUnshownModes() {
-        if (unshownModes.forget()) log("Display modes not shown before are tried again")
+        val gaveUp = wideGivenUp.isNotEmpty()
+        wideGivenUp.clear()
+        if (unshownModes.forget() || gaveUp) log("Display modes not shown before are tried again")
         glasses.setPrefer120Hz(prefer120())
     }
 
-    /** A display mode not shown was counted since the glasses were plugged in ([UnshownModes]: one per plug-in). */
-    @Volatile private var unshownCounted = false
+    /** The display modes counted as not shown since the glasses were plugged in ([UnshownModes]: one per plug-in). */
+    private val unshownCounted: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** The 3840-wide canvases of which this phone showed no mode since the plug-in, or the last start by hand (#199). */
+    private val wideGivenUp: MutableSet<Canvas> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /** Why [canvas], 3840 wide, is greyed out: this phone did not show it. Null when it may be tried. */
+    private fun wideNotShown(canvas: Canvas): String? {
+        if (canvas.wideCodes.isEmpty()) return null
+        val model = glasses.state.value.marketName
+        val remembered = model.isNotEmpty() && canvas.wideCodes.all { unshownModes.isNotShown(model, it) }
+        return if (remembered || canvas in wideGivenUp) UnshownModes.wideReason(canvas.userLabel) else null
+    }
+
+    /** The sizes and rates the glasses display offers, for the log of a mode not shown. */
+    private fun offeredModes(): String = displays.display.value?.displayId?.let { displayManager.getDisplay(it) }?.supportedModes
+        ?.joinToString { "${it.physicalWidth}x${it.physicalHeight}@${"%.0f".format(it.refreshRate)}" } ?: "no display"
+
+    /** The glasses are asked for another mode in place of a 3840-wide one: its re-plug is part of the switch. */
+    private fun wideStepAhead() {
+        restartGuard.excuse(android.os.SystemClock.uptimeMillis())
+        switchingUntil = android.os.SystemClock.uptimeMillis() + SWITCH_GRACE_MS
+    }
+
+    /**
+     * Diag `loop:unshown:<1200|both|gone|off>` (debug builds): this phone acts as if it did not show
+     * the 3840x1200 modes, or no 3840-wide mode; `gone`: 3840x1200 brings no display back at all.
+     */
+    fun simulateUnshown(what: String): Boolean {
+        val lines1200 = listOf(Canvas.UltraWide, Canvas.Sbs3D).map { it.wideCodes.first() }
+        val all = listOf(Canvas.UltraWide, Canvas.Sbs3D).flatMap { it.wideCodes }
+        val other = dev.nargarnd.xrbuddy.glasses.GlassesController.Shown(1920, 60f, 1200)
+        val modes = when (what) {
+            "1200" -> lines1200.associateWith { other }
+            "both" -> all.associateWith { other }
+            "gone" -> lines1200.associateWith { null }
+            "off" -> emptyMap()
+            else -> return false
+        }
+        val prefs = context.getSharedPreferences("unshown_modes_test", Context.MODE_PRIVATE)
+        prefs.edit().clear().commit()
+        unshownModesTest = if (modes.isEmpty()) null else UnshownModes(prefs, android.os.Build.FINGERPRINT)
+        viture.simulatedUnshown = modes
+        wideGivenUp.clear()
+        unshownCounted.clear()
+        viture.forgetModeTries()
+        return true
+    }
 
     /**
      * Whether the glasses display offers a mode [width] wide at about [hz] (Display.getSupportedModes):
@@ -1324,9 +1376,9 @@ class SessionManager(
                 // The phone can drive it: the miss was the glasses' (a stale switch), not the phone's.
                 unshownModes.wasShown(model, mode) -> log("Display mode $name not shown now (the display is $shown); this phone showed it before, so it is not remembered")
                 offered -> log("Display mode $name not shown now (the display is $shown); the display offers that rate, so it is not remembered")
-                unshownCounted -> log("Display mode $name not shown now (the display is $shown); already counted for this plug-in")
+                mode in unshownCounted -> log("Display mode $name not shown now (the display is $shown); already counted for this plug-in")
                 else -> {
-                    unshownCounted = true
+                    unshownCounted.add(mode)
                     val greyed = unshownModes.notShown(model, mode, shown.hz)
                     log("Display mode $name not shown by this phone (the display is $shown)" +
                         if (greyed) "; 120 Hz is greyed out for $model on this phone" else "")
@@ -1335,6 +1387,24 @@ class SessionManager(
             }
         }
         viture.onModeShown = { model, mode -> unshownModes.shown(model, mode) }
+        // A 3840-wide mode this phone did not show (#199): 3840x1080 follows 3840x1200, then Standard.
+        viture.modeKnown = { model, mode -> unshownModes.wasShown(model, mode) }
+        viture.modeBlocked = { model, mode -> unshownModes.isNotShown(model, mode) }
+        viture.onWideNotShown = { model, mode, shown ->
+            wideStepAhead()
+            val name = Viture.nativeDisplayModeName(mode)
+            val remembered = !unshownModes.wasShown(model, mode) && unshownCounted.add(mode) && unshownModes.notShown(model, mode, shown?.hz ?: 0f)
+            log("Display mode $name not shown by this phone (the display is ${shown ?: "gone"}; it offers ${offeredModes()})" +
+                if (remembered) "; remembered for $model on this phone" else "")
+        }
+        viture.onWideGivenUp = { canvas ->
+            wideStepAhead()
+            wideGivenUp.add(canvas)
+            log("${canvas.userLabel} is greyed out: ${UnshownModes.wideReason(canvas.userLabel)}")
+            // Before the switch to Standard restarts the session: it must not start as a 3D desktop.
+            if (canvas == Canvas.Sbs3D && _settings.value.desktop3d) updateSettings { it.copy(desktop3d = false) }
+            scope.launch { if (carryOverCanvas == canvas) carryOverCanvas = Canvas.Standard }
+        }
         // The glasses' model is known once their link opens: the rate asked of them follows what this phone shows.
         scope.launch { glasses.state.map { it.marketName }.distinctUntilChanged().collect { glasses.setPrefer120Hz(prefer120()) } }
         (glasses as? GlassesSelector)?.onModeAsked = { restartGuard.excuse(android.os.SystemClock.uptimeMillis()) }
@@ -1462,7 +1532,8 @@ class SessionManager(
                     // A session that stopped for a re-plug kept the space for the display's return.
                     closeKeptSpace("the glasses were unplugged")
                     clearRestartGuard("the glasses were unplugged")
-                    unshownCounted = false
+                    unshownCounted.clear()
+                    wideGivenUp.clear()
                 }
             }
         }

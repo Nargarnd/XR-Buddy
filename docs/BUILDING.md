@@ -315,6 +315,16 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
    Start or Connect. A 3D desktop or HUD that loses its renderer 3 times in 60 s is turned off;
    the plain work display has nothing to fall back to, so the session stops with the reason. Diag
    `loop`; the device report has the same line (`Restart guard:`).
+
+   A phone may not show 3840x1200 at 60 Hz (#199). After it sends a 3840-wide mode to the Beast,
+   `GlassesController` compares the glasses display with it (width, height and rate), from 3 s on.
+   When another size stays for 8 s, or no display comes back for 20 s, it sends 3840x1080 and stays
+   there; when that is not shown either, the glasses go back to Standard and Wide (or 3D) is greyed
+   out with the reason until the glasses are unplugged for 5 s or the user taps Start. The rules are
+   in `WideTries`. `UnshownModes` remembers a mode not shown at two plug-ins, per phone build and
+   glasses model; a mode the phone showed once is never remembered as not shown, and is sent once more
+   before 3840x1080, as the miss is then a stalled switch of the glasses. Log: `… not shown by this
+   phone (the display is …; it offers …)`. Diag `loop:unshown:<1200|both|gone|off>` plays such a phone.
 9. The shell service runs in its own process (`<package>:shell`). When that process dies,
    `ShellClient` binds the service again (state `Binding`, then `Ready` with the new service), and a
    running session restarts on it: the work display belonged to the old process, so its apps are back
