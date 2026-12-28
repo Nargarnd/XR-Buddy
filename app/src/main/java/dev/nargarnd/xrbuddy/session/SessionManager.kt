@@ -131,7 +131,7 @@ class SessionManager(
         val desktop3d: Boolean = false,
         /** The 3D desktop runs the game depth profile (DisplayMode.Game3D). */
         val desktopGame: Boolean = false,
-        /** Depth strength of the 3D desktop; UI text reads best at Weak. */
+        /** Depth strength of the 3D desktop, picked together with the films' (XrBuddyApp.setDepthStrength). */
         val desktopStrength: SbsSession.Strength = SbsSession.Strength.Default,
         /** Canvas to go back to when the 3D desktop is turned off. */
         val desktopRevertCanvas: Canvas = Canvas.Standard,

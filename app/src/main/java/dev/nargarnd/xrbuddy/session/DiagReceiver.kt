@@ -257,7 +257,7 @@ class DiagReceiver : BroadcastReceiver() {
             "desktop3d" -> when (arg) {
                 "1", "on" -> app.session.setDesktop3D(true)
                 "0", "off" -> app.session.setDesktop3D(false)
-                else -> SbsSession.Strength.entries.firstOrNull { it.name.equals(arg, true) }?.let { app.session.setDesktopStrength(it) }
+                else -> SbsSession.Strength.entries.firstOrNull { it.name.equals(arg, true) }?.let { app.setDepthStrength(it) }
                     ?: app.log.log("diag: desktop3d needs on|off|weak|medium|strong")
             }
             "hud" -> when {
