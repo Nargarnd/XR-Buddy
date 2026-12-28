@@ -52,6 +52,20 @@ class UnshownModesTest {
         assertTrue(m.wasShown("VITURE Beast", hz120))
     }
 
+    @Test
+    fun aWideModeIsRememberedAfterTwoPlugIns() {
+        val wide1200 = 0x40
+        val m = UnshownModes(FakePrefs(), "build")
+        assertFalse(m.isNotShown("VITURE Beast", wide1200))
+        m.notShown("VITURE Beast", wide1200, 0f)
+        assertFalse(m.isNotShown("VITURE Beast", wide1200))
+        m.notShown("VITURE Beast", wide1200, 0f)
+        assertTrue(m.isNotShown("VITURE Beast", wide1200))
+        assertFalse(m.isNotShown("VITURE Beast", 0x3d))
+        m.shown("VITURE Beast", wide1200)
+        assertFalse(m.isNotShown("VITURE Beast", wide1200))
+    }
+
     /** SharedPreferences over a map: just what [UnshownModes] uses. */
     private class FakePrefs : SharedPreferences {
         private val map = HashMap<String, Any?>()

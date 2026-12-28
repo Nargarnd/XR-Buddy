@@ -171,9 +171,9 @@ class GlassesController(
     @Volatile private var asked: Asked? = null
     private val canvasAsked: Canvas? get() = asked?.canvas
 
-    /** Width and refresh rate of the display the glasses show up as on the phone. */
-    data class Shown(val width: Int, val hz: Float) {
-        override fun toString() = "${width} wide @${"%.0f".format(hz)} Hz"
+    /** Size and refresh rate of the display the glasses show up as on the phone; [height] 0 when not known. */
+    data class Shown(val width: Int, val hz: Float, val height: Int = 0) {
+        override fun toString() = (if (height > 0) "${width}x$height" else "$width wide") + " @${"%.0f".format(hz)} Hz"
     }
 
     /**
@@ -194,7 +194,19 @@ class GlassesController(
     @Volatile private var checkReadBack = false
 
     /** [displayShown] where the read-back is checked ([checkReadBack]), else null: no check. */
-    private fun shownForCheck(): Shown? = if (checkReadBack) displayShown() else null
+    private fun shownForCheck(): Shown? = if (checkReadBack) shownNow() else null
+
+    /**
+     * Debug builds (diag `loop:unshown`): display modes that count as not shown by the phone, with what
+     * it shows in their place (null: no display). The glasses and the display do switch.
+     */
+    @Volatile var simulatedUnshown: Map<Int, Shown?> = emptyMap()
+
+    /** [displayShown], or what [simulatedUnshown] puts in its place for the mode last sent. */
+    private fun shownNow(): Shown? {
+        val simulated = simulatedUnshown
+        return if (preferredDisplayMode in simulated) simulated[preferredDisplayMode] else displayShown()
+    }
 
     /**
      * The display mode, from the glasses but checked against the phone's display ([trustedMode]).
@@ -222,7 +234,7 @@ class GlassesController(
     private fun sendDisplayModeAcross(mode: Int, stale: Boolean): Int {
         val other = Canvas.of(mode)?.sibling(mode)
         if (stale && other != null && modeTries.takeDetour(mode)) {
-            log("glasses report ${Viture.nativeDisplayModeName(mode)} already but the display is ${displayShown()}; " +
+            log("glasses report ${Viture.nativeDisplayModeName(mode)} already but the display is ${shownNow()}; " +
                 "sending ${Viture.nativeDisplayModeName(other)} first")
             sendDisplayMode(other)
         }
@@ -246,10 +258,142 @@ class GlassesController(
      * The glasses were unplugged, or the user tapped Start or Connect: a mode that was not shown,
      * or that got its detour, is tried again once.
      */
-    fun forgetModeTries() = worker.post { modeTries.forget() }
+    fun forgetModeTries() = worker.post { modeTries.forget(); wideTries.forget() }
 
     /** For diag `loop`: what the mode tries hold now. */
-    fun modeTriesDiag(): String = modeTries.describe()
+    fun modeTriesDiag(): String = "${modeTries.describe()}; wide modes not shown since the plug-in: ${wideTries.describe()}"
+
+    // ---- A 3840-wide mode the phone does not show (#199) ------------------------------------------
+
+    /** Changed on the worker only. */
+    private val wideTries = WideTries()
+
+    /** This phone showed (glasses model, mode) before: a miss is the glasses' (a stalled switch), not the phone's. */
+    @Volatile var modeKnown: (model: String, mode: Int) -> Boolean = { _, _ -> false }
+
+    /** This phone is remembered not to show (glasses model, mode). */
+    @Volatile var modeBlocked: (model: String, mode: Int) -> Boolean = { _, _ -> false }
+
+    /** A 3840-wide mode was sent and the phone did not show it; [shown] null: no display came back. On the worker. */
+    @Volatile var onWideNotShown: ((model: String, mode: Int, shown: Shown?) -> Unit)? = null
+
+    /** The phone shows no mode of [Canvas]: the glasses go to Standard next. On the worker. */
+    @Volatile var onWideGivenUp: ((Canvas) -> Unit)? = null
+
+    private class WideWatch(val canvas: Canvas, val mode: Int, val turn: Int, var sentAt: Long, var absentSince: Long = 0L)
+    /** The 3840-wide mode whose picture is waited for. Worker thread only. */
+    private var wideWatch: WideWatch? = null
+    private val wideCheck = Runnable { checkWide() }
+
+    private fun pickWide(canvas: Canvas): Int? {
+        val model = _state.value.marketName
+        return wideTries.pick(canvas) { modeBlocked(model, it) }
+    }
+
+    /** The glasses are in [current], a mode of [canvas], and a better one is left to try. */
+    private fun betterWide(canvas: Canvas, current: Int): Boolean {
+        val model = _state.value.marketName
+        return checkReadBack && wideTries.better(canvas, current) { modeBlocked(model, it) }
+    }
+
+    /** [mode] of [canvas] was sent at [sentAt]: looks from the settle time on whether the phone shows it. Worker thread only. */
+    private fun watchWide(canvas: Canvas, mode: Int, sentAt: Long = SystemClock.uptimeMillis()) {
+        worker.removeCallbacks(wideCheck)
+        wideWatch = null
+        if (!checkReadBack || mode !in canvas.wideCodes) return
+        wideWatch = WideWatch(canvas, mode, canvasTurn, sentAt)
+        worker.postDelayed(wideCheck, MODE_SETTLE_MS)
+    }
+
+    private fun checkWide() {
+        val w = wideWatch ?: return
+        // Another canvas, or this one again, was asked for since; or a probe holds a mode.
+        if (w.turn != canvasTurn || preferredDisplayMode != w.mode || probing) { wideWatch = null; return }
+        val now = SystemClock.uptimeMillis()
+        if (findGlasses() == null) {
+            // Unplugged, or enumerated again for the switch: says nothing about the phone. Back within
+            // [ABSENT_MS] the display gets its whole time again; later a session start looks anew.
+            if (w.absentSince == 0L) w.absentSince = now
+            if (now - w.absentSince >= ABSENT_MS) { wideWatch = null; return }
+            worker.postDelayed(wideCheck, WIDE_CHECK_MS)
+            return
+        }
+        if (w.absentSince != 0L) { w.absentSince = 0L; w.sentAt = now }
+        val shown = shownNow()
+        val since = now - w.sentAt
+        when (WideTries.verdict(w.mode, shown, since)) {
+            WideTries.Verdict.Wait -> worker.postDelayed(wideCheck, WIDE_CHECK_MS)
+            WideTries.Verdict.Shown -> {
+                wideWatch = null
+                log("Glasses canvas ${w.canvas.label}: the phone shows $shown")
+                onModeShown?.invoke(_state.value.marketName, w.mode)
+            }
+            WideTries.Verdict.NotShown -> {
+                wideWatch = null
+                log("Glasses canvas ${w.canvas.label}: ${Viture.nativeDisplayModeName(w.mode)} not shown ${since / 1000} s after it was sent; the display is ${shown ?: "gone"}")
+                wideNotShown(w.canvas, w.mode, shown)
+            }
+        }
+    }
+
+    /**
+     * The phone does not show [mode]: the next mode of [canvas] is sent, or Standard when none is
+     * left. A mode this phone showed before is sent once more first, by way of another code (the
+     * glasses ignore a mode they believe they are in). Worker thread only.
+     */
+    private fun wideNotShown(canvas: Canvas, mode: Int, shown: Shown?) {
+        val model = _state.value.marketName
+        if (modeKnown(model, mode) && modeTries.detourLeft(mode)) { sendInstead(canvas, canvasTurn, again = mode); return }
+        wideTries.failed(mode)
+        onWideNotShown?.invoke(model, mode, shown)
+        sendInstead(canvas, canvasTurn)
+    }
+
+    /**
+     * Sends [again], else the next mode of [canvas], else Standard. A wide mode the glasses refuse is
+     * passed over; Standard is tried [STANDARD_TRIES] times. Any newer [setCanvas] ([turn]) ends it.
+     */
+    private fun sendInstead(canvas: Canvas, turn: Int, again: Int? = null, tries: Int = STANDARD_TRIES): Unit = runWhenConnected {
+        if (turn != canvasTurn) return@runWhenConnected
+        val next = again ?: pickWide(canvas)
+        val to = next ?: standardDisplayMode()
+        val r = if (again != null) sendDisplayModeAcross(to, stale = true) else sendDisplayMode(to)
+        report("native_set_display_mode(${Viture.nativeDisplayModeName(to)})", r)
+        if (r != Viture.SUCCESS) {
+            modeSentAt = 0L
+            if (next != null) { wideTries.failed(next); sendInstead(canvas, turn) }
+            else if (tries > 1) worker.postDelayed({ sendInstead(canvas, turn, tries = tries - 1) }, 1_500L)
+            return@runWhenConnected
+        }
+        // Before the re-plug restarts the session: what it starts as follows from this.
+        if (next == null) onWideGivenUp?.invoke(canvas)
+        modeTries.askedByHand()
+        preferredDisplayMode = to
+        onPreferredDisplayModeChanged?.invoke(to)
+        val on = Canvas.of(to) ?: canvas
+        synchronized(askedLock) { if (turn == canvasTurn) asked = Asked(on, SystemClock.uptimeMillis() + MODE_SETTLE_MS) }
+        worker.postDelayed({ refreshAll() }, MODE_SETTLE_MS)
+        log("Glasses canvas -> ${on.label} (${Viture.nativeDisplayModeName(to)}) instead; expect a display re-plug")
+        if (next != null) watchWide(canvas, to)
+    }
+
+    /**
+     * For a session start: the mode of the 3840-wide canvas to keep. The one the glasses are in when
+     * the phone shows it and no better one is left to try, else the next to try; with none left,
+     * Standard. Worker thread only.
+     */
+    private fun settleWidePreference(current: Int, shown: Shown?) {
+        val canvas = Canvas.of(preferredDisplayMode) ?: return
+        if (!checkReadBack || preferredDisplayMode !in canvas.wideCodes || wideWatch != null || probing) return
+        if (current in canvas.wideCodes && fitsDisplay(current, shown) && !betterWide(canvas, current)) { preferredDisplayMode = current; return }
+        val next = pickWide(canvas)
+        if (next == null) onWideGivenUp?.invoke(canvas)
+        val to = next ?: standardDisplayMode()
+        if (to == preferredDisplayMode) return
+        log("standard mode: ${Viture.nativeDisplayModeName(to)} instead of ${Viture.nativeDisplayModeName(preferredDisplayMode)}")
+        preferredDisplayMode = to
+        if (next == null) onPreferredDisplayModeChanged?.invoke(to)
+    }
 
     /** Uptime of the last display-mode command. Worker thread only. */
     private var modeSentAt = 0L
@@ -785,7 +929,7 @@ class GlassesController(
             // The raw read-back: the plausibility check in [readDisplayMode] leans on the mode last sent,
             // and that is not where a new canvas stands; a code that does not fit the display is sent.
             val now = link.nativeGetDisplayMode()
-            if (Canvas.of(now) == canvas && fitsDisplay(now, shownForCheck())) {
+            if (Canvas.of(now) == canvas && fitsDisplay(now, shownForCheck()) && !betterWide(canvas, now)) {
                 log("Glasses canvas -> ${canvas.label}: already there")
                 // They may have got there on their own (their buttons, a command taken late): this is
                 // now the mode to keep, as if it had been sent, or the next session start reverts it.
@@ -795,6 +939,8 @@ class GlassesController(
                 }
                 _state.update { it.copy(displayMode = now) }
                 forgetAsked(canvas)
+                // The display may be away for the switch an earlier call sent: still to be seen.
+                if (shownForCheck() == null) watchWide(canvas, now)
                 refreshAll()
                 return@runWhenConnected
             }
@@ -803,7 +949,23 @@ class GlassesController(
                 log("UltraWide needs Anchor; switching head tracking to Anchor first")
                 report("native_set_dof", link.nativeSetDof(Viture.DOF_3))
             }
-            var mode = canvas.code(prefer120Hz)
+            val picked = if (checkReadBack && canvas.wideCodes.isNotEmpty()) pickWide(canvas) else canvas.code(prefer120Hz)
+            if (picked == null) {
+                log("Glasses canvas -> ${canvas.label} not sent: this phone did not show it")
+                onWideGivenUp?.invoke(canvas)
+                forgetAsked(canvas)
+                return@runWhenConnected
+            }
+            var mode: Int = picked
+            // The glasses are in this wide mode and ignore it sent again. The display may still be on its
+            // way (this canvas picked, left and picked again at once): it gets the rest of its time.
+            if (now == mode && checkReadBack && mode in canvas.wideCodes) {
+                log("Glasses canvas -> ${canvas.label}: the glasses are there, the display is ${shownForCheck()}; waiting for it")
+                preferredDisplayMode = mode
+                onPreferredDisplayModeChanged?.invoke(mode)
+                watchWide(canvas, mode, sentAt = modeSentAt)
+                return@runWhenConnected
+            }
             var r = sendDisplayModeAcross(mode, stale = now == mode)
             modeTries.askedByHand()
             val fallback = canvas.fallback
@@ -821,6 +983,7 @@ class GlassesController(
                 synchronized(askedLock) { if (asked === request) asked = Asked(canvas, SystemClock.uptimeMillis() + MODE_SETTLE_MS) }
                 worker.postDelayed({ refreshAll() }, MODE_SETTLE_MS)
                 log("Glasses canvas -> ${canvas.label} (${Viture.nativeDisplayModeName(mode)}); expect a display re-plug")
+                watchWide(canvas, mode)
             } else {
                 modeSentAt = 0L
                 forgetAsked(canvas)
@@ -856,12 +1019,18 @@ class GlassesController(
         val read = link.nativeGetDisplayMode()
         val shown = shownForCheck()
         val currentMode = readDisplayMode(read, shown)
+        settleWidePreference(currentMode, shown)
         val stale = isStale(currentMode, preferredDisplayMode, shown)
         val target = preferredDisplayMode
+        val wide = Canvas.of(target)?.takeIf { checkReadBack && target in it.wideCodes }
         val next = modeTries.next(target, currentMode, stale)
         if (next == ModeTries.Next.Keep && shown != null) onModeShown?.invoke(_state.value.marketName, target)
         if (probing) {
             log("standard mode: display-mode probe in progress, leaving ${Viture.nativeDisplayModeName(currentMode)} alone")
+        } else if (wide != null && stale) {
+            // Not sent again from here: [checkWide] decides, once the display had its time.
+            log("standard mode: ${Viture.nativeDisplayModeName(target)} is on the glasses and the display is $shown; waiting for it")
+            if (wideWatch == null) watchWide(wide, target)
         } else if (next == ModeTries.Next.NotShown) {
             // Sent at an earlier start since the plug-in, and the settle time has passed: this phone
             // does not show it. Sending it again only re-plugs the display and restarts the session.
@@ -873,11 +1042,11 @@ class GlassesController(
         } else if (next == ModeTries.Next.Send) {
             var r = sendDisplayModeAcross(target, stale)
             if (r != Viture.SUCCESS) { Thread.sleep(1500); modeSentAt = 0L; r = sendDisplayMode(target) }
-            if (r == Viture.SUCCESS) modeTries.sent(target)
+            if (r == Viture.SUCCESS) { modeTries.sent(target); if (wide != null) watchWide(wide, target) }
             report("native_set_display_mode(0x${target.toString(16)}) from 0x${currentMode.toString(16)}", r)
             log("standard mode: display mode 0x${currentMode.toString(16)} -> 0x${target.toString(16)}: ${Viture.describe(r)}")
         } else if (next == ModeTries.Next.Stuck) {
-            log("standard mode: the glasses stay at ${displayShown()} instead of ${Viture.nativeDisplayModeName(preferredDisplayMode)}; plugging them in again may help")
+            log("standard mode: the glasses stay at ${shownNow()} instead of ${Viture.nativeDisplayModeName(preferredDisplayMode)}; plugging them in again may help")
         }
         // While the app's head tracking stream is open, the glasses' own tracking stays off across
         // session starts. (Decided from the open stream, not from the request: a request not opened
@@ -1499,7 +1668,8 @@ class GlassesController(
     companion object {
         /**
          * False only when [code] is a known mode and [shown] (the phone's display) cannot be showing it:
-         * another width, or a refresh rate more than 10 Hz off. An unknown width or rate counts as fitting.
+         * another width, or a refresh rate more than 10 Hz off; for a 3840-wide mode another height too
+         * (#199). An unknown size or rate counts as fitting.
          */
         fun fitsDisplay(code: Int, shown: Shown?): Boolean {
             if (shown == null) return true
@@ -1507,7 +1677,8 @@ class GlassesController(
             val hz = Viture.nativeDisplayRefresh(code)
             val widthFits = shown.width <= 0 || w < 0 || w == shown.width
             val rateFits = shown.hz <= 0f || hz < 0 || kotlin.math.abs(shown.hz - hz) < 10f
-            return widthFits && rateFits
+            val heightFits = w != 3840 || shown.height <= 0 || Viture.nativeDisplayHeight(code) == shown.height
+            return widthFits && heightFits && rateFits
         }
 
         /**
@@ -1547,6 +1718,11 @@ class GlassesController(
          * mode read back is true (the display-mode callback arrives 2.6-2.8 s after the command).
          */
         private const val MODE_SETTLE_MS = 3_000L
+        /** How often [checkWide] looks at the display again while it waits. */
+        private const val WIDE_CHECK_MS = 1_000L
+        /** Glasses away from USB this long were unplugged (the session's UNPLUG_MS). */
+        private const val ABSENT_MS = 5_000L
+        private const val STANDARD_TRIES = 3
         /**
          * How long a canvas asked for with [setCanvas] is trusted while its command has not gone out.
          * Long enough for a queue of switches (each waits out the one before): when it ran out first,

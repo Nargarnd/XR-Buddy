@@ -13,6 +13,9 @@ enum class Canvas(val label: String, private val code60: Int, private val code12
     /** 3840x1200 split per eye: left half to the left eye, right half to the right. For SBS video. */
     Sbs3D("3D SBS", Viture.NATIVE_DISPLAY_3D_SBS_3840_1200_60, null, Viture.NATIVE_DISPLAY_3D_SBS_3840_1080_60);
 
+    /** The modes of a 3840-wide canvas in the order they are tried ([WideTries]); empty for Standard. */
+    val wideCodes: List<Int> get() = if (fallback != null) listOf(code60, fallback) else emptyList()
+
     /** The name a user sees, as the display modes are named (#153); [label] stays for the logs. */
     val userLabel: String get() = when (this) {
         Standard -> "Standard"

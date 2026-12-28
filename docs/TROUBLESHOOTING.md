@@ -100,6 +100,11 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
   ```
   Also say the phone's Android version, and whether XR Buddy was installed new or as an update.
 
+- **Wide or 3D is greyed: "This phone did not show Wide on the glasses".** Wide and 3D need a picture
+  3840 pixels wide at 60 Hz, and some phones can't send it over USB-C. XR Buddy tries 3840×1200, then
+  3840×1080, and goes back to Standard when neither shows. Plug the glasses straight into the phone,
+  without a hub, then stop the session and tap Start session to try again. If it still fails, please
+  send the device report.
 - **Wide, 3D and 3D Game are greyed, and the Glasses panel shows a message with Connect.** XR Buddy
   switches VITURE glasses through their USB control link, and the link can't open now. The message
   says why:
