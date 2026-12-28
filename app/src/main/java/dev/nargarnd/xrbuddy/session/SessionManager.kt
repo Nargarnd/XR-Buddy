@@ -202,6 +202,9 @@ class SessionManager(
         log("Session: restarting")
     }
 
+    /** The session stopped because its display went away, and starts again when it is back ([SessionReturn], #215). */
+    @Volatile private var returning = false
+
     private val _settings = MutableStateFlow(loadSettings())
     init {
         camera.setSmooth(_settings.value.cameraSmooth)
@@ -1201,6 +1204,7 @@ class SessionManager(
         log("Session restart loop: ${if (counted.isEmpty()) why else RestartGuard.describe(counted)}; the session stops " +
             "and does not start by itself until the glasses are unplugged for 5 s or Start or Connect is tapped")
         stopSession()
+        returning = false
         glasses.closeImu()
         closeKeptSpace("the session keeps restarting")
         _restarting.value = false
@@ -1472,7 +1476,7 @@ class SessionManager(
                     loopStopped() // still says why the guard stopped it
                 } else if (info != null && (current is State.Idle || current is State.Error)) {
                     if (loopStopped()) Unit
-                    else if (_settings.value.autoStart && mayAutoStart()) withContext(NonCancellable) {
+                    else if (SessionReturn.starts(_settings.value.autoStart, returning) && mayAutoStart()) withContext(NonCancellable) {
                         // A start that failed is tried again on each display event: count it.
                         if (current !is State.Error || mayRestart(RestartGuard.Cause.StartFailed)) startSession(info)
                     }
@@ -1529,6 +1533,7 @@ class SessionManager(
                 if (gone) {
                     delay(UNPLUG_MS)
                     holding = false
+                    returning = false
                     // A session that stopped for a re-plug kept the space for the display's return.
                     closeKeptSpace("the glasses were unplugged")
                     clearRestartGuard("the glasses were unplugged")
@@ -1587,7 +1592,7 @@ class SessionManager(
                         log("The shell service was started again; restarting the session")
                         if (mayRestart(RestartGuard.Cause.Shell)) restartNow()
                     }
-                    ShellReady.Action.AutoStart -> if (!loopStopped() && _settings.value.autoStart && mayAutoStart()) {
+                    ShellReady.Action.AutoStart -> if (!loopStopped() && SessionReturn.starts(_settings.value.autoStart, returning) && mayAutoStart()) {
                         log(if (was == ShellReady.Before.Ready || was == ShellReady.Before.Failed) "The shell service is back; starting the session"
                             else "Shizuku ready with the glasses already plugged in; starting the session")
                         startSession(info)
@@ -2001,6 +2006,8 @@ class SessionManager(
                     log("${sibling.name} takes the glasses; stopping the session")
                     stopSession(userRequested = true)
                 }
+                // Also for a session already stopped (Idle) that waits for its display.
+                returning = false
                 closeKeptSpace("${sibling.name} takes the glasses")
                 // Let go of the USB control link too, so the debug build can open it at once.
                 viture.disconnect()
@@ -2425,7 +2432,7 @@ class SessionManager(
             _state.value = State.Starting(info.displayId, "launching Glasses Home")
             launcher.launchHome(work)
             context.startForegroundService(Intent(context, SessionService::class.java))
-            State.Active(info.displayId, work, plainWork = look == Desktop3D.Look.Plain && work != info.displayId).let { setupPointer(pointerTarget(it)); _state.value = it }
+            State.Active(info.displayId, work, plainWork = look == Desktop3D.Look.Plain && work != info.displayId).let { setupPointer(pointerTarget(it)); returning = false; _state.value = it }
             homeCheck = scope.launch { checkHome(work) }
             sbsAfterUnplug(look)
             sessionSize = info.width to info.height
@@ -2619,6 +2626,13 @@ class SessionManager(
     }
 
     private suspend fun stopSessionLocked(userRequested: Boolean, keepDisplayConfig: Boolean = false) {
+        returning = SessionReturn.waits(
+            was = returning, running = _state.value is State.Active || _state.value is State.Starting,
+            userRequested = userRequested,
+            // The guard's excuse also covers the switches that don't go through a mode pick (a film's).
+            glassesThere = glasses.usbPresent.value || switching ||
+                restartGuard.excused(RestartGuard.Cause.Removed, android.os.SystemClock.uptimeMillis()),
+        )
         if (_state.value is State.Idle || _state.value is State.Restoring) return
         sessionEpoch++
         _state.value = State.Restoring
