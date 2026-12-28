@@ -700,8 +700,9 @@ fun LaunchStack(modifier: Modifier = Modifier, content: @Composable androidx.com
 /**
  * One row of a [LaunchStack]: an icon, a title and a chevron, with an optional [status] line under
  * the title (a dot of [statusColor] and the text in it). [primary] fills it with the accent (69 dp);
- * the others are raised (83 dp with a status line). A row that can't be used ([enabled] false) is
- * faded and its status says why.
+ * the others are raised (83 dp with a status line). A long status makes the row higher: it can be the
+ * reason XR Space didn't open, whose last words say what to do (#195). A row that can't be used
+ * ([enabled] false) is faded and its status says why.
  */
 @Composable
 fun LaunchRow(
@@ -718,13 +719,13 @@ fun LaunchRow(
     val filled = primary && !hud
     val fg = if (filled) Xr.OnAccent else Xr.Text
     Row(
-        Modifier.fillMaxWidth().height(if (status != null) 83.dp else 69.dp)
+        Modifier.fillMaxWidth().heightIn(min = if (status != null) 83.dp else 69.dp)
             .background(if (filled) Xr.Accent else Xr.SurfaceHi)
             // The stack clips the row's outer corners and draws its frame over the outer edges, so
             // the outline is a plain rectangle and sits on the same fill as the rows under it.
             .then(if (primary && hud) Modifier.border(HUD_OUTLINE, if (enabled) Xr.Text else Xr.TextDim, RectangleShape) else Modifier)
             .clickable(role = Role.Button, enabled = enabled, onClickLabel = title, onClick = onClick)
-            .padding(horizontal = 19.dp),
+            .padding(horizontal = 19.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Icon(icon, null, Modifier.size(25.dp), tint = if (filled) Xr.OnAccent else if (enabled) Xr.Accent else Xr.TextFaint)
@@ -732,7 +733,7 @@ fun LaunchRow(
             Text(title, color = if (enabled) fg else Xr.TextDim, fontSize = XrType.TitleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
             if (status != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 StatusDot(statusColor, 7.dp)
-                Text(status, color = statusColor, fontSize = XrType.Small, maxLines = 2, lineHeight = 16.sp, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Text(status, color = statusColor, fontSize = XrType.Small, maxLines = 6, lineHeight = 16.sp, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(19.dp), tint = if (filled) Xr.OnAccent else Xr.TextMuted)

@@ -87,8 +87,8 @@ class StartCheck(private val windowNs: Long = WINDOW_NS, private val minSamples:
             g !in G_MIN..G_MAX -> Verdict.Failed("Head tracking reads %.2f g, not 1 g. Send a device report.".format(g), figures)
             // About 1 g, the wrong way: glasses upside down, or a unit whose sensor is turned (#195).
             tiltDeg > MAX_TILT_DEG -> Verdict.Failed(
-                ("Gravity reads %.0f° from up. Put the glasses on and try again. If you wear them, run Settings › Diagnostics & logs › " +
-                    "Check head tracking: it finds the axes of your glasses.").format(tiltDeg),
+                ("Gravity reads %.0f° from up. Put the glasses on and try again. If you wear them, run " +
+                    "Settings › Diagnostics & logs › Check head tracking.").format(tiltDeg),
                 figures,
             )
             clock !in CLOCK_MIN..CLOCK_MAX -> Verdict.Failed("The sensor's clock runs %.2f× the phone's. Send a device report.".format(clock), figures)
