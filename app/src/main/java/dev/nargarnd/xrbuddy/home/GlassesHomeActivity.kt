@@ -139,12 +139,21 @@ class GlassesHomeActivity : ComponentActivity() {
         enableEdgeToEdge()
         val app = XrBuddyApp.from(this)
         val displayId = display.displayId
-        if (displayId == android.view.Display.DEFAULT_DISPLAY) {
+        // The display the session asked for: a phone whose glasses display refuses apps opens Glasses
+        // Home on its own display, without an error (#197). The session decides what that means.
+        val asked = intent.getIntExtra(EXTRA_DISPLAY, android.view.Display.INVALID_DISPLAY)
+        // A test's refusal is used up by the next Glasses Home, also by one that really opened on the phone.
+        val simulated = app.session.takeSimulatedHomeRefusal() && displayId != android.view.Display.DEFAULT_DISPLAY
+        if (displayId == android.view.Display.DEFAULT_DISPLAY || simulated) {
             // Tasks migrate to the phone when the glasses unplug; never live there.
-            app.log.log("Glasses Home landed on the phone display; closing")
+            if (simulated) app.log.log("Glasses Home on display $displayId acts as if it opened on the phone's display (diag home:simulate-refused); closing")
+            else app.log.log("Glasses Home landed on the phone display; closing")
+            refused = true
+            if (asked != android.view.Display.INVALID_DISPLAY) app.session.onHomeLanded(asked, android.view.Display.DEFAULT_DISPLAY)
             finishAndRemoveTask()
             return
         }
+        if (asked != android.view.Display.INVALID_DISPLAY && asked != displayId) app.session.onHomeLanded(asked, displayId)
         current = this
         app.log.log("Glasses Home created on display $displayId")
         showRunningPanel.value = intent.getBooleanExtra(EXTRA_SHOW_RUNNING, false)
@@ -197,12 +206,18 @@ class GlassesHomeActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         if (current === this) current = null
-        // Whatever closed us, the session wants a resident home on the glasses.
-        XrBuddyApp.from(this).session.onHomeDestroyed(display.displayId)
+        // Whatever closed us, the session wants a resident home on the glasses. Not after a refusal:
+        // the session decides then (a relaunch would open it on the phone again).
+        if (!refused) XrBuddyApp.from(this).session.onHomeDestroyed(display.displayId)
     }
+
+    /** Closed in [onCreate] because it opened on the phone's display (or acts as if, in a test). */
+    private var refused = false
 
     companion object {
         const val EXTRA_SHOW_RUNNING = "dev.nargarnd.xrbuddy.SHOW_RUNNING"
+        /** The display Glasses Home was started on ([AppLauncher.launchHome]). */
+        const val EXTRA_DISPLAY = "dev.nargarnd.xrbuddy.HOME_DISPLAY"
         /** The live instance, so the session can close it when the glasses go away. */
         @Volatile var current: GlassesHomeActivity? = null
     }

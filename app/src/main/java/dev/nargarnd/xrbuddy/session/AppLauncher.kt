@@ -7,7 +7,6 @@ import android.content.Intent
 import android.os.RemoteException
 import dev.nargarnd.xrbuddy.home.GlassesHomeActivity
 import dev.nargarnd.xrbuddy.shell.IShellService
-import kotlin.concurrent.thread
 
 /** Starts activities on the glasses display. Third-party apps go through the shell service. */
 class AppLauncher(private val context: Context, private val log: (String) -> Unit) {
@@ -77,27 +76,31 @@ class AppLauncher(private val context: Context, private val log: (String) -> Uni
             out.lines().firstOrNull { it.startsWith("Status") } ?: refusal(out) ?: out.trim().take(160)
     }
 
-    /** Our own home activity: no shell privilege needed for our own activity on a public display. */
-    fun launchHome(displayId: Int, shell: IShellService?, showRunning: Boolean = false) {
+    /**
+     * Android refused to start Glasses Home on a display ([launchHome]): the display and why. Called
+     * at once, so the session reads whether the display is there at that moment; where it is, the
+     * session treats it as Glasses Home opening nowhere ([HomeRefusal]).
+     */
+    var onHomeRefused: ((displayId: Int, why: String) -> Unit)? = null
+
+    /**
+     * Our own home activity: no shell privilege needed for our own activity on a public display. The
+     * intent carries [displayId], so Glasses Home can tell when Android opened it on another display.
+     * There is no start through the shell: Glasses Home is not exported, and Android refuses a start
+     * of another app's activity that is not exported from the shell (`am start`, "not exported from
+     * uid"). Exporting it would let every app start it.
+     */
+    fun launchHome(displayId: Int, showRunning: Boolean = false) {
         val intent = Intent(context, GlassesHomeActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
             .putExtra(GlassesHomeActivity.EXTRA_SHOW_RUNNING, showRunning)
+            .putExtra(GlassesHomeActivity.EXTRA_DISPLAY, displayId)
         val options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId)
         try {
             context.startActivity(intent, options.toBundle())
-        } catch (t: Throwable) {
-            log("startActivity on display $displayId failed (${t.message}); falling back to shell")
-            // Callers are often on the main thread; the shell round trip must not block it.
-            thread(name = "launch-home") {
-                try {
-                    shell?.exec(
-                        "am start -W --display $displayId -f 0x10000000 -n ${ComponentName(context, GlassesHomeActivity::class.java).flattenToShortString()}"
-                    )
-                } catch (e: RemoteException) {
-                    // The service's process died: nothing to start Glasses Home with until it is bound again.
-                    log("Glasses Home not started through the shell: the shell service is gone ($e)")
-                }
-            }
+        } catch (t: RuntimeException) {
+            log("Glasses Home not started on display $displayId: Android refused it ($t)")
+            onHomeRefused?.invoke(displayId, t.toString())
         }
     }
 

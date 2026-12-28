@@ -49,7 +49,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.concurrent.thread
 
 /**
  * Side-by-side video on the glasses. One ExoPlayer lives here, in the app process: the phone UI
@@ -852,13 +851,11 @@ class SbsSession(private val app: XrBuddyApp) {
     private fun launchPlayer(displayId: Int) {
         val intent = Intent(app, SbsPlayerActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId)
+        // No start through the shell: the player is not exported, and Android refuses `am start` of it.
         try {
             app.startActivity(intent, options.toBundle())
-        } catch (t: Throwable) {
-            log("SBS: startActivity on display $displayId failed (${t.message}); falling back to shell")
-            thread(name = "launch-sbs") {
-                app.shell.call("SBS: player not started through the shell") { it.exec("am start -W --display $displayId -f 0x10000000 -n ${app.packageName}/${SbsPlayerActivity::class.java.name}") }
-            }
+        } catch (t: RuntimeException) {
+            log("SBS: player not started on display $displayId: Android refused it ($t)")
         }
     }
 

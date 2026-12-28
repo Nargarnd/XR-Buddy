@@ -41,6 +41,14 @@ DisplayPort link needs a second try on plug-in; XR Buddy closes it, as it takes 
 trackpad and has no setting. Lock mode powers off the panel in use (inner or outer); not yet tried
 on the device.
 
+**Phones whose USB-C output only mirrors the phone** (untested with XR Buddy; reported on a Galaxy Z
+Flip6, Android 16, which has no DeX, #197): Android can open Glasses Home on the phone's own display
+instead of the glasses', with no error. XR Buddy sees this at the first session, records it for that
+Android build, and runs the sessions on the work display, as on the Honor Magic V3. Settings ›
+Advanced › Glasses picture then says so and has "Try the glasses display again". If Glasses Home does
+not stay on the work display either, the session stops and says why. Whether the work display shows
+on such a phone's glasses is not yet known.
+
 **AYANEO handheld consoles** (untested with XR Buddy): AYANEO's Android turns the console's own
 screens off while a display is connected, and goes on reporting them on. The global setting
 `off_brightness_when_dp_connected` set to 0 stops this ("Display on both handheld and external

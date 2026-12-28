@@ -25,10 +25,11 @@ enum class PicturePath(val key: String) {
     /**
      * Whether apps run on the glasses display itself. [Auto]: up to Android 16 always, from Android 17
      * ([sdk] 37) only where the phone doesn't force the glasses to mirror it ([mirrorBuiltIn],
-     * `mirror_built_in_display`; HyperOS 4 does and refuses launches there).
+     * `mirror_built_in_display`; HyperOS 4 does and refuses launches there). Never when [refused]: the
+     * glasses display of this phone refused Glasses Home on this Android build ([HomeRefusal]).
      */
-    fun hostsApps(sdk: Int, mirrorBuiltIn: Int): Boolean = when (this) {
-        Auto -> sdk < 37 || mirrorBuiltIn == 0
+    fun hostsApps(sdk: Int, mirrorBuiltIn: Int, refused: Boolean = false): Boolean = when (this) {
+        Auto -> !refused && (sdk < 37 || mirrorBuiltIn == 0)
         Composed, Mirror -> false
     }
 

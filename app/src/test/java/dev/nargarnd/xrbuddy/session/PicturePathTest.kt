@@ -15,10 +15,17 @@ class PicturePathTest {
     }
 
     @Test fun `work display and mirror never put apps on the glasses display`() {
-        for (sdk in listOf(35, 36, 37, 38)) for (m in listOf(0, 1)) {
-            assertFalse(PicturePath.Composed.hostsApps(sdk, m))
-            assertFalse(PicturePath.Mirror.hostsApps(sdk, m))
+        for (sdk in listOf(35, 36, 37, 38)) for (m in listOf(0, 1)) for (refused in listOf(false, true)) {
+            assertFalse(PicturePath.Composed.hostsApps(sdk, m, refused))
+            assertFalse(PicturePath.Mirror.hostsApps(sdk, m, refused))
         }
+    }
+
+    @Test fun `auto uses the work display where the glasses display refused Glasses Home`() {
+        for (sdk in listOf(35, 36, 37, 38)) for (m in listOf(0, 1)) {
+            assertFalse(PicturePath.Auto.hostsApps(sdk, m, refused = true))
+        }
+        assertTrue(PicturePath.Auto.hostsApps(sdk = 36, mirrorBuiltIn = 0, refused = false))
     }
 
     @Test fun `auto and mirror show the work display as a mirror, the composed path doesn't`() {

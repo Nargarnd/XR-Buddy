@@ -126,6 +126,27 @@ object TaskLister {
         }
     }
 
+    /** The displays that have a task whose activity is [cls] of [pkg] (Glasses Home, diag `home`). */
+    fun displaysOfActivity(shell: IShellService, pkg: String, cls: String): Set<Int> {
+        val t = SystemClock.elapsedRealtime()
+        val out = shell.exec("am stack list")
+        calls.incrementAndGet(); totalMs.addAndGet(SystemClock.elapsedRealtime() - t)
+        return displaysOfActivity(out, pkg, cls)
+    }
+
+    /** [displaysOfActivity] from the output of `am stack list`; a class may be written short (`.home.X`). */
+    fun displaysOfActivity(stackList: String, pkg: String, cls: String): Set<Int> {
+        val displays = mutableSetOf<Int>()
+        var currentDisplay = -1
+        for (line in stackList.lineSequence()) {
+            rootTask.find(line)?.let { currentDisplay = it.groupValues[2].toInt(); continue }
+            val m = task.find(line) ?: continue
+            val name = m.groupValues[3].let { if (it.startsWith(".")) m.groupValues[2] + it else it }
+            if (m.groupValues[2] == pkg && name == cls && currentDisplay >= 0) displays += currentDisplay
+        }
+        return displays
+    }
+
     /** [displaysOf] from the output of `am stack list`. */
     fun displaysOf(stackList: String, pkg: String): Set<Int> {
         val displays = mutableSetOf<Int>()
