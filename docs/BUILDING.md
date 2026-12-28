@@ -130,6 +130,64 @@ Ultra (GPU):
 Diag `sbs:depthsame:0` runs the model on equal inputs too and checks that it gives the kept output
 again (`sbs:depth` reports it, per accelerator: 0 of 556 differed on the POCO's GPU).
 
+## AI 3D: unusable depth maps
+
+A GPU or its driver can give a depth map that is not usable: values that are not numbers (NaN,
+infinite), or one value for all pixels (#196, a PowerVR GPU with a beta driver). Then Weak, Medium
+and Strong all give the same flat picture.
+
+`DepthNormalizer` does not use values that are not numbers for the range. It puts NaN on the
+screen plane and the infinities at the ends. A map with no usable range goes to the screen plane (level 128). The range of
+the map before it stays as it was. The finite check is in the sampling pass that was there before:
+there is no new pass over the map.
+
+`DepthEngine` checks each map of a model run after the normaliser (`checkMap`). A kept output used
+again for an equal input (`SameInputs`) is not checked: on a still picture, one odd output would
+otherwise count many times. A map is unusable when:
+
+- more than 1 in 1,000 sampled values are not numbers. A working model never gives one.
+- it has no usable range and its input has detail: the luma of the input samples has a standard
+  deviation of 10 levels or more (`hasDetail`, in the scene-cut pass). A black frame or a fade can
+  thus not start a fallback. On the PC's CPU the bundled models give a range of 0.08 of the value
+  size or more, also for a grey or black picture; the limit is 0.0001 (`DepthNormalizer.FLAT`).
+
+After 5 unusable maps in a row from the same model, the model in use runs once on the fixed test
+picture of the NPU setup (about 0.1 s). If that map is usable, the film caused the alarm: the log
+says `… the picture caused it; no fallback`, and that model is not checked again. If not, the
+engine falls back, one log line per step:
+
+1. The NPU goes to the GPU, as after an NPU error.
+2. The GPU at LiteRT's default precision goes to the GPU in fp32
+   (`GpuOptions(precision = FP32)`). Before the swap, the new model runs once on the test picture
+   (`Depth: test picture on GPU (fp32): usable (… ms)`).
+3. Then the CPU, also checked on the test picture. A CPU slower than 100 ms per map greys out the
+   3D modes, as before.
+4. With no path left (the CPU, the reference, fails the test picture too), the engine stops, puts a
+   flat map in place of the last one, and the 3D modes are greyed out with the reason, unless the
+   NPU is set up and has the model compiled. The SBS player shows the reason and plays the film flat.
+
+`DepthPerf` keeps the step for this phone build and app build, so the next start begins on the
+path that worked. A system update or an app update tries the GPU again. Diag `depthperf:reset`
+forgets the step and the speed measures. A model that is not the bundled planar one (a debug
+override) always passes the test picture, so it never falls back.
+
+The device report (and diag `depth`) shows the path of the last AI 3D run, the GPU precision, the
+last raw map's min and max, the count of sampled values that are not numbers, the unusable maps,
+the fallbacks taken, the stored step and the GL renderer and version.
+
+Diag `depth:badmap:<nan|inf|const>[:<gpu|gpu32|cpu>]` makes the model give unusable maps on a phone
+where it works: `nan` all values, `inf` every 50th value, `const` one value. It applies to the NPU
+and to each path up to the one given (`gpu32` when not given), also to the test picture. `gpu`
+shows the fp32 recovery, `gpu32` the CPU fallback, `cpu` the 3D greyed out. A fallback is kept in
+memory only when any map of its run was corrupted or the switch is on, and the engine does not
+record its speed then. A change of the switch clears the kept outputs. `depth:badmap:off` stops it and
+forgets that fallback; stop and start AI 3D to go back to the first path.
+
+Costs in normal use: no extra work at load. Per map, about 10,000 additions for `hasDetail` and a
+few field writes. The normaliser does one comparison more per sampled value and one pass fewer (the
+min and max are now in the sampling pass): on the PC's JVM, 255 µs per video map against 261 µs
+before. Not measured on the phone yet.
+
 ## XR Space: what it costs
 
 Measured with the Beast lying still and debug builds. The tools: `space:perf` (the renderer's
@@ -220,6 +278,19 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
    (Standard, Wide, 3D, HUD, 120 Hz) lists the apps open on the glasses before its command goes out
    (`Mode switch: will reopen …`) and reopens them on the new display once the session runs
    (`Mode switch: reopened N app(s)`).
+
+   `RestartGuard` stops a session that restarts itself again and again (#193). It counts each
+   restart that the session does by itself: the display re-plugged or replaced in the same size
+   and refresh rate, the display gone with the glasses still on USB, a canvas change with no
+   display event, a lost renderer, a new shell service, a failed start tried again. It does not
+   count a display that comes back in another mode (a mode pick, the glasses' own 2D/3D button),
+   nor the restarts in the 20 s after the app asks the glasses for a canvas or a refresh rate.
+   Each counted restart is logged (`Session restart counted: …`). The fifth in 60 s stops the
+   session: the log shows `Session restart loop: <causes>`, the state is Error with the reason,
+   and the session does not start by itself until the glasses are unplugged for 5 s or the user taps
+   Start or Connect. A 3D desktop or HUD that loses its renderer 3 times in 60 s is turned off;
+   the plain work display has nothing to fall back to, so the session stops with the reason. Diag
+   `loop`; the device report has the same line (`Restart guard:`).
 9. The shell service runs in its own process (`<package>:shell`). When that process dies,
    `ShellClient` binds the service again (state `Binding`, then `Ready` with the new service), and a
    running session restarts on it: the work display belonged to the old process, so its apps are back
@@ -504,6 +575,11 @@ the trackpad above it (`ui/MainLaunch.kt`):
   (`ActivityManager.AppTask`). Some phones
   start an app from the launcher with another app's activity at the root of its task: the main
   screen then shows. The log says which (`Main screen: … activities: Main|Duplicate|Above`).
+- Android sends the USB attach of VITURE glasses to `UsbAttachActivity`, which has no window and
+  a task of its own. With no session, or after `RestartGuard` stopped it, it passes the attach to
+  `MainActivity`, as above. While a session runs, starts, stops or restarts, it only gives the
+  glasses to the controller (`USB attached during a session: …`): some phones enumerate the USB
+  link again at each display re-plug, and the main screen must not come to the front each time.
 
 An uncaught exception is written to `last-crash.txt` in the app's no-backup files
 (`util/CrashRecord`), then Android's handler closes the app. At the next start the app also reads

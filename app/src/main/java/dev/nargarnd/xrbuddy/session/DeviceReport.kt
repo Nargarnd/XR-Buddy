@@ -46,6 +46,7 @@ object DeviceReport {
         SessionManager.DisplayMode.entries.forEach { m -> app.session.unavailableReason(m)?.let { appendLine("  ${m.label}: $it") } }
         appendLine("Shizuku / shell: ${app.shell.state.value::class.simpleName}")
         appendLine("Display: ${app.session.recovery.summary()}")
+        appendLine("Restart guard: ${app.session.loopDiag()}")
         val (letterboxPhysical, letterboxWork) = app.session.letterboxChecks
         appendLine("Glasses picture: ${app.session.pictureDiag()}")
         appendLine("Apps on the glasses display: ${app.session.glassesHostApps()}; letterbox setting: glasses display ${letterboxPhysical?.let { "${it.wanted} ${it.outcome}" } ?: "not checked"}, work display ${letterboxWork?.let { "${it.wanted} ${it.outcome}" } ?: "not checked"}")
@@ -66,6 +67,8 @@ object DeviceReport {
         appendLine()
         appendLine("External input: ${app.session.input.summary()}")
         appendLine("Depth model: ${DepthPerf.measures.value.entries.joinToString { (p, m) -> "${p.name} ${m.ms} ms on ${m.accelerator}" }.ifEmpty { "not run yet" }}")
+        // Which path the model runs on and what its maps looked like (#196).
+        appendLine("  ${DepthPerf.report()}")
         appendLine(app.npu.report())
         appendLine()
         // The last time an error closed the app (#194).
