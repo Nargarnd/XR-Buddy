@@ -71,6 +71,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 class SbsSession(private val app: XrBuddyApp) {
 
     private companion object {
+        const val FILM_PREFS = "sbs"
+        const val FILM_STRENGTH = "strength"
         const val MAX_RECENT = 12
         /** How long [start] waits for the film to be read before the glasses switch. */
         const val GATE_MS = 8_000L
@@ -100,7 +102,27 @@ class SbsSession(private val app: XrBuddyApp) {
      * points move in each eye. Kept moderate: from about 0.01 a near object's jump opens gaps beside it
      * wide enough to warp whatever stands next to it, and no fill can show what it hides.
      */
-    enum class Strength(val label: String, val shift: Float) { Weak("Weak", 0.0035f), Medium("Medium", 0.0055f), Strong("Strong", 0.008f) }
+    enum class Strength(val label: String, val shift: Float) {
+        Weak("Weak", 0.0035f), Medium("Medium", 0.0055f), Strong("Strong", 0.008f);
+
+        companion object {
+            /** Until the user picks one, for films and the 3D desktop alike. */
+            val Default = Medium
+
+            fun of(name: String?): Strength = entries.firstOrNull { it.name == name } ?: Default
+
+            /**
+             * The 3D desktop's strength from what is stored: [desktop], or [Default] while the user never
+             * picked one. A pick stores the film's value ([film]) too, but the desktop's was also stored
+             * with any other setting, as the Weak it started at before (#217).
+             */
+            fun ofDesktop(desktop: String?, film: String?): Strength = if (film == null) Default else of(desktop)
+
+            /** The film's stored strength, null while the user never picked one. */
+            fun storedForFilms(context: Context): String? =
+                context.getSharedPreferences(FILM_PREFS, Context.MODE_PRIVATE).getString(FILM_STRENGTH, null)
+        }
+    }
 
     sealed interface State {
         data object Idle : State
@@ -125,7 +147,7 @@ class SbsSession(private val app: XrBuddyApp) {
         val resumeAtMs get() = if (positionMs >= RESUME_MIN_MS && !watched) positionMs else 0L
     }
 
-    private val prefs = app.getSharedPreferences("sbs", Context.MODE_PRIVATE)
+    private val prefs = app.getSharedPreferences(FILM_PREFS, Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val log: (String) -> Unit = app.log::log
 
@@ -157,7 +179,7 @@ class SbsSession(private val app: XrBuddyApp) {
     private val _recent = MutableStateFlow(loadRecent())
     val recent: StateFlow<List<Recent>> = _recent
     private val thumbs = HashMap<Uri, Bitmap>()
-    private val _strength = MutableStateFlow(prefs.getString("strength", null)?.let { n -> Strength.entries.firstOrNull { it.name == n } } ?: Strength.Medium)
+    private val _strength = MutableStateFlow(Strength.of(prefs.getString(FILM_STRENGTH, null)))
     val strength: StateFlow<Strength> = _strength
 
     /** The playing film's audio and subtitle tracks, for the film remote. */
@@ -339,7 +361,7 @@ class SbsSession(private val app: XrBuddyApp) {
     private fun keepHold() = saveHold(FilmHold(restoreMode, restoreDesktopSetting, revertTo))
 
     fun setFormat(f: Format) { _format.value = f; prefs.edit().putString("format", f.name).apply(); updateDepth(); publishPlaying() }
-    fun setStrength(s: Strength) { _strength.value = s; prefs.edit().putString("strength", s.name).apply(); publishPlaying() }
+    fun setStrength(s: Strength) { _strength.value = s; prefs.edit().putString(FILM_STRENGTH, s.name).apply(); publishPlaying() }
 
     /** Debug (DiagReceiver): show the depth map instead of the picture in Immersive 3D. */
     var showDepth = false
