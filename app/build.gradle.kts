@@ -28,8 +28,8 @@ android {
         applicationId = baseId
         minSdk = 35
         targetSdk = 36
-        versionCode = 8
-        versionName = "0.5.1"
+        versionCode = 9
+        versionName = "0.5.2"
         ndk { abiFilters += "arm64-v8a" }
     }
 
