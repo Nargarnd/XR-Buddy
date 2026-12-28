@@ -865,7 +865,7 @@ class GlassesController(
             // Sent at an earlier start since the plug-in, and the settle time has passed: this phone
             // does not show it. Sending it again only re-plugs the display and restarts the session.
             log("standard mode: ${Viture.nativeDisplayModeName(target)} was sent and the display is still " +
-                "${shown ?: Viture.nativeDisplayModeName(currentMode)}; not sending it again until the glasses are plugged in again")
+                "${shown ?: Viture.nativeDisplayModeName(currentMode)}; not sending it again until the glasses are unplugged for 5 s, or Start or Connect is tapped")
             if (shown != null && rateDiffers(target, shown) && modeTries.firstReport()) {
                 onModeNotShown?.invoke(_state.value.marketName, target, shown)
             }
