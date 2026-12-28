@@ -25,7 +25,7 @@ object ShellReady {
         Nothing,
         /** The session runs on a service that is gone: stop it and start it on this one. */
         Restart,
-        /** Start a session (if "Start when the glasses connect" and the other build allow it). */
+        /** Start a session (if "Start when the glasses connect" or a wait for the display ([SessionReturn]), and the other build, allow it). */
         AutoStart,
     }
 
