@@ -59,7 +59,8 @@ log("stopped: $why")      // toString() is always English
 
 A screen follows by itself. What lives outside an activity does not: XR Space's own controls, the names of
 its windows, the list of the apps. `XrBuddyApp.onConfigurationChanged` tells them, and they read their texts
-again from the app's resources. An overlay reads its texts each time it shows.
+again from the app's resources. An overlay reads its texts each time it shows, from the app's context and not from its
+window's, which stays in the language it was made in. In a view's `apply` block, `context` is the view's: the window's.
 
 ## What stays in English
 
