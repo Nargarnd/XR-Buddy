@@ -1,5 +1,6 @@
 package dev.nargarnd.xrbuddy.glasses
 
+import dev.nargarnd.xrbuddy.text.us
 import kotlin.math.abs
 import kotlin.math.acos
 import kotlin.math.sqrt
@@ -199,9 +200,6 @@ class ImuWatch(
 
     /** The stream as the device report gives it: its start, its last figures, its warnings and its end. */
     fun report(): List<String> = header + figures.ifEmpty { listOf("  no figures yet ($total samples)") } + warnings + listOfNotNull(ended)
-
-    /** Numbers as in a report anyone can read: the same on every phone, whatever its language. */
-    private fun String.us(vararg args: Any?): String = String.format(java.util.Locale.US, this, *args)
 
     companion object {
         const val FIRST_MS = 2_000L

@@ -16,6 +16,7 @@ import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
 import dev.nargarnd.xrbuddy.BuildConfig
+import dev.nargarnd.xrbuddy.text.us
 import dev.nargarnd.xrbuddy.util.AppLog
 
 /** Debug switches for the cursor (diag `cursor:...`). */
@@ -105,7 +106,7 @@ class CursorOverlay(context: Context, display: Display) {
         // How long the first move after idling takes to reach SurfaceFlinger, window kept or shown again.
         val t0 = SystemClock.uptimeNanos()
         root.viewTreeObserver.registerFrameCommitCallback {
-            Log.i(AppLog.TAG, "Cursor: back after idle in %.1f ms (window %s)".format((SystemClock.uptimeNanos() - t0) / 1e6, when { wasHidden -> "shown again"; wasTransparent -> "opaque again"; else -> "kept" }))
+            Log.i(AppLog.TAG, "Cursor: back after idle in %.1f ms (window %s)".us((SystemClock.uptimeNanos() - t0) / 1e6, when { wasHidden -> "shown again"; wasTransparent -> "opaque again"; else -> "kept" }))
         }
     }
 

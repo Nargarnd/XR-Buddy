@@ -1,0 +1,16 @@
+<!-- Reasons and errors of a session (package session). They are shown to the user and, in English, logged. -->
+<resources>
+    <!-- %1$d restarts in %2$d seconds, %3$s the cause that came most (loop_cause_...), %4$s is loop_try_again. -->
+    <string name="loop_reason">The session restarted %1$d times in %2$d s (%3$s), so XR Buddy stopped it. %4$s</string>
+    <!-- %1$s: what the glasses showed (3D desktop, HUD, work display), %2$s is loop_try_again. -->
+    <string name="loop_picture_lost">The %1$s lost its picture 3 times in 60 s, so XR Buddy stopped the session. %2$s</string>
+    <!-- "Start session" is the button of the main screen. -->
+    <string name="loop_try_again">To try again, unplug the glasses for 5 s, or tap Start session.</string>
+    <string name="loop_cause_replugged">the glasses display was re-plugged</string>
+    <string name="loop_cause_replaced">the glasses display was replaced</string>
+    <string name="loop_cause_removed">the glasses display went away with the glasses on USB</string>
+    <string name="loop_cause_canvas">the glasses changed their canvas without a display event</string>
+    <string name="loop_cause_renderer">the picture lost its renderer</string>
+    <string name="loop_cause_shell">the shell service was started again</string>
+    <string name="loop_cause_start_failed">the session start failed</string>
+</resources>

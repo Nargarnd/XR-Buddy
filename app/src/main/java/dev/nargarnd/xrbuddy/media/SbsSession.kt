@@ -26,6 +26,7 @@ import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.glasses.Canvas
 import dev.nargarnd.xrbuddy.media.depth.DepthEngine
 import dev.nargarnd.xrbuddy.session.SessionManager
+import dev.nargarnd.xrbuddy.text.us
 import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegLibrary
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -1098,7 +1099,7 @@ class SbsSession(private val app: XrBuddyApp) {
             videoSize = size
             readHdr()
             val f = stereoFrame(size)
-            log("SBS: video ${size.width}x${size.height} -> ${f?.layout}, eye aspect ${f?.eyeAspect?.let { "%.2f".format(it) }}, ${hdr.label}" + if (hdr != HdrTransfer.None) " (peak ${peakNits.toInt()} nits)" else "")
+            log("SBS: video ${size.width}x${size.height} -> ${f?.layout}, eye aspect ${f?.eyeAspect?.let { "%.2f".us(it) }}, ${hdr.label}" + if (hdr != HdrTransfer.None) " (peak ${peakNits.toInt()} nits)" else "")
             publishPlaying()
         }
         override fun onIsPlayingChanged(isPlaying: Boolean) = publishPlaying()

@@ -51,6 +51,8 @@ android {
         debug {
             applicationIdSuffix = providers.gradleProperty("xrbuddy.debugSuffix").get()
             versionNameSuffix = "-debug"
+            // The language en-XA: every string resource with accents and longer (docs/TRANSLATING.md).
+            isPseudoLocalesEnabled = true
             buildConfigField("String", "SIBLING_ID", "\"$baseId\"")
             manifestPlaceholders["siblingId"] = baseId
         }
@@ -148,6 +150,19 @@ android {
         ignoreAssetsPatterns += listOf("!.svn", "!.git", "!.ds_store", "!*.scc", ".*", "<dir>_*", "!CVS", "!thumbs.db", "!picasa.ini", "!*~")
         ignoreAssetsPatterns += "!$gameModel"
     }
+}
+
+// UntranslatedTextsTest and EnglishTexts read these files as they are, not through the classpath: a
+// change to one of them runs the tests again. The number of texts left goes to build/reports/texts.
+tasks.withType<Test>().configureEach {
+    inputs.files(fileTree("src/main/java"), fileTree("../glasses-sdk/src/main/java")).withPropertyName("textSources").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree("src/main/res") { include("values/strings*.xml") }, fileTree("../glasses-sdk/src/main") { include("res/values/strings*.xml") })
+        .withPropertyName("englishTexts").withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(layout.buildDirectory.dir("reports/texts")).withPropertyName("textsReport")
+    val update = providers.environmentVariable("XRBUDDY_UPDATE_TEXTS").getOrElse("")
+    environment("XRBUDDY_UPDATE_TEXTS", update)
+    // It then changes the lists, which are not an output: run it each time it is asked for.
+    if (update == "1") { outputs.upToDateWhen { false }; outputs.cacheIf { false } }
 }
 
 androidComponents {

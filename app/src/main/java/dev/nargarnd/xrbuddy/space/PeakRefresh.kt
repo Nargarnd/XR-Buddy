@@ -2,6 +2,7 @@ package dev.nargarnd.xrbuddy.space
 
 import android.os.SystemClock
 import dev.nargarnd.xrbuddy.shell.IShellService
+import dev.nargarnd.xrbuddy.text.us
 
 /**
  * Holds the phone's own screen at its fastest refresh rate while XR Space is open as an activity on
@@ -42,7 +43,7 @@ class PeakRefresh(private val log: (String) -> Unit) {
         held = true
         val out = shell.exec("settings put system $SETTING $hz")
         val ms = SystemClock.uptimeMillis() - t0
-        log(if (putOk(out)) "XR Space: the phone's screen held at %.0f Hz while the space is open (%d ms)".format(hz, ms)
+        log(if (putOk(out)) "XR Space: the phone's screen held at %.0f Hz while the space is open (%d ms)".us(hz, ms)
             else "XR Space: the phone's screen rate not set (${out.trim().take(120)})")
     }
 

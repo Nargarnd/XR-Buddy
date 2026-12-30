@@ -1,5 +1,6 @@
 package dev.nargarnd.xrbuddy.glasses
 
+import dev.nargarnd.xrbuddy.text.us
 import kotlin.math.sqrt
 
 /**
@@ -76,10 +77,10 @@ class ImuStats(nominalHz: Int) {
         val n = count - 1 - backwards
         val meanDt = if (n > 0) sumDt / n else 0.0
         val sdDt = if (n > 0) sqrt(((sumDt2 / n) - meanDt * meanDt).coerceAtLeast(0.0)) else 0.0
-        fun f(v: Double) = "%.4f".format(v)
+        fun f(v: Double) = "%.4f".us(v)
         fun axes(from: Int, block: (Int) -> Double) = (from until from + 3).joinToString(" ") { f(block(it)) }
         return listOf(
-            "  rate %.1f Hz; interval mean %.3f ms, sd %.3f, min %.3f, max %.3f; gaps %d (%d lost); backwards %d".format(
+            "  rate %.1f Hz; interval mean %.3f ms, sd %.3f, min %.3f, max %.3f; gaps %d (%d lost); backwards %d".us(
                 hz, meanDt / 1e6, sdDt / 1e6, minDt / 1e6, maxDt / 1e6, gaps, lost, backwards),
             "  gyro  mean ${axes(0, ::mean)}  sd ${axes(0, ::stdev)}  integral ${axes(0, ::turned)}",
             "  accel mean ${axes(3, ::mean)}  sd ${axes(3, ::stdev)}  norm ${f(sqrt((3..5).sumOf { mean(it) * mean(it) }))}",

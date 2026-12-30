@@ -1,0 +1,20 @@
+<!-- Settings and its pages. -->
+<resources>
+    <!-- The row that opens Android's per-app language setting. -->
+    <string name="settings_language_title">Language</string>
+    <!-- At the end of that row, while no language is chosen for XR Buddy. Short. -->
+    <string name="settings_language_phone">Same as the phone</string>
+
+    <string name="settings_session_title">Session</string>
+    <string name="settings_session_autostart">Start when the glasses connect</string>
+    <string name="settings_session_open_trackpad">Open the trackpad on start</string>
+    <string name="settings_session_head_tracking">Head tracking on start</string>
+    <string name="settings_session_head_tracking_caption">Each session starts in your display mode, with the screen anchored and centred where you look</string>
+    <!-- Why the row above is greyed out. -->
+    <string name="settings_session_head_tracking_unavailable">Needs glasses XR Buddy can control (VITURE)</string>
+    <!-- The app that opens on the glasses when they connect: a row, and the title of the list it opens. -->
+    <string name="settings_session_open_app">Open on connect</string>
+    <!-- No app opens. -->
+    <string name="settings_session_open_app_none">Nothing</string>
+    <string name="settings_session_open_app_close">Close</string>
+</resources>

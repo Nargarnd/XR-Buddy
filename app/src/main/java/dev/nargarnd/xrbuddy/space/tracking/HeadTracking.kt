@@ -3,6 +3,7 @@ package dev.nargarnd.xrbuddy.space.tracking
 import dev.nargarnd.xrbuddy.glasses.GlassesController
 import dev.nargarnd.xrbuddy.glasses.XrGlasses
 import dev.nargarnd.xrbuddy.space.GlassesKey
+import dev.nargarnd.xrbuddy.text.us
 import kotlin.math.abs
 
 /**
@@ -145,7 +146,7 @@ class HeadTracking(
         val s = stored
         val agrees = s != null && abs(v[0] - s.x) <= AGREE && abs(v[1] - s.y) <= AGREE && abs(v[2] - s.z) <= AGREE
         if (agrees || (s == null && learned >= FIRST_LEARNED_S)) save(t, manual = false)
-        else log("Head tracking: learned bias ${fmt(v)} rad/s not stored (${if (s == null) "%.0f s of learning, a first one needs %.0f".format(learned, FIRST_LEARNED_S) else "too far from the stored one"})")
+        else log("Head tracking: learned bias ${fmt(v)} rad/s not stored (${if (s == null) "%.0f s of learning, a first one needs %.0f".us(learned, FIRST_LEARNED_S) else "too far from the stored one"})")
     }
 
     /**
@@ -214,7 +215,7 @@ class HeadTracking(
         stored = b
     }
 
-    private fun fmt(v: FloatArray) = "%.4f %.4f %.4f".format(v[0], v[1], v[2])
+    private fun fmt(v: FloatArray) = "%.4f %.4f %.4f".us(v[0], v[1], v[2])
 
     private companion object {
         /** Seconds of learning in all before a learned bias is worth storing; [FIRST_LEARNED_S] with none stored. */

@@ -15,6 +15,7 @@ import dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas.Handle
 import dev.nargarnd.xrbuddy.space.render.SpaceMarkers
 import dev.nargarnd.xrbuddy.space.render.SpaceScene
 import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
+import dev.nargarnd.xrbuddy.text.us
 import dev.nargarnd.xrbuddy.trackpad.PointerSink
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -223,7 +224,7 @@ class SpacePointer(
     private fun clickContent(window: Int, ax: Float, ay: Float, button: Int) {
         windows.focus(window)
         val d = windows.displayOf(window)
-        val at = "window $window at (%.0f, %.0f)".format(ax, ay)
+        val at = "window $window at (%.0f, %.0f)".us(ax, ay)
         if (d < 0) { log("XR Space: click on $at: the window has no display"); return }
         shellCall { log("XR Space: click on $at, display $d: ${if (it.injectClick(d, ax, ay, button)) "delivered" else "refused"}") }
     }
@@ -434,7 +435,7 @@ class SpacePointer(
             camera.windowMatrix(yaw, pitch, 0f, 0f, m, ox, oy, tilt)
             if (!SpaceCamera.projectWith(m, 0f, 0f, 0f, 1f, p)) return
             val px = (p[0] + 1f) / 2f * viewWidth; val py = (1f - p[1]) / 2f * viewHeight
-            if (px in 0f..viewWidth.toFloat() && py in 0f..viewHeight.toFloat()) out += "$name %.0f,%.0f".format(px, py)
+            if (px in 0f..viewWidth.toFloat() && py in 0f..viewHeight.toFloat()) out += "$name %.0f,%.0f".us(px, py)
         }
         for (w in scene.windows) {
             val bar = SpaceChromeAtlas.barFor(w.width, w.height, w.left)
@@ -451,13 +452,13 @@ class SpacePointer(
                 at("w${w.id}.app", w.yawDeg, w.pitchDeg, ox + menu.width / 4f * w.scale, -oy)
             }
         }
-        for (mk in scene.markers) out += "marker.w${mk.windowId} %.0f,%.0f".format(mk.x, mk.y)
+        for (mk in scene.markers) out += "marker.w${mk.windowId} %.0f,%.0f".us(mk.x, mk.y)
         if (scene.chrome) for ((item, cx) in SpaceChromeAtlas.dockItems(dockApps().size)) {
             val name = when (item) { is SpaceChromeAtlas.DockItem.App -> "dock.app${item.index}"; SpaceChromeAtlas.DockItem.Moonlight -> "dock.moonlight"; SpaceChromeAtlas.DockItem.Add -> "dock.add"; SpaceChromeAtlas.DockItem.Recenter -> "dock.recenter" }
             if (scene.paused) {
                 if (scene.closeMenu != null) continue
                 val px = SpaceChromeAtlas.pausedDockX(viewWidth) + cx * SpaceChromeAtlas.PAUSED_DOCK_SCALE
-                out += "$name %.0f,%.0f".format(px, SpaceChromeAtlas.pausedDockY(viewHeight))
+                out += "$name %.0f,%.0f".us(px, SpaceChromeAtlas.pausedDockY(viewHeight))
             } else at(name, 0f, scene.dockPitchDeg, cx, 0f, SpaceChromeAtlas.DOCK_TILT_DEG)
         }
         return out

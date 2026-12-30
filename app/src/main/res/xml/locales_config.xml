@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The languages Android offers for XR Buddy (Settings, per-app language). One line a language that is
+     complete and has had its layout review: docs/TRANSLATING.md. The debug build has its own list. -->
+<locale-config xmlns:android="http://schemas.android.com/apk/res/android" android:defaultLocale="en">
+    <locale android:name="en" />
+</locale-config>

@@ -12,6 +12,7 @@ import dev.nargarnd.xrbuddy.space.SpaceDisplay
 import dev.nargarnd.xrbuddy.space.SpaceTextPage
 import dev.nargarnd.xrbuddy.space.render.SpaceScene
 import dev.nargarnd.xrbuddy.space.render.SpaceSurfaces
+import dev.nargarnd.xrbuddy.text.us
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -753,7 +754,7 @@ class SpaceWindows(
     @Volatile private var summary = "no windows"
 
     private fun summarize(): String = if (wins.isEmpty()) "no windows" else wins.values.joinToString { w ->
-        "${w.state.id}: ${what(w.content)} ${w.state.width}x${w.state.height} at %.0f° x%.2f%s%s%s".format(
+        "${w.state.id}: ${what(w.content)} ${w.state.width}x${w.state.height} at %.0f° x%.2f%s%s%s".us(
             w.state.yawDeg, w.state.scale, if (w.state.focused) " (focused)" else "", if (w.state.left) " (app left)" else "",
             if (w.asking) " (asks how it comes in)" else "",
         )
@@ -761,7 +762,7 @@ class SpaceWindows(
 
     /** For diag `space:layout`: one line for each window, in drawing order. */
     fun layout(): List<String> = wins.values.sortedBy { it.state.order }.map { w ->
-        "window ${w.state.id}: ${what(w.content)}, display ${w.displayId}, yaw %.1f pitch %.1f scale %.2f order %d%s%s%s".format(
+        "window ${w.state.id}: ${what(w.content)}, display ${w.displayId}, yaw %.1f pitch %.1f scale %.2f order %d%s%s%s".us(
             w.state.yawDeg, w.state.pitchDeg, w.state.scale, w.state.order,
             if (w.state.focused) ", focused" else "", if (w.state.left) ", app left" else "", if (w.asking) ", asks" else "",
         )

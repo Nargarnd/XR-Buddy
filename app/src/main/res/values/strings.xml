@@ -1,15 +1,8 @@
+<!-- The app's name and what Android itself shows. Each area of the app has a file of its own
+     (strings_<area>.xml); how to add a text: docs/TRANSLATING.md. -->
 <resources>
-    <string name="app_name">XR Buddy</string>
-    <string name="notification_channel">XR session</string>
-    <string name="notification_title">XR Buddy session active</string>
-    <string name="notification_text">Glasses display configured. Tap to open the trackpad.</string>
-    <string name="notification_title_standby">XR Buddy waiting for the glasses display</string>
-    <string name="notification_text_standby">Glasses are plugged in. The session resumes when the display is back.</string>
-    <string name="notification_stop">Stop session</string>
-    <string name="notification_lock">Lock phone</string>
-    <string name="notification_unlock">Unlock phone</string>
-    <string name="notification_canvas_standard">Back to Standard</string>
-    <string name="notification_recenter">Recenter</string>
+    <string name="app_name" translatable="false">XR Buddy</string>
+    <!-- The accessibility service, as Android's Settings list it. -->
     <string name="key_service_label">XR Buddy keys and mouse</string>
     <string name="key_service_description">Lets XR Buddy react to the volume buttons while the phone screen is off in glasses mode: hold Volume Down to unlock, hold Volume Up to answer a call. During a session it also sends an external mouse and keyboard to the glasses (Ctrl+Alt+Esc gives them back to the phone). It does not read screen content.</string>
 </resources>

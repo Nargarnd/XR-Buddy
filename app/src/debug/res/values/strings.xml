@@ -2,6 +2,6 @@
 <!-- The debug build installs next to the release (its own id): these names tell the two apart in the
      launcher, Shizuku and the accessibility settings. -->
 <resources>
-    <string name="app_name">XR Buddy debug</string>
+    <string name="app_name" translatable="false">XR Buddy debug</string>
     <string name="key_service_label">XR Buddy debug volume keys</string>
 </resources>

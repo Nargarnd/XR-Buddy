@@ -10,12 +10,15 @@ import android.os.Bundle
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.provider.Settings
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.glasses.Canvas
 import dev.nargarnd.xrbuddy.glasses.GlassesController
 import dev.nargarnd.xrbuddy.glasses.Viture
 import dev.nargarnd.xrbuddy.desktop.Desktop3D
 import dev.nargarnd.xrbuddy.media.SbsSession
 import dev.nargarnd.xrbuddy.shell.ShellClient
+import dev.nargarnd.xrbuddy.text.UiText
+import dev.nargarnd.xrbuddy.text.us
 import dev.nargarnd.xrbuddy.trackpad.CursorOverlay
 import dev.nargarnd.xrbuddy.trackpad.PointerController
 import dev.nargarnd.xrbuddy.trackpad.TrackpadActivity
@@ -88,7 +91,8 @@ class SessionManager(
             val desktop3d get() = workDisplayId != displayId && !plainWork
         }
         data object Restoring : State
-        data class Error(val message: String) : State
+        /** [message]: shown in the user's language, logged in English. */
+        data class Error(val message: UiText) : State
     }
 
     /** When the glasses USB control link is held open (callbacks only arrive while it is). */
@@ -1229,7 +1233,7 @@ class SessionManager(
                 else -> {
                     // Nothing to turn off (the plain work display): setDesktop3D(false) did nothing
                     // here, and the session restarted again and again.
-                    restartGuard.trip("The $what lost its picture 3 times in 60 s, so XR Buddy stopped the session. ${RestartGuard.TRY_AGAIN}")
+                    restartGuard.trip(UiText(R.string.loop_picture_lost, what, RestartGuard.TRY_AGAIN))
                     stopForLoop()
                 }
             }
@@ -1334,7 +1338,7 @@ class SessionManager(
 
     /** The sizes and rates the glasses display offers, for the log of a mode not shown. */
     private fun offeredModes(): String = displays.display.value?.displayId?.let { displayManager.getDisplay(it) }?.supportedModes
-        ?.joinToString { "${it.physicalWidth}x${it.physicalHeight}@${"%.0f".format(it.refreshRate)}" } ?: "no display"
+        ?.joinToString { "${it.physicalWidth}x${it.physicalHeight}@${"%.0f".us(it.refreshRate)}" } ?: "no display"
 
     /** The glasses are asked for another mode in place of a 3840-wide one: its re-plug is part of the switch. */
     private fun wideStepAhead() {
@@ -1575,7 +1579,7 @@ class SessionManager(
                     // same id and was never gone for us, but the renderer overlay and the cursor went
                     // with the old one (HyperOS then mirrors the phone). On Android 17 every canvas
                     // or refresh change on the Beast is such a re-plug, about 1.1 s long.
-                    log("Glasses display ${info.displayId} was re-plugged (${info.width}x${info.height} @${"%.0f".format(info.refreshRate)} Hz); restarting the session")
+                    log("Glasses display ${info.displayId} was re-plugged (${info.width}x${info.height} @${"%.0f".us(info.refreshRate)} Hz); restarting the session")
                     if (!sameMode(info) || mayRestart(RestartGuard.Cause.Replugged)) {
                         stopSession(keepDisplayConfig = true)
                         withContext(NonCancellable) { startSession(info) }
@@ -1951,7 +1955,7 @@ class SessionManager(
         forgetUnshownModes()
         val info = displays.display.value
         if (info == null) {
-            _state.value = State.Error("Glasses display not connected")
+            _state.value = State.Error(UiText.plain("Glasses display not connected"))
             onRefused("Glasses display not connected")
             return
         }
@@ -2359,7 +2363,7 @@ class SessionManager(
                     // closes and the glasses get their own head tracking back.
                     holding = false
                     stopSession(userRequested = true)
-                    _state.value = State.Error("Glasses Home can't open on the glasses: this phone keeps XR Buddy's screens on its own display")
+                    _state.value = State.Error(UiText.plain("Glasses Home can't open on the glasses: this phone keeps XR Buddy's screens on its own display"))
                 }
             }
         }
@@ -2453,7 +2457,7 @@ class SessionManager(
             shell.refresh()
             shell.await(10_000)
         } catch (t: Throwable) {
-            _state.value = State.Error("Shizuku service not available (${shell.state.value::class.simpleName})")
+            _state.value = State.Error(UiText.plain("Shizuku service not available (${shell.state.value::class.simpleName})"))
             log("Session start aborted: shell not ready")
             return
         }
@@ -2566,7 +2570,7 @@ class SessionManager(
         } catch (t: Throwable) {
             log("Session start failed: $t")
             desktop.stop()
-            _state.value = State.Error(t.message ?: t.toString())
+            _state.value = State.Error(UiText.plain(t.message ?: t.toString()))
             withContext(Dispatchers.IO) { runCatching { displayConfig.restore(service) } }
         }
     }

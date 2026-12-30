@@ -19,6 +19,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.session.PicturePath
 import dev.nargarnd.xrbuddy.session.RestRules
 import dev.nargarnd.xrbuddy.session.SessionManager
@@ -77,12 +80,23 @@ internal fun SettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     SettingsPage("Settings", onBack) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Xr.Surface)) {
             SETTINGS_SECTIONS.forEachIndexed { i, s ->
+                if (s.screen == Screen.SettingsSession) LanguageRow()
                 Box(if (s.screen == Screen.SettingsTour) Modifier.tourAnchor("settings.tour") else Modifier) {
                     ChevronRow(s.title, trailing = s.inside, divider = i < SETTINGS_SECTIONS.lastIndex) { onOpen(s.screen) }
                 }
             }
         }
     }
+}
+
+/** Settings › Language: Android's per-app language setting ([AppLanguage]); no row in a build with one language. */
+@Composable
+private fun LanguageRow() {
+    val context = LocalContext.current
+    if (!remember { AppLanguage.hasChoice(context) }) return
+    // Read again when the language changes: the screen is made again then, or gets a new configuration.
+    val chosen = remember(LocalConfiguration.current) { AppLanguage.chosen(context) }
+    ChevronRow(stringResource(R.string.settings_language_title), trailing = chosen ?: stringResource(R.string.settings_language_phone)) { AppLanguage.openSettings(context) }
 }
 
 /** A Settings subsection: its header and a scrolling column of cards. */
@@ -332,14 +346,14 @@ internal fun SessionSettingsScreen(onBack: () -> Unit) {
     val settings by app.session.settings.collectAsStateWithLifecycle()
     val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
     var pickApp by remember { mutableStateOf(false) }
-    SettingsPage("Session", onBack) {
+    SettingsPage(stringResource(R.string.settings_session_title), onBack) {
         XrCard {
-            ToggleRow("Start when the glasses connect", settings.autoStart) { v -> app.session.updateSettings { it.copy(autoStart = v) } }
+            ToggleRow(stringResource(R.string.settings_session_autostart), settings.autoStart) { v -> app.session.updateSettings { it.copy(autoStart = v) } }
             Divider()
-            ToggleRow("Open the trackpad on start", settings.openTrackpadOnStart) { v -> app.session.updateSettings { it.copy(openTrackpadOnStart = v) } }
+            ToggleRow(stringResource(R.string.settings_session_open_trackpad), settings.openTrackpadOnStart) { v -> app.session.updateSettings { it.copy(openTrackpadOnStart = v) } }
             Divider()
-            AvailableWhen(if (caps.dof) null else "Needs glasses XR Buddy can control (VITURE)") {
-                ToggleRow("Head tracking on start", settings.applyGlassesMode, caption = "Each session starts in your display mode, with the screen anchored and centred where you look") { v -> app.session.updateSettings { it.copy(applyGlassesMode = v) } }
+            AvailableWhen(if (caps.dof) null else stringResource(R.string.settings_session_head_tracking_unavailable)) {
+                ToggleRow(stringResource(R.string.settings_session_head_tracking), settings.applyGlassesMode, caption = stringResource(R.string.settings_session_head_tracking_caption)) { v -> app.session.updateSettings { it.copy(applyGlassesMode = v) } }
             }
             Divider()
             val launchLabel = remember(settings.launchOnConnect) {
@@ -347,7 +361,7 @@ internal fun SessionSettingsScreen(onBack: () -> Unit) {
                     ComponentName.unflattenFromString(flat)?.let { c -> runCatching { context.packageManager.getActivityInfo(c, 0).loadLabel(context.packageManager).toString() }.getOrNull() }
                 }
             }
-            ValueRow("Open on connect", launchLabel ?: "Nothing", onClick = { pickApp = true })
+            ValueRow(stringResource(R.string.settings_session_open_app), launchLabel ?: stringResource(R.string.settings_session_open_app_none), onClick = { pickApp = true })
         }
     }
 
@@ -355,11 +369,11 @@ internal fun SessionSettingsScreen(onBack: () -> Unit) {
         val apps by produceState<List<AppEntry>>(emptyList()) { value = withContext(Dispatchers.IO) { AppCatalog.load(context) } }
         AlertDialog(
             onDismissRequest = { pickApp = false },
-            title = { Text("Open on connect") },
+            title = { Text(stringResource(R.string.settings_session_open_app)) },
             text = {
                 LazyColumn(Modifier.height(400.dp)) {
                     item {
-                        Text("Nothing", Modifier.fillMaxWidth().padding(vertical = 12.dp).clickable(role = Role.Button) {
+                        Text(stringResource(R.string.settings_session_open_app_none), Modifier.fillMaxWidth().padding(vertical = 12.dp).clickable(role = Role.Button) {
                             app.session.updateSettings { it.copy(launchOnConnect = null) }; pickApp = false
                         })
                     }
@@ -370,7 +384,7 @@ internal fun SessionSettingsScreen(onBack: () -> Unit) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = { pickApp = false }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { pickApp = false }) { Text(stringResource(R.string.settings_session_open_app_close)) } },
         )
     }
 }

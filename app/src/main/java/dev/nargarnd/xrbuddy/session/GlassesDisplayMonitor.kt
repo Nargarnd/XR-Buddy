@@ -5,6 +5,7 @@ import android.hardware.display.DisplayManager
 import android.os.Handler
 import android.os.Looper
 import android.view.Display
+import dev.nargarnd.xrbuddy.text.us
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -99,7 +100,7 @@ class GlassesDisplayMonitor(
         }
         handler.removeCallbacks(confirmGone)
         if (info != previous) {
-            log(if (info == null) "Glasses display gone" else "Glasses display: id=${info.displayId} ${info.productName.ifEmpty { info.name }} ${info.width}x${info.height} @${"%.1f".format(info.refreshRate)} Hz")
+            log(if (info == null) "Glasses display gone" else "Glasses display: id=${info.displayId} ${info.productName.ifEmpty { info.name }} ${info.width}x${info.height} @${"%.1f".us(info.refreshRate)} Hz")
             _display.value = info
         }
     }
@@ -142,7 +143,7 @@ class GlassesDisplayMonitor(
     fun describe(): String {
         val all = dm.displays.joinToString("\n") { d ->
             "  id=${d.displayId} '${d.name}' product='${d.deviceProductInfo?.name}' valid=${d.isValid} state=${d.state} " +
-                "flags=0x${Integer.toHexString(d.flags)} ${d.mode.physicalWidth}x${d.mode.physicalHeight} @${"%.1f".format(d.mode.refreshRate)}"
+                "flags=0x${Integer.toHexString(d.flags)} ${d.mode.physicalWidth}x${d.mode.physicalHeight} @${"%.1f".us(d.mode.refreshRate)}"
         }
         val presentation = dm.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).joinToString { it.displayId.toString() }
         return "Displays (presentation category: [$presentation]); monitor holds ${_display.value?.let { "id=${it.displayId} ${it.width}x${it.height} @${it.refreshRate} plug=${it.plug}" } ?: "none"}:\n$all"

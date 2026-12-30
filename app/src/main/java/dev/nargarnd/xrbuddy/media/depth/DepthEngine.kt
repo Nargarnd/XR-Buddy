@@ -9,6 +9,7 @@ import com.google.ai.edge.litert.Accelerator
 import com.google.ai.edge.litert.CompiledModel
 import com.google.ai.edge.litert.Environment
 import com.google.ai.edge.litert.TensorBuffer
+import dev.nargarnd.xrbuddy.text.us
 import org.tensorflow.lite.DataType
 import org.tensorflow.lite.InterpreterApi
 import java.io.File
@@ -103,7 +104,7 @@ class DepthHealth(val profile: DepthEngine.Profile) {
     @Volatile var fallbacks = ""
 
     override fun toString() = "${profile.name} on $path" + (if (path == "GPU") " (LiteRT's default precision)" else "") + "; last raw map " +
-        (if (lastMin.isNaN()) "no finite value" else "%.4g..%.4g".format(lastMin, lastMax)) +
+        (if (lastMin.isNaN()) "no finite value" else "%.4g..%.4g".us(lastMin, lastMax)) +
         ", $lastNonFinite of $lastSampled sampled values not numbers" + (if (lastFlat) ", no usable range" else "") +
         "; unusable maps $badMaps of $maps model runs" + (if (alarmsCleared > 0) "; alarms the test picture cleared $alarmsCleared" else "") +
         fallbacks.ifEmpty { "; no fallback" }
@@ -991,7 +992,7 @@ class DepthEngine private constructor(
             val range = max - min
             return when {
                 nonFinite > 0 -> "$nonFinite of ${o.size} values aren't numbers"
-                !(range > DepthNormalizer.FLAT * maxOf(abs(min), abs(max))) || range == Float.POSITIVE_INFINITY -> "no usable range (%.4g..%.4g)".format(min, max)
+                !(range > DepthNormalizer.FLAT * maxOf(abs(min), abs(max))) || range == Float.POSITIVE_INFINITY -> "no usable range (%.4g..%.4g)".us(min, max)
                 else -> null
             }
         }
@@ -1107,7 +1108,7 @@ class DepthEngine private constructor(
                             try { runOnce(cpu, source).first } finally { cpu.close() }
                         }
                         val r = NpuRuntime.correlation(npuOut, refOut)
-                        val detail = "compiled in $compileMs ms, one inference $npuMs ms, correlation with the CPU %.5f".format(r)
+                        val detail = "compiled in $compileMs ms, one inference $npuMs ms, correlation with the CPU %.5f".us(r)
                         val failed = when {
                             npuOut.any { !it.isFinite() } -> "the NPU output has values that aren't numbers"
                             npuOut.all { it == npuOut[0] } -> "the NPU output is ${npuOut[0]} everywhere"
@@ -1116,7 +1117,7 @@ class DepthEngine private constructor(
                             else -> null
                         }
                         // Both outputs' ranges tell a broken NPU output from a broken reference.
-                        fun range(o: FloatArray) = "%.4g..%.4g".format(o.min(), o.max())
+                        fun range(o: FloatArray) = "%.4g..%.4g".us(o.min(), o.max())
                         if (failed != null) return Prepared(false, "$detail: $failed (NPU output ${range(npuOut)}, reference ${range(refOut)})")
                         npu.markCompiled(profile, key, before)
                         return Prepared(true, detail)

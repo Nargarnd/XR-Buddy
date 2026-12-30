@@ -3,14 +3,19 @@ package dev.nargarnd.xrbuddy.session
 import dev.nargarnd.xrbuddy.glasses.GlassesController
 import dev.nargarnd.xrbuddy.glasses.Viture
 import dev.nargarnd.xrbuddy.session.RestartGuard.Cause
+import dev.nargarnd.xrbuddy.text.UiText
+import dev.nargarnd.xrbuddy.texts.EnglishTexts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class RestartGuardTest {
+    /** The reasons are compared by their English text. */
+    @Before fun english() = EnglishTexts.install()
 
     @Test
     fun fourRestartsInAMinuteAreAllowedTheFifthTrips() {
@@ -19,9 +24,9 @@ class RestartGuardTest {
         assertNull(g.tripped)
         assertFalse(g.allow(Cause.Replugged, 30_000))
         assertNotNull(g.tripped)
-        assertTrue(g.tripped!!.contains("5 times in 60 s"))
-        assertTrue(g.tripped!!.contains(Cause.Replugged.label))
-        assertTrue(g.tripped!!.endsWith(RestartGuard.TRY_AGAIN))
+        assertTrue(g.tripped.toString().contains("5 times in 60 s"))
+        assertTrue(g.tripped.toString().contains(Cause.Replugged.label.toString()))
+        assertTrue(g.tripped.toString().endsWith(RestartGuard.TRY_AGAIN.toString()))
     }
 
     @Test
@@ -52,8 +57,8 @@ class RestartGuardTest {
         repeat(3) { g.allow(Cause.Replaced, 1_000L + it) }
         assertFalse(g.allow(Cause.Replaced, 2_000))
         assertEquals(mapOf(Cause.Shell to 1, Cause.Replaced to 4), g.counts(2_000))
-        assertTrue(g.tripped!!.contains(Cause.Replaced.label))
-        assertTrue(RestartGuard.describe(g.counts(2_000)).startsWith(Cause.Replaced.label))
+        assertTrue(g.tripped.toString().contains(Cause.Replaced.label.toString()))
+        assertTrue(RestartGuard.describe(g.counts(2_000)).startsWith(Cause.Replaced.label.toString()))
     }
 
     @Test
@@ -79,9 +84,9 @@ class RestartGuardTest {
     @Test
     fun aTripWithAReasonStopsWithIt() {
         val g = RestartGuard()
-        g.trip("The work display lost its picture")
+        g.trip(UiText.plain("The work display lost its picture"))
         assertFalse(g.allow(Cause.Renderer, 0))
-        assertEquals("The work display lost its picture", g.tripped)
+        assertEquals(UiText.plain("The work display lost its picture"), g.tripped)
         assertTrue(g.summary(0).contains("stopped: The work display"))
     }
 

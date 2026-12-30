@@ -1,0 +1,22 @@
+<!-- The notification of a session (SessionService). -->
+<resources>
+    <!-- The channel, in Android's notification settings. -->
+    <string name="notification_channel">XR session</string>
+    <string name="notification_title">XR Buddy session active</string>
+    <string name="notification_text">Glasses display configured. Tap to open the trackpad.</string>
+    <string name="notification_title_standby">XR Buddy waiting for the glasses display</string>
+    <string name="notification_text_standby">Glasses are plugged in. The session resumes when the display is back.</string>
+    <string name="notification_text_locked">Phone locked. Hold Volume Down to unlock.</string>
+    <!-- An external mouse and keyboard. %1$s is a key combination, Ctrl+Alt+Esc. -->
+    <string name="notification_input_on_phone">Mouse and keyboard on the phone. %1$s gives them to the glasses.</string>
+    <string name="notification_input_on_glasses">Mouse and keyboard on the glasses. %1$s gives them to the phone.</string>
+    <string name="notification_input_on_trackpad">Mouse and keyboard on the glasses while the trackpad is in front. %1$s gives them to the phone.</string>
+    <!-- The buttons, three at most in one row: keep them short. -->
+    <string name="notification_stop">Stop session</string>
+    <string name="notification_lock">Lock phone</string>
+    <string name="notification_unlock">Unlock phone</string>
+    <!-- "Standard" is a display mode; the names of the modes stay in English. -->
+    <string name="notification_canvas_standard">Back to Standard</string>
+    <!-- Puts the picture in front of where the user looks. -->
+    <string name="notification_recenter">Recenter</string>
+</resources>

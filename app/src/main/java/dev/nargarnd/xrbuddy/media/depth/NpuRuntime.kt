@@ -9,6 +9,7 @@ import com.google.ai.edge.litert.Accelerator
 import com.google.ai.edge.litert.CompiledModel
 import com.google.ai.edge.litert.Environment
 import dev.nargarnd.xrbuddy.BuildConfig
+import dev.nargarnd.xrbuddy.text.us
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -510,7 +511,7 @@ class NpuRuntime(private val context: Context, private val log: (String) -> Unit
             val md = MessageDigest.getInstance("SHA-256")
             val buf = ByteArray(1 shl 16)
             while (true) { val n = input.read(buf); if (n < 0) break; md.update(buf, 0, n) }
-            return md.digest().joinToString("") { "%02x".format(it) }
+            return md.digest().joinToString("") { "%02x".us(it) }
         }
 
         /** Pearson correlation of two depth outputs (the NPU's against the CPU's in the setup test). */

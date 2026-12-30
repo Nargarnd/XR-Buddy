@@ -11,6 +11,7 @@ import android.hardware.usb.UsbManager
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
+import dev.nargarnd.xrbuddy.text.us
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -173,7 +174,7 @@ class GlassesController(
 
     /** Size and refresh rate of the display the glasses show up as on the phone; [height] 0 when not known. */
     data class Shown(val width: Int, val hz: Float, val height: Int = 0) {
-        override fun toString() = (if (height > 0) "${width}x$height" else "$width wide") + " @${"%.0f".format(hz)} Hz"
+        override fun toString() = (if (height > 0) "${width}x$height" else "$width wide") + " @${"%.0f".us(hz)} Hz"
     }
 
     /**
@@ -1600,7 +1601,7 @@ class GlassesController(
         var last = ""
         // The raw stream's figures: one listener thread adds, and they are read after the close.
         val stats = ImuStats(Viture.imuHz(freq))
-        fun fmt(d: FloatArray) = d.joinToString(" ") { "%.2f".format(it) }
+        fun fmt(d: FloatArray) = d.joinToString(" ") { "%.2f".us(it) }
         if (pose) link.poseListener = { d, ts ->
             val n = count.incrementAndGet()
             val line = "[${fmt(d)}] ts=$ts"
