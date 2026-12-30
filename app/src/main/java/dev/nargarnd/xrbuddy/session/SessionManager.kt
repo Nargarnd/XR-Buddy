@@ -1236,7 +1236,7 @@ class SessionManager(
                 else -> {
                     // Nothing to turn off (the plain work display): setDesktop3D(false) did nothing
                     // here, and the session restarted again and again.
-                    restartGuard.trip(UiText(R.string.loop_picture_lost, what, RestartGuard.TRY_AGAIN))
+                    restartGuard.trip(UiText(R.string.loop_picture_lost, lookText(look), RestartGuard.TRY_AGAIN))
                     stopForLoop()
                 }
             }
@@ -1784,6 +1784,14 @@ class SessionManager(
         is Desktop3D.Look.Hud -> "HUD"
         Desktop3D.Look.Plain -> "work display"
         is Desktop3D.Look.Stereo -> if (look.game) "3D Game" else "3D desktop"
+    }
+
+    /** [lookName] for the user; null is no look: the glasses' own picture. */
+    private fun lookText(look: Desktop3D.Look?): UiText = when {
+        look == null -> UiText(R.string.loop_look_picture)
+        look is Desktop3D.Look.Plain -> UiText(R.string.loop_look_work)
+        look is Desktop3D.Look.Stereo && !look.game -> UiText(R.string.loop_look_3d)
+        else -> UiText.plain(lookName(look))
     }
 
     /**

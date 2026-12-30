@@ -1,0 +1,35 @@
+<resources>
+    <string name="tour_count">%1$d de %2$d</string>
+    <string name="tour_skip">Saltar tour</string>
+    <string name="tour_next">Siguiente</string>
+    <string name="tour_main_session">Empieza aquí una sesión. Durante la sesión, este botón abre el trackpad.</string>
+    <string name="tour_main_video">Pon una película en las gafas. Convertir a 3D pasa a 3D una película normal.</string>
+    <string name="tour_main_camera">Muestra la habitación en las gafas. Con cada toque: pequeña, completa, apagada.</string>
+    <string name="tour_main_glasses">Toca un preajuste para usarlo. Mantenlo pulsado para actualizarlo o eliminarlo.</string>
+    <string name="tour_trackpad_surface">Mueve un dedo para mover el puntero de las gafas. Toca con dos dedos: Atrás. Toca con tres: Glasses Home.</string>
+    <string name="tour_trackpad_lock">Bloquear: la pantalla del teléfono se apaga y las gafas siguen. Mantén pulsado Bajar volumen para desbloquear.</string>
+    <string name="tour_trackpad_mode">Lo que muestran las gafas. Un cambio puede cortar la imagen unos segundos.</string>
+    <string name="tour_trackpad_type">Escribe en el teléfono. El texto va al campo seleccionado en las gafas.</string>
+    <string name="tour_trackpad_glasses">Brillo, preajustes y otros controles de las gafas.</string>
+    <string name="tour_trackpad_app">Abre la pantalla principal de XR Buddy. Con Atrás vuelves aquí.</string>
+    <string name="tour_trackpad_nav">Atrás, Inicio y las apps abiertas, en las gafas.</string>
+    <string name="tour_space_windows">Toca una etiqueta para elegir su ventana. Toca dos veces para traer la ventana delante de ti.</string>
+    <string name="tour_space_surface">Toca con dos dedos: Atrás. Los demás gestos se muestran aquí.</string>
+    <string name="tour_space_recenter">Vuelve a poner las ventanas delante de ti. Tocar con tres dedos hace lo mismo.</string>
+    <string name="tour_space_settings">Los ajustes de XR Space.</string>
+    <string name="tour_space_lock">La pantalla del teléfono se apaga y las gafas siguen. Mantén pulsado Bajar volumen para desbloquear.</string>
+    <string name="tour_space_exit">Cierra XR Space. Las ventanas esperan a la próxima vez.</string>
+    <string name="tour_film_volume">El volumen de las gafas.</string>
+    <string name="tour_film_tracks">Subtítulos y pistas de audio. Los subtítulos también pueden venir de un archivo.</string>
+    <string name="tour_film_lock">Bloquear: la pantalla del teléfono se apaga y la película sigue. Mantén pulsado Bajar volumen para desbloquear.</string>
+    <string name="tour_film_play">La película está en pausa durante este tour. Sigue cuando toques Hecho.</string>
+    <string name="tour_sbs_video">La película que se va a ver. El botón de la derecha la cambia.</string>
+    <string name="tour_sbs_format">Detectar formato es para películas 3D lado a lado. Para una normal, elige 2D normal o Convertir a 3D.</string>
+    <string name="tour_setup_items">Un punto rojo marca algo que hay que arreglar. Su botón lo arregla.</string>
+    <string name="tour_settings_tour">Detiene los tours que quedan o vuelve a mostrarlos todos.</string>
+    <string name="tour_diagnostics_report">Copia un informe del teléfono y las gafas, para pegarlo en un informe de error.</string>
+    <string name="tour_settings_display_density">El tamaño de las cosas en las gafas. Más baja muestra más; más alta lo muestra más grande.</string>
+    <string name="tour_settings_sound_link">Pruébalo si el sonido de las gafas cruje.</string>
+    <string name="tour_space_settings_calibrate">Hazlo si las ventanas se mueven solas.</string>
+    <string name="tour_advanced_card">Cámbialos solo para arreglar un problema.</string>
+</resources>

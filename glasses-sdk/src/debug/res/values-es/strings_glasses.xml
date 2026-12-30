@@ -1,0 +1,21 @@
+<resources>
+    <string name="link_replug">Vuelve a conectar las gafas (XR Buddy no tiene conexión USB para controlarlas)</string>
+    <string name="link_other_build">Termina la sesión en la otra versión de XR Buddy, que está usando las gafas</string>
+    <string name="link_allow_on_phone">Permite en el teléfono el acceso USB a las gafas (Gafas › Conectar vuelve a preguntar)</string>
+    <string name="link_allow">Permite el acceso USB a las gafas (Gafas › Conectar)</string>
+    <string name="link_denied">Permiso USB denegado</string>
+    <string name="link_no_glasses">No hay gafas VITURE en el USB (todavía)</string>
+    <string name="link_not_open">La conexión de control con las gafas no se abrió</string>
+    <string name="link_failed">La conexión de control con las gafas falló (%1$s)</string>
+    <string name="link_refused">Las gafas no aceptaron un comando (%1$s)</string>
+    <string name="link_wide_anchor">Wide solo funciona con Fijo</string>
+    <string name="tracking_carina">En estas gafas, el seguimiento de la cabeza necesita la biblioteca Carina de VITURE</string>
+    <string name="tracking_wide">No en Wide: ahí las gafas mantienen su propio seguimiento de la cabeza</string>
+    <string name="tracking_not_said">Las gafas no dijeron cómo tienen puesto el seguimiento de la cabeza</string>
+    <string name="tracking_kept">En este modo de pantalla, las gafas mantienen su propio seguimiento de la cabeza</string>
+    <string name="tracking_not_off">Las gafas no desactivaron su propio seguimiento de la cabeza</string>
+    <string name="tracking_no_stream">Las gafas no enviaron datos de su sensor de movimiento (%1$s)</string>
+    <string name="tracking_receiver">Falló el receptor de las muestras</string>
+    <string name="tracking_connect_first">Conecta antes las gafas</string>
+    <string name="tracking_no_sensor">Estas gafas no tienen un sensor de movimiento que XR Buddy pueda leer</string>
+</resources>

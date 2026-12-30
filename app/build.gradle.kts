@@ -73,6 +73,13 @@ android {
         buildConfig = true
     }
 
+    // Only what the translations need (docs/TRANSLATING.md); CI runs it on the debug build. Not
+    // MissingQuantity: Spanish has one for millions, and no count here gets there.
+    lint {
+        checkOnly += listOf("MissingTranslation", "ExtraTranslation", "StringFormatInvalid", "StringFormatMatches")
+        error += listOf("MissingTranslation", "ExtraTranslation", "StringFormatInvalid", "StringFormatMatches")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -152,12 +159,14 @@ android {
     }
 }
 
-// UntranslatedTextsTest and EnglishTexts read these files as they are, not through the classpath: a
+// UntranslatedTextsTest, EnglishTexts and TranslationsTest read these files as they are, not through the classpath: a
 // change to one of them runs the tests again.
 tasks.withType<Test>().configureEach {
     inputs.files(fileTree("src/main/java"), fileTree("../glasses-sdk/src/main/java")).withPropertyName("textSources").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files(fileTree("src/main/res") { include("values/strings*.xml") }, fileTree("../glasses-sdk/src/main") { include("res/values/strings*.xml") })
         .withPropertyName("englishTexts").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(listOf("src", "../glasses-sdk/src").map { fileTree(it) { include("*/res/values-*/strings*.xml") } })
+        .withPropertyName("translatedTexts").withPathSensitivity(PathSensitivity.RELATIVE)
     val update = providers.environmentVariable("XRBUDDY_UPDATE_TEXTS").getOrElse("")
     environment("XRBUDDY_UPDATE_TEXTS", update)
     // It then changes the lists, which are not an output: run it each time it is asked for.

@@ -1,0 +1,26 @@
+<resources>
+    <string name="protection_title">Protección de pantalla</string>
+    <string name="protection_on">Sí</string>
+    <string name="protection_off">No</string>
+    <string name="protection_switch">Proteger la pantalla de las gafas</string>
+    <string name="protection_switch_caption">Da descanso a la pantalla cuando nadie la mira, para que una imagen fija no deje marca</string>
+    <string name="protection_switch_caption_off">Desactivado: una imagen fija durante horas puede dejar una marca permanente en la pantalla de las gafas (quemado)</string>
+    <string name="protection_black_after">En negro si no llevas puestas las gafas, tras</string>
+    <string name="protection_black_after_caption">Las apps y las películas siguen. La imagen vuelve al ponerte las gafas o al usar el trackpad, el ratón o el teclado. Sin sesión, tapa la imagen del teléfono en las gafas.</string>
+    <string name="protection_dim_after">Atenuar si no pasa nada, tras</string>
+    <string name="protection_dim_after_caption">Sin toques y con la imagen fija. Una película, un juego o un streaming no se atenúan.</string>
+    <string name="protection_dark_after">Oscurecer si no pasa nada, tras</string>
+    <string name="protection_dark_after_caption">El primer toque solo hace volver la imagen.</string>
+    <string name="protection_clock">Reloj en la pantalla oscura</string>
+    <string name="protection_clock_caption">Pequeño y gris, cada minuto en otro sitio</string>
+    <string name="protection_shift">Mover un poco la imagen</string>
+    <string name="protection_shift_caption">Un píxel cada dos minutos, hasta cuatro desde su sitio</string>
+    <string name="protection_seconds">%1$d s</string>
+    <string name="protection_minutes">%1$d min</string>
+    <string name="protection_never">Nunca</string>
+    <string name="protection_unavailable_off">Activa antes \"Proteger la pantalla de las gafas\"</string>
+    <string name="protection_unavailable_sensor">Necesita gafas con sensor de uso</string>
+    <string name="protection_unavailable_link">Necesita la conexión USB de las gafas durante la sesión: Ajustes › Avanzado</string>
+    <string name="protection_unavailable_closed">XR Buddy no tiene ahora conexión USB con las gafas: toca Conectar en el panel Gafas</string>
+    <string name="protection_unavailable_shift">No en este teléfono: aquí las apps dibujan directamente en la pantalla de las gafas</string>
+</resources>

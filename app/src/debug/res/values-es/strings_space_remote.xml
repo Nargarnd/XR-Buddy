@@ -1,0 +1,17 @@
+<resources>
+    <string name="space_remote_title">Control remoto de XR Space</string>
+    <string name="space_remote_no_pointer">El puntero de XR Space no está listo</string>
+    <string name="space_remote_paused">En pausa</string>
+    <string name="space_remote_tracking">Con seguimiento</string>
+    <string name="space_remote_not_tracking">Sin seguimiento</string>
+    <string name="space_remote_exit">Salir</string>
+    <string name="space_remote_settings">Espacio</string>
+    <string name="space_remote_apps">Apps</string>
+    <string name="space_remote_calibrate">¿Se mueven solas? Calibra</string>
+    <string name="space_remote_hint_move">Mover una ventana: mantén pulsada su barra</string>
+    <string name="space_remote_hint_resize">Tamaño: dos dedos, mientras la mueves</string>
+    <string name="space_remote_hint_recenter">Recentrar: toca con tres</string>
+    <string name="space_remote_empty">Aún no hay ventanas · Apps abre una</string>
+    <string name="space_remote_bring">Traer aquí</string>
+    <string name="space_remote_front">Traer al frente</string>
+</resources>

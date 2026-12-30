@@ -1,0 +1,16 @@
+<resources>
+    <string name="notification_channel">Sesión XR</string>
+    <string name="notification_title">Sesión de XR Buddy activa</string>
+    <string name="notification_text">Pantalla de las gafas configurada. Toca para abrir el trackpad.</string>
+    <string name="notification_title_standby">XR Buddy espera la pantalla de las gafas</string>
+    <string name="notification_text_standby">Las gafas están conectadas. La sesión sigue cuando vuelva la pantalla.</string>
+    <string name="notification_text_locked">Teléfono bloqueado. Mantén pulsado Bajar volumen para desbloquear.</string>
+    <string name="notification_input_on_phone">Ratón y teclado en el teléfono. %1$s los pasa a las gafas.</string>
+    <string name="notification_input_on_glasses">Ratón y teclado en las gafas. %1$s los pasa al teléfono.</string>
+    <string name="notification_input_on_trackpad">Ratón y teclado en las gafas mientras el trackpad está delante. %1$s los pasa al teléfono.</string>
+    <string name="notification_stop">Terminar</string>
+    <string name="notification_lock">Bloquear</string>
+    <string name="notification_unlock">Desbloquear</string>
+    <string name="notification_canvas_standard">Volver a Standard</string>
+    <string name="notification_recenter">Recentrar</string>
+</resources>
