@@ -35,12 +35,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.tour.tourAnchor
 import dev.nargarnd.xrbuddy.session.SessionManager
@@ -70,7 +72,8 @@ import dev.nargarnd.xrbuddy.ui.theme.XrType
  */
 @Composable
 internal fun SpaceSettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
-    val app = XrBuddyApp.from(LocalContext.current)
+    val context = LocalContext.current
+    val app = XrBuddyApp.from(context)
     val s by app.session.space.settings.collectAsStateWithLifecycle()
     val session by app.session.state.collectAsStateWithLifecycle()
     val open = (session as? SessionManager.State.Active)?.space != null
@@ -78,66 +81,65 @@ internal fun SpaceSettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     val measured = remember { app.headTracking.storedBias()?.atMs }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SubScreenHeader("XR Space", onBack)
+        SubScreenHeader(stringResource(R.string.common_xr_space), onBack)
         // A model whose head tracking follows VITURE's library but that nobody checked yet (#116).
         val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
         val glasses by app.glasses.state.collectAsStateWithLifecycle()
         if (caps.hostImu && !caps.hostImuVerified) XrCard {
             Text(
-                "Head tracking is not verified on ${glasses.marketName.ifEmpty { "these glasses" }}. If the windows do not stay in their place when you turn your head, " +
-                    "run Settings › Diagnostics & logs › Check head tracking, and send its device report.",
+                if (glasses.marketName.isEmpty()) stringResource(R.string.space_settings_unverified) else stringResource(R.string.space_settings_unverified_on, glasses.marketName),
                 color = Xr.Warn, fontSize = XrType.Body,
             )
         }
-        SectionLabel("Tracking")
+        SectionLabel(stringResource(R.string.space_settings_tracking))
         // The chevron row has its own padding; the switch row gets the same 20 dp.
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Xr.Surface)) {
             Box(Modifier.tourAnchor("space_settings.calibrate")) {
-                ChevronRow("Calibrate sensor", trailing = measured?.let { ago(it) } ?: "Not yet") { onOpen(Screen.SpaceCalibrate) }
+                ChevronRow(stringResource(R.string.space_settings_calibrate), trailing = measured?.let { ago(it) } ?: stringResource(R.string.space_settings_calibrate_never)) { onOpen(Screen.SpaceCalibrate) }
             }
             Box(Modifier.padding(horizontal = 20.dp)) {
-                AvailableWhen(if (open) null else "While XR Space is open") {
-                    ToggleRow("Pause tracking", s.paused, caption = "The windows stay where they are on the glasses") { v ->
+                AvailableWhen(if (open) null else stringResource(R.string.space_settings_only_open)) {
+                    ToggleRow(stringResource(R.string.space_settings_pause), s.paused, caption = stringResource(R.string.space_settings_pause_caption)) { v ->
                         app.session.space.updateSettings { it.copy(paused = v) }
                     }
                 }
             }
         }
-        SectionLabel("Windows")
+        SectionLabel(stringResource(R.string.space_settings_windows))
         XrCard {
             val r = SpaceSettings.DENSITY_RANGE
             ValueSlider(
-                "Text size", s.densityDpi.toFloat(), r.first.toFloat()..r.last.toFloat(), (r.last - r.first) / SpaceSettings.DENSITY_STEP - 1,
-                { "${it.toInt()} dpi" },
+                stringResource(R.string.space_settings_text_size), s.densityDpi.toFloat(), r.first.toFloat()..r.last.toFloat(), (r.last - r.first) / SpaceSettings.DENSITY_STEP - 1,
+                { context.getString(R.string.common_dpi, it.toInt()) },
             ) { v -> app.session.space.updateSettings { it.copy(densityDpi = v.toInt()) } }
             Spacer(Modifier.height(4.dp))
-            ToggleRow("Restore last space", s.restoreLastSpace, caption = "The space opens with the windows it had on these glasses") { v ->
+            ToggleRow(stringResource(R.string.space_settings_restore), s.restoreLastSpace, caption = stringResource(R.string.space_settings_restore_caption)) { v ->
                 app.session.space.updateSettings { it.copy(restoreLastSpace = v) }
             }
         }
         // Where the ring sits, glasses that sit tilted, the pointer's speed.
-        SectionLabel("Advanced")
+        SectionLabel(stringResource(R.string.common_advanced))
         XrCard {
             val p = SpaceSettings.MAX_PITCH_OFFSET_DEG
             // The ring goes up where the picture is drawn as if the head were lower: the opposite sign.
-            ValueSlider("Ring height", 0f - s.pitchOffsetDeg, -p..p, (2 * p).toInt() / 5 - 1, { "%+.0f°".format(it + 0f) }) { v ->
+            ValueSlider(stringResource(R.string.space_settings_height), 0f - s.pitchOffsetDeg, -p..p, (2 * p).toInt() / 5 - 1, { context.getString(R.string.space_settings_degrees, it + 0f) }) { v ->
                 app.session.space.updateSettings { it.copy(pitchOffsetDeg = 0f - v) }
             }
-            Text("Higher for reading reclined, lower to look down at the windows.", color = Xr.TextDim, fontSize = XrType.Caption, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+            Text(stringResource(R.string.space_settings_height_caption), color = Xr.TextDim, fontSize = XrType.Caption, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
             Divider()
             Spacer(Modifier.height(12.dp))
             val r = SpaceSettings.MAX_ROLL_OFFSET_DEG
-            ValueSlider("Tilt", s.rollOffsetDeg, -r..r, (2 * r).toInt() - 1, { "%+.0f°".format(it) }) { v ->
+            ValueSlider(stringResource(R.string.space_settings_tilt), s.rollOffsetDeg, -r..r, (2 * r).toInt() - 1, { context.getString(R.string.space_settings_degrees, it) }) { v ->
                 app.session.space.updateSettings { it.copy(rollOffsetDeg = v) }
             }
-            Text("For glasses that sit tilted on the head.", color = Xr.TextDim, fontSize = XrType.Caption, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
+            Text(stringResource(R.string.space_settings_tilt_caption), color = Xr.TextDim, fontSize = XrType.Caption, modifier = Modifier.padding(top = 4.dp, bottom = 12.dp))
             Divider()
             Spacer(Modifier.height(12.dp))
             val sp = SpaceSettings.POINTER_SPEED_RANGE
-            ValueSlider("Pointer speed in the space", s.pointerSpeed, sp, 14, { "%.1f×".format(it) }) { v ->
+            ValueSlider(stringResource(R.string.space_settings_pointer), s.pointerSpeed, sp, 14, { context.getString(R.string.common_times, it) }) { v ->
                 app.session.space.updateSettings { it.copy(pointerSpeed = v) }
             }
-            Text("On top of the trackpad's own pointer speed.", color = Xr.TextDim, fontSize = XrType.Caption, modifier = Modifier.padding(top = 4.dp))
+            Text(stringResource(R.string.space_settings_pointer_caption), color = Xr.TextDim, fontSize = XrType.Caption, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }
@@ -148,7 +150,8 @@ internal fun SpaceSettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
  */
 @Composable
 internal fun SpaceCalibrationScreen(onDone: () -> Unit) {
-    val app = XrBuddyApp.from(LocalContext.current)
+    val context = LocalContext.current
+    val app = XrBuddyApp.from(context)
     val tracking = app.headTracking
     // The tracker runs while this screen is in front (not in the background: it turns the glasses'
     // own head tracking off): step 1 reads its sensor rate.
@@ -157,7 +160,7 @@ internal fun SpaceCalibrationScreen(onDone: () -> Unit) {
     var capture by remember { mutableStateOf<BiasCapture?>(null) }
     LifecycleStartEffect(Unit) {
         lease = tracking.lease()
-        why = if (lease == null) tracking.unavailable ?: "Head tracking did not start" else null
+        why = if (lease == null) tracking.unavailable ?: context.getString(R.string.calibrate_not_started) else null
         onStopOrDispose {
             capture?.let { tracking.endCalibration(it) }
             capture = null
@@ -174,7 +177,7 @@ internal fun SpaceCalibrationScreen(onDone: () -> Unit) {
             hz = (tracking.samplesNow() - a).toInt()
         }
         hz = 0
-        why = tracking.unavailable ?: "The motion sensor stopped; come back to this screen to try again"
+        why = tracking.unavailable ?: context.getString(R.string.calibrate_stopped)
     }
     var progress by remember { mutableFloatStateOf(0f) }
     var moving by remember { mutableStateOf(false) }
@@ -192,47 +195,48 @@ internal fun SpaceCalibrationScreen(onDone: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp, vertical = 26.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        SectionLabel("XR Space · Calibrate")
-        Text("Three steps, once per pair of glasses", color = Xr.Text, fontSize = XrType.Headline, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp, letterSpacing = (-0.02).em)
+        SectionLabel(stringResource(R.string.calibrate_title))
+        Text(stringResource(R.string.calibrate_heading), color = Xr.Text, fontSize = XrType.Headline, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp, letterSpacing = (-0.02).em)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val connected = lease?.alive == true && hz > 0
-            StepCard(1, "Glasses connected", if (connected) "Motion sensor answers at $hz Hz" else why ?: "Waiting for the motion sensor", done = connected, current = false)
-            StepCard(2, "Measure resting drift", "Put the glasses flat on a table and don't touch them for 5 s.", done = measured, current = connected && !measured) {
+            StepCard(1, stringResource(R.string.calibrate_connected), if (connected) stringResource(R.string.calibrate_rate, hz) else why ?: stringResource(R.string.calibrate_waiting), done = connected, current = false)
+            StepCard(2, stringResource(R.string.calibrate_measure), stringResource(R.string.calibrate_measure_text), done = measured, current = connected && !measured) {
                 when {
                     capture != null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 12.dp)) {
                         ProgressRing(progress, "${(progress * 100).toInt()}%")
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             StatusDot(if (moving) Xr.Warn else Xr.Good, 10.dp)
                             val left = ((1f - progress) * CAPTURE_S).toInt() + 1
-                            Text(if (moving) "Moving · starts again" else "Still · $left s left", color = Xr.TextMuted, fontSize = XrType.Body)
+                            Text(if (moving) stringResource(R.string.calibrate_moving) else stringResource(R.string.calibrate_still, left), color = Xr.TextMuted, fontSize = XrType.Body)
                         }
                     }
                     !measured -> Box(Modifier.padding(top = 12.dp)) {
-                        AvailableWhen(if (connected) null else why ?: "Waiting for the motion sensor") {
-                            PrimaryButton("Start measuring") {
+                        AvailableWhen(if (connected) null else why ?: stringResource(R.string.calibrate_waiting)) {
+                            PrimaryButton(stringResource(R.string.calibrate_start)) {
                                 capture = tracking.startCalibration()
-                                if (capture == null) why = tracking.unavailable ?: "The motion sensor stopped; come back to this screen to try again"
+                                if (capture == null) why = tracking.unavailable ?: context.getString(R.string.calibrate_stopped)
                             }
                         }
                     }
                 }
             }
-            StepCard(3, "Put them on and look ahead", "Sets \"forward\" for the space", done = false, current = measured) {
-                if (measured) PrimaryButton("Done", modifier = Modifier.padding(top = 12.dp)) {
+            StepCard(3, stringResource(R.string.calibrate_forward), stringResource(R.string.calibrate_forward_text), done = false, current = measured) {
+                if (measured) PrimaryButton(stringResource(R.string.common_done), modifier = Modifier.padding(top = 12.dp)) {
                     if (app.session.space.isOpen) app.session.space.recenter()
                     onDone()
                 }
             }
         }
         Spacer(Modifier.weight(1f))
-        Text("Optional · also in Settings › XR Space › Calibrate sensor", color = Xr.TextDim, fontSize = XrType.Small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        SecondaryButton(if (measured) "Close" else "Cancel", modifier = Modifier.fillMaxWidth(), onClick = onDone)
+        Text(stringResource(R.string.calibrate_optional), color = Xr.TextDim, fontSize = XrType.Small, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
+        SecondaryButton(stringResource(if (measured) R.string.common_close else R.string.common_cancel), modifier = Modifier.fillMaxWidth(), onClick = onDone)
     }
 }
 
 /** When the bias was measured, as "Just now" or "3 days ago". */
+@Composable
 private fun ago(atMs: Long): String =
-    if (System.currentTimeMillis() - atMs < DateUtils.MINUTE_IN_MILLIS) "Just now" else DateUtils.getRelativeTimeSpanString(atMs).toString()
+    if (System.currentTimeMillis() - atMs < DateUtils.MINUTE_IN_MILLIS) stringResource(R.string.space_settings_calibrate_now) else DateUtils.getRelativeTimeSpanString(atMs).toString()
 
 /** How long the drift is measured (BiasCapture's own length). */
 private const val CAPTURE_S = 5

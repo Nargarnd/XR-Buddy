@@ -1,32 +1,41 @@
 package dev.nargarnd.xrbuddy.ui
 
+import dev.nargarnd.xrbuddy.texts.EnglishTexts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class SettingsNavTest {
-    private val titles = SETTINGS_SECTIONS.map { it.title }
+    private fun english(id: Int) = EnglishTexts.string(id, emptyArray())
+    private fun shown(language: Locale, title: (Int) -> String) =
+        inOrder(SETTINGS_SECTIONS, language, last = { it.screen == Screen.Advanced }) { title(it.title) }.map { title(it.title) }
 
-    @Test fun `Settings lists its subsections A to Z, then Advanced at the end`() {
+    @Test fun `Settings lists its subsections A to Z, then Advanced at the end`() = assertEquals(
+        listOf("3D", "App tour", "Camera", "Diagnostics & logs", "Display", "HUD", "Session", "Sound", "Trackpad", "XR Space", "Advanced"),
+        shown(Locale.ENGLISH, ::english),
+    )
+
+    @Test fun `another language sorts by its own titles and rules`() {
+        val spanish = mapOf("App tour" to "Visita guiada", "Camera" to "Cámara", "Display" to "Pantalla", "Session" to "Sesión", "Sound" to "Sonido", "Diagnostics & logs" to "Diagnóstico", "Advanced" to "Avanzado")
         assertEquals(
-            listOf("3D", "App tour", "Camera", "Diagnostics & logs", "Display", "HUD", "Session", "Sound", "Trackpad", "XR Space", "Advanced"),
-            titles,
+            listOf("3D", "Cámara", "Diagnóstico", "HUD", "Pantalla", "Sesión", "Sonido", "Trackpad", "Visita guiada", "XR Space", "Avanzado"),
+            shown(Locale.forLanguageTag("es-ES")) { english(it).let { e -> spanish[e] ?: e } },
         )
-        val az = titles.dropLast(1)
-        assertEquals(az.sortedBy { it.lowercase() }, az)
+        assertEquals(listOf("ella", "época", "nube", "ñu", "oso"), inOrder(listOf("ñu", "época", "oso", "ella", "nube"), Locale.forLanguageTag("es-ES"), { false }) { it })
     }
 
     @Test fun `each row opens its own subsection and says what is inside`() {
         assertEquals(SETTINGS_SECTIONS.size, SETTINGS_SECTIONS.map { it.screen }.toSet().size)
-        assertTrue(SETTINGS_SECTIONS.all { it.inside.isNotBlank() })
+        assertTrue(SETTINGS_SECTIONS.all { english(it.inside).isNotBlank() })
     }
 
     @Test fun `Setup and permissions is not in Settings`() =
         assertFalse(SETTINGS_SECTIONS.any { it.screen == Screen.Setup })
 
     @Test fun `Back from a subsection goes to Settings, and from Settings to the main screen`() {
-        SETTINGS_SECTIONS.forEach { assertEquals(it.title, Screen.Settings, parentOf(it.screen)) }
+        SETTINGS_SECTIONS.forEach { assertEquals(it.screen.name, Screen.Settings, parentOf(it.screen)) }
         assertEquals(Screen.Home, parentOf(Screen.Settings))
     }
 

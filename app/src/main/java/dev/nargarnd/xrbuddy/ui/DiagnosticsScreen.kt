@@ -31,9 +31,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.tour.tourAnchor
 import dev.nargarnd.xrbuddy.glasses.Viture
@@ -72,16 +74,16 @@ internal fun DiagnosticsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { SubScreenHeader("Diagnostics & logs", onBack) }
+        item { SubScreenHeader(stringResource(R.string.common_diagnostics), onBack) }
         item {
             // Which phone-maker profile the app runs with (session/PhoneProfile).
             XrCard {
-                SectionLabel("This phone")
+                SectionLabel(stringResource(R.string.diagnostics_phone))
                 Spacer(Modifier.height(6.dp))
                 Text(dev.nargarnd.xrbuddy.session.PhoneProfile.describe(), color = Xr.TextMuted, fontSize = XrType.Small)
                 Spacer(Modifier.height(10.dp))
                 // For adding support for hardware nobody here has: phone, displays, USB, glasses layer, depth speed.
-                Pill("Copy device report", modifier = Modifier.tourAnchor("diagnostics.report")) {
+                Pill(stringResource(R.string.diagnostics_report), modifier = Modifier.tourAnchor("diagnostics.report")) {
                     val report = dev.nargarnd.xrbuddy.session.DeviceReport.build(app)
                     val clip = context.getSystemService(android.content.ClipboardManager::class.java)
                     clip.setPrimaryClip(android.content.ClipData.newPlainText("XR Buddy device report", report))
@@ -91,9 +93,9 @@ internal fun DiagnosticsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
                 val crash by dev.nargarnd.xrbuddy.util.CrashRecord.last.collectAsStateWithLifecycle()
                 crash?.let { r ->
                     Spacer(Modifier.height(10.dp))
-                    Text("Closed last time by: ${r.headline}", color = Xr.TextMuted, fontSize = XrType.Small, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    Text(stringResource(R.string.diagnostics_crash, r.headline), color = Xr.TextMuted, fontSize = XrType.Small, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                     Spacer(Modifier.height(8.dp))
-                    Pill("Copy last crash") {
+                    Pill(stringResource(R.string.diagnostics_crash_copy)) {
                         context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("XR Buddy crash", r.text))
                     }
                 }
@@ -102,52 +104,52 @@ internal fun DiagnosticsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
         item {
             // For the owner of glasses nobody here has: one check from the phone, and its result in the report (#118).
             XrCard {
-                SectionLabel("Head tracking")
+                SectionLabel(stringResource(R.string.glasses_tracking))
                 Spacer(Modifier.height(6.dp))
-                Text("Checks how XR Buddy reads the motion sensor of your glasses: lying still, then three head moves. The result goes into the device report.", color = Xr.TextMuted, fontSize = XrType.Small)
+                Text(stringResource(R.string.diagnostics_tracking_text), color = Xr.TextMuted, fontSize = XrType.Small)
                 Spacer(Modifier.height(10.dp))
-                Pill("Check head tracking", selected = true) { onOpen(Screen.HeadCheck) }
+                Pill(stringResource(R.string.common_check_tracking), selected = true) { onOpen(Screen.HeadCheck) }
             }
         }
         item {
             XrCard {
-                SectionLabel("Tools")
+                SectionLabel(stringResource(R.string.diagnostics_tools))
                 Spacer(Modifier.height(10.dp))
                 val d = display?.displayId ?: -1
                 val w = display?.width ?: 1920
                 val h = display?.height ?: 1200
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Pill("Probe hidden APIs") { shellDo("probe") { it.probe() } }
+                    Pill(stringResource(R.string.diagnostics_tool_probe)) { shellDo("probe") { it.probe() } }
                     if (d >= 0) {
-                        Pill("Click glasses centre") { shellDo("click centre of $d") { it.injectClick(d, w / 2f, h / 2f, 0).toString() } }
-                        Pill("Back on glasses") { shellDo("BACK on $d") { it.injectKey(d, KeyEvent.KEYCODE_BACK).toString() } }
-                        Pill("Scroll on glasses") { shellDo("scroll on $d") { it.injectMouse(d, MotionEvent.ACTION_SCROLL, w / 2f, h / 2f, 0, -3f, 0f, 0L).toString() } }
+                        Pill(stringResource(R.string.diagnostics_tool_click)) { shellDo("click centre of $d") { it.injectClick(d, w / 2f, h / 2f, 0).toString() } }
+                        Pill(stringResource(R.string.diagnostics_tool_back)) { shellDo("BACK on $d") { it.injectKey(d, KeyEvent.KEYCODE_BACK).toString() } }
+                        Pill(stringResource(R.string.diagnostics_tool_scroll)) { shellDo("scroll on $d") { it.injectMouse(d, MotionEvent.ACTION_SCROLL, w / 2f, h / 2f, 0, -3f, 0f, 0L).toString() } }
                     }
-                    Pill("Panel off 5 s") {
+                    Pill(stringResource(R.string.diagnostics_tool_panel)) {
                         shellDo("panel off 5 s") { s -> val off = s.setInternalDisplayPower(false); delay(5_000); val on = s.setInternalDisplayPower(true); "off=$off on=$on" }
                     }
-                    Pill("Backlight off 5 s") {
+                    Pill(stringResource(R.string.diagnostics_tool_backlight)) {
                         shellDo("brightness -1 for 5 s") { s -> val a = s.setInternalDisplayBrightness(-1f); delay(5_000); val b = s.setInternalDisplayBrightness(0.5f); "a=$a b=$b" }
                     }
-                    Pill("Connect glasses SDK") { app.session.connectGlasses() }
+                    Pill(stringResource(R.string.diagnostics_tool_connect)) { app.session.connectGlasses() }
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(value = command, onValueChange = { command = it }, singleLine = true, modifier = Modifier.weight(1f), label = { Text("shell command") })
+                    OutlinedTextField(value = command, onValueChange = { command = it }, singleLine = true, modifier = Modifier.weight(1f), label = { Text(stringResource(R.string.diagnostics_command)) })
                     Spacer(Modifier.width(8.dp))
-                    Pill("Run", selected = true) { shellDo("$ $command") { it.exec(command) } }
+                    Pill(stringResource(R.string.diagnostics_run), selected = true) { shellDo("$ $command") { it.exec(command) } }
                 }
             }
         }
         item { GlassesChecksCard(app) }
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                SectionLabel("Log", Modifier.weight(1f).padding(start = 4.dp))
-                QuietButton("Copy") {
+                SectionLabel(stringResource(R.string.diagnostics_log), Modifier.weight(1f).padding(start = 4.dp))
+                QuietButton(stringResource(R.string.common_copy)) {
                     val clip = ClipData.newPlainText("XR Buddy log", logLines.joinToString("\n"))
                     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
                 }
-                QuietButton("Clear") { app.log.clear() }
+                QuietButton(stringResource(R.string.diagnostics_log_clear)) { app.log.clear() }
             }
         }
         items(logLines.asReversed()) { line ->
@@ -168,27 +170,27 @@ private fun GlassesChecksCard(app: XrBuddyApp) {
     val probed by app.session.probedModes.collectAsStateWithLifecycle()
     var modeMenu by remember { mutableStateOf(false) }
     XrCard {
-        SectionLabel("Glasses SDK checks")
+        SectionLabel(stringResource(R.string.diagnostics_sdk))
         Spacer(Modifier.height(6.dp))
         Text(
-            "Hold the USB link (Settings › Advanced) and set the SDK log to Debug first. Accepted display modes re-plug the display; the session restarts and the mode reverts after 10 s.",
+            stringResource(R.string.diagnostics_sdk_text),
             color = Xr.TextDim, fontSize = XrType.Caption,
         )
         Spacer(Modifier.height(10.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("Glasses info") { app.viture?.logInfo() }
-            Pill("IMU pose 5 s") { app.viture?.imuTest(Viture.IMU_MODE_POSE) }
-            Pill("IMU raw 5 s") { app.viture?.imuTest(Viture.IMU_MODE_RAW) }
-            Pill("IMU in bypass") { app.viture?.imuTestInBypass() }
-            Pill("Duty 42") { app.viture?.setDutyCycle(Viture.DUTY_CYCLE_M) }
-            Pill("Duty 98") { app.viture?.setDutyCycle(Viture.DUTY_CYCLE_H) }
-            Pill("List USB devices") { app.log.log(UsbInventory.describe(app)) }
+            Pill(stringResource(R.string.diagnostics_sdk_info)) { app.viture?.logInfo() }
+            Pill(stringResource(R.string.diagnostics_sdk_pose)) { app.viture?.imuTest(Viture.IMU_MODE_POSE) }
+            Pill(stringResource(R.string.diagnostics_sdk_raw)) { app.viture?.imuTest(Viture.IMU_MODE_RAW) }
+            Pill(stringResource(R.string.diagnostics_sdk_bypass)) { app.viture?.imuTestInBypass() }
+            Pill(stringResource(R.string.diagnostics_sdk_duty42)) { app.viture?.setDutyCycle(Viture.DUTY_CYCLE_M) }
+            Pill(stringResource(R.string.diagnostics_sdk_duty98)) { app.viture?.setDutyCycle(Viture.DUTY_CYCLE_H) }
+            Pill(stringResource(R.string.diagnostics_sdk_usb)) { app.log.log(UsbInventory.describe(app)) }
         }
         Spacer(Modifier.height(10.dp))
         Box {
             ValueRow(
-                "Try display mode",
-                Viture.nativeDisplayModeName(glasses.displayMode) + if (app.viture?.probing == true) " · probing" else "",
+                stringResource(R.string.diagnostics_mode),
+                Viture.nativeDisplayModeName(glasses.displayMode).let { if (app.viture?.probing == true) stringResource(R.string.diagnostics_mode_probing, it) else it },
                 onClick = { modeMenu = true },
             )
             DropdownMenu(expanded = modeMenu, onDismissRequest = { modeMenu = false }) {
@@ -202,8 +204,8 @@ private fun GlassesChecksCard(app: XrBuddyApp) {
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill("Keep current") { app.viture?.keepProbedMode() }
-            Pill("Back to standard") { app.glasses.applyStandardMode() }
+            Pill(stringResource(R.string.diagnostics_mode_keep)) { app.viture?.keepProbedMode() }
+            Pill(stringResource(R.string.diagnostics_mode_back)) { app.glasses.applyStandardMode() }
         }
     }
 }

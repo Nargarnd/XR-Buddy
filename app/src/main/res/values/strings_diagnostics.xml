@@ -1,0 +1,67 @@
+<!-- Diagnostics &amp; logs, and the head tracking check. What the tools write into the log stays in English. -->
+<resources>
+    <string name="diagnostics_phone">This phone</string>
+    <!-- Other texts, and the bug report form on GitHub, name this button. -->
+    <string name="diagnostics_report">Copy device report</string>
+    <!-- %1$s: the error, in English. -->
+    <string name="diagnostics_crash">Closed last time by: %1$s</string>
+    <string name="diagnostics_crash_copy">Copy last crash</string>
+    <string name="diagnostics_tracking_text">Checks how XR Buddy reads the motion sensor of your glasses: lying still, then three head moves. The result goes into the device report.</string>
+    <!-- Tools for developers: small buttons. -->
+    <string name="diagnostics_tools">Tools</string>
+    <string name="diagnostics_tool_probe">Probe hidden APIs</string>
+    <string name="diagnostics_tool_click">Click glasses centre</string>
+    <string name="diagnostics_tool_back">Back on glasses</string>
+    <string name="diagnostics_tool_scroll">Scroll on glasses</string>
+    <string name="diagnostics_tool_panel">Panel off 5 s</string>
+    <string name="diagnostics_tool_backlight">Backlight off 5 s</string>
+    <string name="diagnostics_tool_connect">Connect glasses SDK</string>
+    <!-- The label of a text field: a command for the phone's shell. -->
+    <string name="diagnostics_command">shell command</string>
+    <string name="diagnostics_run">Run</string>
+    <string name="diagnostics_log">Log</string>
+    <string name="diagnostics_log_clear">Clear</string>
+    <string name="diagnostics_sdk">Glasses SDK checks</string>
+    <string name="diagnostics_sdk_text">Hold the USB link (Settings › Advanced) and set the SDK log to Debug first. Accepted display modes re-plug the display; the session restarts and the mode reverts after 10 s.</string>
+    <!-- IMU: the motion sensor. Duty: how long the panel is lit in each frame. -->
+    <string name="diagnostics_sdk_info">Glasses info</string>
+    <string name="diagnostics_sdk_pose">IMU pose 5 s</string>
+    <string name="diagnostics_sdk_raw">IMU raw 5 s</string>
+    <string name="diagnostics_sdk_bypass">IMU in bypass</string>
+    <string name="diagnostics_sdk_duty42">Duty 42</string>
+    <string name="diagnostics_sdk_duty98">Duty 98</string>
+    <string name="diagnostics_sdk_usb">List USB devices</string>
+    <string name="diagnostics_mode">Try display mode</string>
+    <!-- %1$s: a display mode that is being tried. -->
+    <string name="diagnostics_mode_probing">%1$s · probing</string>
+    <string name="diagnostics_mode_keep">Keep current</string>
+    <string name="diagnostics_mode_back">Back to standard</string>
+    <string name="head_check_text">Checks how XR Buddy reads the motion sensor of your glasses. It takes about a minute. The result goes into the device report.</string>
+    <string name="head_check_still">Glasses lying still</string>
+    <string name="head_check_still_text">Put the glasses on a table, the way you wear them, and do not touch them for %1$d s.</string>
+    <string name="head_check_keep">Keep them still</string>
+    <string name="head_check_again">Check again</string>
+    <string name="head_check_start">Start</string>
+    <!-- %1$s: the move of the head, a sentence. "Ready" is head_check_ready. -->
+    <string name="head_check_move">Put the glasses on and look straight ahead. Tap Ready, then: %1$s</string>
+    <string name="head_check_ahead">Look straight ahead</string>
+    <string name="head_check_now">Now: make the move and hold it</string>
+    <string name="head_check_ready">Ready</string>
+    <string name="head_check_last">Last result</string>
+    <string name="head_check_result">Result</string>
+    <string name="head_check_passed">Passed: the app reads this motion sensor as it should.</string>
+    <string name="head_check_failed">Failed: %1$d of %2$d checks. The lines above say what is wrong.</string>
+    <!-- "Copy device report" is diagnostics_report. -->
+    <string name="head_check_send">To send it: go back, tap \"Copy device report\", and paste it into a device report on GitHub.</string>
+    <string name="head_check_axes">Motion sensor axes</string>
+    <string name="head_check_axes_standard">The axes stored for these glasses do not agree with your moves. This model\'s standard axes do.</string>
+    <string name="head_check_axes_offer">Your moves show that the motion sensor of these glasses is turned another way than this model\'s. XR Buddy can read it with the axes your moves show. Only these glasses keep them.</string>
+    <string name="head_check_axes_own">These glasses use their own axes, stored from an earlier check, not this model\'s.</string>
+    <string name="head_check_axes_model">These glasses use this model\'s axes.</string>
+    <!-- %1$s, %2$s: three signed numbers, one for each axis. -->
+    <string name="head_check_axes_now">In use: %1$s</string>
+    <string name="head_check_axes_both">In use: %1$s. From your moves: %2$s</string>
+    <!-- Other texts name this button. -->
+    <string name="head_check_axes_use">Use these axes for these glasses</string>
+    <string name="head_check_axes_reset">Go back to the standard axes</string>
+</resources>

@@ -1,0 +1,48 @@
+<!-- Settings › XR Space, and the calibration of the motion sensor. -->
+<resources>
+    <!-- %1$s: the model of the glasses. The path names common_diagnostics and common_check_tracking. -->
+    <string name="space_settings_unverified_on">Head tracking is not verified on %1$s. If the windows do not stay in their place when you turn your head, run Settings › Diagnostics &amp; logs › Check head tracking, and send its device report.</string>
+    <string name="space_settings_unverified">Head tracking is not verified on these glasses. If the windows do not stay in their place when you turn your head, run Settings › Diagnostics &amp; logs › Check head tracking, and send its device report.</string>
+    <string name="space_settings_tracking">Tracking</string>
+    <!-- Other texts name this row. -->
+    <string name="space_settings_calibrate">Calibrate sensor</string>
+    <!-- When the sensor was calibrated last: short. -->
+    <string name="space_settings_calibrate_never">Not yet</string>
+    <string name="space_settings_calibrate_now">Just now</string>
+    <!-- Why the switch below is greyed out: it works only then. -->
+    <string name="space_settings_only_open">While XR Space is open</string>
+    <string name="space_settings_pause">Pause tracking</string>
+    <string name="space_settings_pause_caption">The windows stay where they are on the glasses</string>
+    <!-- The windows of XR Space, not the system. -->
+    <string name="space_settings_windows">Windows</string>
+    <string name="space_settings_text_size">Text size</string>
+    <string name="space_settings_restore">Restore last space</string>
+    <string name="space_settings_restore_caption">The space opens with the windows it had on these glasses</string>
+    <!-- An angle with its sign: +5°. -->
+    <string name="space_settings_degrees">%1$+.0f°</string>
+    <!-- How high the ring of windows around the user is. -->
+    <string name="space_settings_height">Ring height</string>
+    <string name="space_settings_height_caption">Higher for reading reclined, lower to look down at the windows.</string>
+    <string name="space_settings_tilt">Tilt</string>
+    <string name="space_settings_tilt_caption">For glasses that sit tilted on the head.</string>
+    <string name="space_settings_pointer">Pointer speed in the space</string>
+    <string name="space_settings_pointer_caption">On top of the trackpad\'s own pointer speed.</string>
+    <string name="calibrate_not_started">Head tracking did not start</string>
+    <string name="calibrate_stopped">The motion sensor stopped; come back to this screen to try again</string>
+    <string name="calibrate_title">XR Space · Calibrate</string>
+    <string name="calibrate_heading">Three steps, once per pair of glasses</string>
+    <string name="calibrate_connected">Glasses connected</string>
+    <string name="calibrate_rate">Motion sensor answers at %1$d Hz</string>
+    <string name="calibrate_waiting">Waiting for the motion sensor</string>
+    <!-- How much the sensor turns by itself while it lies still. -->
+    <string name="calibrate_measure">Measure resting drift</string>
+    <string name="calibrate_measure_text">Put the glasses flat on a table and don\'t touch them for 5 s.</string>
+    <!-- The glasses were touched during the measurement. -->
+    <string name="calibrate_moving">Moving · starts again</string>
+    <!-- Still: they do not move. -->
+    <string name="calibrate_still">Still · %1$d s left</string>
+    <string name="calibrate_start">Start measuring</string>
+    <string name="calibrate_forward">Put them on and look ahead</string>
+    <string name="calibrate_forward_text">Sets \"forward\" for the space</string>
+    <string name="calibrate_optional">Optional · also in Settings › XR Space › Calibrate sensor</string>
+</resources>
