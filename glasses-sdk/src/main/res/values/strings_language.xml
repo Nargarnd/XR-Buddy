@@ -1,0 +1,4 @@
+<resources>
+    <!-- Not shown: the tag of the language that this folder's texts are in ("es" in values-es). Each language sets its own. -->
+    <string name="texts_language" translatable="false">en</string>
+</resources>

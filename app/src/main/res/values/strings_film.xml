@@ -62,7 +62,7 @@
     <!-- What the player does before the film shows. -->
     <string name="film_step_reading">Reading the video…</string>
     <string name="film_step_session">Waiting for the session…</string>
-    <!-- %1$s: a display mode, 3D or HUD. -->
+    <!-- %1$s: the name of a display mode: 3D, 3D Game or HUD. -->
     <string name="film_step_leaving">Leaving the %1$s for the film…</string>
     <string name="film_step_opening">Opening the player on the glasses…</string>
     <string name="film_step_switching">Switching the glasses to 3D…</string>

@@ -6,6 +6,7 @@ import androidx.media3.common.MimeTypes
 import androidx.media3.common.Tracks
 import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.text.UiText
+import java.util.Locale
 
 /**
  * A film's audio and subtitle tracks, as the film remote on the phone lists them (#36). [Choice.key]
@@ -37,8 +38,9 @@ data class FilmTracks(val audio: List<Choice> = emptyList(), val text: List<Choi
         /** "Japanese · stereo", "English · Signs", "Track 2" when the file says nothing. */
         internal fun label(language: String?, name: String?, channels: Int, type: Int, number: Int): UiText {
             val lang = language?.takeIf { it.isNotBlank() && it != C.LANGUAGE_UNDETERMINED }?.let { UiText.language(it) }
-            // The file's own name for the track, but not one that only says the language again.
-            val extra = name?.takeIf { it.isNotBlank() && !it.equals(lang?.toString(), ignoreCase = true) }?.let { UiText.plain(it) }
+            // The file's own name for the track, but not one that only says the language again, in English or in that language.
+            val own = language?.let { Locale.forLanguageTag(it) }?.let { it.getDisplayLanguage(it) }
+            val extra = name?.takeIf { it.isNotBlank() && !it.equals(lang?.toString(), ignoreCase = true) && !it.equals(own, ignoreCase = true) }?.let { UiText.plain(it) }
                 ?: if (type == C.TRACK_TYPE_AUDIO) channelsName(channels) else null
             return if (lang != null && extra != null) UiText(R.string.film_track_two, lang, extra)
             else lang ?: extra ?: UiText(R.string.film_track_number, number)

@@ -3,7 +3,7 @@
     <!-- The name in a heading; never translated. -->
     <string name="common_app_name_plain" translatable="false">XR Buddy</string>
     <string name="common_cancel">Cancel</string>
-    <!-- The button that closes a dialog. -->
+    <!-- The button that closes a dialog, and the last button of a tour (tour_film_play names it). -->
     <string name="common_done">Done</string>
     <string name="common_rename">Rename</string>
     <string name="common_delete">Delete</string>
@@ -28,7 +28,7 @@
     <string name="common_glasses">Glasses</string>
     <!-- The page with the permissions, and its row on the main screen. -->
     <string name="common_setup">Setup &amp; permissions</string>
-    <!-- Read by TalkBack: the arrow at the top of a page. -->
+    <!-- What Android's Back does. Read by TalkBack at the arrow at the top of a page, and the label of a round button of the remotes: one short word. Other texts name it. -->
     <string name="common_back">Back</string>
     <string name="common_close">Close</string>
     <string name="common_copy">Copy</string>

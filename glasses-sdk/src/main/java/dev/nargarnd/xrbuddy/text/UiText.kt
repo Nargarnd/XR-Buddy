@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
+import dev.nargarnd.xrbuddy.glasses.R
 import java.util.Locale
 
 /**
@@ -84,7 +85,8 @@ interface Texts {
 
 /** The string resources, in the language of [resources]. */
 class ResourceTexts(private val resources: Resources) : Texts {
-    override val locale: Locale get() = resources.configuration.locales[0]
+    // Not the configuration's: on a phone in a language that the app does not have, the texts are English.
+    override val locale: Locale get() = Locale.forLanguageTag(resources.getString(R.string.texts_language))
     // Without arguments the text is not a format: a "%" in it is a percent sign.
     override fun string(id: Int, args: Array<Any>): String = if (args.isEmpty()) resources.getString(id) else resources.getString(id, *args)
     override fun plural(id: Int, count: Int, args: Array<Any>): String =

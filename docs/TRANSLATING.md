@@ -99,6 +99,9 @@ adb shell cmd locale set-app-locales dev.nargarnd.xrbuddy.debug --locales ""    
 
 ## Add a language
 
+Set `texts_language` (`glasses-sdk/src/main/res/values/strings_language.xml`) to the language's tag in its folder:
+names that Java gives, such as those of a film's audio tracks, follow it.
+
 1. While it is in the works, its texts are in `app/src/debug/res/values-<language>/` and its line is in
    `app/src/debug/res/xml/locales_config.xml`: debug builds have it, release builds do not.
 2. When every text is translated and every screen has been checked in that language, move the texts to

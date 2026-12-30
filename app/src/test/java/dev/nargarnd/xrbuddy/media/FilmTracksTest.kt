@@ -44,6 +44,11 @@ class FilmTracksTest {
         assertEquals("qaa · mono", FilmTracks.label("qaa", null, 1, C.TRACK_TYPE_AUDIO, 1).text(spanish))
     }
 
+    @Test fun aNameThatOnlySaysTheLanguageIsLeftOut() {
+        listOf("Spanish", "Español", "español").forEach { assertEquals(it, "Spanish", FilmTracks.label("es", it, Format.NO_VALUE, C.TRACK_TYPE_TEXT, 1).toString()) }
+        assertEquals("Spanish · Latino", FilmTracks.label("es", "Latino", Format.NO_VALUE, C.TRACK_TYPE_TEXT, 1).toString())
+    }
+
     @Test fun onlySubtitleFilesAreLoaded() {
         assertEquals(MimeTypes.APPLICATION_SUBRIP, FilmTracks.subtitleMime("Episode 03.en.SRT"))
         assertEquals(MimeTypes.TEXT_VTT, FilmTracks.subtitleMime("a.vtt"))
