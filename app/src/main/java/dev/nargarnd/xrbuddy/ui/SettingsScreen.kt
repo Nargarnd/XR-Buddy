@@ -212,9 +212,12 @@ internal fun ProtectionSettingsScreen(onBack: () -> Unit) {
                     }
                     Divider()
                     ToggleRow(stringResource(R.string.protection_clock), settings.protectClock, caption = stringResource(R.string.protection_clock_caption)) { v -> set { it.copy(protectClock = v) } }
-                    Divider()
-                    ToggleRow(stringResource(R.string.protection_shift), settings.protectShift, caption = stringResource(R.string.protection_shift_caption)) { v -> set { it.copy(protectShift = v) } }
                 }
+            }
+            Divider()
+            // XR Buddy can only move a picture that it draws itself.
+            AvailableWhen(off ?: if (app.session.glassesHostApps()) stringResource(R.string.protection_unavailable_shift) else null, showReason = off == null) {
+                ToggleRow(stringResource(R.string.protection_shift), settings.protectShift, caption = stringResource(R.string.protection_shift_caption)) { v -> set { it.copy(protectShift = v) } }
             }
         }
     }

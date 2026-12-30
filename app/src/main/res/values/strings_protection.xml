@@ -28,4 +28,5 @@
     <string name="protection_unavailable_link">Needs the glasses\' USB link during a session: Settings › Advanced</string>
     <!-- A session runs, but the app could not open its USB link to the glasses. "Connect" is a button of the Glasses panel. -->
     <string name="protection_unavailable_closed">XR Buddy has no USB link to the glasses now: tap Connect in the Glasses panel</string>
+    <string name="protection_unavailable_shift">Not on this phone: here the apps draw on the glasses\' display themselves</string>
 </resources>

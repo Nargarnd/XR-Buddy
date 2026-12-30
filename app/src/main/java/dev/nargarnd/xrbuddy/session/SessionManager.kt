@@ -355,8 +355,19 @@ class SessionManager(
     )
 
     /** Without a session the USB link stays open for the wear sensor while the glasses are plugged in (#235): the mirrored phone burns in too. */
-    private fun protectsWithoutSession() = _settings.value.let { it.protectScreen && it.protectOffAfterS > 0 } &&
-        displays.display.value?.viture == true && glasses.capabilities.value.wearSensor
+    private fun protectsWithoutSession(s: Settings = _settings.value) =
+        s.protectScreen && s.protectOffAfterS > 0 && s.linkPolicy != LinkPolicy.OnDemand &&
+            displays.display.value?.viture == true && glasses.capabilities.value.wearSensor && (mayHoldIdleLink || idleLinkForTest)
+
+    /**
+     * With the release and the debug build installed, only the release keeps the link without a session: both would
+     * want it, and the one that loses could not change the glasses' brightness from its main screen.
+     */
+    private val mayHoldIdleLink by lazy { !(sibling.takesOver && sibling.installed()) }
+    /** Diag `oled:nosession:1`: the debug build keeps it all the same. */
+    @Volatile var idleLinkForTest = false
+        set(on) { field = on; idleLinkAsked.value++ }
+    private val idleLinkAsked = MutableStateFlow(0)
 
     /** The 3D desktop; running only while a session is Active with [State.Active.desktop3d]. */
     val desktop = Desktop3D(context, shell, log).apply { onGone = { onDesktopGone() } }
@@ -1413,16 +1424,21 @@ class SessionManager(
         applyLinkPolicy()
         scope.launch { _state.collect { applyLinkPolicy() } }
         // The wear sensor with no session (#235). Only once the shell can grant the USB permission: no dialog
-        // comes up for it. One try for each plug-in or end of a session: another build may have the link.
+        // comes up for it, nor for a user who refused it.
         scope.launch {
-            combine(_state.map { it is State.Idle || it is State.Error }.distinctUntilChanged(), displays.display, shell.state, _settings.map { it.protectScreen to it.linkPolicy }.distinctUntilChanged()) { idle, d, sh, _ ->
-                idle && d?.viture == true && sh is ShellClient.State.Ready
+            withContext(Dispatchers.IO) { mayHoldIdleLink } // asks the package manager
+            combine(_state.map { it is State.Idle || it is State.Error }.distinctUntilChanged(), combine(displays.display, glasses.capabilities, idleLinkAsked) { _, _, _ -> }, shell.state, _settings) { idle, _, sh, s ->
+                idle && sh is ShellClient.State.Ready && protectsWithoutSession(s)
             }.distinctUntilChanged().collectLatest { wanted ->
                 applyLinkPolicy()
                 if (!wanted) return@collectLatest
-                delay(SENSOR_LINK_MS)
-                applyLinkPolicy()
-                if (_settings.value.linkPolicy != LinkPolicy.OnDemand && protectsWithoutSession() && glasses.state.value.phase == GlassesController.Phase.Disconnected) glasses.connect()
+                repeat(SENSOR_LINK_TRIES) {
+                    delay(SENSOR_LINK_MS)
+                    applyLinkPolicy()
+                    val phase = glasses.state.value.phase
+                    if (phase == GlassesController.Phase.Connected || glasses.permissionPending || glasses.permissionDenied) return@collectLatest
+                    if (phase == GlassesController.Phase.Disconnected || phase == GlassesController.Phase.Error) glasses.connect()
+                }
             }
         }
         audio.start(
@@ -2791,6 +2807,7 @@ class SessionManager(
         private const val HOME_SETTLE_MS = 2_000L
         /** After a session or a plug-in, before the link is opened for the wear sensor alone: a restart gets there first. */
         private const val SENSOR_LINK_MS = 5_000L
+        private const val SENSOR_LINK_TRIES = 3
         const val HOLD_MS = 700L
         /** How long after a film stops a session start leaves the trackpad closed (the canvas revert re-plugs within seconds). */
         const val TRACKPAD_HOLD_MS = 20_000L

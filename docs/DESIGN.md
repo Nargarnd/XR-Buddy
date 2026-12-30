@@ -80,7 +80,8 @@ Home, raises the foreground service, builds the pointer and cursor overlay.
   the wear sensor says that the glasses came off, also over the mirrored phone when no session runs; and in
   a session with no input and a still picture, dimmed after 2 min and a dark screen with a small moving clock
   after 5 min. The session goes on under it. A wear value counts only while the USB link is open: an old one
-  never makes the picture black, and the link stays open without a session for it.
+  never makes the picture black, and the link stays open without a session for it (with both builds
+  installed, in the release only).
 - Whether the picture is still: a 96x60 copy (`PixelCopy`) of the view that draws it, every 5 s while there is
   no input; a change of 1.5 % of it is movement. Where apps draw on the glasses' display themselves there is
   no such view, and sound counts instead. Head movement counts in XR Space only, as it moves the picture:

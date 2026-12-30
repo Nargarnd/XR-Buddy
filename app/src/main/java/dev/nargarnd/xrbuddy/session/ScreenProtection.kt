@@ -104,7 +104,8 @@ class ScreenProtection(
             combine(target.distinctUntilChanged(), poke) { t, _ -> t }.collectLatest { t ->
                 val new = t != current
                 if (t?.session != current?.session || t == null) {
-                    if (window != null) restedAt = now()
+                    // Only from one session to the next: what the user starts from the mirrored phone has its full time.
+                    if (current?.session == false) restedAt = Long.MIN_VALUE / 2 else if (window != null) restedAt = now()
                     rules.session(t?.session == true)
                     if (t != null && now() - restedAt > RESTART_MS) rules.startOver(now())
                 }
@@ -161,16 +162,17 @@ class ScreenProtection(
             delay(LOOK_MS)
             if (current?.session != true || !rules.watchesPicture(now())) { before = null; continue }
             val view = picture()
-            val moves = if (view != null) {
-                val pixels = copy(view)
-                val old = before
-                before = pixels
-                if (pixels == null || old == null) continue
+            val pixels = view?.let { copy(it) }
+            val old = before
+            before = pixels
+            val moves = if (pixels == null || pixels.all { it == pixels[0] }) {
+                // No picture to look at: apps draw on the glasses' display themselves, the copy failed, or
+                // Android leaves a protected film out of it. A film has sound.
+                context.getSystemService(AudioManager::class.java).isMusicActive
+            } else {
+                if (old == null) continue
                 lastShare = PictureChange.share(old, pixels)
                 PictureChange.moved(old, pixels)
-            } else {
-                // Apps draw on the glasses' display themselves: no picture to look at, but a film has sound.
-                context.getSystemService(AudioManager::class.java).isMusicActive
             }
             if (moves) {
                 rules.moved(now())
