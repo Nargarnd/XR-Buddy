@@ -55,7 +55,7 @@ cleanup() {
   send oled:pause:0
   if [ -z "${KEEP_SESSION:-}" ]; then
     send stop
-    echo "The session is stopped. Unplug the glasses if you are done: the phone is mirrored on them now."
+    echo "The session is stopped. Unplug the glasses if you are done: the phone is mirrored on them until they go black."
   fi
   adb shell svc power stayon false < /dev/null
 }

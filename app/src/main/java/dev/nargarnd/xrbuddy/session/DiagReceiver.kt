@@ -34,7 +34,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *         space:<vd | pose[:<seconds>] | drift | calib[:forget] | latency | filter:<fusion|gyro> | open[:<package[/activity]>|home] |
  *               close:<id|all>[:app|phone] | layout | resume | ...> (the full list: the `space` branch below) |
  *         camera:<on | small | full | next | off | dump | uvc | sdk | auto> |
- *         oled[:worn:<0|1|auto> | :idle:<seconds|auto> | :pause[:<minutes>]] |
+ *         oled[:worn:<0|1|auto> | :idle:<seconds|auto> | :shift:<step|auto> | :nosession:<0|1> | :pause[:<minutes>]] |
  *         depthmodels[:reset] | sibling | audio | input[:<on|off|toggle>] | crash[:test|forget] |
  *         npu[:<on | off | download | install:<path> | failtest:<0|1> | recompile | remove>] | power[:<seconds>] |
  *         depthperf[:reset] | depth[:badmap:<nan|inf|const>[:<gpu|gpu32|cpu>] | :badmap:off]
@@ -819,8 +819,10 @@ class DiagReceiver : BroadcastReceiver() {
                     null, "" -> {}
                     "worn" -> p.simulateWear(when (value) { "1" -> dev.nargarnd.xrbuddy.session.RestRules.Wear.On; "0" -> dev.nargarnd.xrbuddy.session.RestRules.Wear.Off; else -> null })
                     "idle" -> p.simulateAfter(value.toLongOrNull()?.let { it.coerceIn(1, 3600) * 1000 })
+                    "nosession" -> app.session.idleLinkForTest = value != "0"
+                    "shift" -> p.simulateShift(value.toLongOrNull())
                     "pause" -> p.pause((value.toLongOrNull() ?: 10L).coerceIn(0, 60) * 60_000)
-                    else -> app.log.log("diag: oled takes worn:<0|1|auto> | idle:<seconds|auto> | pause[:<minutes, 60 at most>]")
+                    else -> app.log.log("diag: oled takes worn:<0|1|auto> | idle:<seconds|auto> | shift:<step|auto> | nosession:<0|1> | pause[:<minutes, 60 at most>]")
                 }
                 app.log.log("oled: ${p.summary()}")
             }

@@ -8,7 +8,15 @@
     <string name="protection_switch_caption">Rests the screen when nobody looks at it, so a still picture leaves no mark</string>
     <string name="protection_switch_caption_off">Off: a picture that stays still for hours can leave a permanent mark on the glasses\' screen (burn-in)</string>
     <string name="protection_black_after">Black when the glasses are off your head, after</string>
-    <string name="protection_black_after_caption">Apps and films go on. The picture comes back when you put the glasses on, or use the trackpad, mouse or keyboard.</string>
+    <string name="protection_black_after_caption">Apps and films go on. The picture comes back when you put the glasses on, or use the trackpad, mouse or keyboard. Without a session, it covers the phone\'s picture on the glasses.</string>
+    <string name="protection_dim_after">Dim when nothing happens, after</string>
+    <string name="protection_dim_after_caption">With no touch and a still picture. A film, a game or a stream does not dim.</string>
+    <string name="protection_dark_after">Dark screen when nothing happens, after</string>
+    <string name="protection_dark_after_caption">The first touch only brings the picture back.</string>
+    <string name="protection_clock">Clock on the dark screen</string>
+    <string name="protection_clock_caption">Small and grey, at another place each minute</string>
+    <string name="protection_shift">Move the picture slightly</string>
+    <string name="protection_shift_caption">By one pixel every two minutes, up to four from its place</string>
     <!-- The times to choose from: very short, five in one row. -->
     <string name="protection_seconds">%1$d s</string>
     <string name="protection_minutes">%1$d min</string>
@@ -20,4 +28,5 @@
     <string name="protection_unavailable_link">Needs the glasses\' USB link during a session: Settings › Advanced</string>
     <!-- A session runs, but the app could not open its USB link to the glasses. "Connect" is a button of the Glasses panel. -->
     <string name="protection_unavailable_closed">XR Buddy has no USB link to the glasses now: tap Connect in the Glasses panel</string>
+    <string name="protection_unavailable_shift">Not on this phone: here the apps draw on the glasses\' display themselves</string>
 </resources>

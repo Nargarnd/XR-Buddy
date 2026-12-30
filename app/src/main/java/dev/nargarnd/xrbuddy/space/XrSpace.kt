@@ -287,6 +287,9 @@ class XrSpace(
         return a[0]
     }
 
+    /** The view that draws the space now; null while it is closed. */
+    internal val picture: android.view.SurfaceView? get() = view
+
     /** The view each host holds; one at a time. */
     internal fun newView(context: Context, display: Display): SpaceView =
         SpaceView(context, scene, surfaces, perf, { tracking.tracker }, fov(), display.refreshRate, log) { why ->
