@@ -26,7 +26,7 @@
     <string name="glasses_hud_magenta">Magenta</string>
     <string name="glasses_hud_white">Blanco</string>
     <string name="glasses_hud_fill">Relleno</string>
-    <string name="glasses_hud_glow">Brillo</string>
+    <string name="glasses_hud_glow">Resplandor</string>
     <string name="glasses_hud_strokes">Trazos gruesos</string>
     <string name="glasses_hud_strokes_caption">Lo macizos que se ven los titulares y los números grandes: solo el contorno con 0 %.</string>
     <string name="glasses_firmware">%1$s · fw %2$s</string>

@@ -176,4 +176,5 @@ names that Java gives, such as those of a film's audio tracks, follow it.
    in `app/src/debug/res/xml/locales_config.xml`: debug builds have it, release builds do not. Spanish is here.
 2. When every text is translated and every screen has been checked in that language, move the texts to
    `src/main/res/values-<language>/` of the two modules and add the language to `app/src/main/res/xml/locales_config.xml`.
+   `key_service_label` stays in the debug folder too, with "debug" in it; `src/main` gets it without that word.
    Settings › Language is there as soon as a build has more than one language.

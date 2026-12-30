@@ -27,7 +27,7 @@
     <string name="diagnostics_mode">Probar modo de pantalla</string>
     <string name="diagnostics_mode_probing">%1$s · probando</string>
     <string name="diagnostics_mode_keep">Dejar el actual</string>
-    <string name="diagnostics_mode_back">Volver al normal</string>
+    <string name="diagnostics_mode_back">Volver a Standard</string>
     <string name="head_check_text">Comprueba cómo lee XR Buddy el sensor de movimiento de tus gafas. Tarda alrededor de un minuto. El resultado va al informe del dispositivo.</string>
     <string name="head_check_still">Gafas quietas</string>
     <string name="head_check_still_text">Pon las gafas en una mesa, en la misma posición en que las llevas, y no las toques durante %1$d s.</string>

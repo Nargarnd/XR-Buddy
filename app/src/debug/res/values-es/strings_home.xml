@@ -30,7 +30,7 @@
     <string name="home_space_no_session">Empieza antes una sesión</string>
     <string name="home_space_hud">Quita antes el HUD</string>
     <string name="home_space_desktop3d">Quita antes el escritorio 3D</string>
-    <string name="home_space_film">Para antes la película</string>
+    <string name="home_space_film">Detén antes la película</string>
     <string name="home_search">Buscar apps</string>
     <string name="home_search_clear">Borrar</string>
     <string name="home_close_app">Cerrar %1$s</string>

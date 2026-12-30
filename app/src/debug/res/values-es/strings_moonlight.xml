@@ -18,7 +18,7 @@
     <string name="moonlight_checking_pc">Comprobando %1$s</string>
     <string name="moonlight_checking_text">Esperando la respuesta del PC.</string>
     <string name="moonlight_switch">¿Cerrar %1$s?</string>
-    <string name="moonlight_switch_text">%1$s puede empezar cuando se cierre. Se perderá lo que no hayas guardado en %2$s.</string>
+    <string name="moonlight_switch_text">%1$s puede empezar cuando se cierre %2$s. Se perderá lo que no hayas guardado.</string>
     <string name="moonlight_switch_yes">Cerrar y empezar</string>
     <string name="moonlight_state_none">Aún no hay ningún PC</string>
     <string name="moonlight_state_starting">Empezando…</string>

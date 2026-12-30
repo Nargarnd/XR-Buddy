@@ -17,7 +17,7 @@
     <string name="setup_step_welcome">Bienvenida</string>
     <string name="setup_step_install">Instalar Shizuku</string>
     <string name="setup_step_start">Iniciar Shizuku</string>
-    <string name="setup_step_allow">Permitir XR Buddy</string>
+    <string name="setup_step_allow">Dar permiso a XR Buddy</string>
     <string name="setup_step_permissions">Permisos</string>
     <string name="setup_step_done">Listo</string>
     <string name="setup_later">Configurar más tarde</string>
@@ -48,7 +48,7 @@
     <string name="setup_start_text">Shizuku se inicia con la Depuración inalámbrica. El teléfono tiene que estar conectado a una red wifi.</string>
     <string name="setup_start_ok">Shizuku está en marcha</string>
     <string name="setup_start_waiting">Esperando a que se inicie Shizuku…</string>
-    <string name="setup_dev_title">Activa las Opciones para desarrolladores</string>
+    <string name="setup_dev_title">Activa las opciones de desarrollo</string>
     <string name="setup_dev_xiaomi">Ajustes › %1$s: toca siete veces Versión del sistema operativo.</string>
     <string name="setup_dev_samsung">Ajustes › %1$s › Información de software: toca siete veces Número de compilación.</string>
     <string name="setup_dev_other">Ajustes › %1$s: toca siete veces Número de compilación.</string>
@@ -62,7 +62,7 @@
     <string name="setup_pair_text">La primera vez, toca Emparejar en Shizuku; después, en Depuración inalámbrica, toca \"Emparejar dispositivo con código de sincronización\" y escribe el código en la notificación de Shizuku. Por último, toca Iniciar.</string>
     <string name="setup_open_shizuku">Abrir Shizuku</string>
     <string name="setup_restart_hint">Shizuku se para al reiniciar el teléfono. Después de reiniciar, abre Shizuku y toca Iniciar otra vez.</string>
-    <string name="setup_allow_title">Permite XR Buddy en Shizuku</string>
+    <string name="setup_allow_title">Da permiso a XR Buddy en Shizuku</string>
     <string name="setup_allow_text">Shizuku pregunta una vez si XR Buddy puede usarlo. Elige Permitir siempre.</string>
     <string name="setup_allow_ok">XR Buddy puede usar Shizuku</string>
     <string name="setup_allow_connecting">Conectando con Shizuku…</string>
@@ -75,7 +75,7 @@
     <string name="setup_grant_all">Conceder todo</string>
     <string name="setup_asking">Preguntando a Shizuku…</string>
     <string name="setup_autostart_done">Ya lo he activado</string>
-    <string name="setup_keys_grey_title">¿Teclas de volumen desactivadas?</string>
+    <string name="setup_keys_grey_title">¿No puedes activar Teclas de volumen?</string>
     <string name="setup_keys_grey_text">Android bloquea la accesibilidad de las apps instaladas desde fuera de Play Store hasta que tú la permitas:\n1. Abre abajo la información de la app.\n2. Toca ⋮ en la esquina superior derecha › Permitir ajustes restringidos.\n3. Vuelve y toca Abrir ajustes junto a Teclas de volumen.</string>
     <string name="setup_app_info">Abrir la información de la app</string>
     <string name="setup_done_title">Todo listo</string>
@@ -108,7 +108,7 @@
     <string name="setup_page_keys">Servicio de accesibilidad: mantén pulsado Bajar volumen para desbloquear; un ratón y un teclado externos funcionan en las gafas.</string>
     <string name="setup_page_keys_stopped">Activado, pero parado (Android lo para cuando se actualiza la app). XR Buddy lo vuelve a activar con Shizuku al empezar una sesión; también puedes desactivarlo y activarlo en los ajustes de accesibilidad. %1$s</string>
     <string name="setup_page_keys_dropped">Android lo quitó tras un cierre forzado (en HyperOS pasa al deslizar la app para cerrarla). XR Buddy lo vuelve a añadir con Shizuku al empezar una sesión; también puedes activarlo aquí. %1$s</string>
-    <string name="setup_page_keys_off">Servicio de accesibilidad: mantén pulsado Bajar volumen para desbloquear; un ratón y un teclado externos funcionan en las gafas. %1$s ¿Está desactivado? Las apps instaladas desde fuera de la tienda necesitan antes Información de la aplicación › ⋮ › Permitir ajustes restringidos.</string>
+    <string name="setup_page_keys_off">Servicio de accesibilidad: mantén pulsado Bajar volumen para desbloquear; un ratón y un teclado externos funcionan en las gafas. %1$s ¿No te deja activarlo? Las apps instaladas desde fuera de la tienda necesitan antes Información de la aplicación › ⋮ › Permitir ajustes restringidos.</string>
     <string name="setup_page_calls">Responder llamadas con el teléfono bloqueado</string>
     <string name="setup_page_calls_text">Permiso de teléfono: mantén pulsado Subir volumen para responder.</string>
     <string name="setup_page_display">Pantalla de las gafas</string>

@@ -18,8 +18,8 @@
     <string name="settings_diagnostics_inside">Registro, herramientas</string>
     <string name="settings_display_title">Pantalla</string>
     <string name="settings_display_inside">120 Hz, densidad, puntero</string>
-    <string name="settings_hud_inside">Color, relleno, brillo, trazos</string>
-    <string name="settings_session_inside">Inicio, trackpad, cabeza, app</string>
+    <string name="settings_hud_inside">Color, relleno, resplandor, trazos</string>
+    <string name="settings_session_inside">Inicio, trackpad, seguimiento, app</string>
     <string name="settings_sound_title">Sonido</string>
     <string name="settings_sound_inside">Audio por la pantalla</string>
     <string name="settings_trackpad_title">Trackpad</string>

@@ -26,7 +26,7 @@
     <string name="tour_sbs_video">La película que se va a ver. El botón de la derecha la cambia.</string>
     <string name="tour_sbs_format">Detectar formato es para películas 3D lado a lado. Para una normal, elige 2D normal o Convertir a 3D.</string>
     <string name="tour_setup_items">Un punto rojo marca algo que hay que arreglar. Su botón lo arregla.</string>
-    <string name="tour_settings_tour">Para los tours que quedan, o los muestra todos otra vez.</string>
+    <string name="tour_settings_tour">Detiene los tours que quedan o vuelve a mostrarlos todos.</string>
     <string name="tour_diagnostics_report">Copia un informe del teléfono y las gafas, para pegarlo en un informe de error.</string>
     <string name="tour_settings_display_density">El tamaño de las cosas en las gafas. Más baja muestra más; más alta lo muestra más grande.</string>
     <string name="tour_settings_sound_link">Pruébalo si el sonido de las gafas cruje.</string>
