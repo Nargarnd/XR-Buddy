@@ -1,13 +1,16 @@
 package dev.nargarnd.xrbuddy.session
 
 import android.content.SharedPreferences
+import dev.nargarnd.xrbuddy.texts.EnglishTexts
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class UnshownModesTest {
+    @Before fun english() = EnglishTexts.install()
     private val hz120 = 0x36
 
     @Test
@@ -16,7 +19,7 @@ class UnshownModesTest {
         assertFalse(m.notShown("VITURE Beast", hz120, 60f))
         assertNull(m.reason("VITURE Beast", hz120))
         assertTrue(m.notShown("VITURE Beast", hz120, 60f))
-        assertTrue(m.reason("VITURE Beast", hz120)!!.contains("60 Hz only"))
+        assertTrue(m.reason("VITURE Beast", hz120).toString().contains("60 Hz only"))
         // Another model, or another build, is not greyed.
         assertNull(m.reason("VITURE Pro", hz120))
         assertNull(UnshownModes(FakePrefs(), "other").reason("VITURE Beast", hz120))

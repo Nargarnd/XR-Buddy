@@ -1,5 +1,7 @@
 package dev.nargarnd.xrbuddy.space.tracking
 
+import dev.nargarnd.xrbuddy.R
+import dev.nargarnd.xrbuddy.text.UiText
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.sqrt
@@ -16,18 +18,20 @@ import kotlin.math.sqrt
  * No Android here: the unit tests reach all of it. The samples are the app's (rad/s, m/s²).
  */
 object HeadCheck {
-    /** A move the wearer makes, and the axis of the app's frame it turns about, positive. */
-    enum class Move(val axis: Int, val ask: String, val short: String) {
-        TurnLeft(1, "Turn your head to the left, about a quarter turn, and hold it there.", "turn left"),
-        LookUp(0, "Look up, as far as is comfortable, and hold it there.", "look up"),
-        TiltLeft(2, "Tilt your head toward your left shoulder and hold it there.", "tilt left"),
+    /**
+     * A move the wearer makes, and the axis of the app's frame it turns about, positive. [title] and
+     * [ask] are its card's; [short] names it inside a line of the result.
+     */
+    enum class Move(val axis: Int, val title: UiText, val ask: UiText, val short: UiText) {
+        TurnLeft(1, UiText(R.string.head_check_left), UiText(R.string.head_check_left_ask), UiText(R.string.head_check_left_short)),
+        LookUp(0, UiText(R.string.head_check_up), UiText(R.string.head_check_up_ask), UiText(R.string.head_check_up_short)),
+        TiltLeft(2, UiText(R.string.head_check_tilt), UiText(R.string.head_check_tilt_ask), UiText(R.string.head_check_tilt_short)),
     }
 
     private val AXIS = listOf("x", "y", "z")
-    private val AXIS_MEANS = listOf("x (look up)", "y (turn left)", "z (tilt left)")
 
     /** One line of a result: [ok], and what was measured. */
-    data class Line(val ok: Boolean, val text: String)
+    data class Line(val ok: Boolean, val text: UiText)
 
     /** The still part: the samples of the glasses lying still. One thread adds; [lines] after the last sample. */
     class Still {
@@ -60,31 +64,23 @@ object HeadCheck {
         fun lines(): List<Line> {
             // With no stream there is nothing to measure: one finding, not three more guesses.
             if (n < MIN_SAMPLES) return listOf(
-                Line(false, "$n samples: too few (the motion sensor does not stream, or stopped)"),
-                Line(false, "rate: not measured"), Line(false, "accelerometer: not measured"), Line(false, "gyroscope at rest: not measured"),
+                Line(false, UiText.plural(R.plurals.head_check_few, n.toInt(), n)),
+                Line(false, UiText(R.string.head_check_no_rate)), Line(false, UiText(R.string.head_check_no_g)), Line(false, UiText(R.string.head_check_no_rest)),
             )
             val rate = hz
             val nominal = RATES.minByOrNull { abs(rate - it) } ?: 0
             val b = bias()
             val turn = sqrt((b[0] * b[0] + b[1] * b[1] + b[2] * b[2]).toDouble())
+            val steady = abs(rate / nominal - 1.0) <= RATE_TOLERANCE
             return listOf(
-                Line(true, "$n samples"),
-                Line(
-                    abs(rate / nominal - 1.0) <= RATE_TOLERANCE,
-                    us("%.1f samples a second", rate) + if (abs(rate / nominal - 1.0) <= RATE_TOLERANCE) " (the $nominal Hz rate)" else ": not one of the glasses' rates (60, 90, 120, 240, 500)",
-                ),
-                Line(
-                    abs(g - 1.0) <= G_TOLERANCE,
-                    us("accelerometer %.3f g", g) + when {
-                        abs(g - 1.0) <= G_TOLERANCE -> ""
-                        abs(g / G - 1.0) <= G_TOLERANCE -> ": this model sends m/s², not g (wrong units in the model table)"
-                        else -> ": not about 1 g (wrong units or a wrong report layout, unless the glasses moved)"
-                    },
-                ),
-                Line(
-                    turn <= REST_RAD_S,
-                    us("gyroscope at rest %.4f %.4f %.4f rad/s", b[0], b[1], b[2]) + if (turn <= REST_RAD_S) "" else ": not near zero (the glasses moved, or the gyroscope is in another unit)",
-                ),
+                Line(true, UiText.plural(R.plurals.head_check_samples, n.toInt(), n)),
+                Line(steady, if (steady) UiText(R.string.head_check_rate_ok, rate, nominal) else UiText(R.string.head_check_rate_bad, rate)),
+                when {
+                    abs(g - 1.0) <= G_TOLERANCE -> Line(true, UiText(R.string.head_check_g_ok, g))
+                    abs(g / G - 1.0) <= G_TOLERANCE -> Line(false, UiText(R.string.head_check_g_unit, g))
+                    else -> Line(false, UiText(R.string.head_check_g_bad, g))
+                },
+                Line(turn <= REST_RAD_S, UiText(if (turn <= REST_RAD_S) R.string.head_check_rest_ok else R.string.head_check_rest_bad, b[0], b[1], b[2])),
             )
         }
     }
@@ -120,11 +116,14 @@ object HeadCheck {
         val size = abs(deg[most])
         val want = "+${AXIS[move.axis]}"
         return when {
-            size < MIN_MOVE_DEG -> Line(false, "${move.short}: no turn seen ($got). Make the move while the ring fills, or the gyroscope reads nothing")
-            size > MAX_MOVE_DEG -> Line(false, "${move.short}: $got is more than a head can turn: the gyroscope is in another unit (deg/s would read 57 times too large)")
-            most == move.axis && deg[most] > 0 -> Line(true, "${move.short}: $got, as expected ($want)")
-            most == move.axis -> Line(false, "${move.short}: $got. The right axis, the wrong way: the sign of ${AXIS[most]} is wrong in the model table (expected $want)")
-            else -> Line(false, "${move.short}: $got. It turned about ${if (deg[most] > 0) "+" else "-"}${AXIS_MEANS[most]}, expected $want: the axes are wrong in the model table")
+            size < MIN_MOVE_DEG -> Line(false, UiText(R.string.head_check_move_none, move.short, got))
+            size > MAX_MOVE_DEG -> Line(false, UiText(R.string.head_check_move_large, move.short, got))
+            most == move.axis && deg[most] > 0 -> Line(true, UiText(R.string.head_check_move_ok, move.short, got, want))
+            most == move.axis -> Line(false, UiText(R.string.head_check_move_sign, move.short, got, AXIS[most], want))
+            else -> {
+                val seen = (if (deg[most] > 0) "+" else "-") + AXIS[most]
+                Line(false, UiText(R.string.head_check_move_axis, move.short, got, seen, Move.entries.first { it.axis == most }.short, want))
+            }
         }
     }
 

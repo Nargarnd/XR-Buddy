@@ -406,7 +406,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
             Spacer(Modifier.height(8.dp))
             Text(
                 when (val s = session) {
-                    is SessionManager.State.Starting -> s.step.replaceFirstChar { it.uppercase() } + "…"
+                    is SessionManager.State.Starting -> s.step.text()
                     is SessionManager.State.Error -> s.message.text()
                     else -> display?.let { d ->
                         val hz = runCatching { context.getSystemService(DisplayManager::class.java).getDisplay(d.displayId)?.refreshRate }.getOrNull()

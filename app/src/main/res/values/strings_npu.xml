@@ -25,4 +25,24 @@
     <string name="npu_dialog_download">Download (%1$d MB)</string>
     <string name="npu_dialog_have">I already have the file</string>
     <string name="npu_dialog_later">Not now</string>
+
+    <!-- The title of the download in Android's notification. -->
+    <string name="npu_download_title">Qualcomm runtime for faster AI 3D</string>
+    <!-- From here: why the setup stopped, and what to do. Download is the button npu_dialog_download. -->
+    <string name="npu_no_storage">The phone\'s storage isn\'t available right now. Try again in a moment.</string>
+    <!-- The quoted words are the button npu_dialog_have. -->
+    <string name="npu_no_downloads">Android\'s download manager isn\'t available. Turn it on in the phone\'s settings, or download the file in a browser and tap \"I already have the file\".</string>
+    <string name="npu_download_failed">The download failed. Check your connection and tap Download again.</string>
+    <string name="npu_no_space">The phone needs about %1$d MB free to set this up. Free some space and try again.</string>
+    <string name="npu_not_read">XR Buddy could not read that file. Tap Download to get it.</string>
+    <string name="npu_other_file">This isn\'t the file XR Buddy needs. Tap Download to get it.</string>
+    <string name="npu_not_supported">This phone\'s NPU isn\'t supported.</string>
+    <!-- Hexagon is the name of the NPU. -->
+    <string name="npu_no_runtime">This Qualcomm file has no runtime for this phone\'s chip (Hexagon v%1$d), so AI 3D stays on the GPU.</string>
+    <string name="npu_not_unpacked">XR Buddy could not unpack the file; the phone may be short of space. Free some space and try again.</string>
+    <string name="npu_not_prepared">XR Buddy couldn\'t prepare the NPU on this phone, so AI 3D stays on the GPU.</string>
+    <string name="npu_preparing_step">Preparing AI 3D for your phone (about 10 s)…</string>
+    <!-- Why the row is greyed out. -->
+    <string name="npu_needs_snapdragon">Needs a phone with a Qualcomm Snapdragon chip</string>
+    <string name="npu_chip_unknown">XR Buddy doesn\'t support the NPU of this chip (%1$s) yet</string>
 </resources>

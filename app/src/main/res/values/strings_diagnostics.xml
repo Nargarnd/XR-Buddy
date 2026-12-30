@@ -42,8 +42,6 @@
     <string name="head_check_keep">Keep them still</string>
     <string name="head_check_again">Check again</string>
     <string name="head_check_start">Start</string>
-    <!-- %1$s: the move of the head, a sentence. "Ready" is head_check_ready. -->
-    <string name="head_check_move">Put the glasses on and look straight ahead. Tap Ready, then: %1$s</string>
     <string name="head_check_ahead">Look straight ahead</string>
     <string name="head_check_now">Now: make the move and hold it</string>
     <string name="head_check_ready">Ready</string>
@@ -64,4 +62,52 @@
     <!-- Other texts name this button. -->
     <string name="head_check_axes_use">Use these axes for these glasses</string>
     <string name="head_check_axes_reset">Go back to the standard axes</string>
+
+    <!-- The next nine are the three moves of the head: the title of its card, what to do ("Ready" is head_check_ready), and its name inside a line of the result. -->
+    <string name="head_check_left">Turn left</string>
+    <string name="head_check_left_ask">Put the glasses on and look straight ahead. Tap Ready, then turn your head to the left, about a quarter turn, and hold it there.</string>
+    <string name="head_check_left_short">turn left</string>
+    <string name="head_check_up">Look up</string>
+    <string name="head_check_up_ask">Put the glasses on and look straight ahead. Tap Ready, then look up, as far as is comfortable, and hold it there.</string>
+    <string name="head_check_up_short">look up</string>
+    <string name="head_check_tilt">Tilt left</string>
+    <string name="head_check_tilt_ask">Put the glasses on and look straight ahead. Tap Ready, then tilt your head toward your left shoulder and hold it there.</string>
+    <string name="head_check_tilt_short">tilt left</string>
+    <!-- The lines of the result, from here to head_check_move_axis. They go into a bug report too, there in English. Samples: of the motion sensor. -->
+    <plurals name="head_check_samples">
+        <item quantity="one">%1$d sample</item>
+        <item quantity="other">%1$d samples</item>
+    </plurals>
+    <plurals name="head_check_few">
+        <item quantity="one">%1$d sample: too few (the motion sensor does not stream, or stopped)</item>
+        <item quantity="other">%1$d samples: too few (the motion sensor does not stream, or stopped)</item>
+    </plurals>
+    <string name="head_check_no_rate">rate: not measured</string>
+    <string name="head_check_no_g">accelerometer: not measured</string>
+    <string name="head_check_no_rest">gyroscope at rest: not measured</string>
+    <string name="head_check_rate_ok">%1$.1f samples a second (the %2$d Hz rate)</string>
+    <string name="head_check_rate_bad">%1$.1f samples a second: not one of the glasses\' rates (60, 90, 120, 240, 500)</string>
+    <!-- g is the unit of gravity. -->
+    <string name="head_check_g_ok">accelerometer %1$.3f g</string>
+    <!-- The model table is XR Buddy's list of what each model of glasses sends. -->
+    <string name="head_check_g_unit">accelerometer %1$.3f g: this model sends m/s², not g (wrong units in the model table)</string>
+    <string name="head_check_g_bad">accelerometer %1$.3f g: not about 1 g (wrong units or a wrong report layout, unless the glasses moved)</string>
+    <string name="head_check_rest_ok">gyroscope at rest %1$.4f %2$.4f %3$.4f rad/s</string>
+    <string name="head_check_rest_bad">gyroscope at rest %1$.4f %2$.4f %3$.4f rad/s: not near zero (the glasses moved, or the gyroscope is in another unit)</string>
+    <!-- In the next five, %1$s is the move (head_check_left_short), %2$s the turn that was read: x +3°, y +80°, z -2°. The others are axes: +y. -->
+    <string name="head_check_move_none">%1$s: no turn seen (%2$s). Make the move while the ring fills, or the gyroscope reads nothing</string>
+    <string name="head_check_move_large">%1$s: %2$s is more than a head can turn: the gyroscope is in another unit (deg/s would read 57 times too large)</string>
+    <string name="head_check_move_ok">%1$s: %2$s, as expected (%3$s)</string>
+    <string name="head_check_move_sign">%1$s: %2$s. The right axis, the wrong way: the sign of %3$s is wrong in the model table (expected %4$s)</string>
+    <!-- %4$s: the move that turns about that axis (head_check_up_short). -->
+    <string name="head_check_move_axis">%1$s: %2$s. It turned about %3$s (%4$s), expected %5$s: the axes are wrong in the model table</string>
+    <!-- %1$s: why, a sentence of its own (tracking_…, link_…). -->
+    <string name="head_check_stopped">The motion sensor stopped: %1$s</string>
+    <string name="head_check_not_started">The motion sensor did not start</string>
+    <string name="head_check_silent">The motion sensor stopped sending (the glasses were unplugged, or the session ended)</string>
+    <string name="head_check_no_move">No move was started within %1$d s</string>
+    <string name="head_check_axes_stored">These axes are stored for these glasses. Run the check again to confirm them.</string>
+    <string name="head_check_axes_back">The standard axes of this model are back.</string>
+    <!-- Why XR Space and the calibration can not start now. -->
+    <string name="head_check_running">The head tracking check is running: finish it first</string>
 </resources>

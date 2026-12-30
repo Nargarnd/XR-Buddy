@@ -1,13 +1,18 @@
 package dev.nargarnd.xrbuddy.space
 
 import dev.nargarnd.xrbuddy.space.tracking.StartCheck
+import dev.nargarnd.xrbuddy.text.Texts
+import dev.nargarnd.xrbuddy.texts.EnglishTexts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
+import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.sin
 
 class StartCheckTest {
+    @Before fun english() = EnglishTexts.install()
     private val g = 9.80665f
 
     /** 500 Hz for [seconds]: the accelerometer at [ax], [ay], [az], the glasses' clock at [clock] times the phone's. */
@@ -34,27 +39,27 @@ class StartCheckTest {
 
     @Test fun `a wrong scaling fails`() {
         val v = run(0f, g * 2, 0f)
-        assertTrue(v is StartCheck.Verdict.Failed && v.reason.contains("not 1 g"))
+        assertTrue(v is StartCheck.Verdict.Failed && v.reason.toString().contains("not 1 g"))
     }
 
     @Test fun `gravity pointing down fails`() {
         val v = run(0f, -g, 0f)
-        assertTrue(v is StartCheck.Verdict.Failed && v.reason.contains("Put the glasses on"))
+        assertTrue(v is StartCheck.Verdict.Failed && v.reason.toString().contains("Put the glasses on"))
     }
 
     /** #195: about 1 g, 150° from up, as on a worn Beast whose sensor is turned: the check that finds the axes is named. */
     @Test fun `gravity the wrong way at 1 g names Check head tracking`() {
         val a = Math.toRadians(150.0)
         val v = run(0f, (g * cos(a)).toFloat(), (g * sin(a)).toFloat())
-        assertTrue(v.toString(), v is StartCheck.Verdict.Failed && "150° from up" in v.reason && "Settings › Diagnostics & logs › Check head tracking" in v.reason)
+        assertTrue(v.toString(), v is StartCheck.Verdict.Failed && "150° from up" in v.reason.toString() && "Settings › Diagnostics & logs › Check head tracking" in v.reason.toString())
         // The wrong size keeps its own message.
         val scale = run(0f, -g * 2, 0f)
-        assertTrue(scale.toString(), scale is StartCheck.Verdict.Failed && "not 1 g" in scale.reason && "Check head tracking" !in scale.reason)
+        assertTrue(scale.toString(), scale is StartCheck.Verdict.Failed && "not 1 g" in scale.reason.toString() && "Check head tracking" !in scale.reason.toString())
     }
 
     @Test fun `a clock at twice the phone's rate fails`() {
         val v = run(0f, g, 0f, clock = 2.0)
-        assertTrue(v is StartCheck.Verdict.Failed && v.reason.contains("clock"))
+        assertTrue(v is StartCheck.Verdict.Failed && v.reason.toString().contains("clock"))
     }
 
     @Test fun `the diag's faults make a good stream fail`() {
@@ -90,5 +95,15 @@ class StartCheckTest {
         repeat(600) { i -> c.add(i * 2_000_000L, 0f, g, 0f, phone); phone += 2_000_000L }
         val v = c.verdict()
         assertTrue("$v", v is StartCheck.Verdict.Passed)
+    }
+
+    /** The screen follows the user's language, the log keeps the point (#226). */
+    @Test fun `a reason's number follows the language it is shown in`() {
+        val reason = (run(0f, g, 0f, fault = StartCheck.Fault.Scale) as StartCheck.Verdict.Failed).reason
+        val spanish = object : Texts by EnglishTexts {
+            override fun string(id: Int, args: Array<Any>) = String.format(Locale.forLanguageTag("es"), "%1$.2f g", *args)
+        }
+        assertEquals("2,00 g", reason.text(spanish))
+        assertTrue(reason.toString(), "reads 2.00 g" in reason.toString())
     }
 }

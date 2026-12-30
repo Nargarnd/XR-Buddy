@@ -153,12 +153,11 @@ android {
 }
 
 // UntranslatedTextsTest and EnglishTexts read these files as they are, not through the classpath: a
-// change to one of them runs the tests again. The number of texts left goes to build/reports/texts.
+// change to one of them runs the tests again.
 tasks.withType<Test>().configureEach {
     inputs.files(fileTree("src/main/java"), fileTree("../glasses-sdk/src/main/java")).withPropertyName("textSources").withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.files(fileTree("src/main/res") { include("values/strings*.xml") }, fileTree("../glasses-sdk/src/main") { include("res/values/strings*.xml") })
         .withPropertyName("englishTexts").withPathSensitivity(PathSensitivity.RELATIVE)
-    outputs.dir(layout.buildDirectory.dir("reports/texts")).withPropertyName("textsReport")
     val update = providers.environmentVariable("XRBUDDY_UPDATE_TEXTS").getOrElse("")
     environment("XRBUDDY_UPDATE_TEXTS", update)
     // It then changes the lists, which are not an output: run it each time it is asked for.

@@ -34,6 +34,7 @@ import dev.nargarnd.xrbuddy.ui.theme.ToggleRow
 import dev.nargarnd.xrbuddy.ui.theme.ValueRow
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrType
+import dev.nargarnd.xrbuddy.util.text
 
 /**
  * Settings › 3D: the Snapdragon NPU for AI 3D. The user supplies Qualcomm's
@@ -49,7 +50,7 @@ fun NpuControls(app: XrBuddyApp) {
 
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         when (val s = state) {
-            is NpuRuntime.State.Unavailable -> AvailableWhen(s.reason) {
+            is NpuRuntime.State.Unavailable -> AvailableWhen(s.reason.text()) {
                 Column { ValueRow(title, stringResource(R.string.npu_set_up)); Caption(stringResource(R.string.npu_off)) }
             }
             NpuRuntime.State.NotSetUp -> {
@@ -58,7 +59,7 @@ fun NpuControls(app: XrBuddyApp) {
             }
             is NpuRuntime.State.Failed -> {
                 ValueRow(title, stringResource(R.string.npu_set_up), onClick = { explain = true })
-                Caption(s.message, warn = true)
+                Caption(s.message.text(), warn = true)
                 // What failed, for a bug report: the device report keeps it too.
                 Caption(stringResource(R.string.npu_details, s.detail))
             }
@@ -72,7 +73,7 @@ fun NpuControls(app: XrBuddyApp) {
             }
             is NpuRuntime.State.Preparing -> {
                 ValueRow(title, stringResource(R.string.npu_preparing))
-                Caption(s.step)
+                Caption(s.step.text())
             }
             is NpuRuntime.State.Ready -> {
                 ToggleRow(title, s.enabled, caption = if (s.enabled) stringResource(R.string.npu_on, s.version) else stringResource(R.string.npu_off)) { app.npu.setEnabled(it) }

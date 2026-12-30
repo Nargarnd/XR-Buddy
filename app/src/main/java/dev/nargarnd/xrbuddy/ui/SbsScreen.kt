@@ -230,7 +230,7 @@ internal fun SbsScreen(onBack: () -> Unit) {
             val sessionNow by app.session.state.collectAsStateWithLifecycle()
             val sbsReason = remember(caps, glassesDisplay, sessionNow, *link) { app.session.canvasUnavailable(dev.nargarnd.xrbuddy.glasses.Canvas.Sbs3D) }
             if (format != SbsSession.Format.Mono && sbsReason != null) {
-                Text(stringResource(R.string.video_no_3d, sbsReason.replaceFirstChar { it.lowercase() }), color = Xr.Warn, fontSize = XrType.Small, modifier = Modifier.padding(bottom = 6.dp))
+                Text(stringResource(R.string.video_no_3d, sbsReason.text()), color = Xr.Warn, fontSize = XrType.Small, modifier = Modifier.padding(bottom = 6.dp))
             }
             // AI 3D on a phone that can only run the depth model slowly: say so (it still plays).
             // On a phone where it gives no usable depth at all (#196), the film plays flat.
@@ -238,9 +238,9 @@ internal fun SbsScreen(onBack: () -> Unit) {
             val depthOff = remember(depthFallback) { dev.nargarnd.xrbuddy.media.depth.DepthPerf.broken(dev.nargarnd.xrbuddy.media.depth.DepthEngine.Profile.Video) }
             val depthSlow = remember(format, depthFallback) { dev.nargarnd.xrbuddy.media.depth.DepthPerf.tooSlow(dev.nargarnd.xrbuddy.media.depth.DepthEngine.Profile.Video) }
             if (format == SbsSession.Format.Immersive && depthOff != null) {
-                Text(stringResource(R.string.video_depth_off, depthOff), color = Xr.Warn, fontSize = XrType.Small, modifier = Modifier.padding(bottom = 6.dp))
+                Text(stringResource(R.string.video_depth_off, depthOff.text()), color = Xr.Warn, fontSize = XrType.Small, modifier = Modifier.padding(bottom = 6.dp))
             } else if (format == SbsSession.Format.Immersive && depthSlow != null) {
-                Text(stringResource(R.string.video_depth_slow, depthSlow), color = Xr.Warn, fontSize = XrType.Small, modifier = Modifier.padding(bottom = 6.dp))
+                Text(stringResource(R.string.video_depth_slow, depthSlow.text()), color = Xr.Warn, fontSize = XrType.Small, modifier = Modifier.padding(bottom = 6.dp))
             }
             if (format == SbsSession.Format.Immersive) {
                 Segmented(SbsSession.Strength.entries.map { it.ordinal to stringResource(it.label) }, selected = strength.ordinal) { i -> app.setDepthStrength(SbsSession.Strength.entries[i]) }

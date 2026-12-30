@@ -1,0 +1,6 @@
+<!-- Why AI 3D does not run on this phone. GPU and CPU stay as they are. -->
+<resources>
+    <string name="depth_no_maps">The depth model gives no usable depth on this phone\'s GPU or CPU</string>
+    <!-- A map: the depth of one picture. -->
+    <string name="depth_too_slow">This phone can\'t run the depth model on its GPU (%1$d ms per map on the CPU)</string>
+</resources>

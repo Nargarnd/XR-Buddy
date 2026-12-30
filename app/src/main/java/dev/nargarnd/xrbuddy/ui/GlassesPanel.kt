@@ -247,7 +247,7 @@ fun HudControls(app: XrBuddyApp) {
  * glasses show (Standard / Wide / 3D / HUD) is the trackpad's Mode button.
  */
 @Composable
-fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = null, onConnect: () -> Unit = {}) {
+fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: UiText? = null, onConnect: () -> Unit = {}) {
     val s by glasses.state.collectAsStateWithLifecycle()
     val presetList by presets.presets.collectAsStateWithLifecycle()
     var saveDialog by remember { mutableStateOf(false) }
@@ -289,11 +289,11 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
         // that need it do nothing until then. Connect asks for the permission again.
         if (noControl != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(noControl, Modifier.weight(1f), color = Xr.Warn, fontSize = XrType.Small)
+                Text(noControl.text(), Modifier.weight(1f), color = Xr.Warn, fontSize = XrType.Small)
                 QuietButton(stringResource(R.string.glasses_connect), color = Xr.Accent, onClick = onConnect)
             }
-        } else if (!connected && s.phase == GlassesController.Phase.Error && s.lastError.isNotEmpty()) {
-            Text(s.lastError, color = Xr.TextDim, fontSize = XrType.Small)
+        } else if (!connected && s.phase == GlassesController.Phase.Error) {
+            s.lastError?.let { Text(it.text(), color = Xr.TextDim, fontSize = XrType.Small) }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -353,7 +353,7 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
                 }
             }
         }
-        if (connected && s.lastError.isNotEmpty()) Text(stringResource(R.string.glasses_last_error, s.lastError), color = Xr.Bad, fontSize = XrType.Caption)
+        if (connected) s.lastError?.let { Text(stringResource(R.string.glasses_last_error, it.text()), color = Xr.Bad, fontSize = XrType.Caption) }
         Spacer(Modifier.height(4.dp))
     }
 

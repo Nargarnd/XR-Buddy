@@ -13,9 +13,11 @@ import android.view.View
 import android.view.ViewConfiguration
 import com.limelight.Game
 import com.limelight.binding.input.evdev.EvdevListener
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.glasses.Viture
 import dev.nargarnd.xrbuddy.session.KeyAccessibilityService
 import dev.nargarnd.xrbuddy.shell.IShellService
+import dev.nargarnd.xrbuddy.text.UiText
 import dev.nargarnd.xrbuddy.trackpad.PointerController
 import dev.nargarnd.xrbuddy.trackpad.PointerSink
 import kotlinx.coroutines.CoroutineScope
@@ -83,7 +85,7 @@ class ExternalInput(
         /** The trackpad screen holds the mouse (pointer capture). */
         val trackpadCapture: Boolean = false,
         /** Why this phone's mice and keyboards can't be watched (#194), or null: nothing reaches the glasses then. */
-        val unavailable: String? = null,
+        val unavailable: UiText? = null,
     ) {
         val devices: Int get() = mice + keyboards
 
@@ -96,9 +98,9 @@ class ExternalInput(
         }
 
         /** Why the mouse and keyboard reach the glasses only while the trackpad screen is in front, or null. */
-        val why: String? get() =
+        val why: UiText? get() =
             if (unavailable != null) unavailable
-            else if (session && on && devices > 0 && !keyService) "Turn on the key service to use a mouse and keyboard everywhere" else null
+            else if (session && on && devices > 0 && !keyService) UiText(R.string.input_key_service) else null
     }
 
     private val _state = MutableStateFlow(State())
@@ -169,7 +171,7 @@ class ExternalInput(
         // A phone whose input devices can't be listed (#194): the feature stays off, with its reason.
         try { watchDevices() } catch (e: Exception) {
             log("External input: not available: $e")
-            _state.update { it.copy(unavailable = "This phone's mouse and keyboard list can't be read") }
+            _state.update { it.copy(unavailable = UiText(R.string.input_not_read)) }
         }
         session.onEach { active ->
             if (active == _state.value.session) return@onEach

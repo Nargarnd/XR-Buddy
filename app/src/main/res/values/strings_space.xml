@@ -52,4 +52,13 @@
     <string name="space_ask_leave_phone">To leave it on the phone, close this window.</string>
     <string name="space_ask_leave_glasses">To leave it on the glasses, close this window.</string>
     <string name="space_ask_leave_window">To leave it in another window, close this window.</string>
+
+    <string name="space_uses_sensor">Exit XR Space first: it uses the motion sensor now</string>
+    <!-- Why the other display modes are greyed out. -->
+    <string name="space_exit_first">Exit XR Space first</string>
+    <!-- Why XR Space did not open: the check of the motion sensor at its start. g is the unit of gravity. -->
+    <string name="space_check_scale">Head tracking reads %1$.2f g, not 1 g. Send a device report.</string>
+    <!-- The path of the page: its names are main_settings, common_diagnostics and common_check_tracking. -->
+    <string name="space_check_tilt">Gravity reads %1$.0f° from up. Put the glasses on and try again. If you wear them, run Settings › Diagnostics &amp; logs › Check head tracking.</string>
+    <string name="space_check_clock">The sensor\'s clock runs %1$.2f× the phone\'s. Send a device report.</string>
 </resources>

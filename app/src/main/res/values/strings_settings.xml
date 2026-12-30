@@ -94,8 +94,9 @@
     <string name="settings_picture">Glasses picture</string>
     <string name="settings_picture_unavailable">Android 17 and later, or a phone whose glasses display refuses apps</string>
     <string name="settings_picture_refused">Glasses Home did not open on the glasses (it did not open at all). Apps use the work display.</string>
-    <!-- %1$s: another display. -->
-    <string name="settings_picture_refused_on">Glasses Home did not open on the glasses (it opened on %1$s). Apps use the work display.</string>
+    <string name="settings_picture_refused_phone">Glasses Home did not open on the glasses (it opened on the phone\'s display). Apps use the work display.</string>
+    <!-- %1$d: the number that Android gives a display. -->
+    <string name="settings_picture_refused_on">Glasses Home did not open on the glasses (it opened on display %1$d). Apps use the work display.</string>
     <!-- Other texts name this button. -->
     <string name="settings_picture_again">Try the glasses display again</string>
     <string name="settings_recents_unavailable">Xiaomi phones only</string>
@@ -120,4 +121,9 @@
     <string name="settings_tour_reset">Reset all tours</string>
     <string name="settings_tour_reset_caption">Every popup shows again, the card on Glasses Home, and the unlock explanation before the next lock.</string>
     <string name="settings_tour_reset_button">Reset all</string>
+
+    <!-- In place of the caption of the AYANEO row, when a button did not work. The console is the handheld. -->
+    <string name="settings_ayaneo_not_read">XR Buddy could not read the console\'s setting</string>
+    <string name="settings_ayaneo_not_set">The console did not take the setting</string>
+    <string name="settings_ayaneo_no_answer">Shizuku did not answer</string>
 </resources>

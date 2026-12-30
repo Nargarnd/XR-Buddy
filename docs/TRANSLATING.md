@@ -5,8 +5,7 @@ be translated. The app follows the phone's language, or the language that the us
 Android's per-app language setting (Settings › Language opens it). It has no language picker of its own.
 
 The work to make the whole app translatable, and Spanish as the first other language, is
-[#220](https://github.com/Nargarnd/XR-Buddy/issues/220). Until it is done, some texts are still literals
-in the code: `app/src/test/resources/texts-to-move.txt` lists them.
+[#220](https://github.com/Nargarnd/XR-Buddy/issues/220).
 
 ## Add a text
 
@@ -75,25 +74,21 @@ The stream's own screens come from the Artemis module, which has translations of
 ## The check
 
 `UntranslatedTextsTest` (a unit test, so CI runs it) reads the Kotlin sources of `app` and `glasses-sdk` and
-fails on a literal that reads like a text for the user and is in neither of its lists:
+fails on a literal that reads like a text for the user and is not in
+`app/src/test/resources/texts-in-english.txt`: strings that look like a text and stay in English on purpose.
+Add a line for a new one; a reviewer sees it there.
 
-- `app/src/test/resources/texts-to-move.txt`: the texts that were in the code when the check came. It only
-  gets shorter.
-- `app/src/test/resources/texts-in-english.txt`: strings that look like a text and stay in English on
-  purpose. Add a line for a new one; a reviewer sees it there.
-
-After moving texts, take their lines out of the list:
+When such a string goes from the code, take its line out of the list:
 
 ```powershell
 $env:XRBUDDY_UPDATE_TEXTS=1; .\gradlew.bat :app:testDebugUnitTest --tests "*UntranslatedTextsTest"; $env:XRBUDDY_UPDATE_TEXTS=$null
 ```
 
-The number of texts left in each area is in `app/build/reports/texts/texts-to-move.txt`, and in the summary
-of each CI run. The check misses a text in lower case that is made far from the control that shows it (a part
+The check misses a text in lower case that is made far from the control that shows it (a part
 of a sentence), and an exception's message that a screen shows. The pseudo-locale shows both. A control of
 your own that shows a text goes into `SHOWN` in `KotlinTexts.kt`.
 
-## See what is left: the pseudo-locale
+## See what is missing: the pseudo-locale
 
 Debug builds have the language `en-XA`, made from the English texts at build time: each one gets accents and
 is longer. A text in plain English on such a screen is not a resource yet, and a text that is cut shows where

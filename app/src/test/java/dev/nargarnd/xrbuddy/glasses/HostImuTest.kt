@@ -1,15 +1,18 @@
 package dev.nargarnd.xrbuddy.glasses
 
+import dev.nargarnd.xrbuddy.texts.EnglishTexts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 /** Head tracking by the app: which glasses offer it, and how a model's IMU axes map to the app's frame. */
 class HostImuTest {
+    @Before fun english() = EnglishTexts.install()
     private val beast = VitureModel.of(0x1201)!!
 
     @Test fun axesPickTheSensorAxisWithItsSign() {
@@ -81,6 +84,7 @@ class HostImuTest {
     @Test fun glassesWithNoControlSayWhyThereIsNoHeadTracking() {
         val g = DisplayOnlyGlasses()
         assertEquals(XrGlasses.NO_HOST_IMU, g.hostImuUnavailable)
+        assertEquals("These glasses have no motion sensor XR Buddy can read", g.hostImuUnavailable.toString())
         assertFalse(g.openImu(500, { _, _, _, _, _, _, _, _, _, _ -> }))
     }
 

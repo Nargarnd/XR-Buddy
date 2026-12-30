@@ -1,13 +1,16 @@
 package dev.nargarnd.xrbuddy.media.depth
 
+import dev.nargarnd.xrbuddy.texts.EnglishTexts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 /** The pure parts of the NPU setup. */
 class NpuRuntimeTest {
+    @Before fun english() = EnglishTexts.install()
 
     @Test fun supportedSnapdragonsMapToTheirHexagonVersion() {
         assertEquals(81, NpuRuntime.hexagonFor("QTI", "SM8850"))
@@ -35,9 +38,9 @@ class NpuRuntimeTest {
 
     @Test fun otherPhonesGetAReason() {
         assertNull(NpuRuntime.hexagonFor("QTI", "SM6115"))
-        assertTrue(NpuRuntime.unavailableReason("QTI", "SM6115")!!.contains("SM6115"))
+        assertTrue(NpuRuntime.unavailableReason("QTI", "SM6115").toString().contains("SM6115"))
         assertNull(NpuRuntime.hexagonFor("Google", "Tensor G4"))
-        assertTrue(NpuRuntime.unavailableReason("Google", "Tensor G4")!!.contains("Snapdragon"))
+        assertTrue(NpuRuntime.unavailableReason("Google", "Tensor G4").toString().contains("Snapdragon"))
     }
 
     @Test fun theLibrariesForAChipAreItsOwn() {

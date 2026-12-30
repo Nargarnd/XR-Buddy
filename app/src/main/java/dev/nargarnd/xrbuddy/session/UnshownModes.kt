@@ -1,6 +1,8 @@
 package dev.nargarnd.xrbuddy.session
 
 import android.content.SharedPreferences
+import dev.nargarnd.xrbuddy.R
+import dev.nargarnd.xrbuddy.text.UiText
 
 /**
  * Display modes that the glasses were sent and this phone did not show: at their refresh rate
@@ -41,7 +43,7 @@ class UnshownModes(private val prefs: SharedPreferences, private val build: Stri
     fun isNotShown(model: String, code: Int): Boolean = (parse(prefs.getString(key(model, code), null))?.first ?: 0) >= PLUGS
 
     /** Why [model] can't use [code], a 120 Hz mode, on this phone; null when nothing is remembered. */
-    fun reason(model: String, code: Int): String? {
+    fun reason(model: String, code: Int): UiText? {
         val (count, hz) = parse(prefs.getString(key(model, code), null)) ?: return null
         return if (count >= PLUGS) reasonText(hz) else null
     }
@@ -76,8 +78,8 @@ class UnshownModes(private val prefs: SharedPreferences, private val build: Stri
         }
 
         /** [name]: "Wide" or "3D". */
-        fun wideReason(name: String) = "This phone did not show $name on the glasses, at 3840×1200 or 3840×1080. To try again, stop the session and tap Start session"
+        fun wideReason(name: String): UiText = UiText(R.string.session_wide_not_shown, name)
 
-        fun reasonText(hz: String) = "This phone showed the glasses at $hz Hz only. To try 120 Hz again, stop the session and tap Start session."
+        fun reasonText(hz: String): UiText = UiText(R.string.session_120_not_shown, hz)
     }
 }

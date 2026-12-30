@@ -6,7 +6,7 @@ import dev.nargarnd.xrbuddy.text.UiText
 /** The session's rules for XR Space (the plan, 3b.1 to 3b.3), apart from Android so that unit tests reach them. */
 object SpaceRules {
     /** The reason the session's other display modes give while XR Space is open. */
-    const val EXIT_FIRST = "Exit XR Space first"
+    val EXIT_FIRST = UiText(R.string.space_exit_first)
 
     /**
      * Why XR Space can't open now; null when it can. The first that applies: no session; no head
@@ -14,10 +14,10 @@ object SpaceRules {
      * [hostImu]); the other XR Buddy build holds the glasses ([sibling]); another mode that draws
      * the whole glasses picture runs.
      */
-    fun unavailable(active: Boolean, hostImu: String?, sibling: String?, hud: Boolean, desktop3d: Boolean, film: Boolean): UiText? = when {
+    fun unavailable(active: Boolean, hostImu: UiText?, sibling: UiText?, hud: Boolean, desktop3d: Boolean, film: Boolean): UiText? = when {
         !active -> UiText(R.string.home_space_no_session)
-        hostImu != null -> UiText.plain(hostImu)
-        sibling != null -> UiText.plain(sibling)
+        hostImu != null -> hostImu
+        sibling != null -> sibling
         hud -> UiText(R.string.home_space_hud)
         desktop3d -> UiText(R.string.home_space_desktop3d)
         film -> UiText(R.string.home_space_film)

@@ -108,6 +108,6 @@ class RestartGuardTest {
         assertEquals(1 to "?", UnshownModes.parse("1"))
         assertNull(UnshownModes.parse("x"))
         assertNull(UnshownModes.parse(null))
-        assertTrue(UnshownModes.reasonText("60").startsWith("This phone showed the glasses at 60 Hz only."))
+        assertTrue(UnshownModes.reasonText("60").toString().startsWith("This phone showed the glasses at 60 Hz only."))
     }
 }

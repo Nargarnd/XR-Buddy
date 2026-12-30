@@ -146,7 +146,7 @@ class XrSpace(
         windows.onEmptied = { tracking.tracker?.let { it.recenter(); log("XR Space: the last window closed; straight ahead is where the head looks now") } }
         tracking.onStopped = { reason ->
             android.os.Handler(android.os.Looper.getMainLooper()).post {
-                if (tracked) { tracked = false; onTrackingLost?.invoke(reason) }
+                if (tracked) { tracked = false; onTrackingLost?.invoke(reason.toString()) }
             }
         }
     }
@@ -178,7 +178,7 @@ class XrSpace(
         hideHost()
         // A tracker that stopped by itself dropped its users: ask for it again.
         if (!tracked || tracking.tracker == null) {
-            if (!tracking.acquire()) return tracking.unavailable ?: "Head tracking did not start"
+            if (!tracking.acquire()) return tracking.unavailable?.toString() ?: "Head tracking did not start"
             // The tracker can run already for another user (calibration, a diag): its first second
             // was judged then, maybe with the glasses elsewhere. This open gets a check of its own.
             tracking.restartCheck()

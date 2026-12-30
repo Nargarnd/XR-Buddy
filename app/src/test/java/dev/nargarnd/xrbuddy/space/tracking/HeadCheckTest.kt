@@ -2,14 +2,18 @@ package dev.nargarnd.xrbuddy.space.tracking
 
 import dev.nargarnd.xrbuddy.glasses.ImuAxes
 import dev.nargarnd.xrbuddy.glasses.VitureModel
+import dev.nargarnd.xrbuddy.text.UiText
+import dev.nargarnd.xrbuddy.texts.EnglishTexts
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 /** #118: Check head tracking, for the owner of a model nobody here has. */
 class HeadCheckTest {
+    @Before fun english() = EnglishTexts.install()
     private val g = 9.80665f
     private val quarter = (Math.PI / 2).toFloat()
 
@@ -35,10 +39,10 @@ class HeadCheckTest {
         val lines = still().lines()
         assertEquals(4, lines.size)
         assertTrue(lines.toString(), lines.all { it.ok })
-        assertEquals("5001 samples", lines[0].text)
-        assertEquals("500.0 samples a second (the 500 Hz rate)", lines[1].text)
-        assertEquals("accelerometer 1.000 g", lines[2].text)
-        assertTrue(lines[3].text, lines[3].text.startsWith("gyroscope at rest 0.0040 -0.0040 0.0040 rad/s"))
+        assertEquals("5001 samples", lines[0].text.toString())
+        assertEquals("500.0 samples a second (the 500 Hz rate)", lines[1].text.toString())
+        assertEquals("accelerometer 1.000 g", lines[2].text.toString())
+        assertTrue(lines[3].text.toString(), lines[3].text.toString().startsWith("gyroscope at rest 0.0040 -0.0040 0.0040 rad/s"))
     }
 
     @Test fun `a slower rate that the glasses offer passes, another does not`() {
@@ -46,15 +50,15 @@ class HeadCheckTest {
         assertTrue(still(hz = 60).lines()[1].ok)
         val odd = still(hz = 170).lines()[1]
         assertFalse(odd.ok)
-        assertTrue(odd.text, "not one of the glasses' rates" in odd.text)
+        assertTrue(odd.text.toString(), "not one of the glasses' rates" in odd.text.toString())
     }
 
     @Test fun `no stream is one finding, and the rest is not measured`() {
         val lines = HeadCheck.Still().lines()
         assertEquals(4, lines.size)
         assertTrue(lines.none { it.ok })
-        assertTrue(lines[0].text, "0 samples: too few" in lines[0].text)
-        assertEquals(listOf("rate: not measured", "accelerometer: not measured", "gyroscope at rest: not measured"), lines.drop(1).map { it.text })
+        assertTrue(lines[0].text.toString(), "0 samples: too few" in lines[0].text.toString())
+        assertEquals(listOf("rate: not measured", "accelerometer: not measured", "gyroscope at rest: not measured"), lines.drop(1).map { it.text.toString() })
     }
 
     @Test fun `a gap between two samples counts for a tenth of a second at most`() {
@@ -68,14 +72,14 @@ class HeadCheckTest {
     @Test fun `an accelerometer in metres per second squared is named`() {
         val line = still(ay = g * g).lines()[2]
         assertFalse(line.ok)
-        assertTrue(line.text, "accelerometer 9.807 g: this model sends m/s², not g" in line.text)
-        assertTrue(still(ay = g * 0.5f).lines()[2].text, "wrong units or a wrong report layout" in still(ay = g * 0.5f).lines()[2].text)
+        assertTrue(line.text.toString(), "accelerometer 9.807 g: this model sends m/s², not g" in line.text.toString())
+        assertTrue(still(ay = g * 0.5f).lines()[2].text.toString(), "wrong units or a wrong report layout" in still(ay = g * 0.5f).lines()[2].text.toString())
     }
 
     @Test fun `a gyroscope that is not near zero at rest fails`() {
         val line = still(bias = 0.2f).lines()[3]
         assertFalse(line.ok)
-        assertTrue(line.text, "not near zero" in line.text)
+        assertTrue(line.text.toString(), "not near zero" in line.text.toString())
     }
 
     @Test fun `each move is a positive turn about its own axis`() {
@@ -85,8 +89,8 @@ class HeadCheckTest {
         HeadCheck.Move.entries.forEach { move ->
             val rad = FloatArray(3).also { it[move.axis] = quarter * 0.6f }
             val line = HeadCheck.judge(move, turn(rad))
-            assertTrue(line.text, line.ok)
-            assertTrue(line.text, "as expected (+${"xyz"[move.axis]})" in line.text)
+            assertTrue(line.text.toString(), line.ok)
+            assertTrue(line.text.toString(), "as expected (+${"xyz"[move.axis]})" in line.text.toString())
         }
     }
 
@@ -99,13 +103,13 @@ class HeadCheckTest {
     @Test fun `the right axis the wrong way names the sign`() {
         val line = HeadCheck.judge(HeadCheck.Move.TurnLeft, turn(floatArrayOf(0f, -quarter, 0f)))
         assertFalse(line.ok)
-        assertTrue(line.text, "The right axis, the wrong way: the sign of y is wrong in the model table (expected +y)" in line.text)
+        assertTrue(line.text.toString(), "The right axis, the wrong way: the sign of y is wrong in the model table (expected +y)" in line.text.toString())
     }
 
     @Test fun `another axis is named with what it means`() {
         val line = HeadCheck.judge(HeadCheck.Move.TurnLeft, turn(floatArrayOf(-quarter, 0f, 0f)))
         assertFalse(line.ok)
-        assertTrue(line.text, "It turned about -x (look up), expected +y: the axes are wrong in the model table" in line.text)
+        assertTrue(line.text.toString(), "It turned about -x (look up), expected +y: the axes are wrong in the model table" in line.text.toString())
     }
 
     /** The debug fault of #117 (`imu_fault:axes`): the Beast read a quarter turn about z off. */
@@ -119,26 +123,26 @@ class HeadCheckTest {
             return out
         }
         val left = HeadCheck.judge(HeadCheck.Move.TurnLeft, turn(app(floatArrayOf(0f, -quarter, 0f))))
-        assertFalse(left.text, left.ok)
-        assertTrue(left.text, "It turned about +x (look up), expected +y" in left.text)
+        assertFalse(left.text.toString(), left.ok)
+        assertTrue(left.text.toString(), "It turned about +x (look up), expected +y" in left.text.toString())
         // The tilt is about z, which the fault leaves alone.
         val tilt = HeadCheck.judge(HeadCheck.Move.TiltLeft, turn(app(floatArrayOf(0f, 0f, -quarter))))
-        assertTrue(tilt.text, tilt.ok)
+        assertTrue(tilt.text.toString(), tilt.ok)
     }
 
     @Test fun `no move, and a move no head can make`() {
         val none = HeadCheck.judge(HeadCheck.Move.LookUp, turn(floatArrayOf(0.05f, 0f, 0f)))
         assertFalse(none.ok)
-        assertTrue(none.text, "no turn seen (x +3°, y +0°, z +0°)" in none.text) // whole degrees, and no "-0"
+        assertTrue(none.text.toString(), "no turn seen (x +3°, y +0°, z +0°)" in none.text.toString()) // whole degrees, and no "-0"
         // A gyroscope in deg/s read as rad/s: a 30° look up reads 57 times too large.
         val degrees = HeadCheck.judge(HeadCheck.Move.LookUp, turn(floatArrayOf(30f, 0f, 0f)))
         assertFalse(degrees.ok)
-        assertTrue(degrees.text, "more than a head can turn: the gyroscope is in another unit" in degrees.text)
+        assertTrue(degrees.text.toString(), "more than a head can turn: the gyroscope is in another unit" in degrees.text.toString())
     }
 
     @Test fun `the summary says passed or how many checks failed`() {
-        val ok = HeadCheck.Line(true, "fine")
-        val bad = HeadCheck.Line(false, "wrong")
+        val ok = HeadCheck.Line(true, UiText.plain("fine"))
+        val bad = HeadCheck.Line(false, UiText.plain("wrong"))
         assertEquals(listOf("Check head tracking on Pro: PASSED", "  ok   fine", "  ok   fine"), HeadCheck.summary("Pro", listOf(ok), listOf(ok)))
         val failed = HeadCheck.summary("Pro", listOf(ok, bad), listOf(bad))
         assertEquals("Check head tracking on Pro: FAILED (2 of 3 checks)", failed[0])

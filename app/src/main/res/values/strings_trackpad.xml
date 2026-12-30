@@ -56,4 +56,8 @@
     <string name="input_bar_glasses">Mouse and keyboard: glasses</string>
     <!-- %1$s: a key shortcut, Ctrl+Alt+Esc. -->
     <string name="input_bar_shortcut">%1$s on the keyboard does the same</string>
+
+    <!-- Under the button. The key service is XR Buddy's accessibility service. -->
+    <string name="input_key_service">Turn on the key service to use a mouse and keyboard everywhere</string>
+    <string name="input_not_read">This phone\'s mouse and keyboard list can\'t be read</string>
 </resources>

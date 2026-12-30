@@ -186,7 +186,7 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
         val mode = app.session.displayMode(settings)
         var showCommands by remember { mutableStateOf(false) }
         var confirmQuit by remember { mutableStateOf(false) }
-        var modeWhy by remember { mutableStateOf<String?>(null) }
+        var modeWhy by remember { mutableStateOf<UiText?>(null) }
         val appName = game.intent.getStringExtra(Game.EXTRA_APP_NAME) ?: stringResource(R.string.stream_name)
         val stats = game.lastPerfText?.lineSequence()?.firstOrNull { it.isNotBlank() }
 
@@ -226,7 +226,7 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
                                 ) { Text(m.short, color = if (on) Xr.OnAccent else Xr.TextMuted, fontSize = XrType.Body, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold) }
                             }
                         }
-                        modeWhy?.let { Text(it, color = Xr.TextDim, fontSize = XrType.Small) }
+                        modeWhy?.let { Text(it.text(), color = Xr.TextDim, fontSize = XrType.Small) }
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {

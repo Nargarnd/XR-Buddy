@@ -1,0 +1,26 @@
+<!-- What the control of the glasses says: why it can not run, and its errors. The app shows these texts. USB, VITURE and XR Buddy stay as they are. -->
+<resources>
+    <string name="link_replug">Plug the glasses in again (XR Buddy has no USB link to control them)</string>
+    <!-- The build is the release or the debug build of the app. -->
+    <string name="link_other_build">Stop the session in the other XR Buddy build, which has the glasses</string>
+    <!-- Glasses is the title of the glasses' panel (common_glasses in the app), Connect its button (glasses_connect). The same in the next one. -->
+    <string name="link_allow_on_phone">Allow USB access to the glasses on the phone (Glasses › Connect asks again)</string>
+    <string name="link_allow">Allow USB access to the glasses (Glasses › Connect)</string>
+    <string name="link_denied">USB permission denied</string>
+    <string name="link_no_glasses">No VITURE glasses on USB (yet)</string>
+    <string name="link_not_open">The control link to the glasses did not open</string>
+    <!-- Wide is a display mode. Anchor is a head tracking mode: glasses_dof_anchor in the app. -->
+    <string name="link_wide_anchor">Wide works with Anchor only</string>
+    <!-- Carina is a name. -->
+    <string name="tracking_carina">Head tracking on these glasses needs VITURE\'s Carina library</string>
+    <string name="tracking_wide">Not in Wide: the glasses keep their own head tracking there</string>
+    <string name="tracking_not_said">The glasses did not say what their head tracking is set to</string>
+    <string name="tracking_kept">The glasses keep their own head tracking in this display mode</string>
+    <string name="tracking_not_off">The glasses did not turn their own head tracking off</string>
+    <!-- %1$s: what each try did, for a bug report, in English. -->
+    <string name="tracking_no_stream">The glasses did not stream their motion sensor (%1$s)</string>
+    <!-- The samples of the motion sensor. A fault in XR Buddy. -->
+    <string name="tracking_receiver">The receiver of the samples failed</string>
+    <string name="tracking_connect_first">Connect the glasses first</string>
+    <string name="tracking_no_sensor">These glasses have no motion sensor XR Buddy can read</string>
+</resources>

@@ -1,8 +1,10 @@
 package dev.nargarnd.xrbuddy.space.tracking
 
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.glasses.GlassesController
 import dev.nargarnd.xrbuddy.glasses.XrGlasses
 import dev.nargarnd.xrbuddy.space.GlassesKey
+import dev.nargarnd.xrbuddy.text.UiText
 import dev.nargarnd.xrbuddy.text.us
 import kotlin.math.abs
 
@@ -29,7 +31,7 @@ class HeadTracking(
      * Called (on the glasses' worker thread) when the tracker stopped by itself: the stream could
      * not start or ended, and every user is dropped. Not called after [stop].
      */
-    @Volatile var onStopped: ((reason: String) -> Unit)? = null
+    @Volatile var onStopped: ((reason: UiText) -> Unit)? = null
 
     /** Diag `space:filter:gyro`: the next start integrates the gyroscope alone, to show what fusion is for. */
     @Volatile var gyroOnly = false
@@ -42,10 +44,10 @@ class HeadTracking(
      * the tracker does not start meanwhile, and this is the reason it gives. The stream has one
      * user at a time; a second request would take it from the first without a word.
      */
-    @Volatile var heldBy: String? = null
+    @Volatile var heldBy: UiText? = null
 
     /** Why the head can't be tracked now, for a greyed-out control; null when it can. */
-    val unavailable: String? get() = heldBy ?: glasses.hostImuUnavailable
+    val unavailable: UiText? get() = heldBy ?: glasses.hostImuUnavailable
 
     /** Users of [acquire]: the tracker runs while there is one. */
     private var users = 0
@@ -194,8 +196,8 @@ class HeadTracking(
      * learns it again. Not while the tracker runs: its stream keeps the old axes, and what it learned
      * would be stored in them. Null when done, else why not.
      */
-    @Synchronized fun setAxes(axes: dev.nargarnd.xrbuddy.glasses.ImuAxes?): String? {
-        if (tracker != null) return "Exit XR Space first: it uses the motion sensor now"
+    @Synchronized fun setAxes(axes: dev.nargarnd.xrbuddy.glasses.ImuAxes?): UiText? {
+        if (tracker != null) return UiText(R.string.space_uses_sensor)
         heldBy?.let { return it }
         val before = glasses.hostImuAxes ?: return glasses.hostImuUnavailable ?: XrGlasses.NO_HOST_IMU
         glasses.setHostImuAxes(axes)?.let { return it }
