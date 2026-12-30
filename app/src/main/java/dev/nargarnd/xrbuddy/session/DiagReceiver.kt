@@ -120,10 +120,10 @@ class DiagReceiver : BroadcastReceiver() {
                 app.log.log(UsbInventory.endpoints(context, a[0].toInt(16), a.getOrNull(1)?.toInt(16) ?: 0))
             }
             "report" -> app.log.log(DeviceReport.build(app))
+            // The language Android gives the app, and the one its own texts come in: they must agree (#228).
+            "language" -> app.log.log(dev.nargarnd.xrbuddy.ui.AppLanguage.describe(app))
             // The crash record (#194): the stored record; test throws on the main thread (the app
             // closes, and the next start shows the notice); forget deletes the record.
-            // The language Android gives the app, and the one its own texts come in: they must agree.
-            "language" -> app.log.log(dev.nargarnd.xrbuddy.ui.AppLanguage.describe(app))
             "crash" -> when (arg) {
                 null -> app.log.log(dev.nargarnd.xrbuddy.util.CrashRecord.last.value?.let { "Crash record (${if (dev.nargarnd.xrbuddy.util.CrashRecord.unseen.value != null) "notice shown" else "dismissed"}):\n${it.text}" } ?: "Crash record: none")
                 "test" -> android.os.Handler(android.os.Looper.getMainLooper()).post { throw IllegalStateException("diag crash:test, thrown on purpose") }

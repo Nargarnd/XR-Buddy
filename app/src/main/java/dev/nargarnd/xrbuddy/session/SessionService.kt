@@ -7,7 +7,6 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.content.res.Configuration
 import android.content.res.Resources
 import android.os.IBinder
 import android.os.LocaleList
@@ -72,20 +71,13 @@ class SessionService : Service() {
                 app.session.input.state.map { (it.devices > 0) to it.on }.distinctUntilChanged(),
                 app.tours.state.map { it.lockExplained }.distinctUntilChanged(),
             ) { l, s, c, i, e -> listOf(l, s, c, i, e) }
+                // The language changed (Android's setting for the app, or the phone's): the notification follows.
+                .combine(app.language) { shown, language -> shown to language }
+                .onEach { if (resources.configuration.locales != shownLocales) createChannel() }
                 .onEach { getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification()) }
                 .launchIn(CoroutineScope(Dispatchers.Main))
         }
         return START_STICKY
-    }
-
-    /** The language changed (Android's setting for the app, or the phone's): the notification follows. */
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        AppLanguage.refresh(this)
-        val locales = resources.configuration.locales
-        if (locales == shownLocales || lockJob == null) return
-        createChannel()
-        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
     }
 
     /** The languages the notification was last built in. */

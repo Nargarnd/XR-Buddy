@@ -301,7 +301,7 @@ fun QuietButton(text: String, modifier: Modifier = Modifier, color: Color = Xr.T
 /**
  * For a control whose room does not grow with its text (a tool of a remote, a segment): its texts follow
  * the phone's font size up to [max] times and no further, as those of Android's own bars do, so that a
- * word is not broken or cut at the largest sizes. A text to read is never in here: it wraps instead.
+ * word is not broken or cut at the largest sizes. A text with room to wrap or to scroll is not in here.
  */
 @Composable
 fun FixedRoom(max: Float, content: @Composable () -> Unit) {

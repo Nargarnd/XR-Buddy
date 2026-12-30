@@ -44,9 +44,8 @@ internal object AppLanguage {
         }
 
         private fun inLanguage(chosen: LocaleList, given: LocaleList): LocaleList? {
-            if (chosen.isEmpty || (!given.isEmpty && given[0] == chosen[0])) return null
-            val all = List(chosen.size()) { chosen[it] } + List(given.size()) { given[it] }
-            return LocaleList(*all.distinct().toTypedArray())
+            fun LocaleList.tags() = List(size()) { get(it).toLanguageTag() }
+            return languagesToSet(chosen.tags(), given.tags())?.let { LocaleList.forLanguageTags(it.joinToString(",")) }
         }
     }
 
@@ -76,3 +75,10 @@ internal object AppLanguage {
         pages.firstOrNull { page -> runCatching { context.startActivity(Intent(page, app)) }.isSuccess }
     }
 }
+
+/**
+ * The languages (tags) to give resources that Android gave in [given], for them to be in the [chosen] one: the chosen
+ * ones first, then the rest. Null when there is nothing to set: the app follows the phone, or has its language.
+ */
+internal fun languagesToSet(chosen: List<String>, given: List<String>): List<String>? =
+    if (chosen.isEmpty() || given.firstOrNull() == chosen[0]) null else (chosen + given).distinct()

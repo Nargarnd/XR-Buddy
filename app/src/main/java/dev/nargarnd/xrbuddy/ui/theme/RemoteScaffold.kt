@@ -164,7 +164,7 @@ fun RemoteScaffold(
         val lockButton: @Composable () -> Unit = {
             RemoteLock(lockModifier, rowA, lockEnabled, lockDescription) { view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK); onLock() }
         }
-        CompositionLocalProvider(LocalRemoteWide provides wide) { FixedRoom(HINTS_FONT) {
+        CompositionLocalProvider(LocalRemoteWide provides wide) {
             if (wide) Row(
                 Modifier.fillMaxSize().safeDrawingPadding().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -183,15 +183,15 @@ fun RemoteScaffold(
                         // the room they leave, and the status is cut only when that is too little.
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             RemoteStatus(statusWide ?: status, statusOn)
-                            Box(Modifier.weight(1f)) { strip?.invoke() }
+                            Box(Modifier.weight(1f)) { FixedRoom(SURFACE_FONT) { strip?.invoke() } }
                         }
                         exitButton()
                         lockButton()
                     }
-                    top()
+                    FixedRoom(SURFACE_FONT) { top() }
                     // ---- B: the surface; a panel at its bottom
                     Box(Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp)) {
-                        surface()
+                        FixedRoom(SURFACE_FONT) { this@Box.surface() }
                         panel?.let { Box(Modifier.align(Alignment.BottomCenter).padding(8.dp)) { it() } }
                         // The line is over the top of the surface, as wide as it needs: row A has no room for a
                         // long reason. Touches fall through it.
@@ -221,10 +221,10 @@ fun RemoteScaffold(
                     exitButton()
                     lockButton()
                 }
-                top()
+                FixedRoom(SURFACE_FONT) { top() }
                 // ---- B: the surface, and a panel above C
                 Box(Modifier.fillMaxWidth().weight(1f).padding(top = 12.dp)) {
-                    surface()
+                    FixedRoom(SURFACE_FONT) { this@Box.surface() }
                     panel?.let { Box(Modifier.align(Alignment.BottomCenter).padding(8.dp)) { it() } }
                 }
                 Text(
@@ -243,7 +243,7 @@ fun RemoteScaffold(
                     RemoteRound(list, 64.dp) { press(list, HapticFeedbackConstants.VIRTUAL_KEY) }
                 }
             }
-        } }
+        }
         if (locked) {
             Box(Modifier.fillMaxSize().background(Xr.Black), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.remote_locked), color = Xr.LockText)
@@ -387,8 +387,11 @@ private fun RemoteRound(a: RemoteAction, size: Dp, primary: Boolean = false, slo
 /** The height of the round buttons' row: the centre button's size. */
 private val ROUND_SLOT = 80.dp
 
-/** How far a remote's texts follow the phone's font size ([FixedRoom]): the gestures, and the labels of the buttons. */
-private const val HINTS_FONT = 1.25f
+/**
+ * How far a remote's texts follow the phone's font size ([FixedRoom]): those on the surface, which does not
+ * scroll, and the labels of the buttons. The message line and the panels follow it whole.
+ */
+private const val SURFACE_FONT = 1.25f
 private const val LABEL_FONT = 1.1f
 
 /** The wide layout's columns: the tools on the left, the round buttons on the right. */

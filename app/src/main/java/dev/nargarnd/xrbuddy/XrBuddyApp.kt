@@ -133,6 +133,9 @@ class XrBuddyApp : Application() {
         ready.countDown()
     }
 
+    /** Goes to a new value when the app's language changes: the notification follows it. */
+    val language = kotlinx.coroutines.flow.MutableStateFlow<android.os.LocaleList?>(null)
+
     /** The languages the names of the apps, and XR Space's texts, were last read in. */
     private var shownLocales: android.os.LocaleList? = null
 
@@ -151,6 +154,7 @@ class XrBuddyApp : Application() {
         val locales = resources.configuration.locales
         if (locales == shownLocales) return
         shownLocales = locales
+        language.value = locales
         AppCatalog.invalidate()
         if (::session.isInitialized) session.space.languageChanged()
     }

@@ -57,9 +57,14 @@ log("stopped: $why")      // toString() is always English
 ## When the language changes while the app runs
 
 A screen follows by itself. What lives outside an activity does not: XR Space's own controls, the names of
-its windows, the list of the apps. `XrBuddyApp.onConfigurationChanged` tells them, and they read their texts
-again from the app's resources. An overlay reads its texts each time it shows, from the app's context and not from its
+its windows, the list of the apps, the notification. `XrBuddyApp.followLanguage` tells them, when the app's
+configuration changes and when a screen opens, and they read their texts again from the app's resources.
+An overlay reads its texts each time it shows, from the app's context and not from its
 window's, which stays in the language it was made in. In a view's `apply` block, `context` is the view's: the window's.
+
+Android can give the process the phone's language only, without the one chosen for the app (seen at Stop).
+The application and the services that show a text therefore override `getResources` with
+`AppLanguage.OwnResources`; a new service with a text must do the same. The diag check `language` shows both.
 
 ## What stays in English
 
