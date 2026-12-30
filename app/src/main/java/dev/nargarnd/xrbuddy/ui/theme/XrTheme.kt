@@ -266,26 +266,27 @@ fun Pill(
         Text(
             text,
             color = when { selected -> Xr.Accent; dashed -> Xr.TextDim; else -> Xr.TextMuted },
-            fontSize = XrType.Body, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold, maxLines = 1,
+            fontSize = XrType.Body, fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.padding(vertical = 4.dp),
         )
     }
 }
 
-/** Filled primary action, 56 dp tall. */
+/** Filled primary action, 56 dp tall, or more for a label of two lines. */
 @Composable
 fun PrimaryButton(text: String, icon: ImageVector? = null, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     // In the HUD look an outline: the shader breaks a filled shape with dark text in it (#149).
     val hud = LocalHudLook.current
     val shape = RoundedCornerShape(16.dp)
     Row(
-        modifier.fillMaxWidth().height(56.dp).clip(shape)
+        modifier.fillMaxWidth().heightIn(min = 56.dp).clip(shape)
             .then(if (hud) Modifier.border(HUD_OUTLINE, if (enabled) Xr.Text else Xr.TextDim, shape) else Modifier.background(if (enabled) Xr.Accent else Xr.SurfaceHi))
-            .clickable(role = Role.Button, enabled = enabled, onClick = onClick),
+            .clickable(role = Role.Button, enabled = enabled, onClick = onClick).padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
     ) {
         val tint = if (hud) (if (enabled) Xr.Text else Xr.TextDim) else if (enabled) Xr.OnAccent else Xr.TextDim
         if (icon != null) { Icon(icon, null, Modifier.size(22.dp), tint = tint); Spacer(Modifier.width(10.dp)) }
-        Text(text, color = tint, fontSize = XrType.BodyLarge, fontWeight = FontWeight.ExtraBold)
+        Text(text, color = tint, fontSize = XrType.BodyLarge, fontWeight = FontWeight.ExtraBold, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -298,36 +299,52 @@ fun QuietButton(text: String, modifier: Modifier = Modifier, color: Color = Xr.T
 }
 
 /**
- * 56 dp row with a chevron, used for the Setup / Settings / Diagnostics list. The chevron always
- * shows. The title and [trailing] show whole when they fit together; when they do not, the title
- * keeps at least [CHEVRON_ROW_TITLE_SHARE] of the room and each one that is cut ends with "…".
+ * For a control whose room does not grow with its text (a tool of a remote, a segment): its texts follow
+ * the phone's font size up to [max] times and no further, as those of Android's own bars do, so that a
+ * word is not broken or cut at the largest sizes. A text to read is never in here: it wraps instead.
+ */
+@Composable
+fun FixedRoom(max: Float, content: @Composable () -> Unit) {
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    if (density.fontScale <= max) content()
+    else androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(density.density, max), content = content,
+    )
+}
+
+/**
+ * Row with a chevron, 56 dp or more, used for the Setup / Settings / Diagnostics list. The title and
+ * [trailing] are on one line when both fit whole; else [trailing] goes under the title and the row grows.
  */
 @Composable
 fun ChevronRow(title: String, trailing: String? = null, trailingColor: Color = Xr.TextDim, divider: Boolean = true, onClick: () -> Unit) {
     Column {
         Layout(
             content = {
-                Text(title, color = Xr.Text, fontSize = XrType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = Xr.Text, fontSize = XrType.Body, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp), tint = Xr.TextDim)
                 if (trailing != null) {
-                    Text(trailing, color = trailingColor, fontSize = XrType.Small, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(trailing, color = trailingColor, fontSize = XrType.Small, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             },
-            modifier = Modifier.fillMaxWidth().height(56.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 20.dp),
         ) { parts, constraints ->
             val w = constraints.maxWidth
-            val h = constraints.maxHeight
             val icon = parts[1].measure(Constraints())
-            val gap = 16.dp.roundToPx()
             val room = (w - icon.width - 8.dp.roundToPx()).coerceAtLeast(0)
-            val (titleW, trailingW) = chevronRowWidths(
-                room, gap, parts[0].maxIntrinsicWidth(h), parts.getOrNull(2)?.maxIntrinsicWidth(h),
-            )
-            val titleP = parts[0].measure(Constraints(maxWidth = titleW))
-            val trailingP = parts.getOrNull(2)?.measure(Constraints(maxWidth = trailingW))
+            val stacked = chevronRowStacks(room, 16.dp.roundToPx(), parts[0].maxIntrinsicWidth(Constraints.Infinity), parts.getOrNull(2)?.maxIntrinsicWidth(Constraints.Infinity))
+            val titleP = parts[0].measure(Constraints(maxWidth = room))
+            val trailingP = parts.getOrNull(2)?.measure(Constraints(maxWidth = room))
+            val texts = if (stacked) titleP.height + (trailingP?.height ?: 0) else maxOf(titleP.height, trailingP?.height ?: 0)
+            val h = maxOf(constraints.minHeight, texts + 16.dp.roundToPx())
             layout(w, h) {
-                titleP.place(0, (h - titleP.height) / 2)
-                trailingP?.place(room - trailingP.width, (h - trailingP.height) / 2)
+                if (stacked) {
+                    titleP.place(0, (h - texts) / 2)
+                    trailingP?.place(0, (h - texts) / 2 + titleP.height)
+                } else {
+                    titleP.place(0, (h - titleP.height) / 2)
+                    trailingP?.place(room - trailingP.width, (h - trailingP.height) / 2)
+                }
                 icon.place(w - icon.width, (h - icon.height) / 2)
             }
         }
@@ -335,19 +352,8 @@ fun ChevronRow(title: String, trailing: String? = null, trailingColor: Color = X
     }
 }
 
-/** The least share of a [ChevronRow]'s room its title keeps when the title and the hint do not both fit. */
-internal const val CHEVRON_ROW_TITLE_SHARE = 0.6f
-
-/**
- * The widths a [ChevronRow] gives its title and its hint, out of [room] (the row less its chevron),
- * with [gap] between them. Both show whole when they fit; else the hint shrinks first, down to what
- * the title leaves of its [CHEVRON_ROW_TITLE_SHARE], and a title longer than that shrinks too.
- */
-internal fun chevronRowWidths(room: Int, gap: Int, title: Int, trailing: Int?): Pair<Int, Int> {
-    if (trailing == null) return minOf(title, room) to 0
-    val titleW = minOf(title, maxOf(room - gap - trailing, (room * CHEVRON_ROW_TITLE_SHARE).toInt()))
-    return titleW to (room - gap - titleW).coerceIn(0, trailing)
-}
+/** Whether a [ChevronRow] puts its hint under its title: when the two, with [gap] between them, do not fit in [room]. */
+internal fun chevronRowStacks(room: Int, gap: Int, title: Int, trailing: Int?): Boolean = trailing != null && title + gap + trailing > room
 
 @Composable
 fun Divider(modifier: Modifier = Modifier) { Box(modifier.fillMaxWidth().height(1.dp).background(Xr.Line)) }
@@ -487,10 +493,12 @@ fun Segmented(
                     .selectable(selected = on, role = Role.RadioButton) { onSelect(key) },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    label, color = if (on) Xr.OnAccent else Xr.TextMuted, fontSize = XrType.Body, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold,
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                )
+                FixedRoom(1.25f) {
+                    Text(
+                        label, color = if (on) Xr.OnAccent else Xr.TextMuted, fontSize = XrType.Body, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                }
             }
         }
     }
@@ -525,12 +533,14 @@ fun SegmentedGrid(
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
-                        Text(
-                            label, color = if (on) Xr.OnAccent else Xr.TextMuted, fontSize = XrType.Body,
-                            fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold,
-                            lineHeight = 18.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        )
-                        hints[key]?.let { Text(it, color = if (on) Xr.OnAccent.copy(alpha = 0.75f) else Xr.TextDim, fontSize = XrType.Caption) }
+                        FixedRoom(1.6f) {
+                            Text(
+                                label, color = if (on) Xr.OnAccent else Xr.TextMuted, fontSize = XrType.Body,
+                                fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold,
+                                lineHeight = 18.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            )
+                            hints[key]?.let { Text(it, color = if (on) Xr.OnAccent.copy(alpha = 0.75f) else Xr.TextDim, fontSize = XrType.Caption) }
+                        }
                     }
                 }
                 repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
@@ -565,11 +575,11 @@ fun AvailableWhen(reason: String?, showReason: Boolean = true, content: @Composa
 @Composable
 fun SecondaryButton(text: String, icon: ImageVector? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Row(
-        modifier.height(56.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, Xr.Border, RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick),
+        modifier.heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp)).border(1.dp, Xr.Border, RoundedCornerShape(16.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, null, Modifier.size(20.dp), tint = Xr.Text)
-        Text(text, color = Xr.Text, fontSize = XrType.Body, fontWeight = FontWeight.Medium)
+        Text(text, color = Xr.Text, fontSize = XrType.Body, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     }
 }
 
@@ -584,7 +594,7 @@ fun RadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
         Box(Modifier.size(18.dp).border(2.dp, if (selected) Xr.Accent else Xr.TextFaint, CircleShape), contentAlignment = Alignment.Center) {
             if (selected) Box(Modifier.size(8.dp).background(Xr.Accent, CircleShape))
         }
-        Text(label, color = Xr.Text, fontSize = XrType.Body, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+        Text(label, color = Xr.Text, fontSize = XrType.Body, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
     }
 }
 
@@ -638,7 +648,7 @@ fun StepCard(n: Int, title: String, text: String, done: Boolean, current: Boolea
             contentAlignment = Alignment.Center,
         ) {
             if (done) Icon(Icons.Filled.Check, null, Modifier.size(18.dp), tint = Xr.OnAccent)
-            else Text("$n", color = if (current) Xr.OnAccent else Xr.TextDim, fontWeight = FontWeight.ExtraBold)
+            else FixedRoom(1.2f) { Text("$n", color = if (current) Xr.OnAccent else Xr.TextDim, fontWeight = FontWeight.ExtraBold) }
         }
         Column(Modifier.weight(1f)) {
             Text(title, color = Xr.Text, fontSize = XrType.BodyLarge, fontWeight = FontWeight.Bold)
@@ -735,7 +745,7 @@ fun LaunchRow(
     ) {
         Icon(icon, null, Modifier.size(25.dp), tint = if (filled) Xr.OnAccent else if (enabled) Xr.Accent else Xr.TextFaint)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, color = if (enabled) fg else Xr.TextDim, fontSize = XrType.TitleSmall, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(title, color = if (enabled) fg else Xr.TextDim, fontSize = XrType.TitleSmall, fontWeight = FontWeight.Bold, maxLines = 2)
             if (status != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 StatusDot(statusColor, 7.dp)
                 Text(status, color = statusColor, fontSize = XrType.Small, maxLines = 6, lineHeight = 16.sp, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
@@ -748,7 +758,7 @@ fun LaunchRow(
 /** Header for sub-screens: back chevron + title. */
 @Composable
 fun SubScreenHeader(title: String, onBack: () -> Unit) {
-    Row(Modifier.fillMaxWidth().height(56.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onBack), contentAlignment = Alignment.Center) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.common_back), Modifier.size(24.dp).rotate(180f), tint = Xr.TextMuted)
         }
@@ -790,11 +800,11 @@ fun TourSpotlight(target: androidx.compose.ui.geometry.Rect?, text: String, step
                         .padding(start = 16.dp, end = 6.dp, top = 14.dp, bottom = 4.dp),
                 ) {
                     Text(text, Modifier.padding(end = 10.dp), color = Xr.Text, fontSize = XrType.Body, lineHeight = 21.sp)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    FixedRoom(1.2f) { Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(stringResource(R.string.tour_count, step, steps), Modifier.weight(1f), color = Xr.TextDim, fontSize = XrType.Caption)
                         QuietButton(stringResource(R.string.tour_skip), onClick = onSkip)
                         QuietButton(if (step >= steps) stringResource(R.string.common_done) else stringResource(R.string.tour_next), color = Xr.Accent, onClick = onNext)
-                    }
+                    } }
                 }
                 TourArrow(up = true)
                 TourArrow(up = false)

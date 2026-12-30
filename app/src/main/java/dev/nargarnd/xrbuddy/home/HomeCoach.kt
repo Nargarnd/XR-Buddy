@@ -23,6 +23,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.tour.Tours
+import dev.nargarnd.xrbuddy.ui.theme.FixedRoom
 import dev.nargarnd.xrbuddy.ui.theme.LocalHudLook
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrType
@@ -51,11 +52,14 @@ internal fun HomeCoach(modifier: Modifier = Modifier, onShown: () -> Unit) {
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            stringResource(R.string.home_coach),
-            color = Xr.Text, fontSize = XrType.BodyLarge,
-        )
-        Text(stringResource(R.string.home_coach_goes), color = Xr.TextDim, fontSize = XrType.Small)
+        // The card stands in the glasses' short canvas, which does not scroll under it.
+        FixedRoom(1.3f) {
+            Text(
+                stringResource(R.string.home_coach),
+                color = Xr.Text, fontSize = XrType.BodyLarge,
+            )
+            Text(stringResource(R.string.home_coach_goes), color = Xr.TextDim, fontSize = XrType.Small)
+        }
     }
 }
 

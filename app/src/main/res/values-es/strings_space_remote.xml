@@ -2,8 +2,8 @@
     <string name="space_remote_title">Control remoto de XR Space</string>
     <string name="space_remote_no_pointer">El puntero de XR Space no está listo</string>
     <string name="space_remote_paused">En pausa</string>
-    <string name="space_remote_tracking">Con seguimiento</string>
-    <string name="space_remote_not_tracking">Sin seguimiento</string>
+    <string name="space_remote_tracking">Seguimiento</string>
+    <string name="space_remote_not_tracking">Sin seguir</string>
     <string name="space_remote_exit">Salir</string>
     <string name="space_remote_settings">Espacio</string>
     <string name="space_remote_apps">Apps</string>

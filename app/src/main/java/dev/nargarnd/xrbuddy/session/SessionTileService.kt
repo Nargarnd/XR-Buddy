@@ -2,10 +2,12 @@ package dev.nargarnd.xrbuddy.session
 
 import android.app.PendingIntent
 import android.content.Intent
+import android.content.res.Resources
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.XrBuddyApp
+import dev.nargarnd.xrbuddy.ui.AppLanguage
 import dev.nargarnd.xrbuddy.ui.MainActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +21,9 @@ import kotlinx.coroutines.flow.onEach
  * one. Otherwise it opens the app.
  */
 class SessionTileService : TileService() {
+
+    private val ownResources = AppLanguage.OwnResources()
+    override fun getResources(): Resources = ownResources.of(baseContext, super.getResources())
 
     private var job: Job? = null
 

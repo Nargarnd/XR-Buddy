@@ -168,7 +168,7 @@ private fun WindowStrip(app: XrBuddyApp, chips: List<SpaceWindows.Chip>, wide: B
     }
     if (chips.isEmpty()) {
         Box(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(14.dp)).background(Xr.Surface), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.space_remote_empty), color = Xr.TextDim, fontSize = XrType.Small)
+            Text(stringResource(R.string.space_remote_empty), color = Xr.TextDim, fontSize = XrType.Small, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
         return
     }

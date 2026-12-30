@@ -49,8 +49,23 @@ class XrBuddyApp : Application() {
     /** Counted down at the end of [onCreate]: the other build's calls (SiblingProvider) wait for it. */
     val ready = java.util.concurrent.CountDownLatch(1)
 
+    private val ownResources = dev.nargarnd.xrbuddy.ui.AppLanguage.OwnResources()
+    override fun getResources(): android.content.res.Resources = ownResources.of(baseContext, super.getResources())
+
     override fun onCreate() {
         super.onCreate()
+        dev.nargarnd.xrbuddy.ui.AppLanguage.refresh(this)
+        // A new language opens the screens again, also when the process' own configuration stays as it was.
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityPreCreated(a: android.app.Activity, s: android.os.Bundle?) = followLanguage()
+            override fun onActivityCreated(a: android.app.Activity, s: android.os.Bundle?) = Unit
+            override fun onActivityStarted(a: android.app.Activity) = Unit
+            override fun onActivityResumed(a: android.app.Activity) = Unit
+            override fun onActivityPaused(a: android.app.Activity) = Unit
+            override fun onActivityStopped(a: android.app.Activity) = Unit
+            override fun onActivitySaveInstanceState(a: android.app.Activity, s: android.os.Bundle) = Unit
+            override fun onActivityDestroyed(a: android.app.Activity) = Unit
+        })
         shownLocales = resources.configuration.locales
         // Before anything can log a message for the user: the log has it in English.
         dev.nargarnd.xrbuddy.text.UiText.english = dev.nargarnd.xrbuddy.text.ResourceTexts.english(this)
@@ -127,8 +142,15 @@ class XrBuddyApp : Application() {
      */
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (newConfig.locales == shownLocales) return
-        shownLocales = newConfig.locales
+        followLanguage()
+    }
+
+    private fun followLanguage() {
+        dev.nargarnd.xrbuddy.ui.AppLanguage.refresh(this)
+        // Not the new configuration's: it can come without the app's own language.
+        val locales = resources.configuration.locales
+        if (locales == shownLocales) return
+        shownLocales = locales
         AppCatalog.invalidate()
         if (::session.isInitialized) session.space.languageChanged()
     }

@@ -426,9 +426,9 @@ private fun HomeContent(
                         size,
                         runCatching { context.display.refreshRate.toInt() }.getOrNull()?.let { "$it Hz" },
                     ).joinToString(" · ")
-                    // One line in every mode, readable on the glasses (#148): it wrapped on Wide, faint.
+                    // One line in every mode, readable on the glasses (#148); two only at a large font size.
                     if (readout.isNotEmpty()) Text(
-                        readout, color = Xr.TextDim, fontSize = XrType.Small, fontFamily = XrType.Readout, maxLines = 1,
+                        readout, color = Xr.TextDim, fontSize = XrType.Small, fontFamily = XrType.Readout, maxLines = 2,
                         overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp),
                     )
                 }

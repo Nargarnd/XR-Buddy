@@ -164,7 +164,7 @@ fun RemoteScaffold(
         val lockButton: @Composable () -> Unit = {
             RemoteLock(lockModifier, rowA, lockEnabled, lockDescription) { view.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK); onLock() }
         }
-        CompositionLocalProvider(LocalRemoteWide provides wide) {
+        CompositionLocalProvider(LocalRemoteWide provides wide) { FixedRoom(HINTS_FONT) {
             if (wide) Row(
                 Modifier.fillMaxSize().safeDrawingPadding().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -243,7 +243,7 @@ fun RemoteScaffold(
                     RemoteRound(list, 64.dp) { press(list, HapticFeedbackConstants.VIRTUAL_KEY) }
                 }
             }
-        }
+        } }
         if (locked) {
             Box(Modifier.fillMaxSize().background(Xr.Black), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.remote_locked), color = Xr.LockText)
@@ -290,10 +290,12 @@ private fun RemoteStatus(status: String, on: Boolean) {
         StatusDot(if (on) Xr.Good else Xr.TextDim)
         // A live region on the text itself, as the message line has it: a change of display mode, a film's
         // state or XR Space's tracking is read (#173).
-        Text(
-            status, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            color = Xr.TextMuted, fontSize = XrType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+        FixedRoom(LABEL_FONT) {
+            Text(
+                status, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                color = Xr.TextMuted, fontSize = XrType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -306,7 +308,7 @@ private fun RemoteExit(e: RemoteAction, height: Dp, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(e.icon, null, Modifier.size(18.dp), tint = Xr.TextMuted)
-        Text(e.label, color = Xr.Text, fontSize = XrType.Small, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        FixedRoom(LABEL_FONT) { Text(e.label, color = Xr.Text, fontSize = XrType.Small, fontWeight = FontWeight.SemiBold, maxLines = 1) }
     }
 }
 
@@ -356,7 +358,9 @@ private fun RemoteTool(t: RemoteAction, modifier: Modifier, onClick: () -> Unit)
         val tint = if (t.selected) Xr.OnAccent else Xr.Text
         Icon(t.icon, null, Modifier.size(22.dp), tint = tint)
         Spacer(Modifier.height(4.dp))
-        Text(t.label, color = tint, fontSize = XrType.Caption, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        FixedRoom(LABEL_FONT) {
+            Text(t.label, color = tint, fontSize = XrType.Caption, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        }
     }
 }
 
@@ -376,12 +380,16 @@ private fun RemoteRound(a: RemoteAction, size: Dp, primary: Boolean = false, slo
         }
         Spacer(Modifier.height(6.dp))
         // The button already says it to TalkBack.
-        Text(a.label, Modifier.clearAndSetSemantics {}, color = Xr.TextDim, fontSize = XrType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FixedRoom(LABEL_FONT) { Text(a.label, Modifier.clearAndSetSemantics {}, color = Xr.TextDim, fontSize = XrType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 
 /** The height of the round buttons' row: the centre button's size. */
 private val ROUND_SLOT = 80.dp
+
+/** How far a remote's texts follow the phone's font size ([FixedRoom]): the gestures, and the labels of the buttons. */
+private const val HINTS_FONT = 1.25f
+private const val LABEL_FONT = 1.1f
 
 /** The wide layout's columns: the tools on the left, the round buttons on the right. */
 private val WIDE_TOOLS = 88.dp

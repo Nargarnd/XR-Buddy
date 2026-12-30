@@ -265,8 +265,8 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: UiText? = 
     val context = LocalContext.current
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(stringResource(R.string.common_glasses), Modifier.weight(1f), color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.Bottom) {
+            Text(stringResource(R.string.common_glasses), color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
             Text(
                 when (s.phase) {
                     GlassesController.Phase.Connected -> s.marketName.ifEmpty { stringResource(R.string.common_glasses) }.let {
@@ -362,13 +362,16 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: UiText? = 
             onDismissRequest = { editorOpen = false },
             title = { Text(stringResource(R.string.glasses_presets_edit_title)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     presetList.forEach { p ->
-                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(p.title(), Modifier.weight(1f))
-                            TextButton(onClick = { presets.put(presets.fromCurrent(p.name, s, p.own)) }) { Text(stringResource(R.string.glasses_preset_update)) }
-                            TextButton(onClick = { renameTarget = p }) { Text(stringResource(R.string.common_rename)) }
-                            TextButton(onClick = { presets.delete(p) }) { Text(stringResource(R.string.common_delete)) }
+                        // The buttons go under the name where the two do not fit on one line.
+                        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                            Text(p.title())
+                            FlowRow {
+                                TextButton(onClick = { presets.put(presets.fromCurrent(p.name, s, p.own)) }) { Text(stringResource(R.string.glasses_preset_update)) }
+                                TextButton(onClick = { renameTarget = p }) { Text(stringResource(R.string.common_rename)) }
+                                TextButton(onClick = { presets.delete(p) }) { Text(stringResource(R.string.common_delete)) }
+                            }
                         }
                     }
                     TextButton(onClick = { presets.resetToDefaults() }) { Text(stringResource(R.string.glasses_presets_restore)) }

@@ -62,6 +62,7 @@ import dev.nargarnd.xrbuddy.session.KeyAccessibilityService
 import dev.nargarnd.xrbuddy.session.PeekLayout
 import dev.nargarnd.xrbuddy.session.SessionManager
 import dev.nargarnd.xrbuddy.shell.ShellClient
+import dev.nargarnd.xrbuddy.ui.theme.FixedRoom
 import dev.nargarnd.xrbuddy.ui.theme.ChevronRow
 import dev.nargarnd.xrbuddy.ui.theme.HeroNumber
 import dev.nargarnd.xrbuddy.ui.theme.PrimaryButton
@@ -513,8 +514,9 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
 
         // ---- glasses card
         XrCard(Modifier.tourAnchor("main.glasses"), padding = 18.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.common_glasses), Modifier.weight(1f), color = Xr.Text, fontSize = XrType.Body, fontWeight = FontWeight.Bold)
+            // At a large font size the button goes under the title.
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.common_glasses), color = Xr.Text, fontSize = XrType.Body, fontWeight = FontWeight.Bold)
                 QuietButton(stringResource(R.string.main_all_controls), color = Xr.Accent) { showGlasses = true }
             }
             Spacer(Modifier.height(10.dp))
@@ -568,8 +570,10 @@ private fun ActionTile(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(icon, null, Modifier.size(24.dp), tint = if (enabled) Xr.Accent else Xr.TextFaint)
-        Text(title, color = if (enabled) Xr.Text else Xr.TextDim, fontSize = XrType.Body, fontWeight = FontWeight.Bold)
-        Text(caption, color = Xr.TextDim, fontSize = XrType.Caption, maxLines = 2)
+        FixedRoom(1.4f) {
+            Text(title, color = if (enabled) Xr.Text else Xr.TextDim, fontSize = XrType.Body, fontWeight = FontWeight.Bold)
+            Text(caption, color = Xr.TextDim, fontSize = XrType.Caption)
+        }
     }
 }
 

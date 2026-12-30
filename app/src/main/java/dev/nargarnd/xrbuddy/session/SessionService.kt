@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
+import android.content.res.Resources
 import android.os.IBinder
 import android.os.LocaleList
 import dev.nargarnd.xrbuddy.R
@@ -17,6 +18,7 @@ import dev.nargarnd.xrbuddy.input.ExternalInput
 import dev.nargarnd.xrbuddy.input.KeyRouting
 import dev.nargarnd.xrbuddy.input.place
 import dev.nargarnd.xrbuddy.trackpad.TrackpadActivity
+import dev.nargarnd.xrbuddy.ui.AppLanguage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -28,6 +30,9 @@ import kotlinx.coroutines.flow.onEach
 
 /** Foreground service that keeps the process (and the Shizuku binding) alive during a session. */
 class SessionService : Service() {
+
+    private val ownResources = AppLanguage.OwnResources()
+    override fun getResources(): Resources = ownResources.of(baseContext, super.getResources())
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -76,7 +81,8 @@ class SessionService : Service() {
     /** The language changed (Android's setting for the app, or the phone's): the notification follows. */
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        val locales = newConfig.locales
+        AppLanguage.refresh(this)
+        val locales = resources.configuration.locales
         if (locales == shownLocales || lockJob == null) return
         createChannel()
         getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
