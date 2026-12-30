@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -47,9 +48,12 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.XrBuddyApp
+import dev.nargarnd.xrbuddy.ui.clock
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
+import dev.nargarnd.xrbuddy.util.text
 import kotlinx.coroutines.delay
 import dev.nargarnd.xrbuddy.ui.theme.XrType
 
@@ -156,12 +160,12 @@ private fun SbsPlayerScreen(sbs: SbsSession) {
                                     Text(s.title, color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                                     // No "tap to play": the glasses show no pointer during a film, the phone is the remote.
                                     Text(
-                                        "${clock(s.positionMs)} / ${clock(s.durationMs)}" + if (s.paused) "  ·  paused" else "",
+                                        "${clock(s.positionMs)} / ${clock(s.durationMs)}" + if (s.paused) "  ·  " + stringResource(R.string.film_paused_after) else "",
                                         color = Xr.TextMuted, fontSize = XrType.BodyLarge,
                                     )
                                 }
-                                is SbsSession.State.Preparing -> Text(s.step.replaceFirstChar { it.uppercase() } + "…", color = Xr.TextDim, fontSize = XrType.BodyLarge)
-                                else -> Text("Loading…", color = Xr.TextDim, fontSize = XrType.BodyLarge)
+                                is SbsSession.State.Preparing -> Text(s.step.text(), color = Xr.TextDim, fontSize = XrType.BodyLarge)
+                                else -> Text(stringResource(R.string.film_loading), color = Xr.TextDim, fontSize = XrType.BodyLarge)
                             }
                         }
                     }
@@ -210,9 +214,4 @@ private fun CueStack(cues: List<Cue>, eyeWidth: androidx.compose.ui.unit.Dp, mod
             }
         }
     }
-}
-
-private fun clock(ms: Long): String {
-    val s = ms / 1000
-    return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s % 3600 / 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }

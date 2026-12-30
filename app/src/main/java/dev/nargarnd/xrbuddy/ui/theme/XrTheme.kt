@@ -788,9 +788,9 @@ fun TourSpotlight(target: androidx.compose.ui.geometry.Rect?, text: String, step
                 ) {
                     Text(text, Modifier.padding(end = 10.dp), color = Xr.Text, fontSize = XrType.Body, lineHeight = 21.sp)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("$step of $steps", Modifier.weight(1f), color = Xr.TextDim, fontSize = XrType.Caption)
-                        QuietButton("Skip tour", onClick = onSkip)
-                        QuietButton(if (step >= steps) "Done" else "Next", color = Xr.Accent, onClick = onNext)
+                        Text(stringResource(R.string.tour_count, step, steps), Modifier.weight(1f), color = Xr.TextDim, fontSize = XrType.Caption)
+                        QuietButton(stringResource(R.string.tour_skip), onClick = onSkip)
+                        QuietButton(if (step >= steps) stringResource(R.string.common_done) else stringResource(R.string.tour_next), color = Xr.Accent, onClick = onNext)
                     }
                 }
                 TourArrow(up = true)

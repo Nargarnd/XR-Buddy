@@ -37,6 +37,8 @@ object EnglishTexts : Texts {
     /** The app's resource ids: `R.string` as it is compiled for the tests. */
     private val names: Map<Int, String> = R.string::class.java.fields.associate { it.getInt(null) to it.name }
 
+    override val locale: Locale = Locale.ENGLISH
+
     override fun string(id: Int, args: Array<Any>): String {
         val text = strings.getValue(names[id] ?: error("no string resource has the id $id"))
         return if (args.isEmpty()) text else String.format(Locale.ENGLISH, text, *args)

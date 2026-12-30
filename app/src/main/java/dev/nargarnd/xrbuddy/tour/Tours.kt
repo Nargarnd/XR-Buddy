@@ -1,11 +1,14 @@
 package dev.nargarnd.xrbuddy.tour
 
+import androidx.annotation.StringRes
+import dev.nargarnd.xrbuddy.R
+
 /**
  * One popup of a tour: [id] names the control it points at (`<tour key>.<name>`), and the app keeps
  * the ids that were seen ([TourStore]). A step added to a tour that was seen shows alone; a changed
  * text with the same id does not show again, so a step whose meaning changes gets a new id.
  */
-data class TourStep(val id: String, val text: String)
+data class TourStep(val id: String, @param:StringRes val text: Int)
 
 /** The tour of one phone screen (#122): its steps in the order they show. [key] is also the diag name. */
 data class Tour(val key: String, val steps: List<TourStep>) {
@@ -28,7 +31,7 @@ data class TourPrefs(
 fun pendingSteps(tour: Tour, prefs: TourPrefs, present: Set<String>): List<TourStep> =
     if (prefs.skipAll) emptyList() else tour.steps.filter { it.id !in prefs.seen && it.id in present }
 
-private fun tour(key: String, vararg steps: Pair<String, String>) = Tour(key, steps.map { (name, text) -> TourStep("$key.$name", text) })
+private fun tour(key: String, vararg steps: Pair<String, Int>) = Tour(key, steps.map { (name, text) -> TourStep("$key.$name", text) })
 
 /**
  * The phone screens' tours. A step says what its screen does not say already: a control with no
@@ -49,61 +52,61 @@ object Tours {
 
     val Main = tour(
         "main",
-        "session" to "Start a session here. During a session, this button opens the trackpad.",
-        "video" to "Play a film on the glasses. Make it 3D turns a normal film into 3D.",
-        "camera" to "Shows the room on the glasses. Each tap: small, full, off.",
-        "glasses" to "Tap a preset to use it. Hold it to update or delete it.",
+        "session" to R.string.tour_main_session,
+        "video" to R.string.tour_main_video,
+        "camera" to R.string.tour_main_camera,
+        "glasses" to R.string.tour_main_glasses,
     )
 
     val Trackpad = tour(
         "trackpad",
-        "surface" to "Move a finger to move the pointer on the glasses. Tap with two fingers: Back. Tap with three: Glasses Home.",
-        "lock" to "Lock: the phone screen goes dark, the glasses stay on. Hold Volume Down to unlock.",
-        "mode" to "What the glasses show. A change can stop the picture for a few seconds.",
-        "type" to "Type on the phone. The text goes to the selected field on the glasses.",
-        "glasses" to "Brightness, presets and other controls of the glasses.",
-        "app" to "Opens the XR Buddy main screen. Back returns here.",
-        "nav" to "Back, Home and the running apps, on the glasses.",
+        "surface" to R.string.tour_trackpad_surface,
+        "lock" to R.string.tour_trackpad_lock,
+        "mode" to R.string.tour_trackpad_mode,
+        "type" to R.string.tour_trackpad_type,
+        "glasses" to R.string.tour_trackpad_glasses,
+        "app" to R.string.tour_trackpad_app,
+        "nav" to R.string.tour_trackpad_nav,
     )
 
     val Space = tour(
         "space",
-        "windows" to "Tap a chip to select its window. Tap twice to bring the window in front of you.",
-        "surface" to "Tap with two fingers: Back. The other gestures are shown here.",
-        "recenter" to "Puts the windows in front of you again. A tap with three fingers does the same.",
-        "settings" to "The settings of XR Space.",
-        "lock" to "The phone screen goes dark, the glasses stay on. Hold Volume Down to unlock.",
-        "exit" to "Closes XR Space. The windows wait for the next time.",
+        "windows" to R.string.tour_space_windows,
+        "surface" to R.string.tour_space_surface,
+        "recenter" to R.string.tour_space_recenter,
+        "settings" to R.string.tour_space_settings,
+        "lock" to R.string.tour_space_lock,
+        "exit" to R.string.tour_space_exit,
     )
 
     /** The film pauses for this tour (#122), and plays again when it ends; its last step is Play. */
     val Film = tour(
         "film",
-        "volume" to "The volume of the glasses.",
-        "tracks" to "Subtitles and audio tracks. Subtitles can also come from a file.",
-        "lock" to "Lock: the phone screen goes dark, the film plays on. Hold Volume Down to unlock.",
-        "play" to "The film is paused for this tour. It plays again when you tap Done.",
+        "volume" to R.string.tour_film_volume,
+        "tracks" to R.string.tour_film_tracks,
+        "lock" to R.string.tour_film_lock,
+        "play" to R.string.tour_film_play,
     )
 
     val Sbs = tour(
         "sbs",
-        "video" to "The film to play. The button on the right changes it.",
-        "format" to "Detect for me is for side-by-side 3D films. For a normal film, pick Normal 2D or Make it 3D.",
+        "video" to R.string.tour_sbs_video,
+        "format" to R.string.tour_sbs_format,
     )
 
-    val Setup = tour("setup", "items" to "A red dot shows an item to fix. Its button fixes it.")
+    val Setup = tour("setup", "items" to R.string.tour_setup_items)
 
-    val Settings = tour("settings", "tour" to "Stop the tours that are left, or show them all again.")
+    val Settings = tour("settings", "tour" to R.string.tour_settings_tour)
 
-    val Diagnostics = tour("diagnostics", "report" to "Copies a report about the phone and the glasses, to paste into a problem report.")
+    val Diagnostics = tour("diagnostics", "report" to R.string.tour_diagnostics_report)
 
-    val SettingsDisplay = tour("settings_display", "density" to "The size of things on the glasses. Lower shows more, higher shows bigger.")
+    val SettingsDisplay = tour("settings_display", "density" to R.string.tour_settings_display_density)
 
-    val SettingsSound = tour("settings_sound", "link" to "Try this if the sound of the glasses crackles.")
+    val SettingsSound = tour("settings_sound", "link" to R.string.tour_settings_sound_link)
 
-    val SpaceSettings = tour("space_settings", "calibrate" to "Do this when the windows move by themselves.")
+    val SpaceSettings = tour("space_settings", "calibrate" to R.string.tour_space_settings_calibrate)
 
-    val Advanced = tour("advanced", "card" to "Change these only to fix a problem.")
+    val Advanced = tour("advanced", "card" to R.string.tour_advanced_card)
 
     val all = listOf(Main, Trackpad, Space, Film, Sbs, Setup, Settings, Diagnostics, SettingsDisplay, SettingsSound, SpaceSettings, Advanced)
 

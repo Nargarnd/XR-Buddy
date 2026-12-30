@@ -7,9 +7,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.input.KeyRouting
 import dev.nargarnd.xrbuddy.ui.theme.Pill
@@ -28,14 +30,14 @@ internal fun ExternalInputBar(app: XrBuddyApp, modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         // The phone's devices can't be read (#194): greyed, with the reason under it.
         if (s.unavailable != null) {
-            Pill("Mouse and keyboard: phone", dashed = true)
+            Pill(stringResource(R.string.input_bar_phone), dashed = true)
             Text(s.unavailable.orEmpty(), color = Xr.TextDim, fontSize = XrType.Caption, textAlign = TextAlign.Center)
             return@Column
         }
         // One line: the reason, when there is one, goes under it.
-        Pill(if (s.on) "Mouse and keyboard: glasses" else "Mouse and keyboard: phone", selected = s.on) { app.session.input.toggle("trackpad screen") }
+        Pill(if (s.on) stringResource(R.string.input_bar_glasses) else stringResource(R.string.input_bar_phone), selected = s.on) { app.session.input.toggle("trackpad screen") }
         Text(
-            s.why ?: "${KeyRouting.SHORTCUT} on the keyboard does the same",
+            s.why ?: stringResource(R.string.input_bar_shortcut, KeyRouting.SHORTCUT),
             color = Xr.TextDim, fontSize = XrType.Caption, textAlign = TextAlign.Center,
         )
     }

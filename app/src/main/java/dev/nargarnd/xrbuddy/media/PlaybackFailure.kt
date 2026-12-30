@@ -1,5 +1,8 @@
 package dev.nargarnd.xrbuddy.media
 
+import dev.nargarnd.xrbuddy.R
+import dev.nargarnd.xrbuddy.text.UiText
+
 /**
  * What the SBS screen says when a film can't play (#90), in words a user understands. A film that
  * failed with no message was opened again and again, and each try re-plugged the glasses.
@@ -42,11 +45,10 @@ object PlaybackFailure {
     }
 
     /** The phone has no decoder for this film's video: checked before the glasses switch (#90). */
-    fun undecodable(mime: String?, codecs: String?): String {
-        val name = codecName(mime, codecs) ?: return "This phone can't decode this video."
+    fun undecodable(mime: String?, codecs: String?): UiText {
+        val name = codecName(mime, codecs) ?: return UiText(R.string.film_error_no_decoder)
         // The one case seen in the field, and what to use in its place.
-        val hint = if (name == "H.264 10-bit") " An 8-bit H.264 or an HEVC file plays." else ""
-        return "This video is $name, which this phone can't decode.$hint"
+        return UiText(if (name == "H.264 10-bit") R.string.film_error_codec_h264_10 else R.string.film_error_codec, name)
     }
 
     /**
@@ -54,20 +56,20 @@ object PlaybackFailure {
      * 3xxx its format, 4xxx the decoders; [codeName] goes with a problem report. [mime] and
      * [codecs] are those of the track whose decoder failed (video or audio), when the error has one.
      */
-    fun describe(code: Int, codeName: String, mime: String?, codecs: String?): String {
+    fun describe(code: Int, codeName: String, mime: String?, codecs: String?): UiText {
         val video = mime?.startsWith("video/") == true
         val what = when {
-            code in 2000..2999 -> "The file can't be read. Choose it again."
-            code in 3000..3999 -> "XR Buddy can't read this kind of file."
-            code == RESOURCES_RECLAIMED -> "Another app took the phone's decoder. Play the film again."
-            code !in 4000..4999 -> "The video stopped with an error."
-            mime?.startsWith("audio/") == true -> "This phone can't decode the sound of this video."
+            code in 2000..2999 -> UiText(R.string.film_error_read)
+            code in 3000..3999 -> UiText(R.string.film_error_kind)
+            code == RESOURCES_RECLAIMED -> UiText(R.string.film_error_taken)
+            code !in 4000..4999 -> UiText(R.string.film_error_stopped)
+            mime?.startsWith("audio/") == true -> UiText(R.string.film_error_sound)
             // A decoder that ran and then failed: the phone has one, so it is not "can't decode".
-            video && code == DECODING_FAILED -> "The phone's decoder stopped on this video" + (codecName(mime, codecs)?.let { " ($it)." } ?: ".")
+            video && code == DECODING_FAILED -> codecName(mime, codecs)?.let { UiText(R.string.film_error_decoding_codec, it) } ?: UiText(R.string.film_error_decoding)
             video -> undecodable(mime, codecs)
-            else -> "A decoder of the phone stopped with an error."
+            else -> UiText(R.string.film_error_other)
         }
-        return "$what ($codeName)"
+        return UiText(R.string.film_error_with_code, what, codeName)
     }
 
     /** `PlaybackException.ERROR_CODE_DECODING_FAILED` and `ERROR_CODE_DECODING_RESOURCES_RECLAIMED`. */

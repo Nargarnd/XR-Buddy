@@ -1,0 +1,59 @@
+<!-- The trackpad on the phone, and what the remotes share: the lock, the external mouse and keyboard, the gestures. Tools and round buttons have room for one short word. -->
+<resources>
+    <!-- Shows for a moment after the phone is unlocked; TalkBack reads it. -->
+    <string name="remote_unlocked">Unlocked</string>
+    <!-- On the dark phone screen. Volume Down is the phone's key. -->
+    <string name="remote_locked">Locked. Hold Volume Down to unlock.</string>
+    <!-- The name of the phone's screen while a session runs; TalkBack reads it. -->
+    <string name="trackpad_title">Trackpad</string>
+    <string name="trackpad_no_session">Start a session first</string>
+    <!-- The state of the session, in the pill at the top. -->
+    <string name="trackpad_restarting">Restarting…</string>
+    <string name="trackpad_starting">Starting…</string>
+    <!-- No session runs. -->
+    <string name="trackpad_idle">Idle</string>
+    <string name="trackpad_picture_off">The glasses\' picture is off for a few seconds</string>
+    <string name="remote_lock">Lock phone screen</string>
+    <!-- A tool: what the glasses show (Standard, Wide, 3D…). -->
+    <string name="trackpad_mode">Mode</string>
+    <!-- A tool: opens the dialog to write a text. The verb. -->
+    <string name="remote_type">Type</string>
+    <string name="trackpad_recents">Running apps</string>
+    <!-- The heading over the display modes: Standard, Wide, 3D, 3D Game, HUD. -->
+    <string name="trackpad_modes">Glasses show</string>
+    <!-- The gestures on the trackpad, one short line each: what it does, then how. -->
+    <string name="remote_hint_move">Move: one finger</string>
+    <string name="remote_hint_click">Click: tap</string>
+    <string name="remote_hint_drag">Drag: hold, then move</string>
+    <string name="remote_hint_scroll">Scroll: two fingers</string>
+    <string name="remote_hint_back">Back: tap with two fingers</string>
+    <!-- With three fingers. Glasses Home is a name. -->
+    <string name="trackpad_hint_home">Glasses Home: tap with three</string>
+    <string name="trackpad_hint_no_session">No session</string>
+    <!-- "It" is the session: this line is under "No session". -->
+    <string name="trackpad_hint_start">Start it from the XR Buddy main screen</string>
+    <!-- The dialog that writes a text into the field on the glasses. -->
+    <string name="type_title">Type on the glasses</string>
+    <!-- The label of the field. -->
+    <string name="type_field">Text</string>
+    <string name="type_send">Send</string>
+    <!-- "It" is the text. -->
+    <string name="type_caption">It goes to the field that has the focus on the glasses.</string>
+    <!-- The key. -->
+    <string name="type_enter">Enter</string>
+    <!-- The key. -->
+    <string name="type_backspace">Backspace</string>
+    <!-- The dialog before the first lock. -->
+    <string name="lock_title">Before the phone locks</string>
+    <string name="lock_dark">The phone screen goes dark. The glasses stay on.</string>
+    <string name="lock_volume">Hold Volume Down to unlock.</string>
+    <string name="lock_fingers">If that does not work, hold three fingers on the screen for 4 s.</string>
+    <string name="lock_other">It also unlocks when the session ends, or when you take off glasses that sense it.</string>
+    <!-- The button: the phone locks when it is tapped. -->
+    <string name="lock_got_it">Got it</string>
+    <!-- A button: where the mouse and keyboard that are connected to the phone work now. -->
+    <string name="input_bar_phone">Mouse and keyboard: phone</string>
+    <string name="input_bar_glasses">Mouse and keyboard: glasses</string>
+    <!-- %1$s: a key shortcut, Ctrl+Alt+Esc. -->
+    <string name="input_bar_shortcut">%1$s on the keyboard does the same</string>
+</resources>

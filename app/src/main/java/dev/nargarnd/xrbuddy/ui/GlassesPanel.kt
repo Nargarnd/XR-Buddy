@@ -203,7 +203,7 @@ fun DepthControls(app: XrBuddyApp) {
     val settings by app.session.settings.collectAsStateWithLifecycle()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.glasses_depth), color = Xr.Text, fontSize = XrType.Body)
-        Segmented(SbsSession.Strength.entries.map { it.ordinal to it.label }, selected = settings.desktopStrength.ordinal) { i ->
+        Segmented(SbsSession.Strength.entries.map { it.ordinal to stringResource(it.label) }, selected = settings.desktopStrength.ordinal) { i ->
             app.setDepthStrength(SbsSession.Strength.entries[i])
         }
         Text(stringResource(R.string.glasses_depth_caption), color = Xr.TextDim, fontSize = XrType.Caption)

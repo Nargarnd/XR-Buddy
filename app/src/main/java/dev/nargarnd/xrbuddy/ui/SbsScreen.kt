@@ -79,6 +79,7 @@ import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
 import dev.nargarnd.xrbuddy.ui.theme.XrType
 import androidx.compose.ui.semantics.Role
+import dev.nargarnd.xrbuddy.util.text
 
 /** Phone-side remote for SBS video on the glasses: a compact player card and the picture settings. */
 @Composable
@@ -131,7 +132,7 @@ internal fun SbsScreen(onBack: () -> Unit) {
                                 s.frame?.let { layoutName(it) },
                                 s.frame?.hdr?.takeIf { it != HdrTransfer.None }?.let { "${it.label} → SDR" },
                             ).joinToString(" · ")
-                            is SbsSession.State.Preparing -> s.step.replaceFirstChar { it.uppercase() } + "…"
+                            is SbsSession.State.Preparing -> s.step.text()
                             SbsSession.State.Restoring -> stringResource(R.string.video_restoring)
                             SbsSession.State.Idle -> when {
                                 lastUri == null -> stringResource(R.string.video_pick)
@@ -152,7 +153,7 @@ internal fun SbsScreen(onBack: () -> Unit) {
             when (val s = state) {
                 SbsSession.State.Idle -> {
                     // Why the last try did not play (#90): without it the user tries again and again.
-                    failure?.let { Text(it, color = Xr.Bad, fontSize = XrType.Body, modifier = Modifier.padding(top = 12.dp)) }
+                    failure?.let { Text(it.text(), color = Xr.Bad, fontSize = XrType.Body, modifier = Modifier.padding(top = 12.dp)) }
                     Spacer(Modifier.height(14.dp))
                     when {
                         lastUri == null -> PrimaryButton(stringResource(R.string.common_choose_video), Icons.Filled.FolderOpen) { change() }
@@ -202,8 +203,8 @@ internal fun SbsScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(10.dp))
             // Plain names, with the usual name as a hint under each (#146).
             SegmentedGrid(
-                SbsSession.Format.entries.map { it.ordinal to it.label }, selected = format.ordinal, columns = 2,
-                hints = SbsSession.Format.entries.associate { it.ordinal to it.short },
+                SbsSession.Format.entries.map { it.ordinal to stringResource(it.label) }, selected = format.ordinal, columns = 2,
+                hints = SbsSession.Format.entries.associate { it.ordinal to stringResource(it.short) },
             ) { i -> sbs.setFormat(SbsSession.Format.entries[i]) }
             val playing = state as? SbsSession.State.Playing
             Text(
@@ -242,7 +243,7 @@ internal fun SbsScreen(onBack: () -> Unit) {
                 Text(stringResource(R.string.video_depth_slow, depthSlow), color = Xr.Warn, fontSize = XrType.Small, modifier = Modifier.padding(bottom = 6.dp))
             }
             if (format == SbsSession.Format.Immersive) {
-                Segmented(SbsSession.Strength.entries.map { it.ordinal to it.label }, selected = strength.ordinal) { i -> app.setDepthStrength(SbsSession.Strength.entries[i]) }
+                Segmented(SbsSession.Strength.entries.map { it.ordinal to stringResource(it.label) }, selected = strength.ordinal) { i -> app.setDepthStrength(SbsSession.Strength.entries[i]) }
                 Spacer(Modifier.height(8.dp))
             }
             Divider()

@@ -1,3 +1,11 @@
+media/PlaybackFailure.kt: H.264 10-bit
+media/PlaybackFailure.kt: Dolby Vision
+media/PlaybackFailure.kt: Dolby Vision
+media/SbsSession.kt: SBS decoders: no player
+media/SbsSession.kt: SBS decoders: video {} ({} {}), 
+media/SbsSession.kt: SBS hold: {}
+media/SbsSession.kt: SBS hold: none
+media/SbsSession.kt: Opening the player on display {}…
 media/StereoView.kt: Depth: GPU preprocessing unavailable (float target incomplete); preparing on the CPU
 media/StereoView.kt: Depth: a readback in flight was dropped ({})
 media/StereoView.kt: Depth: GPU preprocessing shader failed: {}
@@ -24,6 +32,8 @@ session/SessionManager.kt: Amber
 session/SessionManager.kt: Magenta
 session/SessionManager.kt: White
 space/windows/SpaceLaunch.kt: Exception
+tour/TourStore.kt: Tour: {} of {} steps seen, skip all {}, 
+trackpad/CursorOverlay.kt: XR Buddy cursor
 ui/DiagnosticsScreen.kt: BACK on {}
 ui/GlassesPanel.kt: Mint
 ui/GlassesPanel.kt: Cyan

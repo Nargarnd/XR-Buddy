@@ -44,6 +44,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -60,6 +61,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.semantics.paneTitle
+import dev.nargarnd.xrbuddy.R
+import dev.nargarnd.xrbuddy.text.UiText
+import dev.nargarnd.xrbuddy.util.text
 
 /**
  * One control of a session remote (#143): its icon and label, why it can't be used now (greyed; a
@@ -101,7 +105,7 @@ data class RemoteAction(
 @Composable
 fun RemoteScaffold(
     /** The remote's name for TalkBack ("Trackpad", "Film remote"): a change of remote is announced (#173). */
-    paneTitle: String,
+    paneTitle: UiText,
     status: String,
     statusOn: Boolean,
     exit: RemoteAction?,
@@ -125,6 +129,7 @@ fun RemoteScaffold(
     surface: @Composable BoxScope.() -> Unit,
 ) {
     val view = LocalView.current
+    val paneName = paneTitle.text()
     // A panel is drawn over the surface: TalkBack's touch handling must reach it (#172).
     dev.nargarnd.xrbuddy.trackpad.CoverTouchPassthrough(panel != null)
     var why by remember { mutableStateOf<String?>(null) }
@@ -142,7 +147,7 @@ fun RemoteScaffold(
     }
     BoxWithConstraints(
         Modifier.fillMaxSize().background(Brush.radialGradient(listOf(Xr.Glow, Xr.BgDeep), center = Offset.Unspecified, radius = 1400f))
-            .semantics { this.paneTitle = paneTitle },
+            .semantics { this.paneTitle = paneName },
     ) {
         val wide = RemoteLayout.isWide(maxWidth.value, maxHeight.value)
         val size = "${maxWidth.value.toInt()}x${maxHeight.value.toInt()} dp"
@@ -151,7 +156,7 @@ fun RemoteScaffold(
         // One line, always there: TalkBack reads a live region when its text changes.
         // A reason that went away (the film plays now, the session started) is not left on the line.
         val shownWhy = why?.takeIf { w -> (tools + listOfNotNull(exit, back, main, list)).any { it.unavailable == w } }
-        val line = message ?: (if (unlocked) "Unlocked" else null) ?: shownWhy.orEmpty()
+        val line = message ?: (if (unlocked) stringResource(R.string.remote_unlocked) else null) ?: shownWhy.orEmpty()
         val lineColor = if (message != null || unlocked) Xr.Text else Xr.TextDim
         // Row A's controls are a little higher in the wide layout, which has the room: a full touch target.
         val rowA = if (wide) WIDE_ROW_A else 44.dp
@@ -241,7 +246,7 @@ fun RemoteScaffold(
         }
         if (locked) {
             Box(Modifier.fillMaxSize().background(Xr.Black), contentAlignment = Alignment.Center) {
-                Text("Locked. Hold Volume Down to unlock.", color = Xr.LockText)
+                Text(stringResource(R.string.remote_locked), color = Xr.LockText)
             }
         }
     }

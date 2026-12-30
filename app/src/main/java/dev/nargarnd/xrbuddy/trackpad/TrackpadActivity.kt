@@ -5,6 +5,9 @@ import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.res.stringResource
+import dev.nargarnd.xrbuddy.R
+import dev.nargarnd.xrbuddy.text.UiText
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
 import dev.nargarnd.xrbuddy.ui.theme.RemoteSurface
 import dev.nargarnd.xrbuddy.ui.theme.RemoteScaffold
@@ -300,39 +303,39 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
             onType = { showTyping = true }, onGlasses = { showGlasses = true }, onApp = onOpenSettings,
             onCalibrate = onCalibrate, onSettings = onSpaceSettings,
         ) else {
-            val noSession = if (active) null else "Start a session first"
+            val noSession = if (active) null else stringResource(R.string.trackpad_no_session)
             val dof = dofName(glasses.dof)
             RemoteScaffold(
-                paneTitle = "Trackpad",
+                paneTitle = UiText(R.string.trackpad_title),
                 status = when {
                     session is SessionManager.State.Active -> mode.label + (if (dof.isNotEmpty()) " · $dof" else "")
                     // A change of display mode restarts the session (#173): not "Idle" meanwhile.
-                    restarting -> "Restarting…"
-                    session is SessionManager.State.Starting -> "Starting…"
-                    else -> "Idle"
+                    restarting -> stringResource(R.string.trackpad_restarting)
+                    session is SessionManager.State.Starting -> stringResource(R.string.trackpad_starting)
+                    else -> stringResource(R.string.trackpad_idle)
                 },
                 // Read by TalkBack (the message line is a live region): the picture is gone for a moment.
-                message = if (restarting && session !is SessionManager.State.Active) "The glasses' picture is off for a few seconds" else null,
+                message = if (restarting && session !is SessionManager.State.Active) stringResource(R.string.trackpad_picture_off) else null,
                 statusOn = active, exit = null,
-                lockEnabled = active, lockDescription = "Lock phone screen", lockModifier = Modifier.tourAnchor("trackpad.lock"),
+                lockEnabled = active, lockDescription = stringResource(R.string.remote_lock), lockModifier = Modifier.tourAnchor("trackpad.lock"),
                 onLock = { app.session.lockRequested(onTrackpad = true) },
                 tools = listOf(
                     // Standard / Wide / 3D / 3D Game / HUD: one choice; the session restarts as needed.
-                    RemoteAction(Icons.Filled.AspectRatio, "Mode", unavailable = noSession, selected = showModes, modifier = Modifier.tourAnchor("trackpad.mode")) { showModes = !showModes },
-                    RemoteAction(Icons.Filled.Keyboard, "Type", unavailable = noSession, modifier = Modifier.tourAnchor("trackpad.type")) { showTyping = true },
-                    RemoteAction(Icons.Filled.Visibility, "Glasses", modifier = Modifier.tourAnchor("trackpad.glasses")) { showGlasses = true },
-                    RemoteAction(Icons.Filled.Tune, "XR Buddy", modifier = Modifier.tourAnchor("trackpad.app")) { onOpenSettings() },
+                    RemoteAction(Icons.Filled.AspectRatio, stringResource(R.string.trackpad_mode), unavailable = noSession, selected = showModes, modifier = Modifier.tourAnchor("trackpad.mode")) { showModes = !showModes },
+                    RemoteAction(Icons.Filled.Keyboard, stringResource(R.string.remote_type), unavailable = noSession, modifier = Modifier.tourAnchor("trackpad.type")) { showTyping = true },
+                    RemoteAction(Icons.Filled.Visibility, stringResource(R.string.common_glasses), modifier = Modifier.tourAnchor("trackpad.glasses")) { showGlasses = true },
+                    RemoteAction(Icons.Filled.Tune, stringResource(R.string.common_app_name_plain), modifier = Modifier.tourAnchor("trackpad.app")) { onOpenSettings() },
                 ),
-                back = RemoteAction(Icons.AutoMirrored.Filled.ArrowBack, "Back", unavailable = noSession, modifier = Modifier) { pointer?.key(KeyEvent.KEYCODE_BACK) },
-                main = RemoteAction(Icons.Filled.Home, "Glasses Home", unavailable = noSession) { app.session.goHome() },
-                list = RemoteAction(Icons.Filled.Apps, "Running apps", unavailable = noSession) { app.session.showRecents() },
+                back = RemoteAction(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.common_back), unavailable = noSession, modifier = Modifier) { pointer?.key(KeyEvent.KEYCODE_BACK) },
+                main = RemoteAction(Icons.Filled.Home, stringResource(R.string.on_glasses_home), unavailable = noSession) { app.session.goHome() },
+                list = RemoteAction(Icons.Filled.Apps, stringResource(R.string.trackpad_recents), unavailable = noSession) { app.session.showRecents() },
                 locked = locked, navModifier = Modifier.tourAnchor("trackpad.nav"),
                 // An external mouse and keyboard: where they are, and the switch (#123).
                 top = { ExternalInputBar(app, Modifier.align(Alignment.CenterHorizontally).padding(top = 10.dp)) },
                 // What the glasses show: opened by the Mode tool, closed by a pick or the tool.
                 panel = if (showModes && active) ({
                     XrCard(raised = true, padding = 14.dp) {
-                        SectionLabel("Glasses show")
+                        SectionLabel(stringResource(R.string.trackpad_modes))
                         Spacer(Modifier.height(10.dp))
                         // Modes these glasses can't show are greyed; tapping one says why (#144).
                         dev.nargarnd.xrbuddy.ui.DisplayModeSelector(app) { showModes = false }
@@ -354,10 +357,16 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
                     }
                     // The gestures; pointer events fall through to the view underneath.
                     if (active) {
-                        RemoteHints(listOf("Move: one finger", "Click: tap", "Drag: hold, then move", "Scroll: two fingers"), label = "Trackpad", modifier = Modifier.align(Alignment.Center))
-                        RemoteHints(listOf("Back: tap with two fingers", "Glasses Home: tap with three"), Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
+                        RemoteHints(
+                            listOf(
+                                stringResource(R.string.remote_hint_move), stringResource(R.string.remote_hint_click),
+                                stringResource(R.string.remote_hint_drag), stringResource(R.string.remote_hint_scroll),
+                            ),
+                            label = stringResource(R.string.trackpad_title), modifier = Modifier.align(Alignment.Center),
+                        )
+                        RemoteHints(listOf(stringResource(R.string.remote_hint_back), stringResource(R.string.trackpad_hint_home)), Modifier.align(Alignment.BottomCenter).padding(bottom = 16.dp))
                     } else {
-                        RemoteHints(listOf("No session", "Start it from the XR Buddy main screen"), Modifier.align(Alignment.Center))
+                        RemoteHints(listOf(stringResource(R.string.trackpad_hint_no_session), stringResource(R.string.trackpad_hint_start)), Modifier.align(Alignment.Center))
                     }
                 }
             }
@@ -378,25 +387,25 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
             onDismissRequest = { showTyping = false },
             title = {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    Text("Type on the glasses", Modifier.weight(1f))
-                    dev.nargarnd.xrbuddy.ui.theme.IconSquare(Icons.Filled.Close, "Close", size = 48.dp) { showTyping = false }
+                    Text(stringResource(R.string.type_title), Modifier.weight(1f))
+                    dev.nargarnd.xrbuddy.ui.theme.IconSquare(Icons.Filled.Close, stringResource(R.string.common_close), size = 48.dp) { showTyping = false }
                 }
             },
             text = {
                 androidx.compose.foundation.layout.Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
                         OutlinedTextField(
-                            value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f), label = { Text("Text") }, singleLine = true,
+                            value = text, onValueChange = { text = it }, modifier = Modifier.weight(1f), label = { Text(stringResource(R.string.type_field)) }, singleLine = true,
                             // The keyboard's action key sends, as the Send button does.
                             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
                             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { if (text.isNotEmpty()) { pointer?.typeText(text); text = "" } }),
                         )
-                        dev.nargarnd.xrbuddy.ui.theme.PrimaryButton("Send", enabled = text.isNotEmpty(), modifier = Modifier.width(96.dp)) { pointer?.typeText(text); text = "" }
+                        dev.nargarnd.xrbuddy.ui.theme.PrimaryButton(stringResource(R.string.type_send), enabled = text.isNotEmpty(), modifier = Modifier.width(96.dp)) { pointer?.typeText(text); text = "" }
                     }
-                    Text("It goes to the field that has the focus on the glasses.", color = Xr.TextDim, fontSize = dev.nargarnd.xrbuddy.ui.theme.XrType.Small)
+                    Text(stringResource(R.string.type_caption), color = Xr.TextDim, fontSize = dev.nargarnd.xrbuddy.ui.theme.XrType.Small)
                     Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-                        dev.nargarnd.xrbuddy.ui.theme.SecondaryButton("Enter", Icons.AutoMirrored.Filled.KeyboardReturn, Modifier.weight(1f)) { pointer?.key(KeyEvent.KEYCODE_ENTER) }
-                        dev.nargarnd.xrbuddy.ui.theme.SecondaryButton("Backspace", Icons.AutoMirrored.Filled.Backspace, Modifier.weight(1f)) { pointer?.key(KeyEvent.KEYCODE_DEL) }
+                        dev.nargarnd.xrbuddy.ui.theme.SecondaryButton(stringResource(R.string.type_enter), Icons.AutoMirrored.Filled.KeyboardReturn, Modifier.weight(1f)) { pointer?.key(KeyEvent.KEYCODE_ENTER) }
+                        dev.nargarnd.xrbuddy.ui.theme.SecondaryButton(stringResource(R.string.type_backspace), Icons.AutoMirrored.Filled.Backspace, Modifier.weight(1f)) { pointer?.key(KeyEvent.KEYCODE_DEL) }
                     }
                 }
             },

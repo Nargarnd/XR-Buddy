@@ -51,6 +51,7 @@ log("stopped: $why")      // toString() is always English
 - **Never show `"$why"` or `why.toString()` to the user:** it is the English text.
 - `UiText.plural(R.plurals.…, count, …)` is a text with a count.
 - `UiText.plain("…")` is for words that are not ours, such as an exception's message or a device's name.
+- `UiText.language("ja")` is the name of a language, in the user's language.
 - Two messages are equal when their resource and arguments are. A unit test compares them so, or by their
   English text after `EnglishTexts.install()` (`RestartGuardTest`).
 
@@ -97,6 +98,9 @@ adb shell cmd locale set-app-locales dev.nargarnd.xrbuddy.debug --locales ""    
 ```
 
 ## Add a language
+
+Set `texts_language` (`glasses-sdk/src/main/res/values/strings_language.xml`) to the language's tag in its folder:
+names that Java gives, such as those of a film's audio tracks, follow it.
 
 1. While it is in the works, its texts are in `app/src/debug/res/values-<language>/` and its line is in
    `app/src/debug/res/xml/locales_config.xml`: debug builds have it, release builds do not.
