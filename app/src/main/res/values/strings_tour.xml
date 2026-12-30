@@ -1,0 +1,55 @@
+<!-- The tours: small cards that explain a control the first time a screen shows. At most 120 characters in English; a card points at its control. -->
+<resources>
+    <!-- Which card of the tour this is: 1 of 4. -->
+    <string name="tour_count">%1$d of %2$d</string>
+    <string name="tour_skip">Skip tour</string>
+    <!-- The button for the next card. -->
+    <string name="tour_next">Next</string>
+    <!-- The main screen. Its button that starts a session, and then opens the trackpad. -->
+    <string name="tour_main_session">Start a session here. During a session, this button opens the trackpad.</string>
+    <!-- "Make it 3D" is film_format_immersive. -->
+    <string name="tour_main_video">Play a film on the glasses. Make it 3D turns a normal film into 3D.</string>
+    <string name="tour_main_camera">Shows the room on the glasses. Each tap: small, full, off.</string>
+    <!-- A preset is a set of brightness, volume and other values that the user keeps. -->
+    <string name="tour_main_glasses">Tap a preset to use it. Hold it to update or delete it.</string>
+    <!-- The trackpad. "Back" is what Android's Back does. -->
+    <string name="tour_trackpad_surface">Move a finger to move the pointer on the glasses. Tap with two fingers: Back. Tap with three: Glasses Home.</string>
+    <!-- Volume Down is the phone's key. -->
+    <string name="tour_trackpad_lock">Lock: the phone screen goes dark, the glasses stay on. Hold Volume Down to unlock.</string>
+    <string name="tour_trackpad_mode">What the glasses show. A change can stop the picture for a few seconds.</string>
+    <string name="tour_trackpad_type">Type on the phone. The text goes to the selected field on the glasses.</string>
+    <string name="tour_trackpad_glasses">Brightness, presets and other controls of the glasses.</string>
+    <string name="tour_trackpad_app">Opens the XR Buddy main screen. Back returns here.</string>
+    <string name="tour_trackpad_nav">Back, Home and the running apps, on the glasses.</string>
+    <!-- The XR Space remote. A chip: a small button with the name of a window. -->
+    <string name="tour_space_windows">Tap a chip to select its window. Tap twice to bring the window in front of you.</string>
+    <string name="tour_space_surface">Tap with two fingers: Back. The other gestures are shown here.</string>
+    <string name="tour_space_recenter">Puts the windows in front of you again. A tap with three fingers does the same.</string>
+    <string name="tour_space_settings">The settings of XR Space.</string>
+    <string name="tour_space_lock">The phone screen goes dark, the glasses stay on. Hold Volume Down to unlock.</string>
+    <string name="tour_space_exit">Closes XR Space. The windows wait for the next time.</string>
+    <!-- The film remote. -->
+    <string name="tour_film_volume">The volume of the glasses.</string>
+    <string name="tour_film_tracks">Subtitles and audio tracks. Subtitles can also come from a file.</string>
+    <string name="tour_film_lock">Lock: the phone screen goes dark, the film plays on. Hold Volume Down to unlock.</string>
+    <!-- "Done" is common_done, the button of this last card. -->
+    <string name="tour_film_play">The film is paused for this tour. It plays again when you tap Done.</string>
+    <!-- The video page. -->
+    <string name="tour_sbs_video">The film to play. The button on the right changes it.</string>
+    <!-- "Detect for me", "Normal 2D" and "Make it 3D" are film_format_auto, film_format_mono and film_format_immersive. -->
+    <string name="tour_sbs_format">Detect for me is for side-by-side 3D films. For a normal film, pick Normal 2D or Make it 3D.</string>
+    <!-- The page Setup and permissions. -->
+    <string name="tour_setup_items">A red dot shows an item to fix. Its button fixes it.</string>
+    <!-- Settings: the row App tour. -->
+    <string name="tour_settings_tour">Stop the tours that are left, or show them all again.</string>
+    <!-- Diagnostics: the button that copies the device report. -->
+    <string name="tour_diagnostics_report">Copies a report about the phone and the glasses, to paste into a problem report.</string>
+    <!-- Settings, Display: the density. -->
+    <string name="tour_settings_display_density">The size of things on the glasses. Lower shows more, higher shows bigger.</string>
+    <!-- Settings, Sound: the switch of the display link. -->
+    <string name="tour_settings_sound_link">Try this if the sound of the glasses crackles.</string>
+    <!-- The settings of XR Space: Calibrate. -->
+    <string name="tour_space_settings_calibrate">Do this when the windows move by themselves.</string>
+    <!-- Settings, Advanced. -->
+    <string name="tour_advanced_card">Change these only to fix a problem.</string>
+</resources>

@@ -1,5 +1,7 @@
 package dev.nargarnd.xrbuddy.tour
 
+import dev.nargarnd.xrbuddy.R
+import dev.nargarnd.xrbuddy.texts.EnglishTexts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -7,6 +9,7 @@ import org.junit.Test
 class ToursTest {
     private val main = Tours.Main
     private val all = main.ids.toSet()
+    private fun english(step: TourStep) = EnglishTexts.string(step.text, emptyArray())
 
     @Test fun `step ids are unique and start with their tour's key`() {
         val ids = Tours.all.flatMap { it.ids }
@@ -16,7 +19,10 @@ class ToursTest {
     }
 
     @Test fun `every step says something`() =
-        Tours.all.flatMap { it.steps }.forEach { assertTrue(it.id, it.text.isNotBlank()) }
+        Tours.all.flatMap { it.steps }.forEach { assertTrue(it.id, english(it).isNotBlank()) }
+
+    @Test fun `each step has its own text, named after it`() =
+        Tours.all.flatMap { it.steps }.forEach { assertEquals(R.string::class.java.getField("tour_" + it.id.replace('.', '_')).getInt(null), it.text) }
 
     @Test fun `a new screen shows every step, in order`() =
         assertEquals(main.steps, pendingSteps(main, TourPrefs(), all))
@@ -28,12 +34,12 @@ class ToursTest {
         assertEquals(emptyList<TourStep>(), pendingSteps(main, TourPrefs(seen = all), all))
 
     @Test fun `a step added by an update shows alone`() {
-        val added = Tour(main.key, main.steps + TourStep("main.new", "A new control."))
+        val added = Tour(main.key, main.steps + TourStep("main.new", R.string.common_done))
         assertEquals(listOf("main.new"), pendingSteps(added, TourPrefs(seen = all), all + "main.new").map { it.id })
     }
 
     @Test fun `Skip all remaining tours hides every step, an added one too`() {
-        val added = Tour(main.key, main.steps + TourStep("main.new", "A new control."))
+        val added = Tour(main.key, main.steps + TourStep("main.new", R.string.common_done))
         assertEquals(emptyList<TourStep>(), pendingSteps(added, TourPrefs(seen = all, skipAll = true), all + "main.new"))
         assertEquals(emptyList<TourStep>(), pendingSteps(main, TourPrefs(skipAll = true), all))
     }
@@ -55,7 +61,7 @@ class ToursTest {
     }
 
     @Test fun `a step is short`() =
-        Tours.all.flatMap { it.steps }.forEach { assertTrue("${it.id}: ${it.text.length} characters", it.text.length <= 120) }
+        Tours.all.flatMap { it.steps }.forEach { assertTrue("${it.id}: ${english(it).length} characters", english(it).length <= 120) }
 
     @Test fun `the film remote's tour ends on Play`() = assertEquals("film.play", Tours.Film.ids.last())
 

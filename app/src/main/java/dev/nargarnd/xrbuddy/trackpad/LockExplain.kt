@@ -6,8 +6,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrType
 
@@ -22,15 +24,15 @@ internal fun LockExplainDialog(onGotIt: () -> Unit) {
     AlertDialog(
         onDismissRequest = {},
         properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-        title = { Text("Before the phone locks") },
+        title = { Text(stringResource(R.string.lock_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("The phone screen goes dark. The glasses stay on.", color = Xr.TextMuted, fontSize = XrType.Body)
-                Text("• Hold Volume Down to unlock.", color = Xr.Text, fontSize = XrType.Body)
-                Text("• If that does not work, hold three fingers on the screen for 4 s.", color = Xr.Text, fontSize = XrType.Body)
-                Text("• It also unlocks when the session ends, or when you take off glasses that sense it.", color = Xr.Text, fontSize = XrType.Body)
+                Text(stringResource(R.string.lock_dark), color = Xr.TextMuted, fontSize = XrType.Body)
+                Text("• " + stringResource(R.string.lock_volume), color = Xr.Text, fontSize = XrType.Body)
+                Text("• " + stringResource(R.string.lock_fingers), color = Xr.Text, fontSize = XrType.Body)
+                Text("• " + stringResource(R.string.lock_other), color = Xr.Text, fontSize = XrType.Body)
             }
         },
-        confirmButton = { TextButton(onClick = onGotIt) { Text("Got it") } },
+        confirmButton = { TextButton(onClick = onGotIt) { Text(stringResource(R.string.lock_got_it)) } },
     )
 }

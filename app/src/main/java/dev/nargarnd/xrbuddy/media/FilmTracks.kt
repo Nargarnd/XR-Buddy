@@ -4,14 +4,15 @@ import androidx.media3.common.C
 import androidx.media3.common.Format
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.Tracks
-import java.util.Locale
+import dev.nargarnd.xrbuddy.R
+import dev.nargarnd.xrbuddy.text.UiText
 
 /**
  * A film's audio and subtitle tracks, as the film remote on the phone lists them (#36). [Choice.key]
  * is `<group>:<track>` in the player's current tracks, for [SbsSession.selectTrack].
  */
 data class FilmTracks(val audio: List<Choice> = emptyList(), val text: List<Choice> = emptyList()) {
-    data class Choice(val key: String, val label: String, val selected: Boolean)
+    data class Choice(val key: String, val label: UiText, val selected: Boolean)
 
     /** No subtitle track selected: "Off" is the selected row. */
     val textOff: Boolean get() = text.none { it.selected }
@@ -26,7 +27,7 @@ data class FilmTracks(val audio: List<Choice> = emptyList(), val text: List<Choi
                 for (t in 0 until group.length) {
                     if (!group.isTrackSupported(t)) continue
                     val f = group.getTrackFormat(t)
-                    val label = if (fileLabel != null && f.label == fileLabel) "$fileLabel · file" else label(f, group.type, list.size + 1)
+                    val label = if (fileLabel != null && f.label == fileLabel) UiText(R.string.film_track_file, fileLabel) else label(f, group.type, list.size + 1)
                     list += Choice("$g:$t", label, group.isTrackSelected(t))
                 }
             }
@@ -34,18 +35,19 @@ data class FilmTracks(val audio: List<Choice> = emptyList(), val text: List<Choi
         }
 
         /** "Japanese · stereo", "English · Signs", "Track 2" when the file says nothing. */
-        internal fun label(language: String?, name: String?, channels: Int, type: Int, number: Int): String {
-            val lang = language?.takeIf { it.isNotBlank() && it != C.LANGUAGE_UNDETERMINED }
-                ?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.ENGLISH).ifBlank { it } }
-            val extra = name?.takeIf { it.isNotBlank() && !it.equals(lang, ignoreCase = true) }
+        internal fun label(language: String?, name: String?, channels: Int, type: Int, number: Int): UiText {
+            val lang = language?.takeIf { it.isNotBlank() && it != C.LANGUAGE_UNDETERMINED }?.let { UiText.language(it) }
+            // The file's own name for the track, but not one that only says the language again.
+            val extra = name?.takeIf { it.isNotBlank() && !it.equals(lang?.toString(), ignoreCase = true) }?.let { UiText.plain(it) }
                 ?: if (type == C.TRACK_TYPE_AUDIO) channelsName(channels) else null
-            return listOfNotNull(lang, extra).joinToString(" · ").ifEmpty { "Track $number" }
+            return if (lang != null && extra != null) UiText(R.string.film_track_two, lang, extra)
+            else lang ?: extra ?: UiText(R.string.film_track_number, number)
         }
 
         private fun label(f: Format, type: Int, number: Int) = label(f.language, f.label, f.channelCount, type, number)
 
-        private fun channelsName(channels: Int): String? = when (channels) {
-            1 -> "mono"; 2 -> "stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> null
+        private fun channelsName(channels: Int): UiText? = when (channels) {
+            1 -> UiText(R.string.film_sound_mono); 2 -> UiText(R.string.film_sound_stereo); 6 -> UiText.plain("5.1"); 8 -> UiText.plain("7.1"); else -> null
         }
 
         /** The subtitle formats a loaded file may have, by its name; null for any other file. */

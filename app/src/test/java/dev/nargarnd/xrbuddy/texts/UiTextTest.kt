@@ -15,6 +15,7 @@ class UiTextTest {
 
     /** Another language: each text between « and », its arguments after it. */
     private object Other : Texts {
+        override val locale: java.util.Locale = java.util.Locale.ENGLISH
         override fun string(id: Int, args: Array<Any>) = "«$id»" + args.joinToString("")
         override fun plural(id: Int, count: Int, args: Array<Any>) = "«$id:$count»" + args.joinToString("")
     }

@@ -1,0 +1,100 @@
+<!-- The film remote on the phone, and the messages of the film player. AI 3D, SBS, 2D and 3D stay as they are. -->
+<resources>
+    <!-- Why the volume is greyed out. -->
+    <string name="film_no_volume">XR Buddy can\'t set the volume of these glasses: use their buttons</string>
+    <!-- %1$s: the name of the glasses. -->
+    <string name="film_no_volume_on">XR Buddy can\'t set the volume of %1$s: use their buttons</string>
+    <string name="film_not_yet">The film is not playing yet</string>
+    <!-- The name of the screen, for TalkBack. -->
+    <string name="film_title">Film remote</string>
+    <!-- The button at the top. -->
+    <string name="film_stop">Stop film</string>
+    <string name="film_lock">Turn the phone screen off</string>
+    <!-- A tool, with little room. %1$s: Weak, Medium or Strong. -->
+    <string name="film_strength_tool">3D: %1$s</string>
+    <!-- The same tool, greyed out. -->
+    <string name="film_strength_tool_off">3D strength</string>
+    <!-- "Make it 3D" is film_format_immersive. -->
+    <string name="film_strength_unavailable">Only for a film made 3D (Make it 3D)</string>
+    <!-- A round button: the audio tracks and the subtitles. -->
+    <string name="film_tracks">Tracks</string>
+    <string name="film_back_again">Press Back again to stop the film</string>
+    <string name="film_playing">Playing on the glasses</string>
+    <string name="film_volume">Glasses volume</string>
+    <string name="film_strength">AI 3D strength</string>
+    <!-- The heading over the audio tracks. -->
+    <string name="film_audio">Audio</string>
+    <string name="film_subtitles">Subtitles</string>
+    <!-- No subtitles. -->
+    <string name="film_subtitles_off">Off</string>
+    <string name="film_subtitles_load">Load subtitles from a file</string>
+    <string name="film_subtitles_types">.srt, .vtt or .ass, from the phone</string>
+    <!-- With three fingers. -->
+    <string name="film_hint_play">Play or pause: tap with three</string>
+    <!-- Read by TalkBack before the gestures. -->
+    <string name="film_hints">Gestures</string>
+    <!-- On the glasses, after the time: "1:02 / 1:40:00 · paused". -->
+    <string name="film_paused_after">paused</string>
+    <string name="film_loading">Loading…</string>
+    <!-- How the 3D picture is packed in the file: the choices of the video page. Other texts name them. -->
+    <string name="film_format_auto">Detect for me</string>
+    <!-- The usual name of each choice, short: under it, and on the film remote. -->
+    <string name="film_format_auto_short">Auto SBS</string>
+    <string name="film_format_full">Side by side</string>
+    <string name="film_format_full_short">Full SBS</string>
+    <string name="film_format_half">Squeezed side by side</string>
+    <string name="film_format_half_short">Half SBS</string>
+    <string name="film_format_tb">Top and bottom</string>
+    <!-- Short for top-bottom. -->
+    <string name="film_format_tb_short">T-B</string>
+    <string name="film_format_mono">Normal 2D</string>
+    <string name="film_format_mono_short" translatable="false">2D</string>
+    <string name="film_format_immersive">Make it 3D</string>
+    <string name="film_format_immersive_short" translatable="false">AI 3D</string>
+    <!-- How strong the 3D depth is. -->
+    <string name="film_strength_weak">Weak</string>
+    <string name="film_strength_medium">Medium</string>
+    <string name="film_strength_strong">Strong</string>
+    <string name="film_busy">The player was busy. Try again.</string>
+    <!-- %1$s: why, a sentence of its own. -->
+    <string name="film_no_session">The session did not start: %1$s</string>
+    <string name="film_no_session_in">The session did not start in %1$d s.</string>
+    <!-- What the player does before the film shows. -->
+    <string name="film_step_reading">Reading the video…</string>
+    <string name="film_step_session">Waiting for the session…</string>
+    <!-- %1$s: a display mode, 3D or HUD. -->
+    <string name="film_step_leaving">Leaving the %1$s for the film…</string>
+    <string name="film_step_opening">Opening the player on the glasses…</string>
+    <string name="film_step_switching">Switching the glasses to 3D…</string>
+    <!-- %1$s: why XR Buddy can't switch the glasses to 3D. It waits for the user to do it. -->
+    <string name="film_step_waiting">%1$s…</string>
+    <string name="film_none">No film is playing.</string>
+    <!-- %1$s: the name of a file. -->
+    <string name="film_subtitles_unread">XR Buddy reads .srt, .vtt and .ass subtitles, not %1$s.</string>
+    <!-- Why a film does not play. -->
+    <string name="film_error_no_decoder">This phone can\'t decode this video.</string>
+    <!-- %1$s: a video format, H.264 or AV1. -->
+    <string name="film_error_codec">This video is %1$s, which this phone can\'t decode.</string>
+    <!-- The same for H.264 10-bit, with what plays in its place. -->
+    <string name="film_error_codec_h264_10">This video is %1$s, which this phone can\'t decode. An 8-bit H.264 or an HEVC file plays.</string>
+    <string name="film_error_read">The file can\'t be read. Choose it again.</string>
+    <string name="film_error_kind">XR Buddy can\'t read this kind of file.</string>
+    <string name="film_error_taken">Another app took the phone\'s decoder. Play the film again.</string>
+    <string name="film_error_stopped">The video stopped with an error.</string>
+    <string name="film_error_sound">This phone can\'t decode the sound of this video.</string>
+    <string name="film_error_other">A decoder of the phone stopped with an error.</string>
+    <string name="film_error_decoding">The phone\'s decoder stopped on this video.</string>
+    <!-- %1$s: a video format, H.264 or AV1. -->
+    <string name="film_error_decoding_codec">The phone\'s decoder stopped on this video (%1$s).</string>
+    <!-- %1$s: one of the sentences above. %2$s: the code of the error, for a problem report. -->
+    <string name="film_error_with_code" translatable="false">%1$s (%2$s)</string>
+    <!-- A subtitle track that the user loaded. %1$s: the name of the file. -->
+    <string name="film_track_file">%1$s · file</string>
+    <!-- A track: its language, then its name in the file or its sound ("Japanese · stereo"). -->
+    <string name="film_track_two" translatable="false">%1$s · %2$s</string>
+    <!-- A track that the file says nothing about. -->
+    <string name="film_track_number">Track %1$d</string>
+    <!-- The sound of an audio track, after its language. -->
+    <string name="film_sound_mono">mono</string>
+    <string name="film_sound_stereo">stereo</string>
+</resources>

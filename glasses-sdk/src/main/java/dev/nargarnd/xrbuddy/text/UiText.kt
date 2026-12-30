@@ -46,6 +46,15 @@ sealed class UiText {
         override fun describe() = words
     }
 
+    private data class Language(val tag: String) : UiText() {
+        override fun text(texts: Texts): String {
+            val name = Locale.forLanguageTag(tag).getDisplayLanguage(texts.locale)
+            // Some languages write the names of languages in lower case; here the name stands alone. An unknown one is its tag.
+            return if (name.isBlank() || name == tag) tag else name.replaceFirstChar { it.titlecase(texts.locale) }
+        }
+        override fun describe() = tag
+    }
+
     companion object {
         /** The English texts [toString] uses. The app sets them first thing at its start. */
         @Volatile var english: Texts? = null
@@ -58,18 +67,24 @@ sealed class UiText {
         /** Words that are not ours to translate (an exception's message, a device's name), or are not a resource yet. */
         fun plain(words: String): UiText = Plain(words)
 
+        /** The name of the language [tag] ("ja"): Japanese, Japonés. */
+        fun language(tag: String): UiText = Language(tag)
+
         private fun List<Any>.words(texts: Texts): Array<Any> = map { if (it is UiText) it.text(texts) else it }.toTypedArray()
     }
 }
 
 /** Where the words of a [UiText] come from. */
 interface Texts {
+    /** The language of the words, for a name that Java knows ([UiText.language]). */
+    val locale: Locale
     fun string(@StringRes id: Int, args: Array<Any>): String
     fun plural(@PluralsRes id: Int, count: Int, args: Array<Any>): String
 }
 
 /** The string resources, in the language of [resources]. */
 class ResourceTexts(private val resources: Resources) : Texts {
+    override val locale: Locale get() = resources.configuration.locales[0]
     // Without arguments the text is not a format: a "%" in it is a percent sign.
     override fun string(id: Int, args: Array<Any>): String = if (args.isEmpty()) resources.getString(id) else resources.getString(id, *args)
     override fun plural(id: Int, count: Int, args: Array<Any>): String =

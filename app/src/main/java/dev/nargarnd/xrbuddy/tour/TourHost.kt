@@ -24,6 +24,7 @@ import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.ui.theme.TourSpotlight
@@ -111,7 +112,7 @@ fun TourHost(state: TourState?, enabled: Boolean, modifier: Modifier = Modifier,
                 BackHandler { skip() }
                 TourSpotlight(
                     target = target.translate(-host.left, -host.top),
-                    text = step.text,
+                    text = stringResource(step.text),
                     step = shown.indexOf(step.id) + 1, steps = shown.size - 1 + pending.size,
                     onNext = { app.tours.markSeen(listOf(step.id)) },
                     onSkip = skip,

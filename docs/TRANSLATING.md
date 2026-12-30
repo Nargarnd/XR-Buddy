@@ -51,6 +51,7 @@ log("stopped: $why")      // toString() is always English
 - **Never show `"$why"` or `why.toString()` to the user:** it is the English text.
 - `UiText.plural(R.plurals.…, count, …)` is a text with a count.
 - `UiText.plain("…")` is for words that are not ours, such as an exception's message or a device's name.
+- `UiText.language("ja")` is the name of a language, in the user's language.
 - Two messages are equal when their resource and arguments are. A unit test compares them so, or by their
   English text after `EnglishTexts.install()` (`RestartGuardTest`).
 

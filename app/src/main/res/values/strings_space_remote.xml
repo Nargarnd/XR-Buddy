@@ -1,0 +1,31 @@
+<!-- The XR Space remote on the phone. -->
+<resources>
+    <!-- The name of the screen, for TalkBack. -->
+    <string name="space_remote_title">XR Space remote</string>
+    <!-- The space: XR Space, the desktop with windows in the glasses. -->
+    <string name="space_remote_no_pointer">The space\'s pointer is not ready</string>
+    <!-- The state of XR Space, in the pill at the top: after "XR Space ·", or alone. -->
+    <string name="space_remote_paused">Paused</string>
+    <!-- The windows stay in place as the head moves. -->
+    <string name="space_remote_tracking">Tracking</string>
+    <string name="space_remote_not_tracking">Not tracking</string>
+    <!-- The button at the top: closes XR Space. -->
+    <string name="space_remote_exit">Exit space</string>
+    <!-- A tool: the settings of XR Space. -->
+    <string name="space_remote_settings">Space</string>
+    <!-- The button that opens an app in a new window. space_remote_empty names it. -->
+    <string name="space_remote_apps">Apps</string>
+    <!-- A button: the windows move by themselves, and a calibration stops it. -->
+    <string name="space_remote_calibrate">Windows drifting? Calibrate</string>
+    <!-- The gestures, one short line each: what it does, then how. -->
+    <string name="space_remote_hint_move">Move a window: hold its bar</string>
+    <string name="space_remote_hint_resize">Resize: two fingers, while moving</string>
+    <!-- With three fingers. -->
+    <string name="space_remote_hint_recenter">Recenter: tap with three</string>
+    <!-- "Apps" is the button space_remote_apps. -->
+    <string name="space_remote_empty">No windows yet · Apps opens one</string>
+    <!-- TalkBack: what a double tap on a window's chip does. The window comes to where the head looks. -->
+    <string name="space_remote_bring">Bring here</string>
+    <!-- TalkBack: what a tap on a window's chip does. -->
+    <string name="space_remote_front">Bring to front</string>
+</resources>

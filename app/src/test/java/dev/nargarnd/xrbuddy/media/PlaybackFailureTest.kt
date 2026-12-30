@@ -1,17 +1,20 @@
 package dev.nargarnd.xrbuddy.media
 
 import androidx.media3.common.PlaybackException
+import dev.nargarnd.xrbuddy.texts.EnglishTexts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 class PlaybackFailureTest {
+    @Before fun english() = EnglishTexts.install()
+
     @Test fun `the field report's file is H264 10-bit, and the message says what plays in its place`() {
         assertEquals("H.264 10-bit", PlaybackFailure.codecName("video/avc", "avc1.6E0032"))
         assertEquals(
             "This video is H.264 10-bit, which this phone can't decode. An 8-bit H.264 or an HEVC file plays.",
-            PlaybackFailure.undecodable("video/avc", "avc1.6E0032"),
+            PlaybackFailure.undecodable("video/avc", "avc1.6E0032").toString(),
         )
     }
 
@@ -41,19 +44,19 @@ class PlaybackFailureTest {
     }
 
     @Test fun `only H264 10-bit gets the hint, and an unknown codec a plain sentence`() {
-        assertEquals("This video is MPEG-2, which this phone can't decode.", PlaybackFailure.undecodable("video/mpeg2", null))
-        assertEquals("This phone can't decode this video.", PlaybackFailure.undecodable(null, null))
+        assertEquals("This video is MPEG-2, which this phone can't decode.", PlaybackFailure.undecodable("video/mpeg2", null).toString())
+        assertEquals("This phone can't decode this video.", PlaybackFailure.undecodable(null, null).toString())
     }
 
     @Test fun `a player error says what kind it is, with its code for a report`() {
-        fun say(code: Int, mime: String? = "video/avc") = PlaybackFailure.describe(code, "CODE", mime, "avc1.640028")
+        fun say(code: Int, mime: String? = "video/avc") = PlaybackFailure.describe(code, "CODE", mime, "avc1.640028").toString()
         assertEquals("The file can't be read. Choose it again. (CODE)", say(PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND))
         assertEquals("XR Buddy can't read this kind of file. (CODE)", say(PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED))
         assertEquals("The video stopped with an error. (CODE)", say(PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED))
     }
 
     @Test fun `a decoder error names the track that failed, not always the video`() {
-        fun say(code: Int, mime: String?) = PlaybackFailure.describe(code, "CODE", mime, if (mime == "video/avc") "avc1.6E0032" else null)
+        fun say(code: Int, mime: String?) = PlaybackFailure.describe(code, "CODE", mime, if (mime == "video/avc") "avc1.6E0032" else null).toString()
         assertEquals(
             "This video is H.264 10-bit, which this phone can't decode. An 8-bit H.264 or an HEVC file plays. (CODE)",
             say(PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, "video/avc"),
@@ -65,13 +68,19 @@ class PlaybackFailureTest {
     @Test fun `a decoder that ran and failed is not called missing`() {
         assertEquals(
             "The phone's decoder stopped on this video (H.264). (CODE)",
-            PlaybackFailure.describe(PlaybackException.ERROR_CODE_DECODING_FAILED, "CODE", "video/avc", "avc1.640028"),
+            PlaybackFailure.describe(PlaybackException.ERROR_CODE_DECODING_FAILED, "CODE", "video/avc", "avc1.640028").toString(),
         )
         assertEquals(
             "Another app took the phone's decoder. Play the film again. (CODE)",
-            PlaybackFailure.describe(PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED, "CODE", "video/avc", "avc1.640028"),
+            PlaybackFailure.describe(PlaybackException.ERROR_CODE_DECODING_RESOURCES_RECLAIMED, "CODE", "video/avc", "avc1.640028").toString(),
         )
     }
+
+    @Test fun `a decoder that failed on an unknown format has no empty brackets`() =
+        assertEquals(
+            "The phone's decoder stopped on this video. (CODE)",
+            PlaybackFailure.describe(PlaybackException.ERROR_CODE_DECODING_FAILED, "CODE", "video/", null).toString(),
+        )
 
     @Test fun `the codes this file keeps as numbers are the player's`() {
         assertEquals(4003, PlaybackException.ERROR_CODE_DECODING_FAILED)
