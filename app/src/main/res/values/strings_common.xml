@@ -1,0 +1,31 @@
+<!-- Texts that several screens share. -->
+<resources>
+    <!-- The name in a heading; never translated. -->
+    <string name="common_app_name_plain" translatable="false">XR Buddy</string>
+    <string name="common_cancel">Cancel</string>
+    <!-- Closes a dialog, or a step that is finished. -->
+    <string name="common_done">Done</string>
+    <string name="common_rename">Rename</string>
+    <string name="common_delete">Delete</string>
+    <!-- A button while something runs. -->
+    <string name="common_working">Working…</string>
+    <!-- A button that is greyed out until the glasses are plugged in. -->
+    <string name="common_plug_in">Plug in the glasses</string>
+    <!-- %1$s: the other XR Buddy build, by its name. -->
+    <string name="common_held_by">The glasses are in use by %1$s. Stop its session there to start here.</string>
+    <!-- The name of an app. -->
+    <string name="common_shizuku" translatable="false">Shizuku</string>
+    <!-- A button: gives a permission. -->
+    <string name="common_grant">Grant</string>
+    <!-- A button: allows something in Android's settings. -->
+    <string name="common_allow">Allow</string>
+    <string name="common_open_settings">Open settings</string>
+    <string name="common_change_video">Change video</string>
+    <string name="common_choose_video">Choose a video</string>
+    <!-- The page that plays films, and its tile on the main screen. -->
+    <string name="common_play_video">Play a video</string>
+    <string name="common_brightness">Brightness</string>
+    <string name="common_glasses">Glasses</string>
+    <!-- The page with the permissions, and its row on the main screen. -->
+    <string name="common_setup">Setup &amp; permissions</string>
+</resources>

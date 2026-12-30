@@ -8,6 +8,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.annotation.StringRes
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.session.KeyAccessibilityService
 import dev.nargarnd.xrbuddy.session.PhoneProfile
@@ -48,13 +50,13 @@ object SetupModel {
 
     // ---- checks -----------------------------------------------------------------------------------
 
-    enum class Item(val title: String, val why: String, val optional: Boolean = false) {
-        Overlay("Draw over other apps", "The cursor on the glasses and the lock-screen blocker."),
-        Notifications("Notifications", "The session notification with Lock, Recenter and Stop."),
-        Phone("Phone calls", "Answer or reject calls from the glasses while the phone is locked.", optional = true),
-        Keys("Volume keys while locked", "Hold Volume Down to unlock, hold Volume Up to answer a call. An external mouse and keyboard work on the glasses.", optional = true),
-        Battery("No battery restrictions", "Keeps the session alive while the phone screen is off."),
-        Autostart("Autostart", "HyperOS, MIUI and MagicOS stop apps that aren't allowed to start by themselves."),
+    enum class Item(@param:StringRes val title: Int, @param:StringRes val why: Int, val optional: Boolean = false) {
+        Overlay(R.string.setup_item_overlay, R.string.setup_item_overlay_why),
+        Notifications(R.string.setup_item_notifications, R.string.setup_item_notifications_why),
+        Phone(R.string.setup_item_phone, R.string.setup_item_phone_why, optional = true),
+        Keys(R.string.setup_item_keys, R.string.setup_item_keys_why, optional = true),
+        Battery(R.string.setup_item_battery, R.string.setup_item_battery_why),
+        Autostart(R.string.setup_item_autostart, R.string.setup_item_autostart_why),
     }
 
     /** Set by the app at start: whether this device can make phone calls (Wi-Fi tablets can't). */
@@ -163,16 +165,19 @@ object SetupModel {
      * Where the key service is, from the Accessibility page that [manualIntent] opens. Settings list
      * it under the service's own label ("XR Buddy keys and mouse"), not the app's name.
      */
-    fun keysWhere(context: Context): String =
-        "In Accessibility, open ${PhoneProfile.accessibilityAppsSection} › ${context.getString(dev.nargarnd.xrbuddy.R.string.key_service_label)}."
+    fun keysWhere(context: Context): String = context.getString(
+        // One UI has the services of other apps under another name.
+        if (PhoneProfile.family == PhoneProfile.Family.Samsung) R.string.setup_keys_where_samsung else R.string.setup_keys_where,
+        context.getString(R.string.key_service_label),
+    )
 
     /**
      * What to set on the screen the Autostart step opens, where the shell can't set it, or null.
      * MagicOS: "App launch" left on automatic freezes the app about 2 s after it leaves the screen
      * ([PhoneProfile.hasAutostartGate]).
      */
-    val autostartWhat: String? get() = when (PhoneProfile.family) {
-        PhoneProfile.Family.Honor -> "In App launch, set XR Buddy to Manage manually, with all three switches on: Auto-launch, Secondary launch and Run in background."
+    @get:StringRes val autostartWhat: Int? get() = when (PhoneProfile.family) {
+        PhoneProfile.Family.Honor -> R.string.setup_autostart_honor
         else -> null
     }
 

@@ -1,0 +1,75 @@
+<!-- The glasses' controls (GlassesPanel), with the 3D depth and the HUD's look of Settings. -->
+<resources>
+    <!-- The sizes of the glasses' screen. -->
+    <string name="glasses_size_small">Small</string>
+    <string name="glasses_size_medium">Medium</string>
+    <string name="glasses_size_large">Large</string>
+    <string name="glasses_size_extra">Extra large</string>
+    <string name="glasses_size_ultra">Ultra</string>
+    <!-- %1$s: the model of the glasses. The texts without it are for glasses whose model is not known. -->
+    <string name="glasses_no_tracking_on">No built-in head tracking on %1$s. For windows that stay in place, open XR Space.</string>
+    <string name="glasses_no_tracking">No built-in head tracking on these glasses. For windows that stay in place, open XR Space.</string>
+    <string name="glasses_not_available_on">Not available on %1$s</string>
+    <string name="glasses_not_available">Not available on these glasses</string>
+    <!-- The three head tracking modes. Anchor: the screen stays in its place in the room. -->
+    <string name="glasses_dof_anchor">Anchor</string>
+    <string name="glasses_dof_follow">Follow</string>
+    <string name="glasses_dof_off">Off</string>
+    <!-- The built-in presets: small chips, four in one row. -->
+    <string name="preset_work">Work</string>
+    <string name="preset_movie">Movie</string>
+    <string name="preset_walk">Walk</string>
+    <string name="preset_night">Night</string>
+    <string name="glasses_preset_update_long">Update with current settings</string>
+    <!-- A small chip after the presets. -->
+    <string name="glasses_preset_save_current">+ Save current</string>
+    <string name="glasses_depth">3D depth</string>
+    <string name="glasses_depth_caption">For the 3D desktop and AI 3D video alike.</string>
+    <string name="glasses_hud_colour">HUD colour</string>
+    <!-- The colours of the HUD, read by TalkBack. -->
+    <string name="glasses_hud_mint">Mint</string>
+    <string name="glasses_hud_cyan">Cyan</string>
+    <string name="glasses_hud_amber">Amber</string>
+    <string name="glasses_hud_magenta">Magenta</string>
+    <string name="glasses_hud_white">White</string>
+    <!-- How much of the original picture shows in the shapes. -->
+    <string name="glasses_hud_fill">Fill</string>
+    <string name="glasses_hud_glow">Glow</string>
+    <string name="glasses_hud_strokes">Thick strokes</string>
+    <string name="glasses_hud_strokes_caption">How solid headlines and big digits are: 0 % leaves them as outlines.</string>
+    <!-- The model and its firmware version. -->
+    <string name="glasses_firmware">%1$s · fw %2$s</string>
+    <!-- The state of the USB link to the glasses. -->
+    <string name="glasses_link_permission">Waiting for USB permission…</string>
+    <string name="glasses_link_connecting">Connecting…</string>
+    <string name="glasses_link_error">Link error</string>
+    <string name="glasses_link_ready">Ready</string>
+    <string name="glasses_link_none">Not connected</string>
+    <string name="glasses_display_only_of">%1$s are display-only: XR Buddy can\'t change their settings. Use the buttons on the glasses.</string>
+    <string name="glasses_display_only">These glasses are display-only: XR Buddy can\'t change their settings. Use the buttons on the glasses.</string>
+    <!-- Other texts name this button. -->
+    <string name="glasses_connect">Connect</string>
+    <string name="glasses_presets">Presets</string>
+    <string name="glasses_presets_edit">Edit</string>
+    <string name="glasses_tracking">Head tracking</string>
+    <string name="glasses_recenter">Recenter</string>
+    <string name="glasses_tracking_caption">Anchor: the screen stays where it is. Follow: it moves smoothly with your head. Off: it stays fixed in front of your eyes.</string>
+    <!-- Wide and Standard are display modes: their names stay in English. -->
+    <string name="glasses_tracking_wide">Wide works with Anchor only. Switch to Standard for Follow or Off.</string>
+    <string name="glasses_volume">Volume</string>
+    <string name="glasses_tint">Lens tint</string>
+    <string name="glasses_size">Screen size</string>
+    <string name="glasses_distance">Screen distance</string>
+    <!-- A step of the glasses, and about how many metres that is. -->
+    <string name="glasses_distance_value">%1$d · ~%2$.1f m</string>
+    <string name="glasses_side">Side mode</string>
+    <string name="glasses_side_caption">Image to one side · needs Follow or Off (switches to Follow)</string>
+    <string name="glasses_last_error">Last error: %1$s</string>
+    <string name="glasses_presets_edit_title">Edit presets</string>
+    <string name="glasses_preset_update">Update</string>
+    <string name="glasses_presets_restore">Restore default presets</string>
+    <string name="glasses_preset_save_title">Save current settings as preset</string>
+    <string name="glasses_preset_name">Name</string>
+    <string name="glasses_preset_save">Save</string>
+    <string name="glasses_preset_rename_title">Rename preset</string>
+</resources>

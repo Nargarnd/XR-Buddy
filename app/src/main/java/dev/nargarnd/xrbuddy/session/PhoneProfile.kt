@@ -35,12 +35,6 @@ object PhoneProfile {
     /** Xiaomi's launcher, which also hosts its Recents screen. */
     const val XIAOMI_LAUNCHER = "com.mi.android.globallauncher"
 
-    /**
-     * The section of Accessibility settings that lists accessibility services of installed apps,
-     * by its name on this phone: "Downloaded apps" on HyperOS 4 and AOSP, "Installed apps" on One UI 7.
-     * An app can only open the top of Accessibility settings (#6), so the user is told this one step.
-     */
-    val accessibilityAppsSection: String get() = if (family == Family.Samsung) "Installed apps" else "Downloaded apps"
 
     /**
      * The phone maker shows a DisplayPort "connection error" tip on plug-in that takes the focus

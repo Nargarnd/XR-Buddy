@@ -1,0 +1,135 @@
+<!-- The guided setup and the page "Setup &amp; permissions". Names of Android's own settings: use the words that Android shows in your language. -->
+<resources>
+    <!-- What XR Buddy needs, one permission each, and what it is for. -->
+    <string name="setup_item_overlay">Draw over other apps</string>
+    <string name="setup_item_overlay_why">The cursor on the glasses and the lock-screen blocker.</string>
+    <string name="setup_item_notifications">Notifications</string>
+    <string name="setup_item_notifications_why">The session notification with Lock, Recenter and Stop.</string>
+    <string name="setup_item_phone">Phone calls</string>
+    <string name="setup_item_phone_why">Answer or reject calls from the glasses while the phone is locked.</string>
+    <string name="setup_item_keys">Volume keys while locked</string>
+    <string name="setup_item_keys_why">Hold Volume Down to unlock, hold Volume Up to answer a call. An external mouse and keyboard work on the glasses.</string>
+    <string name="setup_item_battery">No battery restrictions</string>
+    <string name="setup_item_battery_why">Keeps the session alive while the phone screen is off.</string>
+    <string name="setup_item_autostart">Autostart</string>
+    <string name="setup_item_autostart_why">HyperOS, MIUI and MagicOS stop apps that aren\'t allowed to start by themselves.</string>
+    <!-- %1$s: key_service_label. "Accessibility" and "Downloaded apps" are pages of Android's settings. -->
+    <string name="setup_keys_where">In Accessibility, open Downloaded apps › %1$s.</string>
+    <!-- The same on Samsung phones. -->
+    <string name="setup_keys_where_samsung">In Accessibility, open Installed apps › %1$s.</string>
+    <!-- On Honor phones: "App launch", "Manage manually" and the three switches are names in its settings. -->
+    <string name="setup_autostart_honor">In App launch, set XR Buddy to Manage manually, with all three switches on: Auto-launch, Secondary launch and Run in background.</string>
+    <!-- The steps of the guided setup. -->
+    <string name="setup_step_welcome">Welcome</string>
+    <string name="setup_step_install">Install Shizuku</string>
+    <string name="setup_step_start">Start Shizuku</string>
+    <string name="setup_step_allow">Allow XR Buddy</string>
+    <string name="setup_step_permissions">Permissions</string>
+    <string name="setup_later">Set up later</string>
+    <!-- %3$s: one of the setup_step_... texts. -->
+    <string name="setup_step_of">Step %1$d of %2$d · %3$s</string>
+    <string name="setup_back">Back</string>
+    <string name="setup_finish">Finish</string>
+    <string name="setup_go">Let\'s go</string>
+    <string name="setup_next">Next</string>
+    <string name="setup_waiting">Waiting…</string>
+    <string name="setup_welcome_title">Let\'s get your glasses ready</string>
+    <string name="setup_welcome_text">XR Buddy runs your apps on the glasses and turns the phone into a trackpad. To do that it needs a helper app called Shizuku and a few permissions. This takes about three minutes, once.</string>
+    <string name="setup_welcome_list">What we\'ll set up</string>
+    <string name="setup_welcome_shizuku">Lets XR Buddy open apps on the glasses and send them touches. Free and open source.</string>
+    <string name="setup_welcome_permissions">Granted in one tap once Shizuku is running.</string>
+    <!-- XR Buddy may run in the background. -->
+    <string name="setup_welcome_background">Background</string>
+    <string name="setup_welcome_background_why">So Android doesn\'t stop the session while the phone screen is off.</string>
+    <string name="setup_install_text">Shizuku gives apps the same rights as a computer connected over adb, without root. XR Buddy uses it to launch apps on the glasses, move the cursor and switch the phone screen off.</string>
+    <string name="setup_install_ok">Shizuku is installed</string>
+    <string name="setup_install_waiting">Waiting for Shizuku to be installed…</string>
+    <string name="setup_install_where">Install it from either store, then come back here.</string>
+    <string name="setup_install_play">Google Play</string>
+    <string name="setup_install_github">GitHub releases</string>
+    <!-- The page of Android's settings with the version of the phone. -->
+    <string name="setup_about_phone">About phone</string>
+    <string name="setup_about_tablet">About tablet</string>
+    <string name="setup_start_text">Shizuku starts through Wireless debugging. The phone needs to be on Wi-Fi.</string>
+    <string name="setup_start_ok">Shizuku is running</string>
+    <string name="setup_start_waiting">Waiting for Shizuku to start…</string>
+    <string name="setup_dev_title">Turn on Developer options</string>
+    <!-- %1$s: setup_about_phone or setup_about_tablet. One text for each maker: the words of its settings. -->
+    <string name="setup_dev_xiaomi">Settings › %1$s: tap OS version seven times.</string>
+    <string name="setup_dev_samsung">Settings › %1$s › Software information: tap Build number seven times.</string>
+    <string name="setup_dev_other">Settings › %1$s: tap Build number seven times.</string>
+    <!-- A button. %1$s: setup_about_phone or setup_about_tablet. -->
+    <string name="setup_dev_open">Open %1$s</string>
+    <string name="setup_adb_title">Turn on Wireless debugging</string>
+    <string name="setup_adb_xiaomi">Settings › Additional settings › Developer options › Wireless debugging.</string>
+    <string name="setup_adb_samsung">Settings › Developer options (at the bottom) › Wireless debugging.</string>
+    <string name="setup_adb_honor">Settings › System &amp; updates › Developer options › Wireless debugging.</string>
+    <string name="setup_adb_other">Settings › System › Developer options › Wireless debugging.</string>
+    <string name="setup_adb_open">Open Developer options</string>
+    <!-- "Pairing" and "Start" are buttons of Shizuku. -->
+    <string name="setup_pair_text">The first time, tap Pairing in Shizuku, then in Wireless debugging tap \"Pair device with pairing code\" and type the code into Shizuku\'s notification. Then tap Start.</string>
+    <string name="setup_open_shizuku">Open Shizuku</string>
+    <string name="setup_restart_hint">Shizuku stops when the phone restarts. After a restart, open Shizuku and tap Start again.</string>
+    <string name="setup_allow_title">Allow XR Buddy in Shizuku</string>
+    <!-- "Allow all the time" is Shizuku's own button. -->
+    <string name="setup_allow_text">Shizuku asks once whether XR Buddy may use it. Choose Allow all the time.</string>
+    <string name="setup_allow_ok">XR Buddy can use Shizuku</string>
+    <string name="setup_allow_connecting">Connecting to Shizuku…</string>
+    <string name="setup_allow_failed">Shizuku failed: %1$s</string>
+    <string name="setup_allow_waiting">Waiting for permission…</string>
+    <string name="setup_permissions_text">Everything else XR Buddy needs. With Shizuku running it can grant all of it for you; whatever doesn\'t work that way gets a button to the right Android screen.</string>
+    <string name="setup_permissions_ok">Everything is granted</string>
+    <string name="setup_granting">Granting…</string>
+    <string name="setup_try_again">Try again</string>
+    <string name="setup_grant_all">Grant everything</string>
+    <string name="setup_asking">Asking Shizuku…</string>
+    <string name="setup_autostart_done">I\'ve turned it on</string>
+    <string name="setup_keys_grey_title">Volume keys greyed out?</string>
+    <!-- "Open settings" is common_open_settings; "Volume keys" is setup_item_keys. -->
+    <string name="setup_keys_grey_text">Android blocks accessibility for apps installed from outside the Play Store until you allow it:\n1. Open App info below.\n2. Tap ⋮ in the top-right corner › Allow restricted settings.\n3. Come back and tap Open settings next to Volume keys.</string>
+    <string name="setup_app_info">Open App info</string>
+    <string name="setup_done_title">You\'re all set</string>
+    <string name="setup_almost_title">Almost there</string>
+    <string name="setup_done_text">Plug your glasses into the phone. The session starts by itself and Glasses Home appears on them.</string>
+    <string name="setup_almost_text">XR Buddy can\'t start a session until Shizuku is running and it may draw over other apps. You can finish later from Setup &amp; permissions.</string>
+    <string name="setup_missing">Still missing</string>
+    <string name="setup_missing_item">· %1$s</string>
+    <string name="setup_missing_optional">· %1$s (optional)</string>
+    <string name="setup_missing_where">Setup &amp; permissions on the main screen has all of these.</string>
+    <string name="setup_always">When Android asks which app should open the glasses, pick XR Buddy and tick Always.</string>
+    <!-- Read by TalkBack: a step that is not done yet. -->
+    <string name="setup_to_do">To do</string>
+    <!-- Read by TalkBack: the state of a permission. -->
+    <string name="setup_granted">Granted</string>
+    <string name="setup_needs_fix">Needs a fix</string>
+    <string name="setup_not_granted">Not granted</string>
+    <!-- %1$s: a permission that XR Buddy can do without. -->
+    <string name="setup_optional">%1$s\u0020 · optional</string>
+    <string name="setup_page_text">New phone, or something stopped working? The guided setup walks through Shizuku and grants every permission in one tap.</string>
+    <string name="setup_page_run">Run guided setup</string>
+    <string name="setup_page_shizuku">Shizuku service</string>
+    <string name="setup_page_checking">Checking</string>
+    <string name="setup_page_shizuku_off">Not running. Start it from the Shizuku app (Wireless debugging).</string>
+    <string name="setup_page_shizuku_permission">Running; XR Buddy needs permission.</string>
+    <!-- Connecting to the Shizuku service. -->
+    <string name="setup_page_shizuku_binding">Binding…</string>
+    <string name="setup_page_shizuku_ready">Ready · uid %1$d</string>
+    <string name="setup_page_shizuku_failed">Failed: %1$s</string>
+    <string name="setup_page_refresh">Refresh</string>
+    <string name="setup_page_overlay">Cursor on the glasses, lock screen blocker.</string>
+    <string name="setup_page_notifications">Session notification with Lock and Stop.</string>
+    <string name="setup_page_keys">Accessibility service: hold Volume Down to unlock; an external mouse and keyboard work on the glasses.</string>
+    <!-- %1$s here and in the next two: setup_keys_where, a sentence of its own. -->
+    <string name="setup_page_keys_stopped">Enabled but not running (Android stops it when the app updates). XR Buddy re-enables it through Shizuku when a session starts; or toggle it off and on in Accessibility settings. %1$s</string>
+    <string name="setup_page_keys_dropped">Dropped by Android after a force-stop (swiping the app away does that on HyperOS). XR Buddy re-adds it through Shizuku when a session starts; or enable it again here. %1$s</string>
+    <string name="setup_page_keys_off">Accessibility service: hold Volume Down to unlock; an external mouse and keyboard work on the glasses. %1$s Greyed out? Sideloaded apps need App info › ⋮ › Allow restricted settings first.</string>
+    <string name="setup_page_calls">Answer calls while locked</string>
+    <string name="setup_page_calls_text">Phone permission: hold Volume Up to answer.</string>
+    <string name="setup_page_display">Glasses display</string>
+    <!-- Android's number of the display, its name, and its size. -->
+    <string name="setup_page_display_text">Display %1$d · %2$s · %3$d × %4$d</string>
+    <string name="setup_page_no_display">No external display. Plug in the glasses.</string>
+    <string name="setup_page_always">When Android asks which app should open the VITURE glasses, pick XR Buddy and tick Always.</string>
+    <!-- Read by TalkBack. -->
+    <string name="setup_page_ready">Ready</string>
+</resources>

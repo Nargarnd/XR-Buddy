@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
@@ -31,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.tour.tourAnchor
 import dev.nargarnd.xrbuddy.session.KeyAccessibilityService
@@ -56,67 +58,67 @@ internal fun SetupScreen(onBack: () -> Unit, onWizard: () -> Unit) {
     val phoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { app.session.calls.start() }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        SubScreenHeader("Setup & permissions", onBack)
+        SubScreenHeader(stringResource(R.string.common_setup), onBack)
         XrCard {
-            Text("New phone, or something stopped working? The guided setup walks through Shizuku and grants every permission in one tap.", color = Xr.TextMuted, fontSize = XrType.Body)
+            Text(stringResource(R.string.setup_page_text), color = Xr.TextMuted, fontSize = XrType.Body)
             Spacer(Modifier.height(12.dp))
-            Pill("Run guided setup", selected = true, onClick = onWizard)
+            Pill(stringResource(R.string.setup_page_run), selected = true, onClick = onWizard)
         }
 
         Column(Modifier.fillMaxWidth().tourAnchor("setup.items").clip(RoundedCornerShape(20.dp)).background(Xr.Surface)) {
             SetupItem(
-                "Shizuku service", setup.shizuku,
+                stringResource(R.string.setup_page_shizuku), setup.shizuku,
                 // While it binds, it is neither ready nor in need of a fix.
-                state = if (shellState == ShellClient.State.Binding) "Checking" else null,
+                state = if (shellState == ShellClient.State.Binding) stringResource(R.string.setup_page_checking) else null,
                 detail = when (val s = shellState) {
-                    ShellClient.State.Unavailable -> "Not running. Start it from the Shizuku app (Wireless debugging)."
-                    ShellClient.State.NeedsPermission -> "Running; XR Buddy needs permission."
-                    ShellClient.State.Binding -> "Binding…"
-                    is ShellClient.State.Ready -> "Ready · uid ${s.uid}"
-                    is ShellClient.State.Failed -> "Failed: ${s.reason}"
+                    ShellClient.State.Unavailable -> stringResource(R.string.setup_page_shizuku_off)
+                    ShellClient.State.NeedsPermission -> stringResource(R.string.setup_page_shizuku_permission)
+                    ShellClient.State.Binding -> stringResource(R.string.setup_page_shizuku_binding)
+                    is ShellClient.State.Ready -> stringResource(R.string.setup_page_shizuku_ready, s.uid)
+                    is ShellClient.State.Failed -> stringResource(R.string.setup_page_shizuku_failed, s.reason)
                 },
-                action = when (shellState) { ShellClient.State.NeedsPermission -> "Grant"; else -> "Refresh" },
+                action = stringResource(when (shellState) { ShellClient.State.NeedsPermission -> R.string.common_grant; else -> R.string.setup_page_refresh }),
             ) { if (shellState == ShellClient.State.NeedsPermission) app.shell.requestPermission() else app.shell.refresh() }
-            SetupItem("Draw over other apps", setup.overlay, detail = "Cursor on the glasses, lock screen blocker.", action = "Allow") {
+            SetupItem(stringResource(R.string.setup_item_overlay), setup.overlay, detail = stringResource(R.string.setup_page_overlay), action = stringResource(R.string.common_allow)) {
                 context.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")))
             }
-            SetupItem("Notifications", setup.notifications, detail = "Session notification with Lock and Stop.", action = "Grant") {
+            SetupItem(stringResource(R.string.setup_item_notifications), setup.notifications, detail = stringResource(R.string.setup_page_notifications), action = stringResource(R.string.common_grant)) {
                 notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
             val keysListed = KeyAccessibilityService.isListed(context)
             val keysConnected by KeyAccessibilityService.connected.collectAsStateWithLifecycle()
             SetupItem(
-                "Volume keys while locked", setup.keys && keysConnected,
+                stringResource(R.string.setup_item_keys), setup.keys && keysConnected,
                 detail = when {
-                    setup.keys && keysConnected -> "Accessibility service: hold Volume Down to unlock; an external mouse and keyboard work on the glasses."
-                    keysListed -> "Enabled but not running (Android stops it when the app updates). XR Buddy re-enables it through Shizuku when a session starts; or toggle it off and on in Accessibility settings. ${SetupModel.keysWhere(context)}"
-                    KeyAccessibilityService.wasEnabledOnce(context) -> "Dropped by Android after a force-stop (swiping the app away does that on HyperOS). XR Buddy re-adds it through Shizuku when a session starts; or enable it again here. ${SetupModel.keysWhere(context)}"
-                    else -> "Accessibility service: hold Volume Down to unlock; an external mouse and keyboard work on the glasses. ${SetupModel.keysWhere(context)} Greyed out? Sideloaded apps need App info › ⋮ › Allow restricted settings first."
+                    setup.keys && keysConnected -> stringResource(R.string.setup_page_keys)
+                    keysListed -> stringResource(R.string.setup_page_keys_stopped, SetupModel.keysWhere(context))
+                    KeyAccessibilityService.wasEnabledOnce(context) -> stringResource(R.string.setup_page_keys_dropped, SetupModel.keysWhere(context))
+                    else -> stringResource(R.string.setup_page_keys_off, SetupModel.keysWhere(context))
                 },
-                action = "Open settings",
+                action = stringResource(R.string.common_open_settings),
             ) {
                 SetupModel.manualIntent(context, SetupModel.Item.Keys)?.let { context.startActivity(it) }
             }
-            SetupItem("Answer calls while locked", setup.phone, detail = "Phone permission: hold Volume Up to answer.", action = "Grant", divider = false) {
+            SetupItem(stringResource(R.string.setup_page_calls), setup.phone, detail = stringResource(R.string.setup_page_calls_text), action = stringResource(R.string.common_grant), divider = false) {
                 phoneLauncher.launch(arrayOf(Manifest.permission.READ_PHONE_STATE, Manifest.permission.ANSWER_PHONE_CALLS))
             }
         }
 
         XrCard {
-            SectionLabel("Glasses display")
+            SectionLabel(stringResource(R.string.setup_page_display))
             Spacer(Modifier.height(8.dp))
             Text(
-                display?.let { "Display ${it.displayId} · ${it.productName.ifEmpty { it.name }} · ${it.width} × ${it.height}" } ?: "No external display. Plug in the glasses.",
+                display?.let { stringResource(R.string.setup_page_display_text, it.displayId, it.productName.ifEmpty { it.name }, it.width, it.height) } ?: stringResource(R.string.setup_page_no_display),
                 color = Xr.TextMuted, fontSize = XrType.Body,
             )
         }
 
         XrCard {
-            SectionLabel("Shizuku")
+            SectionLabel(stringResource(R.string.common_shizuku))
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Pill("Refresh") { app.shell.refresh() }
-                Pill("Open Shizuku") {
+                Pill(stringResource(R.string.setup_page_refresh)) { app.shell.refresh() }
+                Pill(stringResource(R.string.setup_open_shizuku)) {
                     val i = context.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
                     if (i != null) context.startActivity(i) else app.log.log("Shizuku app not installed")
                 }
@@ -124,7 +126,7 @@ internal fun SetupScreen(onBack: () -> Unit, onWizard: () -> Unit) {
         }
 
         Text(
-            "When Android asks which app should open the VITURE glasses, pick XR Buddy and tick Always.",
+            stringResource(R.string.setup_page_always),
             color = Xr.TextDim, fontSize = XrType.Small, modifier = Modifier.padding(horizontal = 4.dp),
         )
     }
@@ -132,11 +134,12 @@ internal fun SetupScreen(onBack: () -> Unit, onWizard: () -> Unit) {
 
 @Composable
 private fun SetupItem(title: String, ok: Boolean, detail: String, action: String, divider: Boolean = true, state: String? = null, onAction: () -> Unit) {
+    val spoken = state ?: stringResource(if (ok) R.string.setup_page_ready else R.string.setup_needs_fix)
     Column {
         Row(
             // The state in words for TalkBack, not only the dot's colour (#175); the fix button stays its own item.
             Modifier.fillMaxWidth().heightIn(min = 64.dp)
-                .semantics(mergeDescendants = true) { stateDescription = state ?: if (ok) "Ready" else "Needs a fix" }
+                .semantics(mergeDescendants = true) { stateDescription = spoken }
                 .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

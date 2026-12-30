@@ -1,6 +1,7 @@
 package dev.nargarnd.xrbuddy.ui
 
 import android.content.Context
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.glasses.GlassesController
 import dev.nargarnd.xrbuddy.glasses.Viture
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -65,6 +66,12 @@ class PresetStore(context: Context) {
 
     companion object {
         private const val KEY = "list"
+
+        /** The names the built-in presets are stored under, and the ones they show (`GlassesPreset.title`). */
+        val BUILT_IN: Map<String, Int> = mapOf(
+            "Work" to R.string.preset_work, "Movie" to R.string.preset_movie, "Walk" to R.string.preset_walk, "Night" to R.string.preset_night,
+        )
+
         val DEFAULTS = listOf(
             GlassesPreset("Work", dof = Viture.DOF_3, brightness = 5, film = 0, size = Viture.SIZE_MEDIUM),
             GlassesPreset("Movie", dof = Viture.DOF_SMOOTH_FOLLOW, brightness = 6, film = Viture.BEAST_FILM_STEPS, size = Viture.SIZE_LARGE, distance = 9),
