@@ -73,6 +73,57 @@ window's, which stays in the language it was made in. In a view's `apply` block,
 
 The stream's own screens come from the Artemis module, which has translations of its own.
 
+## Spanish
+
+One translation in Spain's Spanish serves all Spanish-speaking regions. The app says **tú**: "Conecta las gafas",
+"Toca para reintentar". Short and plain; on a button or in a tight row the shorter word wins. Only the first word
+of a title or a button has a capital ("Reproducir un vídeo"). A name of the phone's system is the one that Android
+or the maker shows in Spanish ("Depuración inalámbrica").
+
+| English | Spanish | Note |
+| --- | --- | --- |
+| glasses | gafas | |
+| phone | móvil | not "teléfono" |
+| app | app | plural "apps" |
+| session | sesión | Start: Empezar sesión. Stop: Terminar sesión. Not "iniciar" or "cerrar sesión": those are log in and log out |
+| trackpad | panel táctil | |
+| pointer, cursor | puntero | |
+| tap / hold / drag | toca / mantén pulsado / arrastra | |
+| display (of the glasses) | pantalla | |
+| screen (a page of the app) | pantalla | |
+| work display | pantalla de trabajo | |
+| display mode | modo de pantalla | its names stay in English |
+| glasses picture | imagen de las gafas | |
+| head tracking | seguimiento de la cabeza | |
+| Anchor / Follow / Off | Fijo / Seguir / No | the glasses' head tracking modes |
+| Recenter | Centrar | |
+| motion sensor | sensor de movimiento | |
+| calibrate | calibrar | |
+| depth | profundidad | |
+| Weak / Medium / Strong | Suave / Media / Fuerte | of the depth |
+| lens tint | tinte de las lentes | |
+| screen protection | protección de pantalla | |
+| dim / dark | atenuar / oscurecer | |
+| window | ventana | |
+| layout | distribución | |
+| running apps | apps abiertas | |
+| favourites | favoritos | |
+| folder | carpeta | |
+| preset | ajuste guardado | |
+| settings | ajustes | |
+| setup | configuración | |
+| permission | permiso | |
+| key service | servicio de teclas | |
+| film remote | mando de la película | the remote: el mando |
+| film / video | película / vídeo | |
+| stream | streaming | |
+| camera peek | vistazo con la cámara | |
+| tour | guía | |
+| device report | informe del dispositivo | |
+| log | registro | |
+| plug in / unplug | conectar / desconectar | |
+| greyed out | desactivado | |
+
 ## The check
 
 `UntranslatedTextsTest` (a unit test, so CI runs it) reads the Kotlin sources of `app` and `glasses-sdk` and
