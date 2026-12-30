@@ -3,6 +3,7 @@ package dev.nargarnd.xrbuddy.trackpad
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.compose.foundation.layout.Spacer
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
 import dev.nargarnd.xrbuddy.ui.theme.RemoteSurface
