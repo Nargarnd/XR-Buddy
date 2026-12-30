@@ -1,7 +1,3 @@
-# Texts for the user that are still written in the Kotlin code (#220), one line each: "<file>: <text>",
-# with {} for a template. UntranslatedTextsTest compares this list with the code. It only gets shorter:
-# move a text to a string resource (docs/TRANSLATING.md) and take its line out. A line that turns out
-# to be no text for the user goes to texts-in-english.txt.
 XrBuddyApp.kt: USB permission through the shell
 desktop/Desktop3D.kt: Work display
 desktop/Desktop3D.kt: 3D Game
@@ -44,15 +40,18 @@ home/GlassesHomeActivity.kt: Save
 home/GlassesHomeActivity.kt: Close
 home/GlassesHomeActivity.kt: Running on the glasses
 home/GlassesHomeActivity.kt: Nothing running. Tap anywhere to go back.
+home/GlassesHomeActivity.kt: Close 
 home/HomeCoach.kt: Move a finger on the phone to move this dot. Tap to click. Tap with three fingers to come back here.
 home/HomeCoach.kt: This note goes at your first click.
 input/ExternalInput.kt: Turn on the key service to use a mouse and keyboard everywhere
 input/ExternalInput.kt: This phone's mouse and keyboard list can't be read
 input/ExternalInput.kt: External input: session={} passthrough={} path={} 
+media/FilmTracks.kt: {} · file
 media/FilmTracks.kt: Track {}
 media/PlaybackFailure.kt: Dolby Vision
 media/PlaybackFailure.kt: Dolby Vision
 media/PlaybackFailure.kt: This phone can't decode this video.
+media/PlaybackFailure.kt: H.264 10-bit
 media/PlaybackFailure.kt:  An 8-bit H.264 or an HEVC file plays.
 media/PlaybackFailure.kt: This video is {}, which this phone can't decode.{}
 media/PlaybackFailure.kt: The file can't be read. Choose it again.
@@ -73,6 +72,7 @@ media/SbsSession.kt: Half SBS
 media/SbsSession.kt: Top and bottom
 media/SbsSession.kt: Normal 2D
 media/SbsSession.kt: Make it 3D
+media/SbsSession.kt: AI 3D
 media/SbsSession.kt: Weak
 media/SbsSession.kt: Medium
 media/SbsSession.kt: Strong
@@ -98,6 +98,7 @@ media/depth/DepthPerf.kt: The depth model gives no usable depth on this phone's 
 media/depth/DepthPerf.kt: AI 3D: last run 
 media/depth/DepthPerf.kt: This phone can't run the depth model on its GPU ({} ms per map on the CPU)
 media/depth/NpuRuntime.kt: The phone's storage isn't available right now. Try again in a moment.
+media/depth/NpuRuntime.kt: Qualcomm runtime for faster AI 3D
 media/depth/NpuRuntime.kt: Android's download manager isn't available. Turn it on in the phone's settings, or download the file in a browser and tap \"I already have the file\".
 media/depth/NpuRuntime.kt: The download failed. Check your connection and tap Download again.
 media/depth/NpuRuntime.kt: The phone needs about {} MB free to set this up. Free some space and try again.
@@ -125,7 +126,9 @@ moonlight/MoonlightActivity.kt: Stream settings
 moonlight/MoonlightActivity.kt: Looking for computers
 moonlight/MoonlightActivity.kt: Starting Moonlight
 moonlight/MoonlightActivity.kt: PCs running Apollo or Sunshine on this network show up on the left. Not found? Add one by its IP address.
+moonlight/MoonlightActivity.kt: {} is offline
 moonlight/MoonlightActivity.kt: Turn it on, or wake it from here if Wake-on-LAN is set up.
+moonlight/MoonlightActivity.kt: Wake {}
 moonlight/MoonlightActivity.kt: Pair with {}
 moonlight/MoonlightActivity.kt: Pairing is needed once. You'll get a PIN to type in Apollo on the PC.
 moonlight/MoonlightActivity.kt: Pair
@@ -159,9 +162,11 @@ moonlight/MoonlightModel.kt: Another device is pairing with {}.
 moonlight/MoonlightModel.kt: Can't pair while a game is running on {}.
 moonlight/MoonlightModel.kt: Pairing with {} failed.
 moonlight/MoonlightModel.kt: Pairing failed
+moonlight/MoonlightModel.kt: Wake-up sent to {}
 moonlight/MoonlightModel.kt: Couldn't wake {}: {}
 moonlight/MoonlightModel.kt: Couldn't quit {}
 moonlight/MoonlightModel.kt: Couldn't quit {}
+moonlight/MoonlightModel.kt: Quit {}
 moonlight/MoonlightModel.kt: Turn off \"Fully External Display Mode\" in Stream settings to stream in a window
 moonlight/StreamMenu.kt: Esc
 moonlight/StreamMenu.kt: Win
@@ -176,6 +181,7 @@ moonlight/StreamMenu.kt: Server commands
 moonlight/StreamMenu.kt: Hide
 moonlight/StreamMenu.kt: Run
 moonlight/StreamMenu.kt: Stats overlay
+moonlight/StreamMenu.kt: On
 moonlight/StreamMenu.kt: Off
 moonlight/StreamMenu.kt: Quit {} on the PC? Unsaved progress is lost.
 moonlight/StreamMenu.kt: Keep playing
@@ -215,6 +221,7 @@ session/RunningAppsOverlay.kt: Glasses Home
 session/RunningAppsOverlay.kt: Glasses Home
 session/RunningAppsOverlay.kt: Done
 session/RunningAppsOverlay.kt: XR Buddy running apps
+session/RunningAppsOverlay.kt: Open {}
 session/RunningAppsOverlay.kt: Close app
 session/RunningAppsOverlay.kt: Close {}
 session/SessionManager.kt: Stop the session in {}, which has the glasses
@@ -361,6 +368,7 @@ setup/SetupWizard.kt:  (optional)
 setup/SetupWizard.kt: Setup & permissions on the main screen has all of these.
 setup/SetupWizard.kt: When Android asks which app should open the glasses, pick XR Buddy and tick Always.
 setup/SetupWizard.kt: Done
+setup/SetupWizard.kt: To do
 setup/SetupWizard.kt: Granted
 setup/SetupWizard.kt: Needs a fix
 setup/SetupWizard.kt: Not granted
@@ -478,7 +486,10 @@ trackpad/FilmRemote.kt: The film is not playing yet
 trackpad/FilmRemote.kt: Film remote
 trackpad/FilmRemote.kt: Stop film
 trackpad/FilmRemote.kt: Turn the phone screen off
+trackpad/FilmRemote.kt: −10 s
+trackpad/FilmRemote.kt: +10 s
 trackpad/FilmRemote.kt: Volume
+trackpad/FilmRemote.kt: 3D: {}
 trackpad/FilmRemote.kt: 3D strength
 trackpad/FilmRemote.kt: Only for a film made 3D (Make it 3D)
 trackpad/FilmRemote.kt: Back
@@ -690,6 +701,8 @@ ui/HeadCheckScreen.kt: In use: {}
 ui/HeadCheckScreen.kt: . From your moves: {}
 ui/HeadCheckScreen.kt: Use these axes for these glasses
 ui/HeadCheckScreen.kt: Go back to the standard axes
+ui/HeadCheckScreen.kt: {} s
+ui/MainActivity.kt: screen
 ui/MainActivity.kt: XR Buddy
 ui/MainActivity.kt: Glasses
 ui/MainActivity.kt: No glasses
@@ -834,6 +847,8 @@ ui/SbsScreen.kt: Choose a video
 ui/SbsScreen.kt: The new one replaces the film that plays; the glasses stay in 3D.
 ui/SbsScreen.kt: Remove from the list
 ui/SbsScreen.kt: Browse files…
+ui/SbsScreen.kt: AI 3D
+ui/SettingsNav.kt: 3D
 ui/SettingsNav.kt: Depth, NPU
 ui/SettingsNav.kt: App tour
 ui/SettingsNav.kt: Skip, reset
@@ -843,6 +858,7 @@ ui/SettingsNav.kt: Diagnostics & logs
 ui/SettingsNav.kt: Log, tools
 ui/SettingsNav.kt: Display
 ui/SettingsNav.kt: 120 Hz, density, cursor
+ui/SettingsNav.kt: HUD
 ui/SettingsNav.kt: Colour, fill, glow, strokes
 ui/SettingsNav.kt: Session
 ui/SettingsNav.kt: Start, trackpad, head tracking, app
@@ -949,6 +965,7 @@ ui/SetupScreen.kt: Run guided setup
 ui/SetupScreen.kt: Shizuku service
 ui/SetupScreen.kt: Checking
 ui/SetupScreen.kt: Not running. Start it from the Shizuku app (Wireless debugging).
+ui/SetupScreen.kt: Running; XR Buddy needs permission.
 ui/SetupScreen.kt: Binding…
 ui/SetupScreen.kt: Ready · uid {}
 ui/SetupScreen.kt: Failed: {}
@@ -1033,6 +1050,7 @@ ui/theme/XrTheme.kt: Skip tour
 ui/theme/XrTheme.kt: Done
 ui/theme/XrTheme.kt: Next
 glasses-sdk/glasses/Canvas.kt: Standard
+glasses-sdk/glasses/Canvas.kt: 3D SBS
 glasses-sdk/glasses/Canvas.kt: Standard
 glasses-sdk/glasses/Canvas.kt: Wide
 glasses-sdk/glasses/GlassesController.kt: The control link to the glasses did not open
@@ -1063,12 +1081,15 @@ glasses-sdk/glasses/GlassesController.kt: IMU {} @{} Hz (nativeMode={})
 glasses-sdk/glasses/HidLink.kt: HID interface {}
 glasses-sdk/glasses/HidLink.kt: ; IMU reports from interface {}
 glasses-sdk/glasses/HidLink.kt: XR Buddy HID
+glasses-sdk/glasses/Viture.kt: Gen1 (One / Pro / Luma)
+glasses-sdk/glasses/Viture.kt: Gen2 (Beast / Pro 2)
 glasses-sdk/glasses/Viture.kt: Carina (Luma Ultra)
 glasses-sdk/glasses/Viture.kt: 3D SBS 3840x1080
 glasses-sdk/glasses/Viture.kt: 3D SBS 3840x1200
 glasses-sdk/glasses/Viture.kt: UltraWide 3840x1080
 glasses-sdk/glasses/Viture.kt: UltraWide 3840x1200
 glasses-sdk/glasses/VitureModels.kt: Beast
+glasses-sdk/glasses/VitureModels.kt: Pro 2
 glasses-sdk/glasses/VitureModels.kt: One
 glasses-sdk/glasses/VitureModels.kt: Lite
 glasses-sdk/glasses/VitureModels.kt: Pro

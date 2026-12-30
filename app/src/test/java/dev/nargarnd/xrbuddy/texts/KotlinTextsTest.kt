@@ -33,6 +33,23 @@ class KotlinTextsTest {
         assertEquals(listOf("switching the glasses to 3D"), texts("""_state.value = State.Preparing(why ?: "switching the glasses to 3D")"""))
     }
 
+    @Test fun shortTextsAndTextsWithSignsAreFound() {
+        for (t in listOf("On", "OK", "Off", "Step 2", "Wi-Fi is off", "Re-plug the glasses", "Can’t open it", "Loading… please wait", "3D depth"))
+            assertEquals(listOf(t), texts("val a = \"$t\""))
+        assertEquals(listOf("Open {}"), texts("""val a = "Open ${'$'}label" """))
+    }
+
+    @Test fun aValueForTalkBackOrALabelIsFoundInLowerCase() {
+        assertEquals(listOf("volume"), texts("""Modifier.semantics { contentDescription = "volume" }"""))
+        assertEquals(listOf("on", "off"), texts("""Row(trailing = if (a) "on" else "off", key = "row_key")"""))
+        assertEquals(emptyList<String>(), texts("""if (label == "row_key") go("other_key")"""))
+    }
+
+    @Test fun anEscapedQuoteCharacterAndALabelledThisDoNotHideATextAfterThem() {
+        assertEquals(listOf("The text after"), texts("""val q = '\''; val a = "The text after" """))
+        assertEquals(listOf("The text after"), texts("""this@Foo.show("The text after")"""))
+    }
+
     @Test fun commentsCharactersAndRawStringsAreSkipped() {
         assertEquals(listOf("Real text here"), texts("// Text(\"Not this\")\n/* \"Nor this /* one */ here\" */ val c = '\"'; val r = \"\"\"raw text here\"\"\"; Text(\"Real text here\")"))
     }

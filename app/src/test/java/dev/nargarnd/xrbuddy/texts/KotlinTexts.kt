@@ -10,8 +10,9 @@ package dev.nargarnd.xrbuddy.texts
  * it ([SHOWN]). Not counted: a string inside a call that only writes to the log or takes a key
  * ([NOT_SHOWN]), an annotation's argument, and a raw string (shaders, commands).
  *
- * So a text in lower case that is made far from its control is missed ("look up", put into a
- * sentence later). The pseudo-locale en-XA shows those on the screen.
+ * So two kinds are missed: a text in lower case that is made far from its control ("look up", put
+ * into a sentence later), and an exception's message that a screen shows. The pseudo-locale en-XA
+ * shows both on the screen.
  */
 object KotlinTexts {
     /** [text]: the literal, with `{}` in place of each template. */
@@ -21,8 +22,12 @@ object KotlinTexts {
     private val SHOWN = setOf(
         "Text", "Pill", "PrimaryButton", "SecondaryButton", "QuietButton", "ChevronRow", "ToggleRow", "ValueRow", "ValueSlider",
         "SectionLabel", "SubScreenHeader", "SettingsPage", "Caption", "AvailableWhen", "IconSquare", "makeText", "setContentTitle", "setContentText",
+        "RemoteAction", "RemoteHints", "RadioRow", "StepCard", "ProgressRing", "AppChip", "MenuRow", "InfoCard", "SettingsSection",
         "UiText.plain", "Preparing", "Starting",
     )
+
+    /** Names whose value is shown or read by TalkBack, as an argument or an assignment. */
+    private val SHOWN_NAMES = setOf("contentDescription", "stateDescription", "onClickLabel", "text", "label", "title", "caption", "trailing")
 
     /** Calls whose string the user never reads: the log, errors for the developer, keys and names. */
     private val NOT_SHOWN = setOf(
@@ -30,20 +35,22 @@ object KotlinTexts {
         "getSharedPreferences", "getString", "putString", "getBoolean", "putBoolean", "getInt", "putInt", "getFloat", "putFloat", "getLong", "putLong",
         "tourAnchor", "thread", "trace", "setName", "newWakeLock", "getMethod", "getDeclaredMethod", "getField", "getDeclaredField", "forName",
         "IllegalStateException", "IllegalArgumentException", "IOException", "Exception", "RuntimeException", "UnsupportedOperationException",
-        "startsWith", "endsWith", "contains", "removePrefix", "removeSuffix", "substringAfter", "substringBefore", "split", "setTitle", "newPlainText",
+        "startsWith", "endsWith", "contains", "removePrefix", "removeSuffix", "substringAfter", "substringBefore", "split", "newPlainText",
     )
     private val LOG_OBJECTS = setOf("Log.i", "Log.w", "Log.d", "Log.e", "Log.v")
 
-    /** A capital (also of a name: "XR Buddy", "3D depth") after signs and templates, then more words. */
-    private val WORDS = Regex("""^(\{\}|[^A-Za-z{}])*[A-Z][A-Za-z']*[,:.]? +.*[A-Za-z{]""", RegexOption.DOT_MATCHES_ALL)
-    private val ONE_WORD = Regex("""^[A-Z][a-z]{2,}[.…!?]?$""")
+    /** A capital (also of a name: "XR Buddy", "3D depth") after signs and templates, then more than that one word. */
+    private val WORDS = Regex("""^(\{\}|[^A-Za-z{}])*[A-Z][^ ]* +.*[A-Za-z0-9{]""", RegexOption.DOT_MATCHES_ALL)
+    private val ONE_WORD = Regex("""^([A-Z][a-z]+(-[A-Za-z]+)?|OK)[.…!?:]?$""")
 
-    fun isText(literal: String, calls: List<String>): Boolean {
+    /** [calls]: the calls around the literal, the inner one last. [to]: the argument or variable it is given to, or "". */
+    fun isText(literal: String, calls: List<String>, to: String = ""): Boolean {
         val inner = calls.lastOrNull { it != "" }
         if (calls.any { it in LOG_OBJECTS || it.substringAfterLast('.') in NOT_SHOWN || it.startsWith("@") }) return false
         val words = literal.replace("{}", " ")
+        if (to.substringAfterLast('.') in SHOWN_NAMES) return words.any { it.isLetter() }
         if (inner != null && (inner in SHOWN || inner.substringAfterLast('.') in SHOWN)) return words.any { it.isLetter() }
-        return ONE_WORD.matches(literal) || (WORDS.containsMatchIn(literal) && words.count { it.isLetter() } >= 5)
+        return ONE_WORD.matches(literal) || (WORDS.containsMatchIn(literal) && words.count { it.isLetter() } >= 3)
     }
 
     fun find(source: String): List<Found> = Scanner(source).run()
@@ -56,6 +63,8 @@ object KotlinTexts {
         private val open = ArrayList<String>()
         /** The last name read, and where it ended: the call's name when "(" follows. */
         private var name = ""
+        /** What the value being read is given to: `label = …`, up to the next "," or the end of the line. */
+        private var to = ""
 
         fun run(): List<Found> { code(untilBrace = false); return found.sortedBy { it.line } }
 
@@ -65,7 +74,9 @@ object KotlinTexts {
             while (i < s.length) {
                 val c = s[i]
                 when {
-                    c == '\n' -> { line++; i++ }
+                    c == '\n' -> { line++; i++; to = "" }
+                    c == '=' && name != "" && s.getOrNull(i + 1) != '=' -> { to = name; name = ""; i++ }
+                    c == ',' || c == ';' -> { to = ""; name = ""; i++ }
                     s.startsWith("//", i) -> while (i < s.length && s[i] != '\n') i++
                     s.startsWith("/*", i) -> comment()
                     s.startsWith("\"\"\"", i) -> { raw(); name = "" }
@@ -74,7 +85,7 @@ object KotlinTexts {
                     c.isLetter() || c == '_' || c == '@' -> {
                         val from = i
                         i++
-                        while (i < s.length && (s[i].isLetterOrDigit() || s[i] == '_' || s[i] == '.' || (s[i] == ':' && s[from] == '@'))) i++
+                        while (i < s.length && (s[i].isLetterOrDigit() || s[i] == '_' || s[i] == '.' || s[i] == '@' || (s[i] == ':' && s[from] == '@'))) i++
                         name = s.substring(from, i)
                     }
                     c == '(' -> { open += name; name = ""; i++ }
@@ -99,7 +110,7 @@ object KotlinTexts {
 
         private fun char() {
             i++
-            if (i < s.length && s[i] == '\\') i++
+            if (i < s.length && s[i] == '\\') i += 2
             while (i < s.length && s[i] != '\'' && s[i] != '\n') i++
             if (i < s.length && s[i] == '\'') i++
         }
@@ -113,6 +124,7 @@ object KotlinTexts {
 
         private fun string() {
             val at = line
+            val given = to
             val out = StringBuilder()
             i++
             while (i < s.length && s[i] != '"') {
@@ -129,7 +141,8 @@ object KotlinTexts {
             }
             i++
             val text = out.toString()
-            if (isText(text, open)) found += Found(at, text)
+            to = given
+            if (isText(text, open, given)) found += Found(at, text)
         }
     }
 }

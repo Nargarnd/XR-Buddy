@@ -159,7 +159,10 @@ tasks.withType<Test>().configureEach {
     inputs.files(fileTree("src/main/res") { include("values/strings*.xml") }, fileTree("../glasses-sdk/src/main") { include("res/values/strings*.xml") })
         .withPropertyName("englishTexts").withPathSensitivity(PathSensitivity.RELATIVE)
     outputs.dir(layout.buildDirectory.dir("reports/texts")).withPropertyName("textsReport")
-    environment("XRBUDDY_UPDATE_TEXTS", providers.environmentVariable("XRBUDDY_UPDATE_TEXTS").getOrElse(""))
+    val update = providers.environmentVariable("XRBUDDY_UPDATE_TEXTS").getOrElse("")
+    environment("XRBUDDY_UPDATE_TEXTS", update)
+    // It then changes the lists, which are not an output: run it each time it is asked for.
+    if (update == "1") { outputs.upToDateWhen { false }; outputs.cacheIf { false } }
 }
 
 androidComponents {

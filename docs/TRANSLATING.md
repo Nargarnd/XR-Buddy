@@ -81,8 +81,9 @@ $env:XRBUDDY_UPDATE_TEXTS=1; .\gradlew.bat :app:testDebugUnitTest --tests "*Untr
 ```
 
 The number of texts left in each area is in `app/build/reports/texts/texts-to-move.txt`, and in the summary
-of each CI run. The check does not see a text in lower case that is made far from the control that shows it
-(a part of a sentence): the pseudo-locale does.
+of each CI run. The check misses a text in lower case that is made far from the control that shows it (a part
+of a sentence), and an exception's message that a screen shows. The pseudo-locale shows both. A control of
+your own that shows a text goes into `SHOWN` in `KotlinTexts.kt`.
 
 ## See what is left: the pseudo-locale
 
