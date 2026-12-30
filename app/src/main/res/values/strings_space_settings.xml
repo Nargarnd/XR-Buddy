@@ -44,5 +44,6 @@
     <string name="calibrate_start">Start measuring</string>
     <string name="calibrate_forward">Put them on and look ahead</string>
     <string name="calibrate_forward_text">Sets \"forward\" for the space</string>
+    <!-- "Calibrate sensor" is space_settings_calibrate. -->
     <string name="calibrate_optional">Optional · also in Settings › XR Space › Calibrate sensor</string>
 </resources>

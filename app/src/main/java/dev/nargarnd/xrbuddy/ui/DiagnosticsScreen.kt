@@ -137,7 +137,7 @@ internal fun DiagnosticsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(value = command, onValueChange = { command = it }, singleLine = true, modifier = Modifier.weight(1f), label = { Text(stringResource(R.string.diagnostics_command)) })
                     Spacer(Modifier.width(8.dp))
-                    Pill(stringResource(R.string.diagnostics_run), selected = true) { shellDo("$ $command") { it.exec(command) } }
+                    Pill(stringResource(R.string.common_run), selected = true) { shellDo("$ $command") { it.exec(command) } }
                 }
             }
         }

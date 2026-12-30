@@ -42,4 +42,6 @@
     <!-- A speed: 1.5×. -->
     <string name="common_times">%1$.1f×</string>
     <string name="common_xr_space" translatable="false">XR Space</string>
+    <!-- A button: runs a command, on the phone or on the PC of a stream. -->
+    <string name="common_run">Run</string>
 </resources>

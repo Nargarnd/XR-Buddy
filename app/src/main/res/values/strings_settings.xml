@@ -68,6 +68,7 @@
     <!-- off_brightness_when_dp_connected is the name of the setting: keep it as it is. -->
     <string name="settings_ayaneo_dialog_1">AYANEO\'s system turns the console\'s screen off while a display is connected. XR Buddy can stop this: through Shizuku, it sets the console\'s setting off_brightness_when_dp_connected to 0.</string>
     <string name="settings_ayaneo_dialog_2">This is experimental. It changes the console\'s system, not only XR Buddy. The setting was tested from a computer on one AYANEO Pocket DS; this control was not yet tried on a console.</string>
+    <!-- "Casting Settings" is a page of AYANEO's own system. -->
     <string name="settings_ayaneo_dialog_3">Revert, in this same place, puts the console\'s own value back. Do it before you remove XR Buddy. AYANEO\'s settings have the same option, in Casting Settings.</string>
     <string name="settings_sound_none">No sound over the display link with this phone and glasses</string>
     <string name="settings_sound_link">Sound through the display link</string>

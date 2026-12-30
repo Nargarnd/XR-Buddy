@@ -1,7 +1,9 @@
 package dev.nargarnd.xrbuddy.moonlight
 
 import android.app.ActivityOptions
+import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
 import android.os.Handler
 import android.os.Looper
@@ -87,7 +89,7 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
             setLayout(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)
         }
         d.setContentView(
-            ComposeView(game).apply {
+            ComposeView(inAppLanguage()).apply {
                 setContent { XrTheme { Sized { Panel(onClose = ::hideMenu) } } }
             },
             ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT),
@@ -95,6 +97,15 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
         d.setOnDismissListener { if (dialog === d) dialog = null }
         dialog = d
         d.show()
+    }
+
+    /**
+     * The stream's context in XR Buddy's language. Artemis gives its stream activity the phone's language, or
+     * the one of its own setting (`UiHelper.setLocale`), whatever language the user chose for XR Buddy.
+     */
+    private fun inAppLanguage(): Context {
+        val app = XrBuddyApp.from(game).resources.configuration
+        return game.createConfigurationContext(Configuration(game.resources.configuration).apply { setLocales(app.locales) })
     }
 
     override fun hideMenu() {
@@ -239,7 +250,7 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
                         if (commands.isNotEmpty()) {
                             MenuRow(stringResource(R.string.stream_commands), trailing = if (showCommands) stringResource(R.string.stream_commands_hide) else "${commands.size}") { showCommands = !showCommands }
                             if (showCommands) commands.forEachIndexed { i, c ->
-                                MenuRow("  $c", trailing = stringResource(R.string.diagnostics_run)) { thenInGame { game.sendExecServerCmd(i) } }
+                                MenuRow("  $c", trailing = stringResource(R.string.common_run)) { thenInGame { game.sendExecServerCmd(i) } }
                             }
                         }
                         MenuRow(stringResource(R.string.stream_stats), trailing = stringResource(if (stats != null) R.string.stream_on else R.string.stream_off), divider = false) { game.toggleHUD(); onClose() }

@@ -21,6 +21,7 @@
     <string name="npu_dialog_file">%1$s (%2$d MB), from Maven Central</string>
     <string name="npu_dialog_keeps">XR Buddy keeps only the part your phone needs (about 240 MB on the phone, with AI 3D prepared for it) and deletes the download. By downloading it, you accept Qualcomm\'s terms.</string>
     <string name="npu_dialog_terms">Read Qualcomm\'s terms</string>
+    <!-- The errors of the setup name this button ("Download") and the next one. -->
     <string name="npu_dialog_download">Download (%1$d MB)</string>
     <string name="npu_dialog_have">I already have the file</string>
     <string name="npu_dialog_later">Not now</string>

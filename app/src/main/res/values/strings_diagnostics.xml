@@ -18,10 +18,10 @@
     <string name="diagnostics_tool_connect">Connect glasses SDK</string>
     <!-- The label of a text field: a command for the phone's shell. -->
     <string name="diagnostics_command">shell command</string>
-    <string name="diagnostics_run">Run</string>
     <string name="diagnostics_log">Log</string>
     <string name="diagnostics_log_clear">Clear</string>
     <string name="diagnostics_sdk">Glasses SDK checks</string>
+    <!-- "Advanced" is common_advanced; "SDK log" is settings_advanced_log, and "Debug" its choice. -->
     <string name="diagnostics_sdk_text">Hold the USB link (Settings › Advanced) and set the SDK log to Debug first. Accepted display modes re-plug the display; the session restarts and the mode reverts after 10 s.</string>
     <!-- IMU: the motion sensor. Duty: how long the panel is lit in each frame. -->
     <string name="diagnostics_sdk_info">Glasses info</string>

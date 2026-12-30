@@ -36,6 +36,7 @@
     <string name="moonlight_state_paired">Online · paired</string>
     <!-- The size of the stream: the display's own. -->
     <string name="moonlight_native">Native</string>
+    <!-- "PIN" is a page of Apollo, on the PC. -->
     <string name="moonlight_pair_pin">Open Apollo on your PC, go to PIN and type this code. It\'s only needed once.</string>
     <string name="moonlight_pair_waiting">Waiting for the PC</string>
     <string name="moonlight_library">Library</string>
