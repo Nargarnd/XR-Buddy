@@ -27,6 +27,13 @@ android {
         }
     }
 
+    // Only what the translations need (docs/TRANSLATING.md); CI runs it on the debug build. Not
+    // MissingQuantity: Spanish has one for millions, and no count here gets there.
+    lint {
+        checkOnly += listOf("MissingTranslation", "ExtraTranslation", "StringFormatInvalid", "StringFormatMatches")
+        error += listOf("MissingTranslation", "ExtraTranslation", "StringFormatInvalid", "StringFormatMatches")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

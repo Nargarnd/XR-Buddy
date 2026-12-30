@@ -1,0 +1,51 @@
+<resources>
+    <string name="home_picker_hint">Elige una app para abrirla en una ventana.</string>
+    <string name="home_loading">Cargando las apps…</string>
+    <string name="home_favourites">Favoritos</string>
+    <string name="home_apps">Apps</string>
+    <string name="home_moonlight">Streaming con Moonlight</string>
+    <string name="home_running">Abiertas</string>
+    <string name="home_running_none">Aún no hay nada abierto</string>
+    <string name="home_folder_rename">Cambiar nombre de carpeta</string>
+    <string name="home_folder_new">Carpeta nueva</string>
+    <plurals name="home_space_running">
+        <item quantity="one">Abierto · %1$d ventana</item>
+        <item quantity="other">Abierto · %1$d ventanas</item>
+    </plurals>
+    <string name="home_space_via_standard">Cambia a Standard y se abre</string>
+    <string name="home_space_ready">Listo</string>
+    <plurals name="home_space_ready_last">
+        <item quantity="one">Listo · la última vez: %1$d ventana</item>
+        <item quantity="other">Listo · la última vez: %1$d ventanas</item>
+    </plurals>
+    <string name="home_space_unverified">Listo · seguimiento de la cabeza sin comprobar en estas gafas</string>
+    <plurals name="home_space_unverified_last">
+        <item quantity="one">Listo · seguimiento de la cabeza sin comprobar en estas gafas · la última vez: %1$d ventana</item>
+        <item quantity="other">Listo · seguimiento de la cabeza sin comprobar en estas gafas · la última vez: %1$d ventanas</item>
+    </plurals>
+    <string name="home_space_refused">No se abrió: %1$s</string>
+    <string name="home_space_closed">Se cerró: %1$s</string>
+    <string name="home_space_returning">XR Space está volviendo</string>
+    <string name="home_space_starting">La sesión está empezando</string>
+    <string name="home_space_no_session">Empieza antes una sesión</string>
+    <string name="home_space_hud">Quita antes el HUD</string>
+    <string name="home_space_desktop3d">Quita antes el escritorio 3D</string>
+    <string name="home_space_film">Para antes la película</string>
+    <string name="home_search">Buscar apps</string>
+    <string name="home_search_clear">Borrar</string>
+    <string name="home_close_app">Cerrar %1$s</string>
+    <string name="home_favourite_remove">Quitar de favoritos</string>
+    <string name="home_favourites_full">Favoritos llenos (%1$d)</string>
+    <string name="home_favourite_add">Añadir a favoritos</string>
+    <string name="home_move_to_folder">Mover a una carpeta…</string>
+    <string name="home_folder_take_out">Quitar de %1$s</string>
+    <string name="home_move_to">Mover a</string>
+    <string name="home_move_to_new">Carpeta nueva…</string>
+    <string name="home_folder_delete">Eliminar carpeta y conservar sus apps</string>
+    <string name="home_folder_type">Escribe el nombre con el teclado del trackpad.</string>
+    <string name="home_folder_name">Nombre de la carpeta</string>
+    <string name="home_folder_save">Guardar</string>
+    <string name="home_running_empty">No hay nada abierto. Toca donde quieras para volver.</string>
+    <string name="home_coach">Mueve un dedo por el teléfono para mover este punto. Toca para hacer clic. Toca con tres dedos para volver aquí.</string>
+    <string name="home_coach_goes">Esta nota desaparece con tu primer clic.</string>
+</resources>

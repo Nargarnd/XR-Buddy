@@ -1,0 +1,10 @@
+<resources>
+    <string name="overlay_call">Llamada entrante</string>
+    <string name="overlay_call_answer">Responder \u0020(mantén Subir volumen)</string>
+    <string name="overlay_call_decline">Rechazar \u0020(mantén Bajar volumen)</string>
+    <string name="overlay_running_none">No hay nada abierto en las gafas</string>
+    <string name="overlay_running">Apps abiertas en las gafas</string>
+    <string name="overlay_running_open">Abrir %1$s</string>
+    <string name="overlay_running_close">Cerrar app</string>
+    <string name="overlay_lock">Pantalla del teléfono apagada. Mantén pulsado Bajar volumen para desbloquear.</string>
+</resources>

@@ -1,0 +1,41 @@
+<resources>
+    <string name="space_app_left">La app salió de la ventana</string>
+    <string name="space_hint">Abre una app desde la barra de abajo, o con +</string>
+    <string name="space_no_windows">sin ventanas</string>
+    <plurals name="space_windows">
+        <item quantity="one">%1$d ventana</item>
+        <item quantity="other">%1$d ventanas</item>
+    </plurals>
+    <string name="space_status_tracking">Con seguimiento · %1$s</string>
+    <string name="space_status_not_tracking">Sin seguimiento · %1$s</string>
+    <string name="space_rotate">Girar</string>
+    <string name="space_move_to_phone">Pasar al teléfono</string>
+    <string name="space_close_app">Cerrar app</string>
+    <string name="space_all_apps">Todas las apps</string>
+    <string name="space_notice_full">Cierra antes una ventana</string>
+    <string name="space_notice_moonlight">Moonlight se queda en horizontal</string>
+    <string name="space_notice_not_opened">%1$s no se abrió</string>
+    <string name="space_notice_not_moved">No se pudo mover %1$s</string>
+    <string name="space_notice_2d">XR Space necesita 2D: las gafas vuelven a estar en 2D</string>
+    <string name="space_ask_open_phone">está abierta en el teléfono</string>
+    <string name="space_ask_open_glasses">está abierta en las gafas</string>
+    <string name="space_ask_open_window">está abierta en otra ventana</string>
+    <string name="space_ask_move">Traerla aquí</string>
+    <string name="space_ask_move_caption">Tal como está, si la app lo permite</string>
+    <string name="space_ask_split">Está en pantalla dividida</string>
+    <string name="space_ask_pip">Está en imagen en imagen</string>
+    <string name="space_ask_floating">Está en una ventana flotante</string>
+    <string name="space_ask_not_full">No está a pantalla completa</string>
+    <string name="space_ask_fresh">Abrirla de nuevo</string>
+    <string name="space_ask_fresh_phone">La cierra en el teléfono y la abre desde cero</string>
+    <string name="space_ask_fresh_glasses">La cierra en las gafas y la abre desde cero</string>
+    <string name="space_ask_fresh_window">La cierra en la otra ventana y la abre desde cero</string>
+    <string name="space_ask_leave_phone">Para dejarla en el teléfono, cierra esta ventana.</string>
+    <string name="space_ask_leave_glasses">Para dejarla en las gafas, cierra esta ventana.</string>
+    <string name="space_ask_leave_window">Para dejarla en la otra ventana, cierra esta.</string>
+    <string name="space_uses_sensor">Sal antes de XR Space: está usando el sensor de movimiento</string>
+    <string name="space_exit_first">Sal antes de XR Space</string>
+    <string name="space_check_scale">El seguimiento de la cabeza lee %1$.2f g, no 1 g. Envía un informe del dispositivo.</string>
+    <string name="space_check_tilt">La gravedad está a %1$.0f° de la vertical. Ponte las gafas y prueba otra vez. Si ya las llevas, abre Ajustes › Diagnóstico y registro › Comprobar seguimiento de la cabeza.</string>
+    <string name="space_check_clock">El reloj del sensor va a %1$.2f× el del teléfono. Envía un informe del dispositivo.</string>
+</resources>

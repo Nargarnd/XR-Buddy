@@ -1,0 +1,37 @@
+<resources>
+    <string name="space_settings_unverified_on">El seguimiento de la cabeza no está comprobado en %1$s. Si las ventanas no se quedan en su sitio al girar la cabeza, abre Ajustes › Diagnóstico y registro › Comprobar seguimiento de la cabeza y envía el informe del dispositivo.</string>
+    <string name="space_settings_unverified">El seguimiento de la cabeza no está comprobado en estas gafas. Si las ventanas no se quedan en su sitio al girar la cabeza, abre Ajustes › Diagnóstico y registro › Comprobar seguimiento de la cabeza y envía el informe del dispositivo.</string>
+    <string name="space_settings_tracking">Seguimiento</string>
+    <string name="space_settings_calibrate">Calibrar sensor</string>
+    <string name="space_settings_calibrate_never">Aún no</string>
+    <string name="space_settings_calibrate_now">Ahora mismo</string>
+    <string name="space_settings_only_open">Con XR Space abierto</string>
+    <string name="space_settings_pause">Pausar el seguimiento</string>
+    <string name="space_settings_pause_caption">Las ventanas se quedan donde están en las gafas</string>
+    <string name="space_settings_windows">Ventanas</string>
+    <string name="space_settings_text_size">Tamaño del texto</string>
+    <string name="space_settings_restore">Recuperar las últimas ventanas</string>
+    <string name="space_settings_restore_caption">XR Space se abre con las ventanas que tenía en estas gafas</string>
+    <string name="space_settings_degrees">%1$+.0f°</string>
+    <string name="space_settings_height">Altura de las ventanas</string>
+    <string name="space_settings_height_caption">Más alto para leer recostado, más bajo para mirar las ventanas desde arriba.</string>
+    <string name="space_settings_tilt">Inclinación</string>
+    <string name="space_settings_tilt_caption">Para gafas que quedan inclinadas en la cabeza.</string>
+    <string name="space_settings_pointer">Velocidad del puntero en XR Space</string>
+    <string name="space_settings_pointer_caption">Se suma a la velocidad del puntero del trackpad.</string>
+    <string name="calibrate_not_started">El seguimiento de la cabeza no arrancó</string>
+    <string name="calibrate_stopped">El sensor de movimiento se paró; vuelve a esta pantalla para intentarlo otra vez</string>
+    <string name="calibrate_title">XR Space · Calibrar</string>
+    <string name="calibrate_heading">Tres pasos, una vez por cada par de gafas</string>
+    <string name="calibrate_connected">Gafas conectadas</string>
+    <string name="calibrate_rate">El sensor de movimiento responde a %1$d Hz</string>
+    <string name="calibrate_waiting">Esperando al sensor de movimiento</string>
+    <string name="calibrate_measure">Medir la deriva en reposo</string>
+    <string name="calibrate_measure_text">Pon las gafas planas en una mesa y no las toques durante 5 s.</string>
+    <string name="calibrate_moving">Se mueven · vuelve a empezar</string>
+    <string name="calibrate_still">Quietas · quedan %1$d s</string>
+    <string name="calibrate_start">Empezar a medir</string>
+    <string name="calibrate_forward">Póntelas y mira al frente</string>
+    <string name="calibrate_forward_text">Marca dónde está el frente en XR Space</string>
+    <string name="calibrate_optional">Opcional · también en Ajustes › XR Space › Calibrar sensor</string>
+</resources>

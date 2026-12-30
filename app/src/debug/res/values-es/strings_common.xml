@@ -1,0 +1,28 @@
+<resources>
+    <string name="common_cancel">Cancelar</string>
+    <string name="common_done">Hecho</string>
+    <string name="common_rename">Cambiar nombre</string>
+    <string name="common_delete">Eliminar</string>
+    <string name="common_working">En ello…</string>
+    <string name="common_plug_in">Conecta las gafas</string>
+    <string name="common_held_by">%1$s está usando las gafas. Termina su sesión allí para empezar aquí.</string>
+    <string name="common_grant">Conceder</string>
+    <string name="common_allow">Permitir</string>
+    <string name="common_open_settings">Abrir ajustes</string>
+    <string name="common_change_video">Cambiar vídeo</string>
+    <string name="common_choose_video">Elegir un vídeo</string>
+    <string name="common_play_video">Reproducir un vídeo</string>
+    <string name="common_brightness">Brillo</string>
+    <string name="common_glasses">Gafas</string>
+    <string name="common_setup">Configuración y permisos</string>
+    <string name="common_back">Atrás</string>
+    <string name="common_close">Cerrar</string>
+    <string name="common_copy">Copiar</string>
+    <string name="common_advanced">Avanzado</string>
+    <string name="common_check_tracking">Comprobar seguimiento de la cabeza</string>
+    <string name="common_diagnostics">Diagnóstico y registro</string>
+    <string name="common_dpi">%1$d dpi</string>
+    <string name="common_seconds">%1$d s</string>
+    <string name="common_times">%1$.1f×</string>
+    <string name="common_run">Ejecutar</string>
+</resources>

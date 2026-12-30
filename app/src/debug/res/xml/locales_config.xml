@@ -3,5 +3,6 @@
      pseudo-locale en-XA, which shows the texts that are not a resource yet (docs/TRANSLATING.md). -->
 <locale-config xmlns:android="http://schemas.android.com/apk/res/android" android:defaultLocale="en">
     <locale android:name="en" />
+    <locale android:name="es" />
     <locale android:name="en-XA" />
 </locale-config>

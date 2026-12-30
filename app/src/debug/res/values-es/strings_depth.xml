@@ -1,0 +1,4 @@
+<resources>
+    <string name="depth_no_maps">El modelo de profundidad no da una profundidad útil en la GPU ni en la CPU de este teléfono</string>
+    <string name="depth_too_slow">Este teléfono no puede ejecutar el modelo de profundidad en su GPU (%1$d ms por mapa en la CPU)</string>
+</resources>

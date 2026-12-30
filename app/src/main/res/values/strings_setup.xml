@@ -49,18 +49,22 @@
     <string name="setup_install_where">Install it from either store, then come back here.</string>
     <string name="setup_install_play" translatable="false">Google Play</string>
     <string name="setup_install_github">GitHub releases</string>
-    <!-- The page of Android's settings with the version of the phone. -->
+    <!-- The page of Android's settings with the version of the phone: as Android itself, Xiaomi and Samsung call it in your language. -->
     <string name="setup_about_phone">About phone</string>
     <string name="setup_about_tablet">About tablet</string>
+    <string name="setup_about_phone_xiaomi">About phone</string>
+    <string name="setup_about_tablet_xiaomi">About tablet</string>
+    <string name="setup_about_phone_samsung">About phone</string>
+    <string name="setup_about_tablet_samsung">About tablet</string>
     <string name="setup_start_text">Shizuku starts through Wireless debugging. The phone needs to be on Wi-Fi.</string>
     <string name="setup_start_ok">Shizuku is running</string>
     <string name="setup_start_waiting">Waiting for Shizuku to start…</string>
     <string name="setup_dev_title">Turn on Developer options</string>
-    <!-- %1$s: setup_about_phone or setup_about_tablet. One text for each maker: the words of its settings. -->
+    <!-- %1$s: one of the setup_about_... texts. One text for each maker: the words of its settings. -->
     <string name="setup_dev_xiaomi">Settings › %1$s: tap OS version seven times.</string>
     <string name="setup_dev_samsung">Settings › %1$s › Software information: tap Build number seven times.</string>
     <string name="setup_dev_other">Settings › %1$s: tap Build number seven times.</string>
-    <!-- A button. %1$s: setup_about_phone or setup_about_tablet. -->
+    <!-- A button. %1$s: one of the setup_about_... texts. -->
     <string name="setup_dev_open">Open %1$s</string>
     <string name="setup_adb_title">Turn on Wireless debugging</string>
     <string name="setup_adb_xiaomi">Settings › Additional settings › Developer options › Wireless debugging.</string>

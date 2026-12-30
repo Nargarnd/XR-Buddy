@@ -222,7 +222,14 @@ private fun InstallStep(installed: Boolean) {
 private fun StartStep(running: Boolean) {
     val context = LocalContext.current
     val family = PhoneProfile.family
-    val about = stringResource(if (context.resources.configuration.smallestScreenWidthDp >= 600) R.string.setup_about_tablet else R.string.setup_about_phone)
+    val tablet = context.resources.configuration.smallestScreenWidthDp >= 600
+    val about = stringResource(
+        when (family) {
+            PhoneProfile.Family.Xiaomi -> if (tablet) R.string.setup_about_tablet_xiaomi else R.string.setup_about_phone_xiaomi
+            PhoneProfile.Family.Samsung -> if (tablet) R.string.setup_about_tablet_samsung else R.string.setup_about_phone_samsung
+            else -> if (tablet) R.string.setup_about_tablet else R.string.setup_about_phone
+        },
+    )
     val dev = SetupModel.developerOptionsOn(context)
     val wifi = SetupModel.wirelessDebuggingOn(context)
     Heading(stringResource(R.string.setup_step_start), stringResource(R.string.setup_start_text))

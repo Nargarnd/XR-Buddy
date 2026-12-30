@@ -1,0 +1,36 @@
+<resources>
+    <string name="npu_title">AI 3D más rápido con la NPU</string>
+    <string name="npu_set_up">Configurar</string>
+    <string name="npu_off">No: AI 3D usa la GPU</string>
+    <string name="npu_not_set_up">No: AI 3D usa la GPU. Con la NPU configurada, el doble de rápido y con menos batería.</string>
+    <string name="npu_details">Detalles: %1$s</string>
+    <string name="npu_downloading">Descargando…</string>
+    <string name="npu_downloading_percent">Descargando… %1$d %%</string>
+    <string name="npu_carries_on">Sigue aunque salgas de esta pantalla.</string>
+    <string name="npu_checking">Comprobando el archivo…</string>
+    <string name="npu_preparing">Preparando…</string>
+    <string name="npu_on">Sí: runtime de Qualcomm %1$s</string>
+    <string name="npu_remove">Quitar los archivos de Qualcomm</string>
+    <string name="npu_dialog">Para un AI 3D más rápido hace falta un archivo de Qualcomm</string>
+    <string name="npu_dialog_why">La NPU de tu teléfono puede ejecutar AI 3D el doble de rápido, más o menos, y con menos batería. El software que la maneja es de Qualcomm, y su licencia no permite que XR Buddy lo incluya en la app. Puedes conseguirlo gratis de Qualcomm, en un solo archivo:</string>
+    <string name="npu_dialog_file">%1$s (%2$d MB), de Maven Central</string>
+    <string name="npu_dialog_keeps">XR Buddy guarda solo la parte que necesita tu teléfono (unos 240 MB en el teléfono, con AI 3D preparado para él) y borra la descarga. Al descargarlo, aceptas las condiciones de Qualcomm.</string>
+    <string name="npu_dialog_terms">Leer las condiciones de Qualcomm</string>
+    <string name="npu_dialog_download">Descargar (%1$d MB)</string>
+    <string name="npu_dialog_have">Ya tengo el archivo</string>
+    <string name="npu_dialog_later">Ahora no</string>
+    <string name="npu_download_title">Runtime de Qualcomm para un AI 3D más rápido</string>
+    <string name="npu_no_storage">El almacenamiento del teléfono no está disponible ahora. Inténtalo de nuevo en un momento.</string>
+    <string name="npu_no_downloads">El gestor de descargas de Android no está disponible. Actívalo en los ajustes del teléfono, o descarga el archivo en un navegador y toca \"Ya tengo el archivo\".</string>
+    <string name="npu_download_failed">La descarga falló. Comprueba tu conexión y toca Descargar otra vez.</string>
+    <string name="npu_no_space">El teléfono necesita unos %1$d MB libres para configurarlo. Libera espacio y prueba otra vez.</string>
+    <string name="npu_not_read">XR Buddy no pudo leer ese archivo. Toca Descargar para obtenerlo.</string>
+    <string name="npu_other_file">Este no es el archivo que necesita XR Buddy. Toca Descargar para obtenerlo.</string>
+    <string name="npu_not_supported">La NPU de este teléfono no es compatible.</string>
+    <string name="npu_no_runtime">Este archivo de Qualcomm no tiene un runtime para el chip de este teléfono (Hexagon v%1$d), así que AI 3D sigue en la GPU.</string>
+    <string name="npu_not_unpacked">XR Buddy no pudo descomprimir el archivo; quizá al teléfono le falte espacio. Libera espacio y prueba otra vez.</string>
+    <string name="npu_not_prepared">XR Buddy no pudo preparar la NPU de este teléfono, así que AI 3D sigue en la GPU.</string>
+    <string name="npu_preparing_step">Preparando AI 3D para tu teléfono (unos 10 s)…</string>
+    <string name="npu_needs_snapdragon">Necesita un teléfono con un chip Snapdragon de Qualcomm</string>
+    <string name="npu_chip_unknown">XR Buddy aún no es compatible con la NPU de este chip (%1$s)</string>
+</resources>

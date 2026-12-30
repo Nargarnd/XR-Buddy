@@ -78,15 +78,17 @@ The stream's own screens come from the Artemis module, which has translations of
 One translation in Spain's Spanish serves all Spanish-speaking regions. The app says **tú**: "Conecta las gafas",
 "Toca para reintentar". Short and plain; on a button or in a tight row the shorter word wins. Only the first word
 of a title or a button has a capital ("Reproducir un vídeo"). A name of the phone's system is the one that Android
-or the maker shows in Spanish ("Depuración inalámbrica").
+or the maker shows in Spanish ("Depuración inalámbrica"); where the makers differ, each has its own text
+(`setup_about_phone`, `…_xiaomi`, `…_samsung`). The names in "What stays in English" have no article where the
+sentence reads well without one ("Abriendo Glasses Home…").
 
 | English | Spanish | Note |
 | --- | --- | --- |
 | glasses | gafas | |
-| phone | móvil | not "teléfono" |
+| phone | teléfono | not "móvil" |
 | app | app | plural "apps" |
 | session | sesión | Start: Empezar sesión. Stop: Terminar sesión. Not "iniciar" or "cerrar sesión": those are log in and log out |
-| trackpad | panel táctil | |
+| trackpad | trackpad | |
 | pointer, cursor | puntero | |
 | tap / hold / drag | toca / mantén pulsado / arrastra | |
 | display (of the glasses) | pantalla | |
@@ -96,7 +98,7 @@ or the maker shows in Spanish ("Depuración inalámbrica").
 | glasses picture | imagen de las gafas | |
 | head tracking | seguimiento de la cabeza | |
 | Anchor / Follow / Off | Fijo / Seguir / No | the glasses' head tracking modes |
-| Recenter | Centrar | |
+| Recenter | Recentrar | |
 | motion sensor | sensor de movimiento | |
 | calibrate | calibrar | |
 | depth | profundidad | |
@@ -109,16 +111,16 @@ or the maker shows in Spanish ("Depuración inalámbrica").
 | running apps | apps abiertas | |
 | favourites | favoritos | |
 | folder | carpeta | |
-| preset | ajuste guardado | |
+| preset | preajuste | |
 | settings | ajustes | |
 | setup | configuración | |
 | permission | permiso | |
 | key service | servicio de teclas | |
-| film remote | mando de la película | the remote: el mando |
+| film remote | control remoto | also for the other remotes: el control remoto |
 | film / video | película / vídeo | |
 | stream | streaming | |
 | camera peek | vistazo con la cámara | |
-| tour | guía | |
+| tour | tour | |
 | device report | informe del dispositivo | |
 | log | registro | |
 | plug in / unplug | conectar / desconectar | |
@@ -141,6 +143,18 @@ The check misses a text in lower case that is made far from the control that sho
 of a sentence), and an exception's message that a screen shows. The pseudo-locale shows both. A control of
 your own that shows a text goes into `SHOWN` in `KotlinTexts.kt`.
 
+## The check of the translations
+
+`TranslationsTest` (a unit test) reads every `values-<language>` folder. It fails when a text is missing or is not
+in English any more, and when its format arguments are not those of the English text. Android's lint checks the
+same from its side (missing and left-over texts, wrong formats); CI runs both:
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest --tests "*TranslationsTest" :app:lintDebug :glasses-sdk:lintDebug
+```
+
+So a new or changed English text needs its translation in the same PR.
+
 ## See what is missing: the pseudo-locale
 
 Debug builds have the language `en-XA`, made from the English texts at build time: each one gets accents and
@@ -157,8 +171,9 @@ adb shell cmd locale set-app-locales dev.nargarnd.xrbuddy.debug --locales ""    
 Set `texts_language` (`glasses-sdk/src/main/res/values/strings_language.xml`) to the language's tag in its folder:
 names that Java gives, such as those of a film's audio tracks, follow it.
 
-1. While it is in the works, its texts are in `app/src/debug/res/values-<language>/` and its line is in
-   `app/src/debug/res/xml/locales_config.xml`: debug builds have it, release builds do not.
+1. While it is in the works, its texts are in `app/src/debug/res/values-<language>/` and
+   `glasses-sdk/src/debug/res/values-<language>/`, in files with the same names as the English ones, and its line is
+   in `app/src/debug/res/xml/locales_config.xml`: debug builds have it, release builds do not. Spanish is here.
 2. When every text is translated and every screen has been checked in that language, move the texts to
-   `app/src/main/res/values-<language>/` and add the language to `app/src/main/res/xml/locales_config.xml`.
+   `src/main/res/values-<language>/` of the two modules and add the language to `app/src/main/res/xml/locales_config.xml`.
    Settings › Language is there as soon as a build has more than one language.

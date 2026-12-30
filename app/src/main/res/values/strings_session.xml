@@ -2,8 +2,12 @@
 <resources>
     <!-- %1$d restarts in %2$d seconds, %3$s the cause that came most (loop_cause_...), %4$s is loop_try_again. -->
     <string name="loop_reason">The session restarted %1$d times in %2$d s (%3$s), so XR Buddy stopped it. %4$s</string>
-    <!-- %1$s: what the glasses showed (3D desktop, HUD, work display), %2$s is loop_try_again. -->
+    <!-- %1$s: what the glasses showed: a loop_look_... text, or the name HUD or 3D Game. %2$s is loop_try_again. -->
     <string name="loop_picture_lost">The %1$s lost its picture 3 times in 60 s, so XR Buddy stopped the session. %2$s</string>
+    <!-- What the glasses showed, put into loop_picture_lost: in lower case. -->
+    <string name="loop_look_work">work display</string>
+    <string name="loop_look_3d">3D desktop</string>
+    <string name="loop_look_picture">glasses picture</string>
     <!-- "Start session" is the button of the main screen. -->
     <string name="loop_try_again">To try again, unplug the glasses for 5 s, or tap Start session.</string>
     <string name="loop_cause_replugged">the glasses display was re-plugged</string>
