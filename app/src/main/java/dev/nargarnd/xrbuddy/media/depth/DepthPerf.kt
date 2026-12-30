@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build
 import dev.nargarnd.xrbuddy.BuildConfig
+import dev.nargarnd.xrbuddy.R
+import dev.nargarnd.xrbuddy.text.UiText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -103,10 +105,10 @@ object DepthPerf {
      * Why AI 3D with [profile] is off on this phone: no path gave usable maps, and the NPU won't
      * run it either (its setup checked it against the CPU); null otherwise.
      */
-    fun broken(profile: DepthEngine.Profile): String? {
+    fun broken(profile: DepthEngine.Profile): UiText? {
         if (_fallback.value?.step != Step.Off) return null
         if (context?.let { DepthEngine.npuReady(it, profile) } == true) return null
-        return "The depth model gives no usable depth on this phone's GPU or CPU"
+        return UiText(R.string.depth_no_maps)
     }
 
     /**
@@ -118,11 +120,11 @@ object DepthPerf {
         "; GL: " + (glRenderer ?: "not read yet")
 
     /** Why live 3D with [profile] is off on this phone; null when it runs (or hasn't been measured yet). */
-    fun tooSlow(profile: DepthEngine.Profile): String? {
+    fun tooSlow(profile: DepthEngine.Profile): UiText? {
         broken(profile)?.let { return it }
         val m = _measures.value[profile] ?: return null
         // The NPU counts as an accelerator like the GPU.
         val accelerated = m.accelerator.contains("GPU", ignoreCase = true) || m.accelerator.contains("NPU", ignoreCase = true)
-        return if (!accelerated && m.ms > CPU_LIMIT_MS) "This phone can't run the depth model on its GPU (${m.ms} ms per map on the CPU)" else null
+        return if (!accelerated && m.ms > CPU_LIMIT_MS) UiText(R.string.depth_too_slow, m.ms) else null
     }
 }

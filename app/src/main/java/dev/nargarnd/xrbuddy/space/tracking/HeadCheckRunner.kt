@@ -2,10 +2,12 @@ package dev.nargarnd.xrbuddy.space.tracking
 
 import android.content.Context
 import android.os.SystemClock
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.glasses.GlassesController
 import dev.nargarnd.xrbuddy.glasses.HostImuAxes
 import dev.nargarnd.xrbuddy.glasses.ImuAxes
 import dev.nargarnd.xrbuddy.glasses.XrGlasses
+import dev.nargarnd.xrbuddy.text.UiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -50,14 +52,14 @@ class HeadCheckRunner(
          */
         data class Done(val lines: List<HeadCheck.Line>, val summary: List<String>, val axes: Axes? = null) : State
         /** It could not run or stopped: [reason]. No result is kept. */
-        data class Stopped(val reason: String) : State
+        data class Stopped(val reason: UiText) : State
     }
 
     /**
      * The IMU axes after a run (#195): [now] the glasses' ([XrGlasses.hostImuAxes]), [fit] what the
      * moves gave, and [note] what the last action on them did, or why it could not.
      */
-    data class Axes(val now: HostImuAxes, val fit: ImuAxesFit.Result, val note: String? = null) {
+    data class Axes(val now: HostImuAxes, val fit: ImuAxesFit.Result, val note: UiText? = null) {
         /** Axes from the moves that differ from the ones in use: "Use these axes for these glasses" stores them. */
         val offer: ImuAxes? get() = (fit as? ImuAxesFit.Result.Found)?.axes?.takeIf { it != now.inUse }
 
@@ -93,10 +95,10 @@ class HeadCheckRunner(
     private var axesOfRun: HostImuAxes? = null
 
     /** Why the check can't run now, for a greyed-out button; null when it can. */
-    val unavailable: String?
+    val unavailable: UiText?
         get() = when {
             running -> null
-            tracking.tracker != null -> "Exit XR Space first: it uses the motion sensor now"
+            tracking.tracker != null -> UiText(R.string.space_uses_sensor)
             else -> glasses.hostImuUnavailable
         }
 
@@ -119,16 +121,16 @@ class HeadCheckRunner(
                 still?.add(arrivedNs, gx, gy, gz, ax, ay, az)
                 turn?.add(tNs, gx, gy, gz)
             },
-            onStopped = { reason -> scope.launch { if (run === token) stop("The motion sensor stopped: $reason") } },
+            onStopped = { reason -> scope.launch { if (run === token) stop(UiText(R.string.head_check_stopped, reason)) } },
         )
-        if (!opened) { tracking.heldBy = null; _state.value = State.Stopped(glasses.hostImuUnavailable ?: "The motion sensor did not start"); return }
+        if (!opened) { tracking.heldBy = null; _state.value = State.Stopped(glasses.hostImuUnavailable ?: UiText(R.string.head_check_not_started)); return }
         run = token
         log("Check head tracking: started on ${model()}; the glasses lie still for ${HeadCheck.STILL_MS / 1000} s")
         watchdog = scope.launch {
             // Not before the still part is over: a start that never brings a sample is its finding, and is kept.
             delay(HeadCheck.STILL_MS + 1_000)
             while (true) {
-                if (SystemClock.uptimeMillis() - lastSampleAt > HeadCheck.SILENT_MS) { stop("The motion sensor stopped sending (the glasses were unplugged, or the session ended)"); return@launch }
+                if (SystemClock.uptimeMillis() - lastSampleAt > HeadCheck.SILENT_MS) { stop(UiText(R.string.head_check_silent)); return@launch }
                 delay(500)
             }
         }
@@ -155,7 +157,7 @@ class HeadCheckRunner(
         // The stream is open, and the glasses' own head tracking off, while it waits: not for ever.
         job = scope.launch {
             delay(HeadCheck.READY_WAIT_MS)
-            stop("No move was started within ${HeadCheck.READY_WAIT_MS / 1000} s")
+            stop(UiText(R.string.head_check_no_move, HeadCheck.READY_WAIT_MS / 1000))
         }
     }
 
@@ -189,7 +191,7 @@ class HeadCheckRunner(
         _state.value = State.Idle(stored())
     }
 
-    private fun stop(reason: String) {
+    private fun stop(reason: UiText) {
         if (!running) return
         close()
         log("Check head tracking: stopped ($reason)")
@@ -220,17 +222,17 @@ class HeadCheckRunner(
     fun useFoundAxes() {
         val done = _state.value as? State.Done ?: return
         val axes = done.axes?.offer ?: return
-        applyAxes(done, axes, "These axes are stored for these glasses. Run the check again to confirm them.")
+        applyAxes(done, axes, UiText(R.string.head_check_axes_stored))
     }
 
     /** "Go back to the standard axes": removes the axes stored for these glasses (#195). */
     fun standardAxes() {
         val done = _state.value as? State.Done ?: return
         if (done.axes?.canReset != true) return
-        applyAxes(done, null, "The standard axes of this model are back.")
+        applyAxes(done, null, UiText(R.string.head_check_axes_back))
     }
 
-    private fun applyAxes(done: State.Done, axes: ImuAxes?, ok: String) {
+    private fun applyAxes(done: State.Done, axes: ImuAxes?, ok: UiText) {
         val a = done.axes ?: return
         val refused = tracking.setAxes(axes)
         if (refused != null) log("Check head tracking: axes not changed ($refused)")
@@ -271,6 +273,6 @@ class HeadCheckRunner(
     private companion object {
         const val KEY_RESULT = "result"
         const val KEY_AT = "at"
-        const val HELD = "The head tracking check is running: finish it first"
+        val HELD = UiText(R.string.head_check_running)
     }
 }

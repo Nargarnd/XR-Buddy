@@ -25,6 +25,7 @@ import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.session.PicturePath
 import dev.nargarnd.xrbuddy.session.RestRules
 import dev.nargarnd.xrbuddy.session.SessionManager
+import dev.nargarnd.xrbuddy.text.UiText
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,6 +50,7 @@ import dev.nargarnd.xrbuddy.ui.theme.ToggleRow
 import dev.nargarnd.xrbuddy.ui.theme.ValueRow
 import dev.nargarnd.xrbuddy.ui.theme.ValueSlider
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
+import dev.nargarnd.xrbuddy.util.text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.runtime.LaunchedEffect
@@ -154,7 +156,7 @@ internal fun DisplaySettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit)
         XrCard {
             // A phone that showed these glasses at 60 Hz after 120 Hz was sent (#193).
             val no120 = remember(caps, settings) { app.session.refresh120Unavailable() }
-            AvailableWhen(if (!caps.refresh120) stringResource(R.string.settings_display_no_120) else no120) {
+            AvailableWhen(if (!caps.refresh120) stringResource(R.string.settings_display_no_120) else no120?.text()) {
                 ToggleRow(stringResource(R.string.settings_display_120), settings.refresh120 && no120 == null, caption = stringResource(R.string.settings_display_120_caption)) { v -> app.session.setRefresh120(v) }
             }
             Divider()
@@ -274,11 +276,11 @@ private fun AyaneoScreenFixRow(app: XrBuddyApp) {
     val shell by app.shell.state.collectAsStateWithLifecycle()
     var confirm by remember { mutableStateOf(false) }
     var working by remember { mutableStateOf(false) }
-    var problem by remember { mutableStateOf<String?>(null) }
+    var problem by remember { mutableStateOf<UiText?>(null) }
     val scope = rememberCoroutineScope()
     val service = (shell as? dev.nargarnd.xrbuddy.shell.ShellClient.State.Ready)?.service
     val ayaneo = dev.nargarnd.xrbuddy.session.PhoneProfile.isAyaneo
-    fun run(action: ((String) -> String) -> String?) {
+    fun run(action: ((String) -> String) -> UiText?) {
         val s = service ?: return
         working = true
         scope.launch { problem = withContext(Dispatchers.IO) { action(s::exec) }; working = false }
@@ -297,7 +299,7 @@ private fun AyaneoScreenFixRow(app: XrBuddyApp) {
             Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
                 Text(label, color = Xr.Text, fontSize = XrType.Body)
                 Text(
-                    problem ?: when {
+                    problem?.text() ?: when {
                         s?.applied == true -> stringResource(R.string.settings_ayaneo_applied)
                         s?.on == true -> stringResource(R.string.settings_ayaneo_already)
                         else -> stringResource(R.string.settings_ayaneo_off)
@@ -485,8 +487,11 @@ internal fun AdvancedSettingsScreen(onBack: () -> Unit) {
             }
             if (refused) {
                 Text(
-                    homeRefusal?.takeIf { it.landed != dev.nargarnd.xrbuddy.session.HomeRefusal.NOWHERE }?.let { stringResource(R.string.settings_picture_refused_on, it.where) }
-                        ?: stringResource(R.string.settings_picture_refused),
+                    when (val on = homeRefusal?.landed ?: dev.nargarnd.xrbuddy.session.HomeRefusal.NOWHERE) {
+                        dev.nargarnd.xrbuddy.session.HomeRefusal.NOWHERE -> stringResource(R.string.settings_picture_refused)
+                        android.view.Display.DEFAULT_DISPLAY -> stringResource(R.string.settings_picture_refused_phone)
+                        else -> stringResource(R.string.settings_picture_refused_on, on)
+                    },
                     color = Xr.Warn, fontSize = XrType.Caption, modifier = Modifier.padding(bottom = 4.dp),
                 )
                 QuietButton(stringResource(R.string.settings_picture_again), modifier = Modifier.padding(bottom = 6.dp), color = Xr.Accent) { app.session.forgetHomeRefusal() }

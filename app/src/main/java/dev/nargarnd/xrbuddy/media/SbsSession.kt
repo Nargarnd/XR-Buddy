@@ -578,7 +578,7 @@ class SbsSession(private val app: XrBuddyApp) {
         // An Error left from an earlier try must not end the wait at once: only a new state counts.
         val before = session.state.value
         // A start that is refused before it begins (the other build keeps the glasses) leaves no state to wait for.
-        val refused = CompletableDeferred<String>()
+        val refused = CompletableDeferred<UiText>()
         if (before !is SessionManager.State.Starting) session.requestStart { refused.complete(it) }
         scope.launch {
             val s: Any? = withTimeoutOrNull(SESSION_FOR_FILM_MS) {
@@ -600,7 +600,7 @@ class SbsSession(private val app: XrBuddyApp) {
                 s is SessionManager.State.Active && _state.value is State.Idle -> start(uri ?: _lastUri.value)
                 s is SessionManager.State.Active -> { log("SBS: the player is busy (${_state.value::class.simpleName}); not starting"); _failure.value = UiText(R.string.film_busy) }
                 s is SessionManager.State.Error -> fail(UiText(R.string.film_no_session, s.message))
-                s is String -> fail(UiText(R.string.film_no_session, UiText.plain(s.replaceFirstChar { it.lowercase() })))
+                s is UiText -> fail(UiText(R.string.film_no_session, s))
                 else -> fail(UiText(R.string.film_no_session_in, SESSION_FOR_FILM_MS / 1000))
             }
         }

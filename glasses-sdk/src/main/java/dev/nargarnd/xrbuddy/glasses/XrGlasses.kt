@@ -1,6 +1,7 @@
 package dev.nargarnd.xrbuddy.glasses
 
 import android.hardware.usb.UsbDevice
+import dev.nargarnd.xrbuddy.text.UiText
 import kotlinx.coroutines.flow.StateFlow
 
 // The state types are still the VITURE controller's (its fields are a superset of what other glasses
@@ -144,7 +145,7 @@ interface XrGlasses {
      * as what the user can do about it; null when it can, also when the link opens on demand. Glasses
      * with nothing to control return null: their [capabilities] already say it.
      */
-    val controlUnavailable: String? get() = null
+    val controlUnavailable: UiText? get() = null
 
     /** What a 3840-wide output means on these glasses when they can't be asked: side-by-side 3D, or ultrawide. */
     val wideCanvas: Canvas get() = Canvas.Sbs3D
@@ -153,7 +154,7 @@ interface XrGlasses {
      * Why the app can't track the head itself with these glasses now, as what the user can do about
      * it; null when [openImu] can run.
      */
-    val hostImuUnavailable: String? get() = NO_HOST_IMU
+    val hostImuUnavailable: UiText? get() = NO_HOST_IMU
 
     /**
      * Starts head tracking by the app: raw IMU samples go to [sink] at about [hz] (the nearest rate
@@ -171,7 +172,7 @@ interface XrGlasses {
      * up later, [onStopped] gets the reason, on a thread of the glasses' link or of the system, and
      * the glasses' head tracking is back as it was. After [onStopped] the request is gone: ask again.
      */
-    fun openImu(hz: Int, sink: ImuSink, onStopped: ((reason: String) -> Unit)? = null): Boolean = false
+    fun openImu(hz: Int, sink: ImuSink, onStopped: ((reason: UiText) -> Unit)? = null): Boolean = false
 
     /** Stops [openImu]'s stream and puts the glasses' own head tracking back. */
     fun closeImu() {}
@@ -184,7 +185,7 @@ interface XrGlasses {
      * back to the model's. Used from the next start of [openImu]'s stream. Null when stored, else
      * why not.
      */
-    fun setHostImuAxes(axes: ImuAxes?): String? = NO_HOST_IMU
+    fun setHostImuAxes(axes: ImuAxes?): UiText? = NO_HOST_IMU
 
     fun setPrefer120Hz(on: Boolean)
     fun setCanvas(canvas: Canvas)
@@ -200,6 +201,6 @@ interface XrGlasses {
     fun applyBatch(b: GlassesBatch)
 
     companion object {
-        const val NO_HOST_IMU = "These glasses have no motion sensor XR Buddy can read"
+        val NO_HOST_IMU: UiText = UiText(R.string.tracking_no_sensor)
     }
 }

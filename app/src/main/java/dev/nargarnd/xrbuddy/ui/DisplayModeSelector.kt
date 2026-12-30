@@ -12,6 +12,7 @@ import dev.nargarnd.xrbuddy.session.SessionManager
 import dev.nargarnd.xrbuddy.ui.theme.Choice
 import dev.nargarnd.xrbuddy.ui.theme.ChoiceRow
 import dev.nargarnd.xrbuddy.ui.theme.Xr
+import dev.nargarnd.xrbuddy.util.text
 
 /**
  * What the glasses show (#144): the five display modes, the current one selected, each mode the
@@ -35,7 +36,7 @@ internal fun DisplayModeSelector(app: XrBuddyApp, modifier: Modifier = Modifier,
     val mode = app.session.displayMode(settings, Canvas.of(glasses.displayMode))
     val reasons = remember(caps, glassesDisplay, session, settings, depth, depthFallback, *link) { modes.map { app.session.unavailableReason(it) } }
     ChoiceRow(
-        modes.mapIndexed { i, m -> Choice(m.short, reasons[i]) },
+        modes.mapIndexed { i, m -> Choice(m.short, reasons[i]?.text()) },
         selected = modes.indexOf(mode), modifier = modifier, track = track,
     ) { i -> app.session.setDisplayMode(modes[i]); onPicked() }
 }

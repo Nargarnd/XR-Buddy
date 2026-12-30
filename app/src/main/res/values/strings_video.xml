@@ -33,7 +33,7 @@
     <string name="video_format_mono">A normal 2D film: the same picture in both eyes, like a big flat screen.</string>
     <string name="video_format_ai">A normal 2D film turned into 3D: a depth model estimates how far everything is and each eye gets its own view.</string>
     <!-- %1$s: what to do, or what is in the way. -->
-    <string name="video_no_3d">To see it in 3D: %1$s.</string>
+    <string name="video_no_3d">This video needs 3D on the glasses. %1$s.</string>
     <!-- %1$s: why this phone can't compute depth. -->
     <string name="video_depth_off">%1$s: AI 3D shows the film flat.</string>
     <string name="video_depth_slow">%1$s: the 3D will lag behind the picture.</string>

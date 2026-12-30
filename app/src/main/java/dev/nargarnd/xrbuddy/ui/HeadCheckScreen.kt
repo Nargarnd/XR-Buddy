@@ -16,6 +16,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import dev.nargarnd.xrbuddy.R
+import dev.nargarnd.xrbuddy.util.text
 import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -77,7 +78,7 @@ internal fun HeadCheckScreen(onBack: () -> Unit) {
             stringResource(R.string.head_check_text),
             color = Xr.TextMuted, fontSize = XrType.Body,
         )
-        (state as? HeadCheckRunner.State.Stopped)?.let { Text(it.reason, color = Xr.Warn, fontSize = XrType.Body) }
+        (state as? HeadCheckRunner.State.Stopped)?.let { Text(it.reason.text(), color = Xr.Warn, fontSize = XrType.Body) }
 
         val still = state as? HeadCheckRunner.State.Still
         StepCard(
@@ -90,7 +91,7 @@ internal fun HeadCheckScreen(onBack: () -> Unit) {
                 idle -> {
                     if (stillLines.isNotEmpty()) Lines(stillLines)
                     Box(Modifier.padding(top = 12.dp)) {
-                        AvailableWhen(unavailable) { PrimaryButton(stringResource(if (state is HeadCheckRunner.State.Done) R.string.head_check_again else R.string.head_check_start)) { check.start() } }
+                        AvailableWhen(unavailable?.text()) { PrimaryButton(stringResource(if (state is HeadCheckRunner.State.Done) R.string.head_check_again else R.string.head_check_start)) { check.start() } }
                     }
                 }
                 else -> Lines(stillLines)
@@ -101,7 +102,7 @@ internal fun HeadCheckScreen(onBack: () -> Unit) {
             val ready = (state as? HeadCheckRunner.State.Ready)?.takeIf { it.move == move }
             val moving = (state as? HeadCheckRunner.State.Moving)?.takeIf { it.move == move }
             val line = moveLines.getOrNull(i)
-            StepCard(i + 2, move.short.replaceFirstChar { it.uppercase() }, stringResource(R.string.head_check_move, move.ask.replaceFirstChar { it.lowercase() }), done = line?.ok == true, current = ready != null || moving != null) {
+            StepCard(i + 2, move.title.text(), move.ask.text(), done = line?.ok == true, current = ready != null || moving != null) {
                 when {
                     moving != null && moving.leadIn -> Progress(moving.progress, HeadCheck.LEAD_MS, stringResource(R.string.head_check_ahead))
                     moving != null -> Progress(moving.progress, HeadCheck.MOVE_MS, stringResource(R.string.head_check_now))
@@ -111,7 +112,7 @@ internal fun HeadCheckScreen(onBack: () -> Unit) {
             }
         }
 
-        // Not running, with a result from before: what the device report holds now.
+        // The last run's result, as the device report has it: in English.
         (state as? HeadCheckRunner.State.Idle)?.last?.let { last ->
             XrCard {
                 SectionLabel(stringResource(R.string.head_check_last))
@@ -164,7 +165,7 @@ private fun AxesCard(axes: HeadCheckRunner.Axes, onUse: () -> Unit, onStandard: 
             axes.offer?.let { stringResource(R.string.head_check_axes_both, axes.now.inUse.text, it.text) } ?: stringResource(R.string.head_check_axes_now, axes.now.inUse.text),
             color = Xr.TextDim, fontSize = XrType.Small, modifier = Modifier.padding(top = 6.dp),
         )
-        axes.note?.let { Text(it, color = Xr.Text, fontSize = XrType.Small, modifier = Modifier.padding(top = 6.dp)) }
+        axes.note?.let { Text(it.text(), color = Xr.Text, fontSize = XrType.Small, modifier = Modifier.padding(top = 6.dp)) }
         if (offer != null) PrimaryButton(stringResource(R.string.head_check_axes_use), modifier = Modifier.padding(top = 12.dp), onClick = onUse)
         if (axes.canReset) SecondaryButton(stringResource(R.string.head_check_axes_reset), modifier = Modifier.padding(top = 8.dp), onClick = onStandard)
     }
@@ -188,7 +189,7 @@ private fun Lines(lines: List<HeadCheck.Line>) {
         lines.forEach { l ->
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.padding(top = 5.dp)) { StatusDot(if (l.ok) Xr.Good else Xr.Bad) }
-                Text(l.text, color = if (l.ok) Xr.TextMuted else Xr.Text, fontSize = XrType.Small)
+                Text(l.text.text(), color = if (l.ok) Xr.TextMuted else Xr.Text, fontSize = XrType.Small)
             }
         }
     }

@@ -275,9 +275,11 @@ class SpaceSessionTest {
     }
 
     @Test fun `the reasons come in the plan's order`() {
-        assertEquals("Start a session first", SpaceRules.unavailable(false, "imu", "sib", true, true, true).toString())
-        assertEquals("imu", SpaceRules.unavailable(true, "imu", "sib", true, true, true).toString())
-        assertEquals("sib", SpaceRules.unavailable(true, null, "sib", true, true, true).toString())
+        val imu = UiText.plain("imu")
+        val sib = UiText.plain("sib")
+        assertEquals("Start a session first", SpaceRules.unavailable(false, imu, sib, true, true, true).toString())
+        assertEquals("imu", SpaceRules.unavailable(true, imu, sib, true, true, true).toString())
+        assertEquals("sib", SpaceRules.unavailable(true, null, sib, true, true, true).toString())
         assertEquals("Turn off HUD first", SpaceRules.unavailable(true, null, null, true, true, true).toString())
         assertEquals("Turn off the 3D desktop first", SpaceRules.unavailable(true, null, null, false, true, true).toString())
         assertEquals("Stop the film first", SpaceRules.unavailable(true, null, null, false, false, true).toString())

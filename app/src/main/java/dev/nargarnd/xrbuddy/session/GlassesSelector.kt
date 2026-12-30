@@ -8,6 +8,7 @@ import dev.nargarnd.xrbuddy.glasses.GlassesCapabilities
 import dev.nargarnd.xrbuddy.glasses.GlassesController
 import dev.nargarnd.xrbuddy.glasses.GlassesState
 import dev.nargarnd.xrbuddy.glasses.XrGlasses
+import dev.nargarnd.xrbuddy.text.UiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -83,18 +84,18 @@ class GlassesSelector(
     override val permissionPending: Boolean get() = current.permissionPending
     override val permissionDenied: Boolean get() = current.permissionDenied
     // No glasses at all (no display, nothing on USB): nothing to explain yet.
-    override val controlUnavailable: String?
+    override val controlUnavailable: UiText?
         get() = if (displays.display.value == null && !usbPresent.value) null else current.controlUnavailable
     override val wideCanvas: Canvas
         get() = displays.display.value?.let { d -> if (store.wideIsSbs(d.key, d.model?.wideIsSbs ?: true)) Canvas.Sbs3D else Canvas.UltraWide }
             ?: Canvas.Sbs3D
-    override val hostImuUnavailable: String? get() = current.hostImuUnavailable
-    override fun openImu(hz: Int, sink: dev.nargarnd.xrbuddy.glasses.ImuSink, onStopped: ((reason: String) -> Unit)?): Boolean =
+    override val hostImuUnavailable: UiText? get() = current.hostImuUnavailable
+    override fun openImu(hz: Int, sink: dev.nargarnd.xrbuddy.glasses.ImuSink, onStopped: ((reason: UiText) -> Unit)?): Boolean =
         current.openImu(hz, sink, onStopped)
     // Always the VITURE controller too: the glasses in use can change while the stream is open.
     override fun closeImu() { current.closeImu(); if (current !== viture) viture.closeImu() }
     override val hostImuAxes: dev.nargarnd.xrbuddy.glasses.HostImuAxes? get() = current.hostImuAxes
-    override fun setHostImuAxes(axes: dev.nargarnd.xrbuddy.glasses.ImuAxes?): String? = current.setHostImuAxes(axes)
+    override fun setHostImuAxes(axes: dev.nargarnd.xrbuddy.glasses.ImuAxes?): UiText? = current.setHostImuAxes(axes)
     // Only VITURE glasses take a refresh rate from the app; the session keeps the preference.
     override fun setPrefer120Hz(on: Boolean) {
         if (current !== viture) return

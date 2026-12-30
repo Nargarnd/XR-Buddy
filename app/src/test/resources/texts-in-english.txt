@@ -1,5 +1,12 @@
+XrBuddyApp.kt: USB permission through the shell
+desktop/Desktop3D.kt: Work display
+desktop/Desktop3D.kt: 3D Game
+desktop/Desktop3D.kt: 3D desktop
+desktop/Desktop3D.kt: XR Buddy 3D desktop
+desktop/RendererOverlay.kt: XR Buddy work display
 home/GlassesHomeActivity.kt: Could not close {}
 home/HomeClock.kt: Hm
+input/ExternalInput.kt: External input: session={} passthrough={} path={} 
 media/PlaybackFailure.kt: H.264 10-bit
 media/PlaybackFailure.kt: Dolby Vision
 media/PlaybackFailure.kt: Dolby Vision
@@ -19,16 +26,33 @@ media/depth/DepthEngine.kt: Depth shaping: curve {}, black bars
 media/depth/DepthEngine.kt: GPU (fp32)
 media/depth/DepthEngine.kt: {}: {} (NPU output {}, reference {})
 media/depth/DepthEngine.kt: ; NPU -> {} ({})
+media/depth/DepthPerf.kt: AI 3D: last run 
 media/depth/NpuRuntime.kt: {}: SHA-256 {} is not a known release
+media/depth/NpuRuntime.kt: Qualcomm runtime {}, {}
+media/depth/NpuRuntime.kt:  (Hexagon v{})
+media/depth/NpuRuntime.kt: Qualcomm
 moonlight/StreamMenu.kt: Esc
 moonlight/StreamMenu.kt: Win
 moonlight/StreamMenu.kt: Alt+Tab
 moonlight/StreamMenu.kt: Alt+Enter
 moonlight/StreamMenu.kt: Win+G
+session/AppLauncher.kt: Error: the shell service is not available ({})
+session/AppLauncher.kt: Error type 3
+session/AyaneoScreenFix.kt: AYANEO screen fix: AYANEO console {}, {} {}{}
+session/CallMonitor.kt: Call not answered
+session/CallMonitor.kt: Call not ended
 session/CallOverlay.kt: XR Buddy call
 session/CameraPeek.kt: Camera: CAMERA not granted
 session/CameraPeek.kt: XR Buddy camera
+session/GlassesDisplayMonitor.kt: Displays (presentation category: [{}]); monitor holds {}:\n{}
+session/GlassesDisplayMonitor.kt: XR Buddy
 session/LockController.kt: XR Buddy lock
+session/PhoneProfile.kt: Xiaomi / HyperOS
+session/PhoneProfile.kt: Samsung
+session/PhoneProfile.kt: Google Pixel
+session/PhoneProfile.kt: Honor / MagicOS
+session/PhoneProfile.kt: Android
+session/PhoneProfile.kt: {} · {} {} · Android {} (API {}) · {} {}
 session/RestartGuard.kt: diag loop:restart
 session/RestartGuard.kt: unknown
 session/RunningAppsOverlay.kt: XR Buddy running apps
@@ -38,6 +62,20 @@ session/SessionManager.kt: Cyan
 session/SessionManager.kt: Amber
 session/SessionManager.kt: Magenta
 session/SessionManager.kt: White
+session/SessionManager.kt: Standard
+session/SessionManager.kt: Wide
+session/SessionManager.kt: 3D Game
+session/SessionManager.kt: Stale display journal not restored
+session/SessionManager.kt: 3D Game
+session/SessionManager.kt: 3D desktop
+session/SessionManager.kt: Start was tapped
+session/SessionManager.kt: Xiaomi Recents not opened
+session/SessionManager.kt: Could not close {}
+session/SessionManager.kt: Gamepad key not sent
+session/SessionManager.kt: Home opened on {}
+session/SessionManager.kt: Home tasks on displays {}; refusal: {}; simulated refusal armed: {}; picture in use: {}
+session/SessionManager.kt: Connect was tapped
+session/SiblingBuild.kt: Only {} may call this
 space/SpaceChrome.kt: XR Space controls
 space/SpaceOverlay.kt: XR Buddy XR Space
 space/SpaceTextPage.kt: The quick brown fox jumps over the lazy dog 0123456789 ilI1| rn m
@@ -48,6 +86,8 @@ space/XrSpace.kt: The overlay window could not be added ({})
 space/XrSpace.kt: The activity could not be started ({})
 space/render/SpaceView.kt: XR Space shader: {}
 space/render/SpaceView.kt: XR Space program: {}
+space/tracking/HeadCheck.kt: FAILED ({} of {} checks)
+space/tracking/HeadCheck.kt: Check head tracking on {}: {}
 space/windows/PipGuard.kt: No operations.
 space/windows/SpaceLaunch.kt: Exception
 space/windows/SpaceLaunch.kt: Error
@@ -73,7 +113,38 @@ ui/PresetStore.kt: Movie
 ui/PresetStore.kt: Walk
 ui/PresetStore.kt: Night
 ui/theme/XrTheme.kt: AppChip: onDoubleClick needs a doubleClickLabel
+glasses-sdk/glasses/Canvas.kt: Standard
+glasses-sdk/glasses/Canvas.kt: 3D SBS
+glasses-sdk/glasses/Canvas.kt: Standard
+glasses-sdk/glasses/Canvas.kt: Wide
 glasses-sdk/glasses/GlassesController.kt: Gen1, V1 packet
 glasses-sdk/glasses/GlassesController.kt: Gen2, V2 packet
 glasses-sdk/glasses/GlassesController.kt: pose
 glasses-sdk/glasses/GlassesController.kt: raw
+glasses-sdk/glasses/GlassesController.kt: Beast
+glasses-sdk/glasses/GlassesController.kt: {} Hz refused ({})
+glasses-sdk/glasses/GlassesController.kt: {} Hz brought {} samples in {} s
+glasses-sdk/glasses/GlassesController.kt: Host IMU stream: {} pid 0x{} ({}), firmware {}, link {}, 
+glasses-sdk/glasses/GlassesController.kt: NOT verified
+glasses-sdk/glasses/GlassesController.kt: Anchor
+glasses-sdk/glasses/GlassesController.kt: Follow
+glasses-sdk/glasses/GlassesController.kt: Off
+glasses-sdk/glasses/GlassesController.kt: IMU {} @{} Hz (nativeMode={})
+glasses-sdk/glasses/HidLink.kt: HID interface {}
+glasses-sdk/glasses/HidLink.kt: ; IMU reports from interface {}
+glasses-sdk/glasses/HidLink.kt: XR Buddy HID
+glasses-sdk/glasses/Viture.kt: Gen1 (One / Pro / Luma)
+glasses-sdk/glasses/Viture.kt: Gen2 (Beast / Pro 2)
+glasses-sdk/glasses/Viture.kt: Carina (Luma Ultra)
+glasses-sdk/glasses/Viture.kt: 3D SBS 3840x1080
+glasses-sdk/glasses/Viture.kt: 3D SBS 3840x1200
+glasses-sdk/glasses/Viture.kt: UltraWide 3840x1080
+glasses-sdk/glasses/Viture.kt: UltraWide 3840x1200
+glasses-sdk/glasses/VitureModels.kt: Beast
+glasses-sdk/glasses/VitureModels.kt: Pro 2
+glasses-sdk/glasses/VitureModels.kt: One
+glasses-sdk/glasses/VitureModels.kt: Lite
+glasses-sdk/glasses/VitureModels.kt: Pro
+glasses-sdk/glasses/VitureModels.kt: Luma
+glasses-sdk/glasses/VitureModels.kt: Luma Pro
+glasses-sdk/glasses/VitureModels.kt: Luma Cyber

@@ -75,7 +75,7 @@ class SessionManager(
 ) {
     sealed interface State {
         data object Idle : State
-        data class Starting(val displayId: Int, val step: String) : State
+        data class Starting(val displayId: Int, val step: UiText) : State
         /**
          * [displayId] is the glasses display; [workDisplayId] is where apps, Glasses Home and the
          * pointer live: the same display normally, the virtual display of the 3D desktop otherwise.
@@ -423,12 +423,15 @@ class SessionManager(
     /** An open (not a resume) that waits for the switch to 2D (#102): its Restore last space; null when none. */
     private var twoDRestore: Boolean? = null
 
+    /** What to do while the other build has the glasses; null when it has not. */
+    private fun siblingHolds(): UiText? = if (!holding && sibling.holds.value) UiText(R.string.session_stop_other, sibling.name) else null
+
     /** Why XR Space can't open now ([SpaceRules.unavailable]); null when it can. */
     fun spaceUnavailable(): UiText? = SpaceRules.unavailable(
         active = _state.value is State.Active,
         // Also while the head tracking check holds the motion sensor's stream (#118).
         hostImu = headTracking.unavailable,
-        sibling = if (!holding && sibling.holds.value) "Stop the session in ${sibling.name}, which has the glasses" else null,
+        sibling = siblingHolds(),
         hud = _settings.value.hud,
         desktop3d = _settings.value.desktop3d,
         film = dev.nargarnd.xrbuddy.media.SbsPlayerActivity.current != null,
@@ -449,7 +452,7 @@ class SessionManager(
             active = true,
             // Only the canvas's reason is set aside: the head tracking check can hold the sensor too.
             hostImu = if (wide && trackingInStandard) headTracking.heldBy else headTracking.unavailable,
-            sibling = if (!holding && sibling.holds.value) "held" else null,
+            sibling = siblingHolds(),
             hud = false, desktop3d = false,
             film = dev.nargarnd.xrbuddy.media.SbsPlayerActivity.current != null,
         ) == null
@@ -621,7 +624,7 @@ class SessionManager(
             is dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Failed -> {
                 log("XR Space: not opened (head tracking check: ${v.reason} ${v.figures})")
                 spaceRefused = UiText(R.string.home_space_refused, v.reason)
-                closeSpaceLocked(v.reason, report = false, keepWindows = true)
+                closeSpaceLocked(v.reason.toString(), report = false, keepWindows = true)
                 return
             }
             is dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Passed -> log("XR Space: head tracking check passed (${v.figures})")
@@ -668,7 +671,7 @@ class SessionManager(
             if ((_state.value as? State.Active)?.space == null) return
             log("XR Space: closed (head tracking check: ${v.reason} ${v.figures})")
             spaceRefused = UiText(R.string.home_space_closed, v.reason)
-            closeSpaceLocked(v.reason, report = false, keepWindows = true)
+            closeSpaceLocked(v.reason.toString(), report = false, keepWindows = true)
         }
     }
 
@@ -952,7 +955,7 @@ class SessionManager(
      * Why the glasses in use can't show [mode], for a greyed-out mode button; null when they can.
      * Glasses whose canvas the app can't switch (no SDK) show what their own buttons chose.
      */
-    fun unavailableReason(mode: DisplayMode): String? {
+    fun unavailableReason(mode: DisplayMode): UiText? {
         // Mono and stereo inside the space come later; the 120 Hz switch stays (the space survives it).
         if ((_state.value as? State.Active)?.space != null && mode != displayMode()) return SpaceRules.EXIT_FIRST
         val canvas = when (mode) {
@@ -975,17 +978,17 @@ class SessionManager(
      * app switches itself need their USB control link: without it a switch would do nothing, and the
      * session would carry on in the old canvas (a "3D" desktop shown flat on a 1920-wide display).
      */
-    fun canvasUnavailable(canvas: Canvas): String? {
+    fun canvasUnavailable(canvas: Canvas): UiText? {
         if (canvas in glasses.capabilities.value.canvases) {
             val why = glasses.controlUnavailable ?: wideNotShown(canvas) ?: return null
             return if (canvasShown(canvas, displays.display.value?.width, glasses.currentCanvas, glasses.wideCanvas)) null else why
         }
         if (glasses.currentCanvas == canvas) return null
-        val name = glasses.state.value.marketName.ifEmpty { "the glasses" }
+        val name = glasses.state.value.marketName
         return when (canvas) {
-            Canvas.Standard -> "Switch to 2D with the buttons on $name"
-            Canvas.UltraWide -> "Wide is set with the buttons on $name"
-            Canvas.Sbs3D -> "Switch to 3D (side by side) with the buttons on $name"
+            Canvas.Standard -> if (name.isEmpty()) UiText(R.string.session_buttons_2d) else UiText(R.string.session_buttons_2d_of, name)
+            Canvas.UltraWide -> if (name.isEmpty()) UiText(R.string.session_buttons_wide) else UiText(R.string.session_buttons_wide_of, name)
+            Canvas.Sbs3D -> if (name.isEmpty()) UiText(R.string.session_buttons_3d) else UiText(R.string.session_buttons_3d_of, name)
         }
     }
 
@@ -1329,7 +1332,7 @@ class SessionManager(
     private val wideGivenUp: MutableSet<Canvas> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /** Why [canvas], 3840 wide, is greyed out: this phone did not show it. Null when it may be tried. */
-    fun wideNotShown(canvas: Canvas): String? {
+    fun wideNotShown(canvas: Canvas): UiText? {
         if (canvas.wideCodes.isEmpty()) return null
         val model = glasses.state.value.marketName
         val remembered = model.isNotEmpty() && canvas.wideCodes.all { unshownModes.isNotShown(model, it) }
@@ -1386,7 +1389,7 @@ class SessionManager(
      * Why 120 Hz is greyed out: this phone did not show these glasses at 120 Hz ([UnshownModes]).
      * Null when it is not, or no glasses are connected.
      */
-    fun refresh120Unavailable(): String? {
+    fun refresh120Unavailable(): UiText? {
         val model = glasses.state.value.marketName.ifEmpty { return null }
         return unshownModes.reason(model, Canvas.Standard.code(true))
     }
@@ -1770,6 +1773,13 @@ class SessionManager(
     /** Debug override: true = always the virtual work display, false = never, null = automatic. */
     @Volatile var forceWorkDisplay: Boolean? = null
 
+    /** The step of the start that opens the renderer for [look]. */
+    private fun startingStep(look: Desktop3D.Look): UiText = UiText(when (look) {
+        is Desktop3D.Look.Hud -> R.string.session_step_hud
+        Desktop3D.Look.Plain -> R.string.session_step_work
+        is Desktop3D.Look.Stereo -> if (look.game) R.string.session_step_game else R.string.session_step_3d
+    })
+
     private fun lookName(look: Desktop3D.Look) = when (look) {
         is Desktop3D.Look.Hud -> "HUD"
         Desktop3D.Look.Plain -> "work display"
@@ -1950,13 +1960,14 @@ class SessionManager(
      * starts: no glasses display, the other build keeps the glasses, Stop pressed while waiting for it
      * (the video page's one-tap start says it, #146). A session that starts and then fails goes to Error.
      */
-    fun requestStart(onRefused: (String) -> Unit = {}) {
+    fun requestStart(onRefused: (UiText) -> Unit = {}) {
         clearRestartGuard("Start was tapped")
         forgetUnshownModes()
         val info = displays.display.value
         if (info == null) {
-            _state.value = State.Error(UiText.plain("Glasses display not connected"))
-            onRefused("Glasses display not connected")
+            val why = UiText(R.string.session_no_display)
+            _state.value = State.Error(why)
+            onRefused(why)
             return
         }
         scope.launch {
@@ -1982,7 +1993,7 @@ class SessionManager(
      * build holds the glasses; the debug build asks the release to stop its session and waits for it.
      * The hold is claimed before asking, so the other build sees it while the two settle.
      */
-    private suspend fun takeGlasses(info: GlassesDisplayMonitor.Info): String? {
+    private suspend fun takeGlasses(info: GlassesDisplayMonitor.Info): UiText? {
         val had = holding
         holding = true
         val other = withContext(siblingIo) { sibling.state() }
@@ -1991,11 +2002,11 @@ class SessionManager(
             SiblingBuild.Start.Refuse -> {
                 holding = had
                 log("Not starting: the glasses are in use by ${sibling.name}; stop its session there first")
-                return "The glasses are in use by ${sibling.name}. Stop its session there first."
+                return UiText(R.string.session_other_has_glasses, sibling.name)
             }
             SiblingBuild.Start.TakeOver -> Unit
         }
-        val waiting = State.Starting(info.displayId, "waiting for ${sibling.name} to stop its session")
+        val waiting = State.Starting(info.displayId, UiText(R.string.session_step_other, sibling.name))
         _state.value = waiting
         log("Taking the glasses from ${sibling.name}")
         val stopped = withContext(siblingIo) {
@@ -2007,7 +2018,7 @@ class SessionManager(
         }
         if (_state.value == waiting) _state.value = State.Idle
         // Stop pressed while waiting: it dropped the hold.
-        if (!holding) { log("Start cancelled"); return "The start was cancelled." }
+        if (!holding) { log("Start cancelled"); return UiText(R.string.session_cancelled) }
         if (!stopped) log("${sibling.name} didn't stop its session; starting anyway")
         return null
     }
@@ -2363,7 +2374,7 @@ class SessionManager(
                     // closes and the glasses get their own head tracking back.
                     holding = false
                     stopSession(userRequested = true)
-                    _state.value = State.Error(UiText.plain("Glasses Home can't open on the glasses: this phone keeps XR Buddy's screens on its own display"))
+                    _state.value = State.Error(UiText(R.string.session_home_refused))
                 }
             }
         }
@@ -2452,18 +2463,18 @@ class SessionManager(
             }
             holding = true
         }
-        _state.value = State.Starting(info.displayId, "waiting for Shizuku")
+        _state.value = State.Starting(info.displayId, UiText(R.string.session_step_shizuku))
         val service = try {
             shell.refresh()
             shell.await(10_000)
         } catch (t: Throwable) {
-            _state.value = State.Error(UiText.plain("Shizuku service not available (${shell.state.value::class.simpleName})"))
+            _state.value = State.Error(UiText(R.string.session_no_shizuku, shell.state.value::class.simpleName.orEmpty()))
             log("Session start aborted: shell not ready")
             return
         }
         sessionShell = service.asBinder()
         try {
-            _state.value = State.Starting(info.displayId, "configuring display")
+            _state.value = State.Starting(info.displayId, UiText(R.string.session_step_display))
             val hostApps = glassesHostApps()
             sessionHostApps = hostApps
             val displayPrefs = _settings.value.display
@@ -2488,7 +2499,7 @@ class SessionManager(
                 }
             }
             if (_settings.value.applyGlassesMode) {
-                _state.value = State.Starting(info.displayId, "configuring glasses")
+                _state.value = State.Starting(info.displayId, UiText(R.string.session_step_glasses))
                 glasses.autoConnect = true
                 connectGlassesWithRetry()
             } else if (_settings.value.protectScreen && _settings.value.linkPolicy != LinkPolicy.OnDemand) {
@@ -2501,7 +2512,7 @@ class SessionManager(
             sessionLook = look
             if (look != null) {
                 val what = lookName(look)
-                _state.value = State.Starting(info.displayId, "starting the $what")
+                _state.value = State.Starting(info.displayId, startingStep(look))
                 // On a failure apps fall back to the glasses display. Where it can't host them, leaving it
                 // unconfigured is right; with `workdisplay:on` (debug) on a phone where it can, it stays
                 // unconfigured for that session.
@@ -2516,7 +2527,7 @@ class SessionManager(
                 val outcome = withContext(Dispatchers.IO) { displayConfig.applyOrientationTo(service, work, wanted, known) }
                 recordLetterbox(work = true, wanted, outcome)
             }
-            _state.value = State.Starting(info.displayId, "launching Glasses Home")
+            _state.value = State.Starting(info.displayId, UiText(R.string.session_step_home))
             launcher.launchHome(work)
             context.startForegroundService(Intent(context, SessionService::class.java))
             State.Active(info.displayId, work, plainWork = look == Desktop3D.Look.Plain && work != info.displayId).let { setupPointer(pointerTarget(it)); returning = false; _state.value = it }
@@ -2570,7 +2581,7 @@ class SessionManager(
         } catch (t: Throwable) {
             log("Session start failed: $t")
             desktop.stop()
-            _state.value = State.Error(UiText.plain(t.message ?: t.toString()))
+            _state.value = State.Error(UiText(R.string.session_failed, t.message ?: t.toString()))
             withContext(Dispatchers.IO) { runCatching { displayConfig.restore(service) } }
         }
     }

@@ -1,5 +1,7 @@
 package dev.nargarnd.xrbuddy.space.tracking
 
+import dev.nargarnd.xrbuddy.R
+import dev.nargarnd.xrbuddy.text.UiText
 import dev.nargarnd.xrbuddy.text.us
 import kotlin.math.acos
 import kotlin.math.sqrt
@@ -25,7 +27,7 @@ class StartCheck(private val windowNs: Long = WINDOW_NS, private val minSamples:
         data object Pending : Verdict
         data class Passed(val figures: String) : Verdict
         /** [reason] in the user's words; [figures] for the log and the device report. */
-        data class Failed(val reason: String, val figures: String) : Verdict
+        data class Failed(val reason: UiText, val figures: String) : Verdict
     }
 
     private var n = 0
@@ -85,14 +87,13 @@ class StartCheck(private val windowNs: Long = WINDOW_NS, private val minSamples:
         val clock = (lastT - firstT).toDouble() / arrived
         val figures = "%d samples; accelerometer %.2f g; gravity %.0f° from up; the glasses' clock %.2f× the phone's".us(n, g, tiltDeg, clock)
         return when {
-            g !in G_MIN..G_MAX -> Verdict.Failed("Head tracking reads %.2f g, not 1 g. Send a device report.".us(g), figures)
+            g !in G_MIN..G_MAX -> Verdict.Failed(UiText(R.string.space_check_scale, g), figures)
             // About 1 g, the wrong way: glasses upside down, or a unit whose sensor is turned (#195).
             tiltDeg > MAX_TILT_DEG -> Verdict.Failed(
-                ("Gravity reads %.0f° from up. Put the glasses on and try again. If you wear them, run " +
-                    "Settings › Diagnostics & logs › Check head tracking.").us(tiltDeg),
+                UiText(R.string.space_check_tilt, tiltDeg),
                 figures,
             )
-            clock !in CLOCK_MIN..CLOCK_MAX -> Verdict.Failed("The sensor's clock runs %.2f× the phone's. Send a device report.".us(clock), figures)
+            clock !in CLOCK_MIN..CLOCK_MAX -> Verdict.Failed(UiText(R.string.space_check_clock, clock), figures)
             else -> Verdict.Passed(figures)
         }
     }

@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.XrBuddyApp
+import dev.nargarnd.xrbuddy.text.UiText
 import dev.nargarnd.xrbuddy.tour.tourAnchor
 import dev.nargarnd.xrbuddy.session.SessionManager
 import dev.nargarnd.xrbuddy.space.SpaceSettings
@@ -63,6 +64,7 @@ import dev.nargarnd.xrbuddy.ui.theme.ToggleRow
 import dev.nargarnd.xrbuddy.ui.theme.ValueSlider
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
+import dev.nargarnd.xrbuddy.util.text
 import kotlinx.coroutines.delay
 import dev.nargarnd.xrbuddy.ui.theme.XrType
 
@@ -156,11 +158,11 @@ internal fun SpaceCalibrationScreen(onDone: () -> Unit) {
     // The tracker runs while this screen is in front (not in the background: it turns the glasses'
     // own head tracking off): step 1 reads its sensor rate.
     var lease by remember { mutableStateOf<dev.nargarnd.xrbuddy.space.tracking.HeadTracking.Lease?>(null) }
-    var why by remember { mutableStateOf<String?>(null) }
+    var why by remember { mutableStateOf<UiText?>(null) }
     var capture by remember { mutableStateOf<BiasCapture?>(null) }
     LifecycleStartEffect(Unit) {
         lease = tracking.lease()
-        why = if (lease == null) tracking.unavailable ?: context.getString(R.string.calibrate_not_started) else null
+        why = if (lease == null) tracking.unavailable ?: UiText(R.string.calibrate_not_started) else null
         onStopOrDispose {
             capture?.let { tracking.endCalibration(it) }
             capture = null
@@ -177,7 +179,7 @@ internal fun SpaceCalibrationScreen(onDone: () -> Unit) {
             hz = (tracking.samplesNow() - a).toInt()
         }
         hz = 0
-        why = tracking.unavailable ?: context.getString(R.string.calibrate_stopped)
+        why = tracking.unavailable ?: UiText(R.string.calibrate_stopped)
     }
     var progress by remember { mutableFloatStateOf(0f) }
     var moving by remember { mutableStateOf(false) }
@@ -199,7 +201,7 @@ internal fun SpaceCalibrationScreen(onDone: () -> Unit) {
         Text(stringResource(R.string.calibrate_heading), color = Xr.Text, fontSize = XrType.Headline, fontWeight = FontWeight.ExtraBold, lineHeight = 32.sp, letterSpacing = (-0.02).em)
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val connected = lease?.alive == true && hz > 0
-            StepCard(1, stringResource(R.string.calibrate_connected), if (connected) stringResource(R.string.calibrate_rate, hz) else why ?: stringResource(R.string.calibrate_waiting), done = connected, current = false)
+            StepCard(1, stringResource(R.string.calibrate_connected), if (connected) stringResource(R.string.calibrate_rate, hz) else why?.text() ?: stringResource(R.string.calibrate_waiting), done = connected, current = false)
             StepCard(2, stringResource(R.string.calibrate_measure), stringResource(R.string.calibrate_measure_text), done = measured, current = connected && !measured) {
                 when {
                     capture != null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 12.dp)) {
@@ -211,10 +213,10 @@ internal fun SpaceCalibrationScreen(onDone: () -> Unit) {
                         }
                     }
                     !measured -> Box(Modifier.padding(top = 12.dp)) {
-                        AvailableWhen(if (connected) null else why ?: stringResource(R.string.calibrate_waiting)) {
+                        AvailableWhen(if (connected) null else why?.text() ?: stringResource(R.string.calibrate_waiting)) {
                             PrimaryButton(stringResource(R.string.calibrate_start)) {
                                 capture = tracking.startCalibration()
-                                if (capture == null) why = tracking.unavailable ?: context.getString(R.string.calibrate_stopped)
+                                if (capture == null) why = tracking.unavailable ?: UiText(R.string.calibrate_stopped)
                             }
                         }
                     }

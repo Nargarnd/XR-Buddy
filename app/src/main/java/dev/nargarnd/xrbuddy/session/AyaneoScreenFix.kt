@@ -1,6 +1,8 @@
 package dev.nargarnd.xrbuddy.session
 
 import android.content.Context
+import dev.nargarnd.xrbuddy.R
+import dev.nargarnd.xrbuddy.text.UiText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -44,7 +46,7 @@ class AyaneoScreenFix(private val store: Store, private val log: (String) -> Uni
 
     /** Reads the setting. Returns what went wrong, or null. */
     @Synchronized
-    fun refresh(exec: (String) -> String): String? {
+    fun refresh(exec: (String) -> String): UiText? {
         val now = try { read(exec) } catch (e: Exception) { return failed("read", e) }
         publish(now)
         return null
@@ -55,11 +57,11 @@ class AyaneoScreenFix(private val store: Store, private val log: (String) -> Uni
      * A setting that is 0 already is left as it is, with no record: it is not XR Buddy's change.
      */
     @Synchronized
-    fun apply(exec: (String) -> String): String? {
+    fun apply(exec: (String) -> String): UiText? {
         val before = try { read(exec) } catch (e: Exception) { return failed("read", e) }
         if (before != null && !NUMBER.matches(before)) {
             log("AYANEO screen fix: not applied, $SETTING read as '${before.take(60)}'")
-            return "XR Buddy could not read the console's setting"
+            return UiText(R.string.settings_ayaneo_not_read)
         }
         if (before == "0") {
             log("AYANEO screen fix: $SETTING is 0 already; nothing changed")
@@ -74,7 +76,7 @@ class AyaneoScreenFix(private val store: Store, private val log: (String) -> Uni
         if (now != "0") {
             log("AYANEO screen fix: not applied, $SETTING is ${now ?: "not set"} after the write")
             undo(exec, before, created)
-            return "The console did not take the setting"
+            return UiText(R.string.settings_ayaneo_not_set)
         }
         publish(now)
         log("AYANEO screen fix: applied, $SETTING ${before ?: "not set"} -> 0")
@@ -83,14 +85,14 @@ class AyaneoScreenFix(private val store: Store, private val log: (String) -> Uni
 
     /** Puts back the value the console had before [apply]. Returns what went wrong, or null. Nothing recorded: nothing done. */
     @Synchronized
-    fun revert(exec: (String) -> String): String? {
+    fun revert(exec: (String) -> String): UiText? {
         if (!store.recorded) return null
         val previous = store.previous
         val now = try { exec(revertCommand(previous)); read(exec) } catch (e: Exception) { return failed("write", e) }
         if (now != valueAfterRevert(previous)) {
             log("AYANEO screen fix: not reverted, $SETTING is ${now ?: "not set"} after the write")
             publish(now)
-            return "The console did not take the setting"
+            return UiText(R.string.settings_ayaneo_not_set)
         }
         store.clear()
         publish(now)
@@ -100,12 +102,12 @@ class AyaneoScreenFix(private val store: Store, private val log: (String) -> Uni
 
     /** Removes the setting, so that the console's default (screens off with a display) returns. Returns what went wrong, or null. */
     @Synchronized
-    fun reset(exec: (String) -> String): String? {
+    fun reset(exec: (String) -> String): UiText? {
         val now = try { exec("settings delete global $SETTING"); read(exec) } catch (e: Exception) { return failed("write", e) }
         if (now != null) {
             log("AYANEO screen fix: not reset, $SETTING is $now after the delete")
             publish(now)
-            return "The console did not take the setting"
+            return UiText(R.string.settings_ayaneo_not_set)
         }
         store.clear()
         publish(now)
@@ -138,9 +140,9 @@ class AyaneoScreenFix(private val store: Store, private val log: (String) -> Uni
         publish(now)
     }
 
-    private fun failed(what: String, e: Exception): String {
+    private fun failed(what: String, e: Exception): UiText {
         log("AYANEO screen fix: the $what failed ($e)")
-        return "Shizuku did not answer"
+        return UiText(R.string.settings_ayaneo_no_answer)
     }
 
     /** The record in the app's preferences. Its writes are synchronous: the setting changes right after. */

@@ -1,6 +1,7 @@
 package dev.nargarnd.xrbuddy.texts
 
 import dev.nargarnd.xrbuddy.R
+import dev.nargarnd.xrbuddy.glasses.R as GlassesR
 import dev.nargarnd.xrbuddy.text.Texts
 import dev.nargarnd.xrbuddy.text.UiText
 import org.w3c.dom.Element
@@ -34,8 +35,8 @@ object EnglishTexts : Texts {
     }
     private val pluralNames: Map<Int, String> = R.plurals::class.java.fields.associate { it.getInt(null) to it.name }
 
-    /** The app's resource ids: `R.string` as it is compiled for the tests. */
-    private val names: Map<Int, String> = R.string::class.java.fields.associate { it.getInt(null) to it.name }
+    /** The resource ids of both modules: `R.string` as it is compiled for the tests. */
+    private val names: Map<Int, String> = (R.string::class.java.fields + GlassesR.string::class.java.fields).associate { it.getInt(null) to it.name }
 
     override val locale: Locale = Locale.ENGLISH
 

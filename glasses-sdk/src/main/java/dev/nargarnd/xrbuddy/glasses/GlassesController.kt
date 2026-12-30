@@ -11,6 +11,7 @@ import android.hardware.usb.UsbManager
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
+import dev.nargarnd.xrbuddy.text.UiText
 import dev.nargarnd.xrbuddy.text.us
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,7 +51,7 @@ class GlassesController(
         val sideMode: Int = -1,
         val wearStatus: Int = -1,
         val displayMode: Int = -1,
-        val lastError: String = "",
+        val lastError: UiText? = null,
     )
 
     enum class Phase { Disconnected, WaitingPermission, Connecting, Connected, Error }
@@ -460,7 +461,7 @@ class GlassesController(
     private var imuOpenMode = -1
 
     /** Head tracking by the app ([openImu]): what was asked for, from [openImu] to [closeImu]. */
-    private class HostImu(val hz: Int, val sink: ImuSink, val onStopped: ((String) -> Unit)?)
+    private class HostImu(val hz: Int, val sink: ImuSink, val onStopped: ((UiText) -> Unit)?)
     private val hostImuRef = java.util.concurrent.atomic.AtomicReference<HostImu?>()
     private val hostImu: HostImu? get() = hostImuRef.get()
     /** Worker thread only: the request whose stream is open now; null when none is, or a diag's is. */
@@ -472,7 +473,7 @@ class GlassesController(
         if (releaseWhenIdle && _state.value.phase == Phase.Connected && !probing && imuOpenMode < 0) {
             log("Glasses link idle; releasing USB")
             teardownLocked()
-            _state.update { it.copy(phase = Phase.Disconnected, lastError = "", nativeMode = -1) }
+            _state.update { it.copy(phase = Phase.Disconnected, lastError = null, nativeMode = -1) }
         }
     }
 
@@ -511,7 +512,7 @@ class GlassesController(
     private fun hostImuLinkFailed() {
         val want = hostImuRef.getAndSet(null) ?: return
         log("Host IMU: not started (the glasses' control link did not open)")
-        runCatching { want.onStopped?.invoke("The control link to the glasses did not open") }
+        runCatching { want.onStopped?.invoke(UiText(R.string.link_not_open)) }
     }
 
     private fun drainPending() {
@@ -534,7 +535,7 @@ class GlassesController(
                     if (granted) open(device) else {
                         hostImuLinkFailed()
                         log("USB permission denied for ${device.productName}")
-                        _state.update { it.copy(phase = Phase.Disconnected, lastError = "USB permission denied") }
+                        _state.update { it.copy(phase = Phase.Disconnected, lastError = UiText(R.string.link_denied)) }
                     }
                 }
                 UsbManager.ACTION_USB_DEVICE_ATTACHED -> {
@@ -609,7 +610,7 @@ class GlassesController(
     fun connect(device: UsbDevice?) {
         if (device == null) {
             log("connect: no VITURE control device on USB yet")
-            _state.update { it.copy(phase = Phase.Disconnected, lastError = "No VITURE glasses on USB (yet)") }
+            _state.update { it.copy(phase = Phase.Disconnected, lastError = UiText(R.string.link_no_glasses)) }
             return
         }
         val cur = _state.value
@@ -640,12 +641,12 @@ class GlassesController(
     @Volatile override var permissionDenied = false
         private set
 
-    override val controlUnavailable: String? get() = when {
+    override val controlUnavailable: UiText? get() = when {
         _state.value.phase == Phase.Connected -> null
-        !_usbPresent.value -> "Plug the glasses in again (XR Buddy has no USB link to control them)"
-        !linkAllowed() -> "Stop the session in the other XR Buddy build, which has the glasses"
-        pendingPermissionFor != null -> "Allow USB access to the glasses on the phone (Glasses › Connect asks again)"
-        permissionDenied -> "Allow USB access to the glasses (Glasses › Connect)"
+        !_usbPresent.value -> UiText(R.string.link_replug)
+        !linkAllowed() -> UiText(R.string.link_other_build)
+        pendingPermissionFor != null -> UiText(R.string.link_allow_on_phone)
+        permissionDenied -> UiText(R.string.link_allow)
         else -> null
     }
 
@@ -712,7 +713,7 @@ class GlassesController(
     private fun open(device: UsbDevice) {
         // Only reached with the permission held (granted here, or by the system's prompt on plug-in).
         permissionDenied = false
-        _state.update { it.copy(phase = Phase.Connecting, device = device, lastError = "") }
+        _state.update { it.copy(phase = Phase.Connecting, device = device, lastError = null) }
         worker.post {
             // Checked again here: the other XR Buddy build may have taken the glasses since connect()
             // asked, and its hand-over (closeIfRefusedAndWait) runs on this thread too.
@@ -758,7 +759,7 @@ class GlassesController(
                 log("Glasses connect failed: ${t.message}")
                 hostImuLinkFailed()
                 teardownLocked()
-                _state.update { it.copy(phase = Phase.Error, lastError = t.message ?: t.toString()) }
+                _state.update { it.copy(phase = Phase.Error, lastError = UiText(R.string.link_failed, t.message ?: t.toString())) }
             }
         }
     }
@@ -1080,7 +1081,7 @@ class GlassesController(
         // 1920 wide (#102), and the raw value would refuse DoF off there.
         if (dof != Viture.DOF_3 && Canvas.of(readDisplayMode()) == Canvas.UltraWide) {
             log("UltraWide is Anchor-only; switch to the Standard canvas to use Follow or Off")
-            _state.update { it.copy(lastError = "Wide works with Anchor only") }
+            _state.update { it.copy(lastError = UiText(R.string.link_wide_anchor)) }
             return false
         }
         if (dof == Viture.DOF_3 && link.nativeGetSideMode() == 1) {
@@ -1166,17 +1167,17 @@ class GlassesController(
 
     // ---- head tracking by the app ----------------------------------------------
 
-    override val hostImuUnavailable: String?
+    override val hostImuUnavailable: UiText?
         get() = when {
             // The Luma Ultra: VITURE's library takes its poses from a second library (docs/VITURE-PROTOCOL.md).
-            !_capabilities.value.hostImu && _state.value.device?.productId in VitureModel.CARINA_PIDS -> "Head tracking on these glasses needs VITURE's Carina library"
+            !_capabilities.value.hostImu && _state.value.device?.productId in VitureModel.CARINA_PIDS -> UiText(R.string.tracking_carina)
             !_capabilities.value.hostImu -> XrGlasses.NO_HOST_IMU
             // The glasses refuse DoF off in UltraWide, and their own tracking would move the picture too.
-            currentCanvas == Canvas.UltraWide -> "Not in Wide: the glasses keep their own head tracking there"
+            currentCanvas == Canvas.UltraWide -> UiText(R.string.tracking_wide)
             else -> controlUnavailable
         }
 
-    override fun openImu(hz: Int, sink: ImuSink, onStopped: ((reason: String) -> Unit)?): Boolean {
+    override fun openImu(hz: Int, sink: ImuSink, onStopped: ((reason: UiText) -> Unit)?): Boolean {
         hostImuUnavailable?.let { log("Host IMU not available: $it"); return false }
         hostImuRef.set(HostImu(hz.coerceIn(Viture.imuHz(Viture.IMU_60HZ), HOST_IMU_MAX_HZ), sink, onStopped))
         runWhenConnected { openHostImuLocked() }
@@ -1214,12 +1215,12 @@ class GlassesController(
         // from the first open: a reopen after a reconnect finds the DoF already off.
         var before = link.nativeGetDof()
         if (before < 0) { Thread.sleep(PACE_MS); before = link.nativeGetDof() }
-        if (before < 0) return giveUpHostImuLocked(want, "The glasses did not say what their head tracking is set to")
+        if (before < 0) return giveUpHostImuLocked(want, UiText(R.string.tracking_not_said))
         if (DofStep.Record in steps && dofJournal() < 0) hostImuPrefs.edit().putInt(KEY_DOF_BEFORE, before).putInt(KEY_DOF_PID, pid).apply()
         if (DofStep.TurnOff in steps && before != Viture.DOF_OFF) {
-            if (!setDofLocked(Viture.DOF_OFF)) return giveUpHostImuLocked(want, "The glasses keep their own head tracking in this display mode")
+            if (!setDofLocked(Viture.DOF_OFF)) return giveUpHostImuLocked(want, UiText(R.string.tracking_kept))
             // Confirmed, or the picture would be corrected for head motion twice.
-            if (!dofReached(Viture.DOF_OFF)) return giveUpHostImuLocked(want, "The glasses did not turn their own head tracking off")
+            if (!dofReached(Viture.DOF_OFF)) return giveUpHostImuLocked(want, UiText(R.string.tracking_not_off))
         }
         startHostImuStreamLocked(want, imu, codes, emptyList(), dofLabel(dofJournal().takeIf { it >= 0 } ?: before))
     }
@@ -1233,7 +1234,7 @@ class GlassesController(
      */
     private fun startHostImuStreamLocked(want: HostImu, imu: ImuStream, codes: List<Int>, failed: List<String>, dofWas: String?) {
         val code = codes.firstOrNull()
-            ?: return giveUpHostImuLocked(want, "The glasses did not stream their motion sensor (${failed.joinToString("; ")})")
+            ?: return giveUpHostImuLocked(want, UiText(R.string.tracking_no_stream, failed.joinToString("; ")))
         val hz = Viture.imuHz(code)
         val next = codes.getOrNull(1)?.let { "trying ${Viture.imuHz(it)} Hz" } ?: "no slower rate left"
         // The axes the owner stored for these glasses (#195), else the model's.
@@ -1281,7 +1282,7 @@ class GlassesController(
                 if (!sinkFailed) {
                     sinkFailed = true
                     log("Host IMU: the sink threw ($e); stopping")
-                    worker.post { if (hostImuOpen === want) { closeImuLocked("the receiver of the samples failed"); giveUpHostImuLocked(want, "The receiver of the samples failed") } }
+                    worker.post { if (hostImuOpen === want) { closeImuLocked("the receiver of the samples failed"); giveUpHostImuLocked(want, UiText(R.string.tracking_receiver)) } }
                 }
             }
         }
@@ -1378,8 +1379,8 @@ class GlassesController(
             return streamAxes?.let { now.copy(read = it) } ?: now
         }
 
-    override fun setHostImuAxes(axes: ImuAxes?): String? {
-        val (pid, sn) = axesOwner() ?: return "Connect the glasses first"
+    override fun setHostImuAxes(axes: ImuAxes?): UiText? {
+        val (pid, sn) = axesOwner() ?: return UiText(R.string.tracking_connect_first)
         val model = VitureModel.of(pid)?.imu?.axes ?: return XrGlasses.NO_HOST_IMU
         val keep = axes?.takeIf { it != model }
         axesStore.save(pid, sn, keep)
@@ -1432,7 +1433,7 @@ class GlassesController(
     @Volatile var imuFault: ImuFault? = null
 
     /** Worker thread only. The request [want] can't be met: head tracking back as it was, and its owner told why. */
-    private fun giveUpHostImuLocked(want: HostImu, reason: String) {
+    private fun giveUpHostImuLocked(want: HostImu, reason: UiText) {
         log("Host IMU: not started ($reason)")
         hostImuPrefs.edit().putString(KEY_FAILURE, "${modelName()}: $reason").putLong(KEY_FAILURE_AT, System.currentTimeMillis()).apply()
         hostImuRef.compareAndSet(want, null) // a newer request stays
@@ -1643,7 +1644,7 @@ class GlassesController(
     private fun report(what: String, code: Int) {
         if (code != Viture.SUCCESS) {
             log("$what: ${Viture.describe(code)}")
-            _state.update { it.copy(lastError = "$what: ${Viture.describe(code)}") }
+            _state.update { it.copy(lastError = UiText(R.string.link_refused, "$what: ${Viture.describe(code)}")) }
         }
     }
 
