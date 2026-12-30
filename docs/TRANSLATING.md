@@ -55,6 +55,12 @@ log("stopped: $why")      // toString() is always English
 - Two messages are equal when their resource and arguments are. A unit test compares them so, or by their
   English text after `EnglishTexts.install()` (`RestartGuardTest`).
 
+## When the language changes while the app runs
+
+A screen follows by itself. What lives outside an activity does not: XR Space's own controls, the names of
+its windows, the list of the apps. `XrBuddyApp.onConfigurationChanged` tells them, and they read their texts
+again from the app's resources. An overlay reads its texts each time it shows.
+
 ## What stays in English
 
 - The log, the device report, the crash record and the output of the diag checks: a bug report must be

@@ -1,5 +1,8 @@
 package dev.nargarnd.xrbuddy.space
 
+import dev.nargarnd.xrbuddy.R
+import dev.nargarnd.xrbuddy.text.UiText
+
 /** The session's rules for XR Space (the plan, 3b.1 to 3b.3), apart from Android so that unit tests reach them. */
 object SpaceRules {
     /** The reason the session's other display modes give while XR Space is open. */
@@ -11,13 +14,13 @@ object SpaceRules {
      * [hostImu]); the other XR Buddy build holds the glasses ([sibling]); another mode that draws
      * the whole glasses picture runs.
      */
-    fun unavailable(active: Boolean, hostImu: String?, sibling: String?, hud: Boolean, desktop3d: Boolean, film: Boolean): String? = when {
-        !active -> "Start a session first"
-        hostImu != null -> hostImu
-        sibling != null -> sibling
-        hud -> "Turn off HUD first"
-        desktop3d -> "Turn off the 3D desktop first"
-        film -> "Stop the film first"
+    fun unavailable(active: Boolean, hostImu: String?, sibling: String?, hud: Boolean, desktop3d: Boolean, film: Boolean): UiText? = when {
+        !active -> UiText(R.string.home_space_no_session)
+        hostImu != null -> UiText.plain(hostImu)
+        sibling != null -> UiText.plain(sibling)
+        hud -> UiText(R.string.home_space_hud)
+        desktop3d -> UiText(R.string.home_space_desktop3d)
+        film -> UiText(R.string.home_space_film)
         else -> null
     }
 
@@ -71,9 +74,9 @@ object SpaceRules {
      * whose head tracking nobody has checked yet ([unverified], #116) that it is not verified. XR
      * Space opens on such a model; the line says what to expect.
      */
-    fun readyStatus(lastWindows: Int, unverified: Boolean): String {
-        val last = when (lastWindows) { 0 -> ""; 1 -> " · last space: 1 window"; else -> " · last space: $lastWindows windows" }
-        return if (unverified) "Ready · head tracking not verified on these glasses$last" else "Ready$last"
+    fun readyStatus(lastWindows: Int, unverified: Boolean): UiText = when {
+        lastWindows > 0 -> UiText.plural(if (unverified) R.plurals.home_space_unverified_last else R.plurals.home_space_ready_last, lastWindows, lastWindows)
+        else -> UiText(if (unverified) R.string.home_space_unverified else R.string.home_space_ready)
     }
 
     /**
@@ -85,10 +88,10 @@ object SpaceRules {
      * Exit (always), else the [stored] ones Restore last space reopens ([restore]). [refused]: why the
      * last try did not open, shown on a Ready entry (#101).
      */
-    fun entry(open: Boolean, hostShown: Boolean, windows: Int, starting: Boolean, unavailable: String?, restore: Boolean, stored: Int, kept: Int = 0, refused: String? = null, viaStandard: Boolean = false): SpaceEntryState = when {
+    fun entry(open: Boolean, hostShown: Boolean, windows: Int, starting: Boolean, unavailable: UiText?, restore: Boolean, stored: Int, kept: Int = 0, refused: UiText? = null, viaStandard: Boolean = false): SpaceEntryState = when {
         open && hostShown -> SpaceEntryState.Running(windows)
-        open -> SpaceEntryState.Unavailable("XR Space is coming back")
-        starting -> SpaceEntryState.Unavailable("The session is starting")
+        open -> SpaceEntryState.Unavailable(UiText(R.string.home_space_returning))
+        starting -> SpaceEntryState.Unavailable(UiText(R.string.home_space_starting))
         unavailable != null && viaStandard -> SpaceEntryState.ViaStandard(unavailable)
         unavailable != null -> SpaceEntryState.Unavailable(unavailable)
         kept > 0 -> SpaceEntryState.Ready(kept, refused)

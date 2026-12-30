@@ -16,10 +16,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.tour.Tours
 import dev.nargarnd.xrbuddy.ui.theme.LocalHudLook
 import dev.nargarnd.xrbuddy.ui.theme.Xr
@@ -50,10 +52,10 @@ internal fun HomeCoach(modifier: Modifier = Modifier, onShown: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
-            "Move a finger on the phone to move this dot. Tap to click. Tap with three fingers to come back here.",
+            stringResource(R.string.home_coach),
             color = Xr.Text, fontSize = XrType.BodyLarge,
         )
-        Text("This note goes at your first click.", color = Xr.TextDim, fontSize = XrType.Small)
+        Text(stringResource(R.string.home_coach_goes), color = Xr.TextDim, fontSize = XrType.Small)
     }
 }
 

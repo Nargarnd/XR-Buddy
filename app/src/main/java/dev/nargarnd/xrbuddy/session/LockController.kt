@@ -6,6 +6,7 @@ import android.graphics.PixelFormat
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.shell.ShellClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -66,7 +67,7 @@ class LockController(
         val v = object : View(context) {
             init {
                 // A pane that TalkBack announces as it shows, before the panel goes dark (#173).
-                accessibilityPaneTitle = LOCK_PANE_TITLE
+                accessibilityPaneTitle = context.getString(R.string.overlay_lock) // what TalkBack says as it shows (#173)
             }
             private var threeDownAt = 0L
             override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -102,6 +103,3 @@ class LockController(
         blocker = null
     }
 }
-
-/** What TalkBack says as the lock blocker shows (#173). */
-private const val LOCK_PANE_TITLE = "Phone screen off. Hold Volume Down to unlock."

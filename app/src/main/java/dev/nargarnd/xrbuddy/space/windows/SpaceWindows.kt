@@ -4,14 +4,17 @@ import android.app.ActivityOptions
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.home.SpaceHomeActivity
 import dev.nargarnd.xrbuddy.moonlight.MoonlightActivity
 import dev.nargarnd.xrbuddy.moonlight.MoonlightScreens
+import dev.nargarnd.xrbuddy.session.TaskLister
 import dev.nargarnd.xrbuddy.shell.IShellService
 import dev.nargarnd.xrbuddy.space.SpaceDisplay
 import dev.nargarnd.xrbuddy.space.SpaceTextPage
 import dev.nargarnd.xrbuddy.space.render.SpaceScene
 import dev.nargarnd.xrbuddy.space.render.SpaceSurfaces
+import dev.nargarnd.xrbuddy.text.UiText
 import dev.nargarnd.xrbuddy.text.us
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -76,7 +79,7 @@ class SpaceWindows(
         /** The app is on the display; [how] says how it came there. */
         data class There(val how: String? = null) : Outcome
         /** It runs on [fromDisplay]: the user is asked first. [cantMove] says why its task can't move, if it can't. */
-        data class Ask(val fromDisplay: Int, val cantMove: String?) : Outcome
+        data class Ask(val fromDisplay: Int, val cantMove: TaskLister.NotMovable?) : Outcome
         data class Failed(val why: String) : Outcome
     }
 
@@ -125,7 +128,7 @@ class SpaceWindows(
     /** Called (main thread) when the user closed the last window: the space starts straight ahead again. */
     var onEmptied: (() -> Unit)? = null
     /** Called (main thread) with a short message for the status line. */
-    var onNotice: ((String) -> Unit)? = null
+    var onNotice: ((UiText) -> Unit)? = null
     /** Runs a block with the session's lock held: the watch's checks must not cross an open, a close or a resume. */
     var locked: suspend (suspend () -> Unit) -> Unit = { it() }
 
@@ -181,7 +184,7 @@ class SpaceWindows(
             return id
         }
         if (wins.size >= MAX_WINDOWS) {
-            onNotice?.invoke("Close a window first")
+            onNotice?.invoke(UiText(R.string.space_notice_full))
             log("XR Space: no window for ${what(content)} (the space has $MAX_WINDOWS, the most it holds)")
             return null
         }
@@ -289,11 +292,11 @@ class SpaceWindows(
         return if (why != null) Outcome.Failed(why) else Outcome.There(if (there.isNotEmpty()) "started fresh" else null)
     }
 
-    /** Where an app on [displayId] is, in the question's words. */
-    private fun whereIs(displayId: Int): String = when {
-        displayId == android.view.Display.DEFAULT_DISPLAY -> "on the phone"
-        wins.values.any { it.displayId == displayId } -> "in another window"
-        else -> "on the glasses"
+    /** Where an app on [displayId] is, for the question. */
+    private fun whereIs(displayId: Int): SpaceAskActivity.Where = when {
+        displayId == android.view.Display.DEFAULT_DISPLAY -> SpaceAskActivity.Where.Phone
+        wins.values.any { it.displayId == displayId } -> SpaceAskActivity.Where.Window
+        else -> SpaceAskActivity.Where.Glasses
     }
 
     /**
@@ -322,7 +325,7 @@ class SpaceWindows(
                 // The window closes; its app is where it was (a failed move), or on the phone. Its
                 // picture-in-picture comes back with the display: it is no longer the question's.
                 log("XR Space: window $id: ${component.packageName} did not come in: ${o.why}")
-                onNotice?.invoke(if (arrival == Arrival.Fresh) "${label(w.content)} did not open" else "Could not move ${label(w.content)}")
+                onNotice?.invoke(UiText(if (arrival == Arrival.Fresh) R.string.space_notice_not_opened else R.string.space_notice_not_moved, label(w.content)))
                 SpaceAskActivity.finishOn(w.displayId)
                 w.asking = false
                 close(id, Close.Phone, result = if (arrival == Arrival.Fresh) null else "the app stays where it runs")
@@ -501,7 +504,7 @@ class SpaceWindows(
         val w = wins[id] ?: return false
         if (w.displayId < 0) return false
         // Its library is laid out for a wide window, and a stream is a wide picture.
-        if (w.content == Content.Moonlight) { onNotice?.invoke("Moonlight stays wide"); return false }
+        if (w.content == Content.Moonlight) { onNotice?.invoke(UiText(R.string.space_notice_moonlight)); return false }
         val portrait = w.state.width > w.state.height
         val (width, height) = if (portrait) HEIGHT to WIDTH else WIDTH to HEIGHT
         val service = shell() ?: return false
@@ -738,6 +741,12 @@ class SpaceWindows(
         store.save(glassesKey(), SpaceStore.merge(open, store.load(glassesKey()), dropped, MAX_WINDOWS))
     }
 
+    /** The app's language changed: the windows' names are read again. Main thread. */
+    fun languageChanged() {
+        labels.clear()
+        if (wins.isNotEmpty()) publish()
+    }
+
     private fun publish() {
         scene.windows = wins.values.map { it.state }
         _chips.value = wins.values.map { w ->
@@ -774,9 +783,9 @@ class SpaceWindows(
             runCatching { context.packageManager.let { pm -> pm.getApplicationLabel(pm.getApplicationInfo(c.component.packageName, 0)).toString() } }
                 .getOrDefault(c.component.packageName)
         }
-        Content.Home -> "Apps"
+        Content.Home -> context.getString(R.string.home_apps)
         Content.TextPage -> "Text page"
-        Content.Moonlight -> "Moonlight"
+        Content.Moonlight -> context.getString(R.string.moonlight_name)
     }
 
     private fun what(c: Content): String = when (c) {

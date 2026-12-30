@@ -1,3 +1,5 @@
+home/GlassesHomeActivity.kt: Could not close {}
+home/HomeClock.kt: Hm
 media/PlaybackFailure.kt: H.264 10-bit
 media/PlaybackFailure.kt: Dolby Vision
 media/PlaybackFailure.kt: Dolby Vision
@@ -23,15 +25,36 @@ moonlight/StreamMenu.kt: Win
 moonlight/StreamMenu.kt: Alt+Tab
 moonlight/StreamMenu.kt: Alt+Enter
 moonlight/StreamMenu.kt: Win+G
+session/CallOverlay.kt: XR Buddy call
+session/CameraPeek.kt: Camera: CAMERA not granted
+session/CameraPeek.kt: XR Buddy camera
+session/LockController.kt: XR Buddy lock
 session/RestartGuard.kt: diag loop:restart
 session/RestartGuard.kt: unknown
+session/RunningAppsOverlay.kt: XR Buddy running apps
 session/ScreenProtection.kt: XR Buddy screen protection
 session/SessionManager.kt: Mint
 session/SessionManager.kt: Cyan
 session/SessionManager.kt: Amber
 session/SessionManager.kt: Magenta
 session/SessionManager.kt: White
+space/SpaceChrome.kt: XR Space controls
+space/SpaceOverlay.kt: XR Buddy XR Space
+space/SpaceTextPage.kt: The quick brown fox jumps over the lazy dog 0123456789 ilI1| rn m
+space/SpaceTextPage.kt: XR Space text check
+space/XrSpace.kt: Head tracking did not start
+space/XrSpace.kt: The glasses display {} is gone
+space/XrSpace.kt: The overlay window could not be added ({})
+space/XrSpace.kt: The activity could not be started ({})
+space/render/SpaceView.kt: XR Space shader: {}
+space/render/SpaceView.kt: XR Space program: {}
+space/windows/PipGuard.kt: No operations.
 space/windows/SpaceLaunch.kt: Exception
+space/windows/SpaceLaunch.kt: Error
+space/windows/SpaceWindows.kt: XR Buddy space {}
+space/windows/SpaceWindows.kt: Error: {}
+space/windows/SpaceWindows.kt: Text page
+space/windows/SpaceWindows.kt: Moonlight
 tour/TourStore.kt: Tour: {} of {} steps seen, skip all {}, 
 trackpad/CursorOverlay.kt: XR Buddy cursor
 ui/DiagnosticsScreen.kt: BACK on {}

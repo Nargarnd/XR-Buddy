@@ -1,20 +1,25 @@
 package dev.nargarnd.xrbuddy.space
 
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.space.render.SpaceCamera
 import dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas
 import dev.nargarnd.xrbuddy.space.render.SpaceGrid
 import dev.nargarnd.xrbuddy.space.render.SpaceScene
 import dev.nargarnd.xrbuddy.space.tracking.Quat
+import dev.nargarnd.xrbuddy.text.UiText
+import dev.nargarnd.xrbuddy.texts.EnglishTexts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import kotlin.math.abs
 import kotlin.math.sqrt
 
 /** XR Space's session rules, and the camera that turns the empty scene with the head. */
 class SpaceSessionTest {
+    @Before fun english() = EnglishTexts.install()
 
     private val p = FloatArray(2)
     private val dir = FloatArray(3)
@@ -270,12 +275,12 @@ class SpaceSessionTest {
     }
 
     @Test fun `the reasons come in the plan's order`() {
-        assertEquals("Start a session first", SpaceRules.unavailable(false, "imu", "sib", true, true, true))
-        assertEquals("imu", SpaceRules.unavailable(true, "imu", "sib", true, true, true))
-        assertEquals("sib", SpaceRules.unavailable(true, null, "sib", true, true, true))
-        assertEquals("Turn off HUD first", SpaceRules.unavailable(true, null, null, true, true, true))
-        assertEquals("Turn off the 3D desktop first", SpaceRules.unavailable(true, null, null, false, true, true))
-        assertEquals("Stop the film first", SpaceRules.unavailable(true, null, null, false, false, true))
+        assertEquals("Start a session first", SpaceRules.unavailable(false, "imu", "sib", true, true, true).toString())
+        assertEquals("imu", SpaceRules.unavailable(true, "imu", "sib", true, true, true).toString())
+        assertEquals("sib", SpaceRules.unavailable(true, null, "sib", true, true, true).toString())
+        assertEquals("Turn off HUD first", SpaceRules.unavailable(true, null, null, true, true, true).toString())
+        assertEquals("Turn off the 3D desktop first", SpaceRules.unavailable(true, null, null, false, true, true).toString())
+        assertEquals("Stop the film first", SpaceRules.unavailable(true, null, null, false, false, true).toString())
         assertNull(SpaceRules.unavailable(true, null, null, false, false, false))
     }
 
@@ -291,25 +296,28 @@ class SpaceSessionTest {
     }
 
     @Test fun `Glasses Home's entry says what a tap would do`() {
-        fun e(open: Boolean = false, shown: Boolean = false, windows: Int = 0, starting: Boolean = false, why: String? = null, restore: Boolean = true, stored: Int = 0) =
+        val hud = UiText(R.string.home_space_hud)
+        val refused = UiText(R.string.home_space_refused, "x")
+        assertEquals("Didn't open: x", refused.toString())
+        fun e(open: Boolean = false, shown: Boolean = false, windows: Int = 0, starting: Boolean = false, why: UiText? = null, restore: Boolean = true, stored: Int = 0) =
             SpaceRules.entry(open, shown, windows, starting, why, restore, stored)
         assertEquals(SpaceEntryState.Running(2), e(open = true, shown = true, windows = 2))
         // Open with its host gone for a restart: no tap that does nothing.
-        assertEquals(SpaceEntryState.Unavailable("XR Space is coming back"), e(open = true, shown = false, windows = 2))
-        assertEquals(SpaceEntryState.Unavailable("The session is starting"), e(starting = true, why = "Start a session first"))
-        assertEquals(SpaceEntryState.Unavailable("Turn off HUD first"), e(why = "Turn off HUD first", stored = 3))
+        assertEquals(SpaceEntryState.Unavailable(UiText(R.string.home_space_returning)), e(open = true, shown = false, windows = 2))
+        assertEquals(SpaceEntryState.Unavailable(UiText(R.string.home_space_starting)), e(starting = true, why = UiText(R.string.home_space_no_session)))
+        assertEquals(SpaceEntryState.Unavailable(hud), e(why = hud, stored = 3))
         assertEquals(SpaceEntryState.Ready(3), e(stored = 3))
         // Restore last space off: nothing comes back with it.
         assertEquals(SpaceEntryState.Ready(0), e(restore = false, stored = 3))
         // Windows kept since an Exit come back whatever Restore last space says.
         assertEquals(SpaceEntryState.Ready(2), SpaceRules.entry(false, false, 2, false, null, restore = false, stored = 5, kept = 2))
-        assertEquals(SpaceEntryState.Unavailable("Turn off HUD first"), SpaceRules.entry(false, false, 2, false, "Turn off HUD first", true, 0, kept = 2))
+        assertEquals(SpaceEntryState.Unavailable(hud), SpaceRules.entry(false, false, 2, false, hud, true, 0, kept = 2))
         // Why the last open was refused (#101) goes with Ready; a reason the space is unavailable wins.
-        assertEquals(SpaceEntryState.Ready(3, "Didn't open: x"), SpaceRules.entry(false, false, 0, false, null, true, 3, refused = "Didn't open: x"))
-        assertEquals(SpaceEntryState.Unavailable("Turn off HUD first"), SpaceRules.entry(false, false, 0, false, "Turn off HUD first", true, 3, refused = "Didn't open: x"))
+        assertEquals(SpaceEntryState.Ready(3, refused), SpaceRules.entry(false, false, 0, false, null, true, 3, refused = refused))
+        assertEquals(SpaceEntryState.Unavailable(hud), SpaceRules.entry(false, false, 0, false, hud, true, 3, refused = refused))
         // Only the mode in the way (#147): the row switches to Standard, then opens; other reasons stay greyed.
-        assertEquals(SpaceEntryState.ViaStandard("Turn off HUD first"), SpaceRules.entry(false, false, 0, false, "Turn off HUD first", true, 3, viaStandard = true))
-        assertEquals(SpaceEntryState.Unavailable("The session is starting"), SpaceRules.entry(false, false, 0, true, "Turn off HUD first", true, 3, viaStandard = true))
+        assertEquals(SpaceEntryState.ViaStandard(hud), SpaceRules.entry(false, false, 0, false, hud, true, 3, viaStandard = true))
+        assertEquals(SpaceEntryState.Unavailable(UiText(R.string.home_space_starting)), SpaceRules.entry(false, false, 0, true, hud, true, 3, viaStandard = true))
     }
 
     @Test fun `the lead follows the display's rate`() {
@@ -333,10 +341,10 @@ class SpaceSessionTest {
 
     /** #116: XR Space opens on a model whose head tracking is not verified, and its entry says so. */
     @Test fun `a Ready entry says when the model's head tracking is not verified`() {
-        assertEquals("Ready", SpaceRules.readyStatus(0, unverified = false))
-        assertEquals("Ready · last space: 1 window", SpaceRules.readyStatus(1, unverified = false))
-        assertEquals("Ready · last space: 3 windows", SpaceRules.readyStatus(3, unverified = false))
-        assertEquals("Ready · head tracking not verified on these glasses", SpaceRules.readyStatus(0, unverified = true))
-        assertEquals("Ready · head tracking not verified on these glasses · last space: 2 windows", SpaceRules.readyStatus(2, unverified = true))
+        assertEquals("Ready", SpaceRules.readyStatus(0, unverified = false).toString())
+        assertEquals("Ready · last space: 1 window", SpaceRules.readyStatus(1, unverified = false).toString())
+        assertEquals("Ready · last space: 3 windows", SpaceRules.readyStatus(3, unverified = false).toString())
+        assertEquals("Ready · head tracking not verified on these glasses", SpaceRules.readyStatus(0, unverified = true).toString())
+        assertEquals("Ready · head tracking not verified on these glasses · last space: 2 windows", SpaceRules.readyStatus(2, unverified = true).toString())
     }
 }

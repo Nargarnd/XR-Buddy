@@ -3,16 +3,20 @@ package dev.nargarnd.xrbuddy.space
 import dev.nargarnd.xrbuddy.session.TaskLister
 import dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas
 import dev.nargarnd.xrbuddy.space.windows.PipGuard
+import dev.nargarnd.xrbuddy.space.windows.SpaceAskActivity
 import dev.nargarnd.xrbuddy.space.windows.SpaceLaunch
 import dev.nargarnd.xrbuddy.space.windows.SpacePlacement
 import dev.nargarnd.xrbuddy.space.windows.SpaceStore
+import dev.nargarnd.xrbuddy.texts.EnglishTexts
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
 /** XR Space's windows: where they go, what is kept of them, and the shell output they are opened from. */
 class SpaceWindowsTest {
+    @Before fun english() = EnglishTexts.install()
 
     /** A window of 1600 pixels at scale 1 on the Beast (50° diagonal). */
     private val width = SpacePlacement.widthDeg(1600f, 2428f)
@@ -170,10 +174,10 @@ class SpaceWindowsTest {
         assertEquals(7300, split.rootTaskId)
         assertEquals(false, split.movable)
         assertEquals("multi-window", split.windowingMode)
-        assertEquals("It is in split screen", split.notMovable)
+        assertEquals("It is in split screen", split.notMovable.toString())
         val pip = TaskLister.tasksOf(out, "com.pip").single()
         assertEquals(false, pip.movable)
-        assertEquals("It is in picture-in-picture", pip.notMovable)
+        assertEquals("It is in picture-in-picture", pip.notMovable.toString())
         assertEquals(emptyList<TaskLister.AppTask>(), TaskLister.tasksOf(out, "com.none"))
     }
 
@@ -182,7 +186,14 @@ class SpaceWindowsTest {
         assertNull(SpaceLaunch.moveRefusal(""))
         val err = "\nException occurred while executing 'display':\njava.lang.IllegalArgumentException: Argument expected after \"1457\""
         assertEquals("Exception occurred while executing 'display':", SpaceLaunch.moveRefusal(err))
-        assertEquals("It is not full screen", TaskLister.AppTask(1, 1, 0, 1, "undefined").notMovable)
+        assertEquals("It is not full screen", TaskLister.AppTask(1, 1, 0, 1, "undefined").notMovable.toString())
+    }
+
+    /** `am start` takes them as words between quotes: names, never a text in the user's language. */
+    @Test fun `the question gets the place and the reason by name`() {
+        val extras = SpaceAskActivity.extras("com.example", SpaceAskActivity.Where.Glasses, TaskLister.NotMovable.Split)
+        assertEquals(mapOf("package" to "com.example", "where" to "Glasses", "cant_move" to "Split"), extras)
+        assertEquals(setOf("package", "where"), SpaceAskActivity.extras("com.example", SpaceAskActivity.Where.Phone, null).keys)
     }
 
     @Test fun `space open's argument names the app and how it comes in`() {

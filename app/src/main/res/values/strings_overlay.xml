@@ -1,0 +1,17 @@
+<!-- What XR Buddy shows over everything else: the running apps and an incoming call on the glasses, and the dark lock screen on the phone. -->
+<resources>
+    <!-- The title of the card for a phone call. -->
+    <string name="overlay_call">Incoming call</string>
+    <!-- A button. Volume Up and Volume Down are keys of the phone; "\u0020" is a second space, to set the note apart. -->
+    <string name="overlay_call_answer">Answer \u0020(hold Volume Up)</string>
+    <string name="overlay_call_decline">Decline \u0020(hold Volume Down)</string>
+    <string name="overlay_running_none">Nothing running on the glasses</string>
+    <!-- The title over the apps that run now. -->
+    <string name="overlay_running">Running on the glasses</string>
+    <!-- TalkBack: %1$s is the name of an app. -->
+    <string name="overlay_running_open">Open %1$s</string>
+    <!-- A button under an app. -->
+    <string name="overlay_running_close">Close app</string>
+    <!-- TalkBack reads it when the phone's screen goes dark. Volume Down is the phone's key. -->
+    <string name="overlay_lock">Phone screen off. Hold Volume Down to unlock.</string>
+</resources>

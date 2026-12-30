@@ -10,6 +10,7 @@ import android.hardware.display.VirtualDisplay
 import android.os.Bundle
 import android.view.ViewGroup
 import android.view.WindowManager
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -65,12 +66,14 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.home.AppCatalog
 import dev.nargarnd.xrbuddy.home.AppEntry
 import dev.nargarnd.xrbuddy.home.HomeLayout
 import dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas
 import dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas.Part
 import dev.nargarnd.xrbuddy.space.render.SpaceSurfaces
+import dev.nargarnd.xrbuddy.text.UiText
 import dev.nargarnd.xrbuddy.ui.theme.StatusDot
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import kotlinx.coroutines.CoroutineScope
@@ -111,7 +114,9 @@ class SpaceChrome(
     private var windowCount by mutableIntStateOf(0)
     private var tracking by mutableStateOf(true)
     private var dock by mutableStateOf<List<AppEntry>>(emptyList())
-    private var notice by mutableStateOf<String?>(null)
+    private var notice by mutableStateOf<UiText?>(null)
+    /** Goes up when the app's language changes: the texts are read again ([words]). */
+    private var language by mutableIntStateOf(0)
     /** A window's marker (#151): its app's icon, or a glyph for Moonlight's window and the app picker's. */
     private data class MarkerIcon(val windowId: Int, val icon: ImageBitmap?, val moonlight: Boolean)
     /**
@@ -173,12 +178,15 @@ class SpaceChrome(
     }
 
     /** Shows [text] in the status line for a few seconds ("Close a window first"). */
-    fun notice(text: String) {
+    fun notice(text: UiText) {
         notice = text
         scene.statusNotice = true
         noticeJob?.cancel()
         noticeJob = scope?.launch { kotlinx.coroutines.delay(NOTICE_MS); notice = null; scene.statusNotice = false }
     }
+
+    /** The app's language changed: the texts that show are drawn again, in the new one. */
+    fun languageChanged() { language++ }
 
     fun release() {
         noticeJob = null; notice = null; scene.statusNotice = false
@@ -218,6 +226,12 @@ class SpaceChrome(
         }
     }
 
+    /**
+     * A text in the app's language. Read from the app's own resources, not from those of this display's
+     * context (`stringResource`): Android does not promise to tell this window of a new language.
+     */
+    private fun words(@StringRes id: Int, vararg args: Any): String = language.let { context.getString(id, *args) }
+
     @Composable
     private fun Controls() {
         Box(Modifier.fillMaxSize()) {
@@ -225,7 +239,7 @@ class SpaceChrome(
             Part(SpaceChromeAtlas.BAR, Alignment.Center) { HandleBar() }
             Part(SpaceChromeAtlas.BAR_PORTRAIT, Alignment.Center) { HandleBar() }
             Part(SpaceChromeAtlas.DOCK, Alignment.Center) { Dock() }
-            Part(SpaceChromeAtlas.BAR_LEFT, Alignment.Center) { HandleBar(note = "App left the window") }
+            Part(SpaceChromeAtlas.BAR_LEFT, Alignment.Center) { HandleBar(note = words(R.string.space_app_left)) }
             Part(SpaceChromeAtlas.CLOSE_MENU, Alignment.Center) { CloseMenu() }
             Part(SpaceChromeAtlas.RESIZE, Alignment.Center) { ResizeMarker() }
             Part(SpaceChromeAtlas.HINT, Alignment.Center) { Hint() }
@@ -246,8 +260,8 @@ class SpaceChrome(
         ) {
             when {
                 m.icon != null -> Image(m.icon, null, Modifier.size(px(MARKER_ICON_PX)).clip(CircleShape))
-                m.moonlight -> Icon(Icons.Filled.SportsEsports, "Moonlight", Modifier.size(px(34)), tint = Xr.Accent)
-                else -> Icon(Icons.Filled.Apps, "Apps", Modifier.size(px(34)), tint = Xr.TextMuted)
+                m.moonlight -> Icon(Icons.Filled.SportsEsports, words(R.string.moonlight_name), Modifier.size(px(34)), tint = Xr.Accent)
+                else -> Icon(Icons.Filled.Apps, words(R.string.home_apps), Modifier.size(px(34)), tint = Xr.TextMuted)
             }
         }
     }
@@ -264,7 +278,7 @@ class SpaceChrome(
     @Composable
     private fun Hint() {
         Box(Modifier.clip(CircleShape).background(Xr.Bg).padding(horizontal = px(20), vertical = px(6))) {
-            Text("Open an app from the dock below, or with +", color = Xr.TextMuted, fontSize = textPx(22), maxLines = 1)
+            Text(words(R.string.space_hint), color = Xr.TextMuted, fontSize = textPx(22), maxLines = 1)
         }
     }
 
@@ -286,9 +300,11 @@ class SpaceChrome(
         ) {
             StatusDot(if (tracking) Xr.Good else Xr.TextFaint, px(9))
             Spacer(Modifier.width(px(10)))
-            val windows = when (windowCount) { 0 -> "no windows"; 1 -> "1 window"; else -> "$windowCount windows" }
+            val says = notice?.let { language.let { _ -> it.text(context) } }
+                ?: if (windowCount == 0) words(R.string.space_no_windows)
+                else language.let { context.resources.getQuantityString(R.plurals.space_windows, windowCount, windowCount) }
             Text(
-                "${if (tracking) "Tracking" else "Not tracking"} · ${notice ?: windows}",
+                words(if (tracking) R.string.space_status_tracking else R.string.space_status_not_tracking, says),
                 color = if (notice != null) Xr.Warn else Xr.TextDim, fontSize = textPx(20), maxLines = 1,
             )
         }
@@ -305,11 +321,11 @@ class SpaceChrome(
                 .border(px(1), Xr.Border, RoundedCornerShape(px(32))),
         ) {
             Row(Modifier.fillMaxSize().padding(horizontal = px(8)), verticalAlignment = Alignment.CenterVertically) {
-                Handle(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Back", Xr.TextMuted)
+                Handle(Icons.AutoMirrored.Filled.KeyboardArrowLeft, words(R.string.common_back), Xr.TextMuted)
                 Spacer(Modifier.weight(1f))
-                Handle(Icons.Filled.ScreenRotation, "Rotate", Xr.TextMuted)
+                Handle(Icons.Filled.ScreenRotation, words(R.string.space_rotate), Xr.TextMuted)
                 Spacer(Modifier.width(px(10)))
-                Handle(Icons.Filled.Close, "Close", Xr.Bad)
+                Handle(Icons.Filled.Close, words(R.string.common_close), Xr.Bad)
             }
             if (note != null) Text(note, Modifier.align(Alignment.Center), color = Xr.Warn, fontSize = textPx(22), maxLines = 1)
             else Box(Modifier.align(Alignment.Center).size(px(300), px(8)).clip(CircleShape).background(Xr.Accent))
@@ -324,7 +340,7 @@ class SpaceChrome(
             Modifier.fillMaxSize().clip(shape).background(Xr.SurfaceHi).border(px(1), Xr.Border, shape).padding(px(8)),
             horizontalArrangement = Arrangement.spacedBy(px(8)), verticalAlignment = Alignment.CenterVertically,
         ) {
-            listOf("Move to phone" to Xr.TextMuted, "Close app" to Xr.Bad).forEach { (label, tint) ->
+            listOf(words(R.string.space_move_to_phone) to Xr.TextMuted, words(R.string.space_close_app) to Xr.Bad).forEach { (label, tint) ->
                 Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(px(24))).background(Xr.Bg), contentAlignment = Alignment.Center) {
                     Text(label, color = tint, fontSize = textPx(20), maxLines = 1)
                 }
@@ -361,14 +377,14 @@ class SpaceChrome(
             }
             // Moonlight, as Glasses Home's row shows it: the accent, with the game controller.
             Box(Modifier.size(px(72)).clip(RoundedCornerShape(px(20))).background(Xr.Accent), contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.SportsEsports, "Moonlight", Modifier.size(px(40)), tint = Xr.OnAccent)
+                Icon(Icons.Filled.SportsEsports, words(R.string.moonlight_name), Modifier.size(px(40)), tint = Xr.OnAccent)
             }
             Box(Modifier.size(px(1), px(56)).background(Xr.Border))
             // In the atlas' order: the pointer finds each button by its place there.
             SpaceChromeAtlas.DOCK_BUTTONS.forEach { item ->
                 when (item) {
-                    SpaceChromeAtlas.DockItem.Add -> DockButton(Icons.Filled.Add, "All apps", Xr.Accent)
-                    SpaceChromeAtlas.DockItem.Recenter -> DockButton(Icons.Filled.CenterFocusStrong, "Recenter", Xr.TextMuted)
+                    SpaceChromeAtlas.DockItem.Add -> DockButton(Icons.Filled.Add, words(R.string.space_all_apps), Xr.Accent)
+                    SpaceChromeAtlas.DockItem.Recenter -> DockButton(Icons.Filled.CenterFocusStrong, words(R.string.glasses_recenter), Xr.TextMuted)
                     is SpaceChromeAtlas.DockItem.App, SpaceChromeAtlas.DockItem.Moonlight -> Unit
                 }
             }

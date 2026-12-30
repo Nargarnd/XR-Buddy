@@ -63,6 +63,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -78,11 +81,13 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.lifecycleScope
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import androidx.compose.material.icons.filled.ViewInAr
 import dev.nargarnd.xrbuddy.space.SpaceEntryState
 import dev.nargarnd.xrbuddy.space.SpaceRules
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.nargarnd.xrbuddy.text.ResourceTexts
 import dev.nargarnd.xrbuddy.ui.theme.LaunchRow
 import dev.nargarnd.xrbuddy.ui.theme.LaunchStack
 import dev.nargarnd.xrbuddy.glasses.Canvas
@@ -97,15 +102,14 @@ import dev.nargarnd.xrbuddy.ui.theme.hudFrame
 import dev.nargarnd.xrbuddy.ui.theme.LocalHudLook
 import dev.nargarnd.xrbuddy.ui.theme.glassesViewWidth
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
+import dev.nargarnd.xrbuddy.util.text
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 import dev.nargarnd.xrbuddy.session.PhoneProfile
 import dev.nargarnd.xrbuddy.ui.theme.XrType
 import dev.nargarnd.xrbuddy.ui.theme.consumeTaps
@@ -272,12 +276,12 @@ private fun HomeContent(
     }
     val byPackage = remember(apps) { apps.groupBy { it.component.packageName } }
     var query by remember { mutableStateOf("") }
-    val clock by produceState(initialValue = "" to "") {
-        val time = SimpleDateFormat("HH:mm", Locale.getDefault())
-        val date = SimpleDateFormat("EEEE d MMMM", Locale.getDefault())
+    val locales = LocalConfiguration.current.locales
+    val clock by produceState(initialValue = "" to "", locales) {
+        val locale = HomeClock.locale(ResourceTexts(context.resources).locale, locales[0])
         while (true) {
             val now = Date()
-            value = time.format(now) to date.format(now).replaceFirstChar { it.uppercase() }
+            value = HomeClock.time(context, locale, now) to HomeClock.date(locale, now)
             // Wake just after the next minute boundary instead of polling.
             delay(60_000 - now.time % 60_000 + 50)
         }
@@ -370,12 +374,12 @@ private fun HomeContent(
         if (picker) CompositionLocalProvider(LocalTileLines provides 2) {
             Column(Modifier.fillMaxSize().padding(horizontal = PICKER_PAD, vertical = 28.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    Text("Pick an app to open it in a window.", Modifier.weight(1f), color = Xr.TextDim, fontSize = XrType.TitleSmall)
+                    Text(stringResource(R.string.home_picker_hint), Modifier.weight(1f), color = Xr.TextDim, fontSize = XrType.TitleSmall)
                     // Up to Glasses Home's width; narrower when the window is (fill = false lets the cap hold).
                     SearchField(query, onChange = { query = it }, modifier = Modifier.weight(1f, fill = false).widthIn(max = 373.dp))
                 }
                 if (apps.isEmpty()) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Loading apps…", color = Xr.TextDim) }
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.home_loading), color = Xr.TextDim) }
                 } else {
                     // As many columns as tiles of PICKER_TILE fit: the window's size and Text size vary.
                     val columns = pickerColumns((screenWidth - PICKER_PAD * 2).value)
@@ -386,9 +390,9 @@ private fun HomeContent(
                         modifier = Modifier.fillMaxSize(),
                     ) {
                         if (favourites.isNotEmpty()) {
-                            item(key = "favourites", span = { GridItemSpan(maxLineSpan) }) { SectionLabel("Favourites") }
+                            item(key = "favourites", span = { GridItemSpan(maxLineSpan) }) { SectionLabel(stringResource(R.string.home_favourites)) }
                             items(favourites, key = { "fav:" + it.key }) { e -> AppTile(e, onLongClick = { tileMenu(e) }) { onLaunch(e.component, e.label) } }
-                            item(key = "apps", span = { GridItemSpan(maxLineSpan) }) { SectionLabel("Apps", Modifier.padding(top = 8.dp)) }
+                            item(key = "apps", span = { GridItemSpan(maxLineSpan) }) { SectionLabel(stringResource(R.string.home_apps), Modifier.padding(top = 8.dp)) }
                         }
                         items(gridItems, key = { it.key }) { item ->
                             when (item) {
@@ -430,13 +434,13 @@ private fun HomeContent(
                 }
                 LaunchStack {
                     // Mockup 1C: Moonlight over the XR Space entry.
-                    LaunchRow("Moonlight stream", Icons.Filled.SportsEsports, primary = true, onClick = onMoonlight)
+                    LaunchRow(stringResource(R.string.home_moonlight), Icons.Filled.SportsEsports, primary = true, onClick = onMoonlight)
                     SpaceEntryRow(app)
                 }
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionLabel("Running")
+                    SectionLabel(stringResource(R.string.home_running))
                     if (running.isEmpty()) {
-                        Text("Nothing running yet", color = Xr.TextFaint, fontSize = XrType.BodyLarge, modifier = Modifier.padding(top = 6.dp))
+                        Text(stringResource(R.string.home_running_none), color = Xr.TextFaint, fontSize = XrType.BodyLarge, modifier = Modifier.padding(top = 6.dp))
                     } else {
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(running, key = { it.task.taskId }) { r ->
@@ -453,12 +457,12 @@ private fun HomeContent(
                     SearchField(query, onChange = { query = it }, modifier = Modifier.width(373.dp))
                 }
                 if (apps.isEmpty()) {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Loading apps…", color = Xr.TextDim) }
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.home_loading), color = Xr.TextDim) }
                 } else {
                     if (favourites.isNotEmpty()) {
                         // Pinned: stays put while the grid below scrolls. Same six columns as the grid.
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            SectionLabel("Favourites")
+                            SectionLabel(stringResource(R.string.home_favourites))
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 for (i in 0 until HomeLayout.MAX_FAVOURITES) {
                                     Box(Modifier.weight(1f)) {
@@ -471,7 +475,7 @@ private fun HomeContent(
                         }
                     }
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        if (favourites.isNotEmpty()) SectionLabel("Apps")
+                        if (favourites.isNotEmpty()) SectionLabel(stringResource(R.string.home_apps))
                         LazyVerticalGrid(
                             columns = GridCells.Fixed(6),
                             verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -541,7 +545,7 @@ private fun HomeContent(
         naming?.let { req ->
             BackHandler { naming = null }
             NameDialog(
-                title = if (req is NameRequest.Rename) "Rename folder" else "New folder",
+                title = if (req is NameRequest.Rename) stringResource(R.string.home_folder_rename) else stringResource(R.string.home_folder_new),
                 initial = (req as? NameRequest.Rename)?.folder?.name.orEmpty(),
                 onDismiss = { naming = null },
                 onDone = { name ->
@@ -576,24 +580,22 @@ private fun SpaceEntryRow(app: XrBuddyApp) {
     }
     val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
     val (status, color) = when (val e = entry) {
-        is SpaceEntryState.Ready -> if (e.refused != null) e.refused to Xr.Warn
+        is SpaceEntryState.Ready -> if (e.refused != null) e.refused.text() to Xr.Warn
             else {
                 // A model whose head tracking follows VITURE's library but that nobody checked yet (#116).
                 val unverified = caps.hostImu && !caps.hostImuVerified
-                SpaceRules.readyStatus(e.lastWindows, unverified) to if (unverified) Xr.Warn else Xr.Good
+                SpaceRules.readyStatus(e.lastWindows, unverified).text() to if (unverified) Xr.Warn else Xr.Good
             }
-        is SpaceEntryState.Unavailable -> e.reason to Xr.TextDim
+        is SpaceEntryState.Unavailable -> e.reason.text() to Xr.TextDim
         // Only the mode is in the way: the row does both steps (#147).
-        is SpaceEntryState.ViaStandard -> "Switches to Standard, then opens" to Xr.Accent
-        is SpaceEntryState.Running -> "Running · ${windows(e.windows)}" to Xr.Accent
+        is SpaceEntryState.ViaStandard -> stringResource(R.string.home_space_via_standard) to Xr.Accent
+        is SpaceEntryState.Running -> pluralStringResource(R.plurals.home_space_running, e.windows, e.windows) to Xr.Accent
     }
     LaunchRow(
-        "XR Space", Icons.Filled.ViewInAr, status = status, statusColor = color,
+        stringResource(R.string.common_xr_space), Icons.Filled.ViewInAr, status = status, statusColor = color,
         enabled = entry !is SpaceEntryState.Unavailable,
     ) { app.session.spaceEntryTapped() }
 }
-
-private fun windows(n: Int) = if (n == 1) "1 window" else "$n windows"
 
 /** How often the XR Space entry reads its state while Home shows: some of its reasons have no event. */
 private const val SPACE_ENTRY_POLL_MS = 2_000L
@@ -625,7 +627,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
     ) {
         Icon(Icons.Filled.Search, null, Modifier.size(20.dp), tint = Xr.TextDim)
         Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text("Search apps", color = Xr.TextDim, fontSize = XrType.BodyLarge)
+            if (value.isEmpty()) Text(stringResource(R.string.home_search), color = Xr.TextDim, fontSize = XrType.BodyLarge)
             BasicTextField(
                 value = value, onValueChange = onChange, singleLine = true,
                 textStyle = TextStyle(color = Xr.Text, fontSize = XrType.BodyLarge),
@@ -635,7 +637,7 @@ private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Mod
         }
         if (value.isNotEmpty()) {
             Box(Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button) { onChange("") }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Close, "Clear", Modifier.size(16.dp), tint = Xr.TextDim)
+                Icon(Icons.Filled.Close, stringResource(R.string.home_search_clear), Modifier.size(16.dp), tint = Xr.TextDim)
             }
         }
     }
@@ -650,7 +652,7 @@ private fun RunningRow(r: RunningEntry, onOpen: () -> Unit, onClose: () -> Unit)
         Image(bitmap = r.icon, contentDescription = r.label, modifier = Modifier.size(38.dp).clip(RoundedCornerShape(11.dp)))
         Text(r.label, Modifier.weight(1f), color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClose), contentAlignment = Alignment.Center) {
-            Icon(Icons.Filled.Close, "Close ${r.label}", Modifier.size(20.dp), tint = Xr.TextMuted)
+            Icon(Icons.Filled.Close, stringResource(R.string.home_close_app, r.label), Modifier.size(20.dp), tint = Xr.TextMuted)
         }
     }
 }
@@ -701,7 +703,7 @@ private fun Tile(label: String, onLongClick: () -> Unit, onClick: () -> Unit, ic
 /** Dimmed full-screen scrim; a tap outside [content] dismisses. */
 @Composable
 private fun Scrim(onDismiss: () -> Unit, content: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Xr.Scrim).clickable(role = Role.Button, onClickLabel = "Close", onClick = onDismiss), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().background(Xr.Scrim).clickable(role = Role.Button, onClickLabel = stringResource(R.string.common_close), onClick = onDismiss), contentAlignment = Alignment.Center) {
         // Taps on the card itself must not reach the scrim.
         Box(Modifier.padding(16.dp).consumeTaps()) { content() }
     }
@@ -751,20 +753,20 @@ private fun AppMenu(
                 val full = !fav && layout.favourites.size >= HomeLayout.MAX_FAVOURITES
                 MenuRow(
                     when {
-                        fav -> "Remove from favourites"
-                        full -> "Favourites full (${HomeLayout.MAX_FAVOURITES})"
-                        else -> "Add to favourites"
+                        fav -> stringResource(R.string.home_favourite_remove)
+                        full -> stringResource(R.string.home_favourites_full, HomeLayout.MAX_FAVOURITES)
+                        else -> stringResource(R.string.home_favourite_add)
                     },
                     enabled = !full, icon = Icons.Filled.Star, onClick = onToggleFavourite,
                 )
-                MenuRow("Move to folder…", icon = Icons.Filled.Folder) { choosingFolder = true }
-                if (current != null) MenuRow("Remove from " + current.name, icon = Icons.Filled.Close, onClick = onRemoveFromFolder)
+                MenuRow(stringResource(R.string.home_move_to_folder), icon = Icons.Filled.Folder) { choosingFolder = true }
+                if (current != null) MenuRow(stringResource(R.string.home_folder_take_out, current.name), icon = Icons.Filled.Close, onClick = onRemoveFromFolder)
             } else {
-                SectionLabel("Move to")
+                SectionLabel(stringResource(R.string.home_move_to))
                 val targets = layout.folders.filter { it.id != current?.id }.sortedBy { it.name.lowercase() }
                 LazyColumn(Modifier.height(64.dp * minOf(5, targets.size + 1)), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(targets, key = { it.id }) { f -> MenuRow(f.name, icon = Icons.Filled.Folder) { onMoveTo(f) } }
-                    item { MenuRow("New folder…", icon = Icons.Filled.Folder, onClick = onNewFolder) }
+                    item { MenuRow(stringResource(R.string.home_move_to_new), icon = Icons.Filled.Folder, onClick = onNewFolder) }
                 }
             }
         }
@@ -776,8 +778,8 @@ private fun FolderMenu(folder: AppFolder, onDismiss: () -> Unit, onRename: () ->
     Scrim(onDismiss) {
         Card(440.dp) {
             Text(folder.name, color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(bottom = 8.dp))
-            MenuRow("Rename", icon = Icons.Filled.Folder, onClick = onRename)
-            MenuRow("Delete folder, keep its apps", icon = Icons.Filled.Close, onClick = onDelete)
+            MenuRow(stringResource(R.string.common_rename), icon = Icons.Filled.Folder, onClick = onRename)
+            MenuRow(stringResource(R.string.home_folder_delete), icon = Icons.Filled.Close, onClick = onDelete)
         }
     }
 }
@@ -810,12 +812,12 @@ private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, on
     Scrim(onDismiss) {
         Card(520.dp) {
             Text(title, color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold)
-            Text("Type the name with the trackpad keyboard.", color = Xr.TextDim, fontSize = XrType.Body)
+            Text(stringResource(R.string.home_folder_type), color = Xr.TextDim, fontSize = XrType.Body)
             Box(
                 Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(14.dp)).background(Xr.SurfaceHi).padding(horizontal = 16.dp),
                 contentAlignment = Alignment.CenterStart,
             ) {
-                if (name.isEmpty()) Text("Folder name", color = Xr.TextDim, fontSize = XrType.TitleSmall)
+                if (name.isEmpty()) Text(stringResource(R.string.home_folder_name), color = Xr.TextDim, fontSize = XrType.TitleSmall)
                 BasicTextField(
                     value = name, onValueChange = { name = it.take(30) }, singleLine = true,
                     textStyle = TextStyle(color = Xr.Text, fontSize = XrType.TitleSmall),
@@ -824,8 +826,8 @@ private fun NameDialog(title: String, initial: String, onDismiss: () -> Unit, on
                 )
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(Modifier.weight(1f)) { MenuRow("Cancel", onClick = onDismiss) }
-                Box(Modifier.weight(1f)) { MenuRow("Save", enabled = name.isNotBlank()) { onDone(name.trim()) } }
+                Box(Modifier.weight(1f)) { MenuRow(stringResource(R.string.common_cancel), onClick = onDismiss) }
+                Box(Modifier.weight(1f)) { MenuRow(stringResource(R.string.home_folder_save), enabled = name.isNotBlank()) { onDone(name.trim()) } }
             }
         }
     }
@@ -840,14 +842,14 @@ private fun RunningPanel(
     onDismiss: () -> Unit,
 ) {
     Box(
-        Modifier.fillMaxSize().background(Xr.Scrim).clickable(role = Role.Button, onClickLabel = "Close", onClick = onDismiss),
+        Modifier.fillMaxSize().background(Xr.Scrim).clickable(role = Role.Button, onClickLabel = stringResource(R.string.common_close), onClick = onDismiss),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Running on the glasses", color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold)
+            Text(stringResource(R.string.overlay_running), color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.height(24.dp))
             if (running.isEmpty()) {
-                Text("Nothing running. Tap anywhere to go back.", color = Xr.TextDim)
+                Text(stringResource(R.string.home_running_empty), color = Xr.TextDim)
             } else {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     items(running, key = { it.task.taskId }) { r ->
@@ -860,7 +862,7 @@ private fun RunningPanel(
                             Text(r.label, color = Xr.Text, fontSize = XrType.BodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Spacer(Modifier.height(8.dp))
                             Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button) { onClose(r) }, contentAlignment = Alignment.Center) {
-                                Icon(Icons.Filled.Close, contentDescription = "Close " + r.label, tint = Xr.TextMuted)
+                                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.home_close_app, r.label), tint = Xr.TextMuted)
                             }
                         }
                     }

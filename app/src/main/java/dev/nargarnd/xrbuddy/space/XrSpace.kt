@@ -18,6 +18,7 @@ import dev.nargarnd.xrbuddy.space.render.SpaceView
 import dev.nargarnd.xrbuddy.space.tracking.HeadTracking
 import dev.nargarnd.xrbuddy.space.tracking.Quat
 import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
+import dev.nargarnd.xrbuddy.text.UiText
 import dev.nargarnd.xrbuddy.text.us
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
@@ -31,14 +32,14 @@ sealed interface SpaceEntryState {
      * It can open; [lastWindows] windows come back with it: kept since an Exit, or stored (Restore
      * last space). [refused]: why the last try did not open (the head tracking check, #101).
      */
-    data class Ready(val lastWindows: Int, val refused: String? = null) : SpaceEntryState
+    data class Ready(val lastWindows: Int, val refused: UiText? = null) : SpaceEntryState
     /** It can't open now, and why (`SessionManager.spaceUnavailable`). */
-    data class Unavailable(val reason: String) : SpaceEntryState
+    data class Unavailable(val reason: UiText) : SpaceEntryState
     /**
      * Only the display mode keeps it closed ([reason]: HUD, the 3D desktop, the Wide canvas), and the
      * glasses can show Standard: a tap switches to Standard, then opens it (#147).
      */
-    data class ViaStandard(val reason: String) : SpaceEntryState
+    data class ViaStandard(val reason: UiText) : SpaceEntryState
     /** It is open with [windows] windows: a tap brings it back in front. */
     data class Running(val windows: Int) : SpaceEntryState
 }
@@ -249,7 +250,13 @@ class XrSpace(
     }
 
     /** A short line on the space's status line, as the windows' notices. */
-    fun notice(text: String) = chrome.notice(text)
+    fun notice(text: UiText) = chrome.notice(text)
+
+    /** The app's language changed: the controls and the windows' names follow, whether the space is open or not. */
+    fun languageChanged() {
+        windows.languageChanged()
+        chrome.languageChanged()
+    }
 
     /** Straight ahead is where the head looks now (the dock's Recenter, the notification's). */
     fun recenter() {

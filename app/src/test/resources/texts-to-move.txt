@@ -4,45 +4,6 @@ desktop/Desktop3D.kt: 3D Game
 desktop/Desktop3D.kt: 3D desktop
 desktop/Desktop3D.kt: XR Buddy 3D desktop
 desktop/RendererOverlay.kt: XR Buddy work display
-home/GlassesHomeActivity.kt: Could not close {}
-home/GlassesHomeActivity.kt: Pick an app to open it in a window.
-home/GlassesHomeActivity.kt: Loading apps…
-home/GlassesHomeActivity.kt: Favourites
-home/GlassesHomeActivity.kt: Apps
-home/GlassesHomeActivity.kt: Moonlight stream
-home/GlassesHomeActivity.kt: Running
-home/GlassesHomeActivity.kt: Nothing running yet
-home/GlassesHomeActivity.kt: Loading apps…
-home/GlassesHomeActivity.kt: Favourites
-home/GlassesHomeActivity.kt: Apps
-home/GlassesHomeActivity.kt: Rename folder
-home/GlassesHomeActivity.kt: New folder
-home/GlassesHomeActivity.kt: Switches to Standard, then opens
-home/GlassesHomeActivity.kt: Running · {}
-home/GlassesHomeActivity.kt: XR Space
-home/GlassesHomeActivity.kt: Search apps
-home/GlassesHomeActivity.kt: Clear
-home/GlassesHomeActivity.kt: Close {}
-home/GlassesHomeActivity.kt: Close
-home/GlassesHomeActivity.kt: Remove from favourites
-home/GlassesHomeActivity.kt: Favourites full ({})
-home/GlassesHomeActivity.kt: Add to favourites
-home/GlassesHomeActivity.kt: Move to folder…
-home/GlassesHomeActivity.kt: Remove from 
-home/GlassesHomeActivity.kt: Move to
-home/GlassesHomeActivity.kt: New folder…
-home/GlassesHomeActivity.kt: Rename
-home/GlassesHomeActivity.kt: Delete folder, keep its apps
-home/GlassesHomeActivity.kt: Type the name with the trackpad keyboard.
-home/GlassesHomeActivity.kt: Folder name
-home/GlassesHomeActivity.kt: Cancel
-home/GlassesHomeActivity.kt: Save
-home/GlassesHomeActivity.kt: Close
-home/GlassesHomeActivity.kt: Running on the glasses
-home/GlassesHomeActivity.kt: Nothing running. Tap anywhere to go back.
-home/GlassesHomeActivity.kt: Close 
-home/HomeCoach.kt: Move a finger on the phone to move this dot. Tap to click. Tap with three fingers to come back here.
-home/HomeCoach.kt: This note goes at your first click.
 input/ExternalInput.kt: Turn on the key service to use a mouse and keyboard everywhere
 input/ExternalInput.kt: This phone's mouse and keyboard list can't be read
 input/ExternalInput.kt: External input: session={} passthrough={} path={} 
@@ -76,34 +37,15 @@ session/AyaneoScreenFix.kt: AYANEO screen fix: AYANEO console {}, {} {}{}
 session/AyaneoScreenFix.kt: Shizuku did not answer
 session/CallMonitor.kt: Call not answered
 session/CallMonitor.kt: Call not ended
-session/CallOverlay.kt: Answer  (hold Volume Up)
-session/CallOverlay.kt: Decline  (hold Volume Down)
-session/CallOverlay.kt: XR Buddy call
-session/CameraPeek.kt: Camera: CAMERA not granted
-session/CameraPeek.kt: XR Buddy camera
 session/GlassesDisplayMonitor.kt: Displays (presentation category: [{}]); monitor holds {}:\n{}
 session/GlassesDisplayMonitor.kt: XR Buddy
-session/LockController.kt: XR Buddy lock
-session/LockController.kt: Phone screen off. Hold Volume Down to unlock.
 session/PhoneProfile.kt: Xiaomi / HyperOS
 session/PhoneProfile.kt: Samsung
 session/PhoneProfile.kt: Google Pixel
 session/PhoneProfile.kt: Honor / MagicOS
 session/PhoneProfile.kt: Android
 session/PhoneProfile.kt: {} · {} {} · Android {} (API {}) · {} {}
-session/RunningAppsOverlay.kt: Nothing running on the glasses
-session/RunningAppsOverlay.kt: Running on the glasses
-session/RunningAppsOverlay.kt: Glasses Home
-session/RunningAppsOverlay.kt: Glasses Home
-session/RunningAppsOverlay.kt: Done
-session/RunningAppsOverlay.kt: XR Buddy running apps
-session/RunningAppsOverlay.kt: Open {}
-session/RunningAppsOverlay.kt: Close app
-session/RunningAppsOverlay.kt: Close {}
 session/SessionManager.kt: Stop the session in {}, which has the glasses
-session/SessionManager.kt: XR Space needs 2D: the glasses are back in 2D
-session/SessionManager.kt: Didn't open: {}
-session/SessionManager.kt: Closed: {}
 session/SessionManager.kt: Standard
 session/SessionManager.kt: Wide
 session/SessionManager.kt: 3D Game
@@ -122,7 +64,6 @@ session/SessionManager.kt: The start was cancelled.
 session/SessionManager.kt: Xiaomi Recents not opened
 session/SessionManager.kt: Could not close {}
 session/SessionManager.kt: Gamepad key not sent
-session/SessionManager.kt: Incoming call
 session/SessionManager.kt: Glasses Home can't open on the glasses: this phone keeps XR Buddy's screens on its own display
 session/SessionManager.kt: Home opened on {}
 session/SessionManager.kt: Home tasks on displays {}; refusal: {}; simulated refusal armed: {}; picture in use: {}
@@ -142,44 +83,9 @@ session/SessionTileService.kt: Error
 session/SessionTileService.kt: Tap to start
 session/SessionTileService.kt: No glasses
 session/SiblingBuild.kt: Only {} may call this
-session/TaskLister.kt: It is in split screen
-session/TaskLister.kt: It is in picture-in-picture
-session/TaskLister.kt: It is in a floating window
-session/TaskLister.kt: It is not full screen
 session/UnshownModes.kt: This phone did not show {} on the glasses, at 3840×1200 or 3840×1080. To try again, stop the session and tap Start session
 session/UnshownModes.kt: This phone showed the glasses at {} Hz only. To try 120 Hz again, stop the session and tap Start session.
-space/SpaceChrome.kt: XR Space controls
-space/SpaceChrome.kt: App left the window
-space/SpaceChrome.kt: Moonlight
-space/SpaceChrome.kt: Apps
-space/SpaceChrome.kt: Open an app from the dock below, or with +
-space/SpaceChrome.kt: Tracking
-space/SpaceChrome.kt: Not tracking
-space/SpaceChrome.kt: Back
-space/SpaceChrome.kt: Rotate
-space/SpaceChrome.kt: Close
-space/SpaceChrome.kt: Move to phone
-space/SpaceChrome.kt: Close app
-space/SpaceChrome.kt: Moonlight
-space/SpaceChrome.kt: All apps
-space/SpaceChrome.kt: Recenter
-space/SpaceOverlay.kt: XR Buddy XR Space
 space/SpaceRules.kt: Exit XR Space first
-space/SpaceRules.kt: Start a session first
-space/SpaceRules.kt: Turn off HUD first
-space/SpaceRules.kt: Turn off the 3D desktop first
-space/SpaceRules.kt: Stop the film first
-space/SpaceRules.kt: Ready · head tracking not verified on these glasses{}
-space/SpaceRules.kt: XR Space is coming back
-space/SpaceRules.kt: The session is starting
-space/SpaceTextPage.kt: The quick brown fox jumps over the lazy dog 0123456789 ilI1| rn m
-space/SpaceTextPage.kt: XR Space text check
-space/XrSpace.kt: Head tracking did not start
-space/XrSpace.kt: The glasses display {} is gone
-space/XrSpace.kt: The overlay window could not be added ({})
-space/XrSpace.kt: The activity could not be started ({})
-space/render/SpaceView.kt: XR Space shader: {}
-space/render/SpaceView.kt: XR Space program: {}
 space/tracking/HeadCheck.kt: Turn your head to the left, about a quarter turn, and hold it there.
 space/tracking/HeadCheck.kt: Look up, as far as is comfortable, and hold it there.
 space/tracking/HeadCheck.kt: Tilt your head toward your left shoulder and hold it there.
@@ -200,23 +106,6 @@ space/tracking/StartCheck.kt: Head tracking reads %.2f g, not 1 g. Send a device
 space/tracking/StartCheck.kt: Gravity reads %.0f° from up. Put the glasses on and try again. If you wear them, run 
 space/tracking/StartCheck.kt: Settings › Diagnostics & logs › Check head tracking.
 space/tracking/StartCheck.kt: The sensor's clock runs %.2f× the phone's. Send a device report.
-space/windows/PipGuard.kt: No operations.
-space/windows/SpaceAskActivity.kt: is open {}
-space/windows/SpaceAskActivity.kt: Move it here
-space/windows/SpaceAskActivity.kt: As it is now, as far as the app keeps it
-space/windows/SpaceAskActivity.kt: Start fresh
-space/windows/SpaceAskActivity.kt: Closes it {} and opens it new
-space/windows/SpaceAskActivity.kt: To leave it {}, close this window.
-space/windows/SpaceLaunch.kt: Error
-space/windows/SpaceWindows.kt: Close a window first
-space/windows/SpaceWindows.kt: XR Buddy space {}
-space/windows/SpaceWindows.kt: Could not move {}
-space/windows/SpaceWindows.kt: Error: {}
-space/windows/SpaceWindows.kt: Moonlight stays wide
-space/windows/SpaceWindows.kt: Apps
-space/windows/SpaceWindows.kt: Text page
-space/windows/SpaceWindows.kt: Moonlight
-space/windows/SpaceWindows.kt: Moonlight
 glasses-sdk/glasses/Canvas.kt: Standard
 glasses-sdk/glasses/Canvas.kt: 3D SBS
 glasses-sdk/glasses/Canvas.kt: Standard

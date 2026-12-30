@@ -412,7 +412,7 @@ class SessionManager(
     private var twoDAskedUntil = 0L
 
     /** What the space's status line says once it is back, after a switch it made (#102). */
-    private var spaceNotice: String? = null
+    private var spaceNotice: UiText? = null
 
     /** Whether the space's request for 2D went out (#102): only then does a new 3D re-plug give up. */
     private var twoDSent = false
@@ -424,7 +424,7 @@ class SessionManager(
     private var twoDRestore: Boolean? = null
 
     /** Why XR Space can't open now ([SpaceRules.unavailable]); null when it can. */
-    fun spaceUnavailable(): String? = SpaceRules.unavailable(
+    fun spaceUnavailable(): UiText? = SpaceRules.unavailable(
         active = _state.value is State.Active,
         // Also while the head tracking check holds the motion sensor's stream (#118).
         hostImu = headTracking.unavailable,
@@ -563,7 +563,7 @@ class SessionManager(
                 twoDSent = false
                 if (!fromRestart) twoDRestore = restoreAsked
                 spaceWanted = true
-                spaceNotice = "XR Space needs 2D: the glasses are back in 2D"
+                spaceNotice = UiText(R.string.space_notice_2d)
                 spaceNoticeUntil = until
                 log("XR Space: the glasses are in 3D SBS; back to 2D, the space ${if (fromRestart) "comes back" else "opens"} with the session")
                 scope.launch {
@@ -579,7 +579,7 @@ class SessionManager(
                             // A film or the 3D desktop started meanwhile: their 3D stays, and the space does not open.
                             spaceUnavailable()?.let { why ->
                                 log("XR Space: not opened ($why)")
-                                closeSpaceLocked(why, report = false, keepWindows = true)
+                                closeSpaceLocked(why.toString(), report = false, keepWindows = true)
                                 return@withLock true
                             }
                             if (canvasShown(Canvas.Sbs3D, displays.display.value?.width, glasses.currentCanvas, glasses.wideCanvas)) {
@@ -620,7 +620,7 @@ class SessionManager(
         when (val v = space.awaitStartCheck(START_CHECK_MS)) {
             is dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Failed -> {
                 log("XR Space: not opened (head tracking check: ${v.reason} ${v.figures})")
-                spaceRefused = "Didn't open: ${v.reason}"
+                spaceRefused = UiText(R.string.home_space_refused, v.reason)
                 closeSpaceLocked(v.reason, report = false, keepWindows = true)
                 return
             }
@@ -667,7 +667,7 @@ class SessionManager(
         sessionMutex.withLock {
             if ((_state.value as? State.Active)?.space == null) return
             log("XR Space: closed (head tracking check: ${v.reason} ${v.figures})")
-            spaceRefused = "Closed: ${v.reason}"
+            spaceRefused = UiText(R.string.home_space_closed, v.reason)
             closeSpaceLocked(v.reason, report = false, keepWindows = true)
         }
     }
@@ -732,7 +732,7 @@ class SessionManager(
     }
 
     /** Why the last try to open the space did not (the head tracking check, #101); shown on Glasses Home's entry. */
-    @Volatile private var spaceRefused: String? = null
+    @Volatile private var spaceRefused: UiText? = null
 
     /** Opens a window showing [content] in the open space (an app, the app picker, the diag's text page). */
     fun spaceOpen(content: SpaceWindows.Content, scale: Float = 1f, arrival: SpaceWindows.Arrival = SpaceWindows.Arrival.Ask) = spaceWindows("open") { w ->
@@ -2245,7 +2245,7 @@ class SessionManager(
         if (callOverlay != null || !android.provider.Settings.canDrawOverlays(context)) return
         val display = displayManager.getDisplay(id) ?: return
         callOverlay = runCatching {
-            CallOverlay(context, display).also { it.show("Incoming call", onAnswer = { calls.answer() }, onReject = { calls.hangUp() }) }
+            CallOverlay(context, display).also { it.show(context.getString(R.string.overlay_call), onAnswer = { calls.answer() }, onReject = { calls.hangUp() }) }
         }.onFailure { log("Call card failed: $it") }.getOrNull()
         overlay?.bringToFront()
     }
