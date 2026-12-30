@@ -18,6 +18,8 @@ import com.limelight.nvstream.http.NvHTTP
 import com.limelight.nvstream.http.PairingManager
 import com.limelight.nvstream.wol.WakeOnLanSender
 import com.limelight.utils.ServerHelper
+import dev.nargarnd.xrbuddy.R
+import dev.nargarnd.xrbuddy.text.UiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -60,7 +62,7 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
         val appsLoaded: Boolean = false,
         val pairing: Pairing? = null,
         /** A one-line outcome (pairing failed, game quit…); cleared by the next action. */
-        val message: String? = null,
+        val message: UiText? = null,
     ) {
         val pc get() = pcs.firstOrNull { it.uuid == selected }
         val running get() = pc?.runningGameId?.takeIf { it != 0 }?.let { id -> apps.firstOrNull { it.appId == id } }
@@ -178,7 +180,7 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
     /** Pairs with [pc]: shows a PIN to type on the host and waits for it (the host decides when). */
     fun pair(pc: Pc) {
         val b = binder ?: return
-        if (!pc.online) { _state.update { it.copy(message = "${pc.name} is offline") }; return }
+        if (!pc.online) { _state.update { it.copy(message = UiText(R.string.moonlight_offline_pc, pc.name)) }; return }
         val pin = PairingManager.generatePinString()
         _state.update { it.copy(pairing = Pairing(pc.name, pin, waiting = true), message = null) }
         thread(name = "moonlight-pair", isDaemon = true) {
@@ -193,14 +195,14 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
                             b.invalidateStateForComputer(pc.uuid)
                             null
                         }
-                        PairingManager.PairState.PIN_WRONG -> "Wrong PIN. Try again."
-                        PairingManager.PairState.ALREADY_IN_PROGRESS -> "Another device is pairing with ${pc.name}."
-                        else -> if (pc.runningGameId != 0) "Can't pair while a game is running on ${pc.name}." else "Pairing with ${pc.name} failed."
+                        PairingManager.PairState.PIN_WRONG -> UiText(R.string.moonlight_pin_wrong)
+                        PairingManager.PairState.ALREADY_IN_PROGRESS -> UiText(R.string.moonlight_pair_other, pc.name)
+                        else -> if (pc.runningGameId != 0) UiText(R.string.moonlight_pair_busy, pc.name) else UiText(R.string.moonlight_pair_failed_with, pc.name)
                     }
                 }
             } catch (e: Exception) {
                 log("Moonlight: pairing with ${pc.name} failed: $e")
-                e.message ?: "Pairing failed"
+                e.message?.let { UiText.plain(it) } ?: UiText(R.string.moonlight_pair_failed)
             }
             log("Moonlight: pairing with ${pc.name}: ${message ?: "paired"}")
             _state.update { it.copy(pairing = null, message = message) }
@@ -212,21 +214,26 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
 
     fun wake(pc: Pc) {
         thread(name = "moonlight-wol", isDaemon = true) {
-            val msg = runCatching { WakeOnLanSender.sendWolPacket(pc.details); "Wake-up sent to ${pc.name}" }
-                .getOrElse { "Couldn't wake ${pc.name}: ${it.message}" }
+            val msg = runCatching { WakeOnLanSender.sendWolPacket(pc.details); UiText(R.string.moonlight_wake_sent, pc.name) }
+                .getOrElse { UiText(R.string.moonlight_wake_failed, pc.name, it.message ?: it.toString()) }
             _state.update { it.copy(message = msg) }
         }
     }
 
     /** Quits whatever runs on [pc], then [then] (on the main thread) if it worked. */
     fun quit(pc: Pc, then: (() -> Unit)? = null) {
-        val name = _state.value.running?.appName ?: "the game"
+        val name = _state.value.running?.appName
+        /** [withName] has the game's name in it; [without] is for one that is not known. */
+        fun about(withName: Int, without: Int) = if (name != null) UiText(withName, name) else UiText(without)
         scope.launch {
             val msg = withContext(Dispatchers.IO) {
-                runCatching { if (http(pc.details).quitApp()) null else "Couldn't quit $name" }
-                    .getOrElse { e -> if ((e as? com.limelight.nvstream.http.HostHttpResponseException)?.errorCode == 599) "$name was started by another device; quit it there." else e.message ?: "Couldn't quit $name" }
+                val failed = about(R.string.moonlight_quit_failed, R.string.moonlight_quit_failed_game)
+                runCatching { if (http(pc.details).quitApp()) null else failed }.getOrElse { e ->
+                    if ((e as? com.limelight.nvstream.http.HostHttpResponseException)?.errorCode == 599) about(R.string.moonlight_quit_other, R.string.moonlight_quit_other_game)
+                    else e.message?.let { UiText.plain(it) } ?: failed
+                }
             }
-            _state.update { it.copy(message = msg ?: "Quit $name") }
+            _state.update { it.copy(message = msg ?: about(R.string.moonlight_quit_done, R.string.moonlight_quit_done_game)) }
             binder?.invalidateStateForComputer(pc.uuid)
             if (msg == null) then?.invoke()
         }
@@ -269,7 +276,7 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
             return
         }
         if (pc.details.state == ComputerDetails.State.OFFLINE || pc.details.activeAddress == null) {
-            _state.update { it.copy(message = "${pc.name} is offline") }
+            _state.update { it.copy(message = UiText(R.string.moonlight_offline_pc, pc.name)) }
             return
         }
         if (!canPlayIn(window)) return
@@ -281,7 +288,7 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
 
     companion object {
         /** Why a stream does not start in a window of XR Space while Artemis' own second-screen mode is on. */
-        const val WINDOW_NEEDS_SETTING_OFF = "Turn off \"Fully External Display Mode\" in Stream settings to stream in a window"
+        val WINDOW_NEEDS_SETTING_OFF = UiText(R.string.moonlight_window_setting)
     }
 
     // ---- box art ----

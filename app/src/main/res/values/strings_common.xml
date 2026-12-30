@@ -28,4 +28,20 @@
     <string name="common_glasses">Glasses</string>
     <!-- The page with the permissions, and its row on the main screen. -->
     <string name="common_setup">Setup &amp; permissions</string>
+    <!-- Read by TalkBack: the arrow at the top of a page. -->
+    <string name="common_back">Back</string>
+    <string name="common_close">Close</string>
+    <string name="common_copy">Copy</string>
+    <string name="common_advanced">Advanced</string>
+    <!-- A page of Diagnostics, and the button that opens it. Other texts name it. -->
+    <string name="common_check_tracking">Check head tracking</string>
+    <!-- A page of Settings. Other texts name it. -->
+    <string name="common_diagnostics">Diagnostics &amp; logs</string>
+    <string name="common_dpi">%1$d dpi</string>
+    <string name="common_seconds">%1$d s</string>
+    <!-- A speed: 1.5×. -->
+    <string name="common_times">%1$.1f×</string>
+    <string name="common_xr_space" translatable="false">XR Space</string>
+    <!-- A button: runs a command, on the phone or on the PC of a stream. -->
+    <string name="common_run">Run</string>
 </resources>

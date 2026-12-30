@@ -10,6 +10,11 @@ media/depth/DepthEngine.kt: GPU (fp32)
 media/depth/DepthEngine.kt: {}: {} (NPU output {}, reference {})
 media/depth/DepthEngine.kt: ; NPU -> {} ({})
 media/depth/NpuRuntime.kt: {}: SHA-256 {} is not a known release
+moonlight/StreamMenu.kt: Esc
+moonlight/StreamMenu.kt: Win
+moonlight/StreamMenu.kt: Alt+Tab
+moonlight/StreamMenu.kt: Alt+Enter
+moonlight/StreamMenu.kt: Win+G
 session/RestartGuard.kt: diag loop:restart
 session/RestartGuard.kt: unknown
 session/ScreenProtection.kt: XR Buddy screen protection
@@ -19,6 +24,7 @@ session/SessionManager.kt: Amber
 session/SessionManager.kt: Magenta
 session/SessionManager.kt: White
 space/windows/SpaceLaunch.kt: Exception
+ui/DiagnosticsScreen.kt: BACK on {}
 ui/GlassesPanel.kt: Mint
 ui/GlassesPanel.kt: Cyan
 ui/GlassesPanel.kt: Amber
@@ -33,6 +39,7 @@ ui/PresetStore.kt: Work
 ui/PresetStore.kt: Movie
 ui/PresetStore.kt: Walk
 ui/PresetStore.kt: Night
+ui/theme/XrTheme.kt: AppChip: onDoubleClick needs a doubleClickLabel
 glasses-sdk/glasses/GlassesController.kt: Gen1, V1 packet
 glasses-sdk/glasses/GlassesController.kt: Gen2, V2 packet
 glasses-sdk/glasses/GlassesController.kt: pose

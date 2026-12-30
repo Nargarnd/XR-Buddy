@@ -1,0 +1,87 @@
+<!-- XR Buddy's own Moonlight screens: the computers, the library and the menu of a stream. Moonlight, Apollo, Sunshine and Wake-on-LAN are names. -->
+<resources>
+    <string name="moonlight_name" translatable="false">Moonlight</string>
+    <string name="moonlight_playing">Now playing</string>
+    <string name="moonlight_resume">Resume</string>
+    <!-- A button: closes the game %1$s on the PC. -->
+    <string name="moonlight_quit">Quit %1$s</string>
+    <string name="moonlight_computers">Computers</string>
+    <string name="moonlight_not_paired">Not paired</string>
+    <string name="moonlight_add">Add a computer</string>
+    <!-- Other texts name this row. -->
+    <string name="moonlight_settings">Stream settings</string>
+    <string name="moonlight_looking">Looking for computers</string>
+    <string name="moonlight_starting">Starting Moonlight</string>
+    <string name="moonlight_looking_text">PCs running Apollo or Sunshine on this network show up on the left. Not found? Add one by its IP address.</string>
+    <!-- %1$s: the name of a PC, here and below. -->
+    <string name="moonlight_offline_pc">%1$s is offline</string>
+    <string name="moonlight_offline_text">Turn it on, or wake it from here if Wake-on-LAN is set up.</string>
+    <string name="moonlight_wake">Wake %1$s</string>
+    <string name="moonlight_pair_with">Pair with %1$s</string>
+    <string name="moonlight_pair_text">Pairing is needed once. You\'ll get a PIN to type in Apollo on the PC.</string>
+    <string name="moonlight_pair">Pair</string>
+    <string name="moonlight_checking_pc">Checking %1$s</string>
+    <string name="moonlight_checking_text">Waiting for the PC to answer.</string>
+    <string name="moonlight_switch">Quit %1$s?</string>
+    <!-- %1$s: the new game. %2$s: the one that runs. -->
+    <string name="moonlight_switch_text">%1$s can start once it closes. Unsaved progress in %2$s is lost.</string>
+    <string name="moonlight_switch_yes">Quit and start</string>
+    <!-- The state of the PC, under its name. -->
+    <string name="moonlight_state_none">No PC found yet</string>
+    <string name="moonlight_state_starting">Starting…</string>
+    <string name="moonlight_state_offline">Offline</string>
+    <string name="moonlight_state_checking">Checking…</string>
+    <string name="moonlight_state_unpaired">Online · not paired</string>
+    <string name="moonlight_state_playing">Online · playing</string>
+    <string name="moonlight_state_paired">Online · paired</string>
+    <!-- The size of the stream: the display's own. -->
+    <string name="moonlight_native">Native</string>
+    <!-- "PIN" is a page of Apollo, on the PC. -->
+    <string name="moonlight_pair_pin">Open Apollo on your PC, go to PIN and type this code. It\'s only needed once.</string>
+    <string name="moonlight_pair_waiting">Waiting for the PC</string>
+    <string name="moonlight_library">Library</string>
+    <plurals name="moonlight_library_apps">
+        <item quantity="one">Library · %1$d app</item>
+        <item quantity="other">Library · %1$d apps</item>
+    </plurals>
+    <string name="moonlight_loading">Loading games…</string>
+    <!-- A small label on the picture of the game that runs. -->
+    <string name="moonlight_running">Running</string>
+    <string name="moonlight_search">Search games</string>
+    <string name="moonlight_search_clear">Clear</string>
+    <string name="moonlight_pin_wrong">Wrong PIN. Try again.</string>
+    <string name="moonlight_pair_other">Another device is pairing with %1$s.</string>
+    <string name="moonlight_pair_busy">Can\'t pair while a game is running on %1$s.</string>
+    <string name="moonlight_pair_failed_with">Pairing with %1$s failed.</string>
+    <string name="moonlight_pair_failed">Pairing failed</string>
+    <string name="moonlight_wake_sent">Wake-up sent to %1$s</string>
+    <!-- %2$s: the error, in English. -->
+    <string name="moonlight_wake_failed">Couldn\'t wake %1$s: %2$s</string>
+    <string name="moonlight_quit_failed">Couldn\'t quit %1$s</string>
+    <string name="moonlight_quit_failed_game">Couldn\'t quit the game</string>
+    <string name="moonlight_quit_other">%1$s was started by another device; quit it there.</string>
+    <string name="moonlight_quit_other_game">the game was started by another device; quit it there.</string>
+    <!-- %1$s: a game. It says that the game was closed. -->
+    <string name="moonlight_quit_done">Quit %1$s</string>
+    <string name="moonlight_quit_done_game">Quit the game</string>
+    <!-- "Fully External Display Mode" is a setting of Moonlight: as its screen shows it in your language. -->
+    <string name="moonlight_window_setting">Turn off \"Fully External Display Mode\" in Stream settings to stream in a window</string>
+    <!-- Windows' Task Manager: a small button, as short as this. -->
+    <string name="stream_task_manager">Task Mgr</string>
+    <!-- The name of a stream whose app is not known. -->
+    <string name="stream_name">Stream</string>
+    <string name="stream_stats_off">Stats overlay off</string>
+    <string name="stream_keys">Send keys</string>
+    <string name="stream_keyboard">Keyboard on the phone</string>
+    <string name="stream_commands">Server commands</string>
+    <string name="stream_commands_hide">Hide</string>
+    <string name="stream_stats">Stats overlay</string>
+    <!-- The stats overlay is on, or off. -->
+    <string name="stream_on">On</string>
+    <string name="stream_off">Off</string>
+    <string name="stream_quit_ask">Quit %1$s on the PC? Unsaved progress is lost.</string>
+    <string name="stream_keep">Keep playing</string>
+    <!-- Leaves the stream; the game goes on on the PC. -->
+    <string name="stream_disconnect">Disconnect</string>
+    <string name="stream_quit">Quit</string>
+</resources>

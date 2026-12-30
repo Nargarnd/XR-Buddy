@@ -17,4 +17,107 @@
     <!-- No app opens. -->
     <string name="settings_session_open_app_none">Nothing</string>
     <string name="settings_session_open_app_close">Close</string>
+
+    <string name="settings_3d_title" translatable="false">3D</string>
+    <!-- What is inside each page: shown on the right of its row, so very short. -->
+    <string name="settings_3d_inside">Depth, NPU</string>
+    <string name="settings_tour_title">App tour</string>
+    <string name="settings_tour_inside">Skip, reset</string>
+    <string name="settings_camera_title">Camera</string>
+    <string name="settings_camera_inside">Smoother camera</string>
+    <string name="settings_diagnostics_inside">Log, tools</string>
+    <string name="settings_display_title">Display</string>
+    <string name="settings_display_inside">120 Hz, density, cursor</string>
+    <string name="settings_hud_title" translatable="false">HUD</string>
+    <string name="settings_hud_inside">Colour, fill, glow, strokes</string>
+    <string name="settings_session_inside">Start, trackpad, head tracking, app</string>
+    <string name="settings_sound_title">Sound</string>
+    <string name="settings_sound_inside">Display link audio</string>
+    <string name="settings_trackpad_title">Trackpad</string>
+    <string name="settings_trackpad_inside">Pointer, scroll, mouse</string>
+    <string name="settings_space_inside">Calibrate, text size</string>
+    <string name="settings_advanced_inside">USB, SDK log, picture</string>
+    <string name="settings_camera_none">These glasses have no camera XR Buddy can show</string>
+    <string name="settings_camera_smooth">Smoother camera</string>
+    <string name="settings_camera_smooth_caption">30 frames a second in room light, not 17; the picture has a little more grain</string>
+    <string name="settings_display_no_120">The refresh rate is set on these glasses themselves</string>
+    <string name="settings_display_120">120 Hz</string>
+    <!-- Standard is a display mode: its name stays in English. -->
+    <string name="settings_display_120_caption">Standard mode only; the glasses blink for a few seconds, the session resumes by itself</string>
+    <string name="settings_display_letterbox_forced">Android sets this itself on this phone</string>
+    <!-- Apps that only work upright keep their shape on the glasses, with bars beside them. -->
+    <string name="settings_display_letterbox">Letterbox portrait-only apps</string>
+    <string name="settings_display_letterbox_caption">Applied on the next session start</string>
+    <string name="settings_display_density">Density</string>
+    <string name="settings_display_dim">Dim the phone screen</string>
+    <string name="settings_display_dim_caption">Saves battery; the glasses are the screen</string>
+    <string name="settings_display_cursor">Draw cursor on the glasses</string>
+    <string name="settings_display_cursor_caption">Needs a session restart</string>
+    <!-- A handheld console: its name stays, here and in the texts below. -->
+    <string name="settings_ayaneo_only">AYANEO consoles only</string>
+    <string name="settings_needs_shizuku">Needs Shizuku</string>
+    <string name="settings_ayaneo">Keep the console\'s screen on</string>
+    <!-- "Revert", "Reset" and "Apply" are the buttons beside these texts. -->
+    <string name="settings_ayaneo_applied">Applied (experimental): the console\'s setting is 0. Revert puts the console\'s own value back.</string>
+    <string name="settings_ayaneo_already">Experimental. The console\'s setting is 0 already, so its screen stays on. Reset removes the setting: the console\'s default returns.</string>
+    <string name="settings_ayaneo_off">Experimental. AYANEO consoles turn their screen off while the glasses are connected.</string>
+    <string name="settings_ayaneo_revert">Revert</string>
+    <string name="settings_ayaneo_reset">Reset</string>
+    <string name="settings_ayaneo_apply">Apply</string>
+    <string name="settings_ayaneo_dialog">Change a setting of the console?</string>
+    <!-- off_brightness_when_dp_connected is the name of the setting: keep it as it is. -->
+    <string name="settings_ayaneo_dialog_1">AYANEO\'s system turns the console\'s screen off while a display is connected. XR Buddy can stop this: through Shizuku, it sets the console\'s setting off_brightness_when_dp_connected to 0.</string>
+    <string name="settings_ayaneo_dialog_2">This is experimental. It changes the console\'s system, not only XR Buddy. The setting was tested from a computer on one AYANEO Pocket DS; this control was not yet tried on a console.</string>
+    <!-- "Casting Settings" is a page of AYANEO's own system. -->
+    <string name="settings_ayaneo_dialog_3">Revert, in this same place, puts the console\'s own value back. Do it before you remove XR Buddy. AYANEO\'s settings have the same option, in Casting Settings.</string>
+    <string name="settings_sound_none">No sound over the display link with this phone and glasses</string>
+    <string name="settings_sound_link">Sound through the display link</string>
+    <string name="settings_sound_link_caption">Media plays on the glasses\' DisplayPort audio during a session, not their USB audio</string>
+    <string name="settings_trackpad_pointer">Pointer speed</string>
+    <string name="settings_trackpad_scroll">Scroll speed</string>
+    <string name="settings_trackpad_mouse">Mouse speed</string>
+    <string name="settings_advanced_viture">VITURE glasses only</string>
+    <string name="settings_advanced_link">Glasses USB link</string>
+    <!-- When the USB link is open: three short choices in one row. -->
+    <string name="settings_advanced_link_demand">On demand</string>
+    <string name="settings_advanced_link_session">In session</string>
+    <string name="settings_advanced_link_always">Always</string>
+    <string name="settings_advanced_link_caption">Button changes and the wear sensor only reach the app while the link is held.</string>
+    <string name="settings_advanced_log">Glasses SDK log</string>
+    <!-- How much the log has: four short choices in one row. -->
+    <string name="settings_advanced_log_off">Off</string>
+    <string name="settings_advanced_log_errors">Errors</string>
+    <string name="settings_advanced_log_info">Info</string>
+    <!-- Other texts name this choice. -->
+    <string name="settings_advanced_log_debug">Debug</string>
+    <!-- How the apps' picture gets to the glasses. Other texts name this row. -->
+    <string name="settings_picture">Glasses picture</string>
+    <string name="settings_picture_unavailable">Android 17 and later, or a phone whose glasses display refuses apps</string>
+    <string name="settings_picture_refused">Glasses Home did not open on the glasses (it did not open at all). Apps use the work display.</string>
+    <!-- %1$s: another display. -->
+    <string name="settings_picture_refused_on">Glasses Home did not open on the glasses (it opened on %1$s). Apps use the work display.</string>
+    <!-- Other texts name this button. -->
+    <string name="settings_picture_again">Try the glasses display again</string>
+    <string name="settings_recents_unavailable">Xiaomi phones only</string>
+    <string name="settings_recents">Xiaomi Recents on the glasses</string>
+    <string name="settings_recents_caption">Experimental; replaces the running-apps overlay</string>
+    <!-- Three short choices in one row, each with a caption. -->
+    <string name="settings_picture_auto">Auto</string>
+    <!-- The display that XR Buddy makes for the apps. -->
+    <string name="settings_picture_work">Work display</string>
+    <string name="settings_picture_mirror">Mirror</string>
+    <string name="settings_picture_auto_caption">Apps on the glasses display where the phone allows it, else on the work display shown as a mirror.</string>
+    <string name="settings_picture_work_caption">Apps on a work display drawn onto the glasses: one frame more latency (about 9 ms at 120 Hz). Use it if the mirror shows something wrong.</string>
+    <string name="settings_picture_mirror_caption">Apps always on the work display, shown as a mirror of its windows: one frame less latency for every app. Falls back to the work display where the phone refuses.</string>
+    <string name="settings_tour_about">Popups that point at a screen\'s controls, the first time the screen opens.</string>
+    <string name="settings_tour_off">The tours are off.</string>
+    <string name="settings_tour_seen">%1$d of %2$d popups seen.</string>
+    <string name="settings_tour_skip">Skip all remaining tours</string>
+    <string name="settings_tour_skip_caption">No popup shows again, also after an update, nor the card on Glasses Home.</string>
+    <!-- The button after it was used. -->
+    <string name="settings_tour_skipped">Skipped</string>
+    <string name="settings_tour_skip_button">Skip all</string>
+    <string name="settings_tour_reset">Reset all tours</string>
+    <string name="settings_tour_reset_caption">Every popup shows again, the card on Glasses Home, and the unlock explanation before the next lock.</string>
+    <string name="settings_tour_reset_button">Reset all</string>
 </resources>

@@ -1,0 +1,28 @@
+<!-- Settings › 3D: AI 3D on the phone's NPU, the chip for neural networks. NPU, GPU and Qualcomm stay as they are. -->
+<resources>
+    <!-- The row; other texts name it. -->
+    <string name="npu_title">Faster AI 3D on the NPU</string>
+    <!-- At the end of the row: a tap starts the setup. -->
+    <string name="npu_set_up">Set up</string>
+    <string name="npu_off">Off: AI 3D uses the GPU</string>
+    <string name="npu_not_set_up">Off: AI 3D uses the GPU. Twice as fast, with less battery, once set up.</string>
+    <!-- %1$s: for a bug report, in English. -->
+    <string name="npu_details">Details: %1$s</string>
+    <string name="npu_downloading">Downloading…</string>
+    <string name="npu_downloading_percent">Downloading… %1$d %%</string>
+    <string name="npu_carries_on">This carries on if you leave this screen.</string>
+    <string name="npu_checking">Checking the file…</string>
+    <string name="npu_preparing">Preparing…</string>
+    <string name="npu_on">On: Qualcomm runtime %1$s</string>
+    <string name="npu_remove">Remove the Qualcomm files</string>
+    <string name="npu_dialog">Faster AI 3D needs one file from Qualcomm</string>
+    <string name="npu_dialog_why">Your phone\'s NPU can run AI 3D about twice as fast, with less battery. The software that drives it belongs to Qualcomm, and its licence doesn\'t let XR Buddy include it in the app. You can get it free from Qualcomm, as one file:</string>
+    <!-- A file name and its size. Maven Central is a site. -->
+    <string name="npu_dialog_file">%1$s (%2$d MB), from Maven Central</string>
+    <string name="npu_dialog_keeps">XR Buddy keeps only the part your phone needs (about 240 MB on the phone, with AI 3D prepared for it) and deletes the download. By downloading it, you accept Qualcomm\'s terms.</string>
+    <string name="npu_dialog_terms">Read Qualcomm\'s terms</string>
+    <!-- The errors of the setup name this button ("Download") and the next one. -->
+    <string name="npu_dialog_download">Download (%1$d MB)</string>
+    <string name="npu_dialog_have">I already have the file</string>
+    <string name="npu_dialog_later">Not now</string>
+</resources>
