@@ -71,6 +71,16 @@ class Desktop3D(
     private var overlay: RendererOverlay? = null
     private var size = Size(WIDTH, HEIGHT)
 
+    /** The view that draws what the glasses show, or null where apps draw on the glasses' display themselves. */
+    val picture: android.view.SurfaceView? get() = overlay?.picture
+
+    private var shift = 0 to 0
+    /** Moves the picture on the glasses by a few pixels, also in later sessions; false where there is no overlay to move. Main thread. */
+    fun shift(dx: Int, dy: Int): Boolean {
+        shift = dx to dy
+        return overlay?.shift(dx, dy) != null
+    }
+
     private var look: Look? = null
     private val label get() = when { look is Look.Hud -> "HUD"; look is Look.Plain -> "Work display"; (look as? Look.Stereo)?.game == true -> "3D Game"; else -> "3D desktop" }
 
@@ -95,7 +105,7 @@ class Desktop3D(
             withContext(Dispatchers.Main) {
                 overlay = runCatching {
                     RendererOverlay(context, display, plain = look is Look.Plain, bufferSize = size, onSurface = ::onSurface, onGone = ::onRendererGone)
-                        .also { it.show(); it.stereo?.frame = _frame.value; it.stereo?.depth = _depth.value }
+                        .also { it.show(); it.shift(shift.first, shift.second); it.stereo?.frame = _frame.value; it.stereo?.depth = _depth.value }
                 }.onFailure { log("$label: overlay window failed: $it") }.getOrNull()
             }
             if (overlay == null) { stop(); return null }

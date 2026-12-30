@@ -6,7 +6,8 @@
 #
 # Needs: glasses plugged in, Shizuku running, a debug build installed, the test clip
 # files/test/mono.mp4 in the app's private storage. It switches display modes and turns the
-# camera on and off; it leaves the session in the Standard mode. It changes no glasses settings
+# camera on and off. At the end it stops the session, so that no still picture stays on the glasses' OLED
+# panels (#235; KEEP_SESSION=1 leaves it running, in the Standard mode), and it pauses the screen protection while it runs. It changes no glasses settings
 # (brightness, dimming...), it only reads them; on glasses whose IMU the app can read, it turns
 # their head tracking off for 3 s and puts it back, then checks Glasses Home's XR Space entry,
 # opens XR Space without the stored windows it would restore, starts Settings on the phone and opens
@@ -49,6 +50,17 @@ step() { adb shell input keyevent KEYCODE_WAKEUP < /dev/null; adb logcat -c < /d
 adb shell input keyevent KEYCODE_WAKEUP < /dev/null
 adb shell svc power stayon true < /dev/null
 
+# Also after Ctrl-C: no session and no pause stay behind (AGENTS.md).
+cleanup() {
+  send oled:pause:0
+  if [ -z "${KEEP_SESSION:-}" ]; then
+    send stop
+    echo "The session is stopped. Unplug the glasses if you are done: the phone is mirrored on them until they go black."
+  fi
+  adb shell svc power stayon false < /dev/null
+}
+trap cleanup EXIT
+send oled:pause:15 # no black in the middle of a step; it ends by itself
 step state
 if ! logs | grep -q "session state = Active"; then
   step connect; sleep 6; step start
@@ -115,7 +127,6 @@ fi
 
 step state;                     expect "session still active"  10 "session state = Active"
 
-adb shell svc power stayon false < /dev/null
 echo
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

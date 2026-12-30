@@ -93,6 +93,16 @@ import androidx.compose.ui.semantics.LiveRegionMode
 /** Phone-side control panel: one hero card answers "is it working, what next?"; everything else is a row away. */
 class MainActivity : ComponentActivity() {
 
+    /** A touch here says that the user is there: a black or dark picture on the glasses comes back (#235). */
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        val protection = XrBuddyApp.from(this).session.protection
+        when (event.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> protection.touch(down = true)
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> protection.touch(down = false)
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val root = isTaskRoot
@@ -242,7 +252,8 @@ private fun Root(start: Screen = Screen.Home, onExit: (() -> Unit)? = null) {
                         Screen.SettingsCamera -> CameraSettingsScreen(onBack = back)
                         Screen.Diagnostics -> DiagnosticsScreen(onBack = back, onOpen = { screen = it })
                         Screen.HeadCheck -> HeadCheckScreen(onBack = back)
-                        Screen.SettingsDisplay -> DisplaySettingsScreen(onBack = back)
+                        Screen.SettingsDisplay -> DisplaySettingsScreen(onBack = back, onOpen = { screen = it })
+                        Screen.SettingsProtection -> ProtectionSettingsScreen(onBack = back)
                         Screen.SettingsHud -> HudSettingsScreen(onBack = back)
                         Screen.SettingsSession -> SessionSettingsScreen(onBack = back)
                         Screen.SettingsSound -> SoundSettingsScreen(onBack = back)

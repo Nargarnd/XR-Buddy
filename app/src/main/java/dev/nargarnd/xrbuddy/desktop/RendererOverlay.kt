@@ -73,7 +73,21 @@ class RendererOverlay(
             PixelFormat.OPAQUE,
         ).apply { title = "XR Buddy work display" }
         wm.addView(view, params)
+        this.params = params
         shown = true
+    }
+
+    private var params: WindowManager.LayoutParams? = null
+
+    /** What the glasses show, as a view to copy from. */
+    val picture: SurfaceView get() = view as SurfaceView
+
+    /** Moves the whole picture by [dx], [dy] pixels (the pixel shift against burn-in, #235). Main thread. */
+    fun shift(dx: Int, dy: Int) {
+        val p = params ?: return
+        if (!shown || (p.x == dx && p.y == dy)) return
+        p.x = dx; p.y = dy
+        runCatching { wm.updateViewLayout(view, p) }
     }
 
     /** The work display's mirror on top of the plain view, or null. Main thread. */

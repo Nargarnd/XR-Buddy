@@ -88,6 +88,10 @@ class KeyAccessibilityService : AccessibilityService() {
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
         val session = XrBuddyApp.from(this).session
+        // A gamepad's buttons go to the game past XR Buddy, and the volume keys to Android: they still say that
+        // somebody is there (#235).
+        val volume = event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN || event.keyCode == KeyEvent.KEYCODE_VOLUME_UP
+        if (event.flags and KeyEvent.FLAG_FROM_SYSTEM != 0 && (volume || KeyEvent.isGamepadButton(event.keyCode))) session.protection.input()
         return session.handleGlobalKey(event) || session.input.onKey(event)
     }
 

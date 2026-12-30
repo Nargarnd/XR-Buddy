@@ -3,6 +3,7 @@ package dev.nargarnd.xrbuddy.trackpad
 import android.content.Intent
 import android.os.Bundle
 import android.view.KeyEvent
+import android.view.MotionEvent
 import androidx.compose.foundation.layout.Spacer
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
 import dev.nargarnd.xrbuddy.ui.theme.RemoteSurface
@@ -225,6 +226,15 @@ class TrackpadActivity : ComponentActivity() {
         if (app.session.lock.locked.value) app.session.lock.unlock("trackpad left the foreground")
     }
 
+    /** Any touch on the remotes brings a black picture on the glasses back (#235); the pointer's part of it stays here ([dev.nargarnd.xrbuddy.session.WakingSink]). */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> app.session.protection.touch(down = true)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> app.session.protection.touch(down = false)
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
     /**
      * Fallback when the key accessibility service is not enabled: same policy, activity scope only.
      * An external keyboard's keys go to the glasses from here then (#123).
@@ -270,7 +280,9 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
     val settings by app.session.settings.collectAsStateWithLifecycle()
     val glasses by app.glasses.state.collectAsStateWithLifecycle()
     val locked by app.session.lock.locked.collectAsStateWithLifecycle()
-    val pointer = app.session.pointer
+    // What reaches the glasses also wakes their black picture (#235).
+    val sink = app.session.pointer
+    val pointer = remember(sink) { sink?.let { dev.nargarnd.xrbuddy.session.WakingSink(it, app.session.protection) } }
     var showTyping by remember { mutableStateOf(false) }
     var showGlasses by remember { mutableStateOf(false) }
     var showModes by remember { mutableStateOf(false) }

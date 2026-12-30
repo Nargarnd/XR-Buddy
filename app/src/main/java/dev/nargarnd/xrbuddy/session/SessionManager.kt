@@ -149,6 +149,17 @@ class SessionManager(
         val hudGlow: Float = 0.40f,
         /** HUD wide-stroke fill opacity, 0..1 (0 = outlines only, 1 = solid). */
         val hudStroke: Float = 0.25f,
+        /** Burn-in protection of the glasses' OLED panels ([ScreenProtection], #235): the main switch. */
+        val protectScreen: Boolean = true,
+        /** The picture goes black this many seconds after the glasses come off; 0 is never. */
+        val protectOffAfterS: Int = 30,
+        /** With no input and a still picture, it dims and then goes dark after these many seconds; 0 is never. */
+        val protectDimAfterS: Int = 120,
+        val protectDarkAfterS: Int = 300,
+        /** The dark screen shows a small moving clock, else nothing. */
+        val protectClock: Boolean = true,
+        /** The picture moves by a pixel now and then ([PixelShift]). */
+        val protectShift: Boolean = true,
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -310,8 +321,57 @@ class SessionManager(
         context, { shell.service }, { pointer },
         session = _state.map { it is State.Active }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, false),
         mouseSpeed = { _settings.value.mouseSpeed }, scrollSpeed = { _settings.value.scrollSpeed },
-        scope = scope, log = log,
+        wakes = { protection.input() }, scope = scope, log = log,
     )
+
+    /** The glasses' panels rest while nobody wears them (#235). */
+    val protection: ScreenProtection = ScreenProtection(
+        context, scope,
+        wear = glasses.state.map {
+            when {
+                it.phase != GlassesController.Phase.Connected -> RestRules.Wear.Unknown
+                it.wearStatus == 1 -> RestRules.Wear.On
+                it.wearStatus == 0 -> RestRules.Wear.Off
+                else -> RestRules.Wear.Unknown
+            }
+        },
+        config = _settings.map {
+            fun ms(s: Int) = if (s > 0) s * 1000L else null
+            ScreenProtection.Setup(
+                RestRules.Config(it.protectScreen, ms(it.protectOffAfterS), ms(it.protectDimAfterS), ms(it.protectDarkAfterS)),
+                clock = it.protectClock, shift = it.protectShift,
+            )
+        },
+        target = combine(_state, _restarting, displays.display, glasses.state) { s, restarting, d, g ->
+            when {
+                s is State.Active -> ScreenProtection.Target(
+                    s.displayId, session = true, keepOn = s.workDisplayId != s.displayId,
+                    twoEyes = Canvas.of(g.displayMode) == Canvas.Sbs3D, layer = s.space,
+                )
+                // No session: HyperOS mirrors the phone on the glasses.
+                (s is State.Idle || s is State.Error) && !restarting && d?.viture == true -> ScreenProtection.Target(d.displayId, session = false)
+                else -> null
+            }
+        }.distinctUntilChanged(),
+        picture = { space.picture ?: desktop.picture },
+        shift = { x, y -> desktop.shift(x, y) },
+        log = log,
+    )
+
+    /** Without a session the USB link stays open for the wear sensor while the glasses are plugged in (#235): the mirrored phone burns in too. */
+    private fun protectsWithoutSession(s: Settings = _settings.value) =
+        s.protectScreen && s.protectOffAfterS > 0 && s.linkPolicy != LinkPolicy.OnDemand &&
+            displays.display.value?.viture == true && glasses.capabilities.value.wearSensor && (mayHoldIdleLink || idleLinkForTest)
+
+    /**
+     * With the release and the debug build installed, only the release keeps the link without a session: both would
+     * want it, and the one that loses could not change the glasses' brightness from its main screen.
+     */
+    private val mayHoldIdleLink by lazy { !(sibling.takesOver && sibling.installed()) }
+    /** Diag `oled:nosession:1`: the debug build keeps it all the same. */
+    @Volatile var idleLinkForTest = false
+        set(on) { field = on; idleLinkAsked.value++ }
+    private val idleLinkAsked = MutableStateFlow(0)
 
     /** The 3D desktop; running only while a session is Active with [State.Active.desktop3d]. */
     val desktop = Desktop3D(context, shell, log).apply { onGone = { onDesktopGone() } }
@@ -1358,7 +1418,7 @@ class SessionManager(
         glasses.releaseWhenIdle = when (_settings.value.linkPolicy) {
             LinkPolicy.OnDemand -> true
             LinkPolicy.Always -> false
-            LinkPolicy.DuringSession -> s !is State.Active && s !is State.Starting
+            LinkPolicy.DuringSession -> s !is State.Active && s !is State.Starting && !protectsWithoutSession()
         }
     }
 
@@ -1367,6 +1427,24 @@ class SessionManager(
         viture.setSdkLogLevel(_settings.value.sdkLogLevel)
         applyLinkPolicy()
         scope.launch { _state.collect { applyLinkPolicy() } }
+        // The wear sensor with no session (#235). Only once the shell can grant the USB permission: no dialog
+        // comes up for it, nor for a user who refused it.
+        scope.launch {
+            withContext(Dispatchers.IO) { mayHoldIdleLink } // asks the package manager
+            combine(_state.map { it is State.Idle || it is State.Error }.distinctUntilChanged(), combine(displays.display, glasses.capabilities, idleLinkAsked) { _, _, _ -> }, shell.state, _settings) { idle, _, sh, s ->
+                idle && sh is ShellClient.State.Ready && protectsWithoutSession(s)
+            }.distinctUntilChanged().collectLatest { wanted ->
+                applyLinkPolicy()
+                if (!wanted) return@collectLatest
+                repeat(SENSOR_LINK_TRIES) {
+                    delay(SENSOR_LINK_MS)
+                    applyLinkPolicy()
+                    val phase = glasses.state.value.phase
+                    if (phase == GlassesController.Phase.Connected || glasses.permissionPending || glasses.permissionDenied) return@collectLatest
+                    if (phase == GlassesController.Phase.Disconnected || phase == GlassesController.Phase.Error) glasses.connect()
+                }
+            }
+        }
         audio.start(
             inSession = _state.map { it is State.Active || it is State.Starting }.stateIn(scope, SharingStarted.Eagerly, false),
             enabled = _settings.map { it.displayAudio }.stateIn(scope, SharingStarted.Eagerly, _settings.value.displayAudio),
@@ -1420,6 +1498,7 @@ class SessionManager(
             _probedModes.value = (_probedModes.value + (code to accepted)).also(::saveProbedModes)
         }
         calls.start()
+        protection.start()
         // Incoming call while a session is active: card on the glasses; volume keys answer/reject.
         scope.launch {
             calls.state.collectLatest { c ->
@@ -2162,6 +2241,7 @@ class SessionManager(
 
     private fun showCallCard() {
         val id = (_state.value as? State.Active)?.workDisplayId ?: return
+        protection.wake() // the card must be seen (#235)
         if (callOverlay != null || !android.provider.Settings.canDrawOverlays(context)) return
         val display = displayManager.getDisplay(id) ?: return
         callOverlay = runCatching {
@@ -2411,6 +2491,9 @@ class SessionManager(
                 _state.value = State.Starting(info.displayId, "configuring glasses")
                 glasses.autoConnect = true
                 connectGlassesWithRetry()
+            } else if (_settings.value.protectScreen && _settings.value.linkPolicy != LinkPolicy.OnDemand) {
+                // The wear sensor needs the link too (#235); the glasses' own mode is left alone.
+                connectGlassesWithRetry(applyMode = false)
             }
             var work = info.displayId
             val overlayOnly = !hostApps
@@ -2497,7 +2580,7 @@ class SessionManager(
      * connect attempt can miss the glasses. Retry for a while, then apply the standard mode.
      */
     private var glassesJob: kotlinx.coroutines.Job? = null
-    private fun connectGlassesWithRetry() {
+    private fun connectGlassesWithRetry(applyMode: Boolean = true) {
         glassesJob?.cancel()
         // Refused by the user: a session start (a display re-plug restarts it) doesn't ask again;
         // Connect does, and unplugging the glasses forgets the refusal.
@@ -2517,10 +2600,10 @@ class SessionManager(
                 }
                 val phase = glasses.state.value.phase
                 if (phase == GlassesController.Phase.Connected) {
-                    glasses.applyStandardMode()
+                    if (applyMode) glasses.applyStandardMode()
                     return@launch
                 }
-                if (glasses.findGlasses() != null && attempt > 0 && phase == GlassesController.Phase.Disconnected) {
+                if (applyMode && glasses.findGlasses() != null && attempt > 0 && phase == GlassesController.Phase.Disconnected) {
                     // Device present: queue the standard mode; the controller connects on demand.
                     glasses.applyStandardMode()
                     return@launch
@@ -2726,6 +2809,9 @@ class SessionManager(
         private const val HOME_CHECK_MS = 2_000L
         /** How long a report of [onHomeLanded] waits before it is judged: a re-plug shows by then (HyperOS: about 1.1 s). */
         private const val HOME_SETTLE_MS = 2_000L
+        /** After a session or a plug-in, before the link is opened for the wear sensor alone: a restart gets there first. */
+        private const val SENSOR_LINK_MS = 5_000L
+        private const val SENSOR_LINK_TRIES = 3
         const val HOLD_MS = 700L
         /** How long after a film stops a session start leaves the trackpad closed (the canvas revert re-plugs within seconds). */
         const val TRACKPAD_HOLD_MS = 20_000L
@@ -2805,6 +2891,12 @@ class SessionManager(
         hudColor = prefs.getInt("hudColor", HUD_MINT),
         hudFill = prefs.getFloat("hudFill", 0.06f),
         hudGlow = prefs.getFloat("hudGlow", 0.40f),
+        protectScreen = prefs.getBoolean("protectScreen", true),
+        protectOffAfterS = prefs.getInt("protectOffAfterS", 30).takeIf { it in RestRules.OFF_AFTER_S } ?: 30,
+        protectDimAfterS = prefs.getInt("protectDimAfterS", 120).takeIf { it in RestRules.DIM_AFTER_S } ?: 120,
+        protectDarkAfterS = prefs.getInt("protectDarkAfterS", 300).takeIf { it in RestRules.DARK_AFTER_S } ?: 300,
+        protectClock = prefs.getBoolean("protectClock", true),
+        protectShift = prefs.getBoolean("protectShift", true),
         hudStroke = prefs.getFloat("hudStroke", 0.25f),
         display = DisplayConfig.Prefs(
             density = prefs.getInt("density", 240),
@@ -2846,6 +2938,12 @@ class SessionManager(
             .putFloat("hudFill", s.hudFill)
             .putFloat("hudGlow", s.hudGlow)
             .putFloat("hudStroke", s.hudStroke)
+            .putBoolean("protectScreen", s.protectScreen)
+            .putInt("protectOffAfterS", s.protectOffAfterS)
+            .putInt("protectDimAfterS", s.protectDimAfterS)
+            .putInt("protectDarkAfterS", s.protectDarkAfterS)
+            .putBoolean("protectClock", s.protectClock)
+            .putBoolean("protectShift", s.protectShift)
             .putInt("density", s.display.density)
             .putBoolean("ignoreOrientation", s.display.ignoreOrientation)
             // freeform / forceDesktopMode are parked and forced off in loadSettings; not persisted.

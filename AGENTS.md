@@ -100,4 +100,6 @@ same `### ` headings (`--body-file`). A check (`.github/workflows/issue-check.ym
 - Log lines matched by `smoke.sh` are part of its contract: change both together.
 - New features get a diag check in `DiagReceiver` (debug builds only) so they can be tested over adb.
 - UI uses the `XrTheme.kt` components and tokens; no new colours or one-off controls.
+- The glasses have OLED panels: a test never leaves a session running on them when it ends, and pauses the
+  screen protection only with a limit (diag `oled:pause`). Ask the user to unplug glasses that are not in use.
 - Performance-sensitive paths (depth engine, `StereoView`, session start): state ms before and after.

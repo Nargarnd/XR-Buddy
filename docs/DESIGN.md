@@ -75,6 +75,20 @@ Home, raises the foreground service, builds the pointer and cursor overlay.
   recorded with what `dumpsys display` said about the display just before (listed but disabled, not
   listed, listed and enabled): the diag check `recovery` and the device report show the tally.
 - When the phone sleeps, Android turns the external display off too. Lock mode exists for that.
+- The glasses' panels are OLED: a still picture can burn in (Settings › Display › Screen protection;
+  `ScreenProtection`, rules in `RestRules`). An overlay window covers the glasses display: black 30 s after
+  the wear sensor says that the glasses came off, also over the mirrored phone when no session runs; and in
+  a session with no input and a still picture, dimmed after 2 min and a dark screen with a small moving clock
+  after 5 min. The session goes on under it. A wear value counts only while the USB link is open: an old one
+  never makes the picture black, and the link stays open without a session for it (with both builds
+  installed, in the release only).
+- Whether the picture is still: a 96x60 copy (`PixelCopy`) of the view that draws it, every 5 s while there is
+  no input; a change of 1.5 % of it is movement. Where apps draw on the glasses' display themselves there is
+  no such view, and sound counts instead. Head movement counts in XR Space only, as it moves the picture:
+  reading the motion sensor elsewhere would turn the glasses' own head tracking off.
+- Pixel shift: the work display's window moves by one pixel every 2 min, within ±4; only up and down in 3D,
+  where a sideways move would put a strip of one eye's picture into the other's. Not in XR Space, whose
+  windows move with the head, nor where apps draw on the glasses' display themselves.
 - `KEYCODE_APP_SWITCH` always opens Recents on the phone; the running-apps overlay is our own.
 - The IME does not appear on the glasses by default; text is typed on the phone and injected.
 - Freeform windows on the glasses are rendered scaled down like HyperOS mini windows, and the
