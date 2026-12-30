@@ -1,5 +1,7 @@
 package dev.nargarnd.xrbuddy.session
 
+import androidx.annotation.StringRes
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.ui.theme.glassesViewWidth
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import androidx.compose.ui.graphics.toArgb
@@ -27,7 +29,7 @@ import android.widget.TextView
  * Classic views: overlays have no activity to host Compose.
  */
 class RunningAppsOverlay(
-    context: Context,
+    private val context: Context,
     display: Display,
     private val onOpen: (TaskLister.RunningTask) -> Unit,
     private val onClose: (TaskLister.RunningTask) -> Unit,
@@ -40,6 +42,12 @@ class RunningAppsOverlay(
     private var root: View? = null
     private val density = windowContext.resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).toInt()
+
+    /**
+     * A text in the app's language, from the app's own context. Not `context.getString` in a view's
+     * `apply` block: there it is the view's context, this window's, which stays in the language it was made in.
+     */
+    private fun words(@StringRes id: Int, vararg args: Any): String = context.getString(id, *args)
 
     val isShown: Boolean get() = root != null
 
@@ -80,7 +88,7 @@ class RunningAppsOverlay(
             setOnClickListener { onDismiss() }
         }
         val title = TextView(windowContext).apply {
-            text = if (cards.isEmpty()) "Nothing running on the glasses" else "Running on the glasses"
+            text = if (cards.isEmpty()) words(R.string.overlay_running_none) else words(R.string.overlay_running)
             textSize = 24f; setTextColor(Xr.Text.toArgb()); gravity = Gravity.CENTER
         }
         backdrop.addView(title)
@@ -99,11 +107,11 @@ class RunningAppsOverlay(
         // The theme's colours, as XR Buddy's Compose screens have them (#154): Glasses Home is the
         // primary action; "Done" closes this overlay, which "Close app" on a card does not mean.
         actions.addView(
-            if (hud) button("Glasses Home", fill = AndroidColor.TRANSPARENT, textColor = Xr.Text.toArgb(), stroke = Xr.Text.toArgb(), strokeDp = 2) { onHome() }
-            else button("Glasses Home", fill = Xr.Accent.toArgb(), textColor = Xr.OnAccent.toArgb()) { onHome() },
+            if (hud) button(words(R.string.on_glasses_home), fill = AndroidColor.TRANSPARENT, textColor = Xr.Text.toArgb(), stroke = Xr.Text.toArgb(), strokeDp = 2) { onHome() }
+            else button(words(R.string.on_glasses_home), fill = Xr.Accent.toArgb(), textColor = Xr.OnAccent.toArgb()) { onHome() },
         )
         actions.addView(View(windowContext), LinearLayout.LayoutParams(dp(16), 1))
-        actions.addView(button("Done", fill = Xr.SurfaceHi.toArgb(), textColor = Xr.Text.toArgb(), stroke = Xr.Border.toArgb()) { onDismiss() })
+        actions.addView(button(words(R.string.common_done), fill = Xr.SurfaceHi.toArgb(), textColor = Xr.Text.toArgb(), stroke = Xr.Border.toArgb()) { onDismiss() })
         backdrop.addView(actions)
 
         val params = WindowManager.LayoutParams(
@@ -138,14 +146,14 @@ class RunningAppsOverlay(
             setPadding(dp(16), dp(18), dp(16), dp(14))
             background = GradientDrawable().apply { cornerRadius = dp(20).toFloat(); setColor(Xr.SurfaceHi.toArgb()) }
             isClickable = true // swallow backdrop clicks
-            addView(ImageView(windowContext).apply { setImageDrawable(icon); contentDescription = "Open $label"; setOnClickListener { onOpen(t) } },
+            addView(ImageView(windowContext).apply { setImageDrawable(icon); contentDescription = words(R.string.overlay_running_open, label); setOnClickListener { onOpen(t) } },
                 LinearLayout.LayoutParams(dp(88), dp(88)))
             addView(TextView(windowContext).apply {
                 text = label; textSize = 16f; setTextColor(Xr.Text.toArgb()); gravity = Gravity.CENTER
                 setPadding(0, dp(10), 0, dp(10)); maxLines = 1
             })
             // An outline in red, not a red fill: not the control that draws the eye most.
-            addView(small("Close app", textColor = Xr.Bad.toArgb(), stroke = Xr.Bad.toArgb()) { onClose(t) }.apply { contentDescription = "Close $label" },
+            addView(small(words(R.string.overlay_running_close), textColor = Xr.Bad.toArgb(), stroke = Xr.Bad.toArgb()) { onClose(t) }.apply { contentDescription = words(R.string.home_close_app, label) },
                 LinearLayout.LayoutParams(dp(CARD_WIDTH_DP - 32), ViewGroup.LayoutParams.WRAP_CONTENT))
         }
     }

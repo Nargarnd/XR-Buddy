@@ -2,7 +2,9 @@ package dev.nargarnd.xrbuddy.session
 
 import android.content.ComponentName
 import android.os.SystemClock
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.shell.IShellService
+import dev.nargarnd.xrbuddy.text.UiText
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.channels.BufferOverflow
@@ -87,13 +89,23 @@ object TaskLister {
         val movable: Boolean get() = tasksInRoot == 1 && windowingMode == "fullscreen"
 
         /** Why it can't move, for the user and the log; null when it can. */
-        val notMovable: String? get() = when {
-            tasksInRoot > 1 -> "It is in split screen"
+        val notMovable: NotMovable? get() = when {
+            tasksInRoot > 1 -> NotMovable.Split
             windowingMode == "fullscreen" -> null
-            windowingMode == "pinned" -> "It is in picture-in-picture"
-            windowingMode == "freeform" -> "It is in a floating window"
-            else -> "It is not full screen"
+            windowingMode == "pinned" -> NotMovable.Pip
+            windowingMode == "freeform" -> NotMovable.Floating
+            else -> NotMovable.Other
         }
+    }
+
+    /** Why a task can't move to another display. In a log line it is its reason, in English. */
+    enum class NotMovable(val reason: UiText) {
+        Split(UiText(R.string.space_ask_split)),
+        Pip(UiText(R.string.space_ask_pip)),
+        Floating(UiText(R.string.space_ask_floating)),
+        Other(UiText(R.string.space_ask_not_full));
+
+        override fun toString() = reason.toString()
     }
 
     /** Every task of [pkg], top first on each display. */

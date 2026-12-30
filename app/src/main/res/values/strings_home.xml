@@ -1,0 +1,77 @@
+<!-- Glasses Home, the launcher on the glasses, and XR Space's app picker, which is the same screen in a window. The user reads it from far away and points with the phone. -->
+<resources>
+    <string name="home_picker_hint">Pick an app to open it in a window.</string>
+    <string name="home_loading">Loading apps…</string>
+    <!-- The heading over the user's favourite apps. -->
+    <string name="home_favourites">Favourites</string>
+    <!-- The heading over all the apps, and the name of XR Space's window that shows them. -->
+    <string name="home_apps">Apps</string>
+    <!-- The first button: opens Moonlight, to show a PC. Moonlight is a name. -->
+    <string name="home_moonlight">Moonlight stream</string>
+    <!-- The heading over the apps that run now. -->
+    <string name="home_running">Running</string>
+    <string name="home_running_none">Nothing running yet</string>
+    <!-- The title of the dialog that asks for a name. -->
+    <string name="home_folder_rename">Rename folder</string>
+    <!-- The title of the dialog that asks for a name. -->
+    <string name="home_folder_new">New folder</string>
+    <!-- The line under the button XR Space, as the next ones: short. The space is open with this many windows. -->
+    <plurals name="home_space_running">
+        <item quantity="one">Running · %1$d window</item>
+        <item quantity="other">Running · %1$d windows</item>
+    </plurals>
+    <!-- Standard is the name of a display mode. -->
+    <string name="home_space_via_standard">Switches to Standard, then opens</string>
+    <!-- XR Space can open. -->
+    <string name="home_space_ready">Ready</string>
+    <!-- The windows that come back when it opens. -->
+    <plurals name="home_space_ready_last">
+        <item quantity="one">Ready · last space: %1$d window</item>
+        <item quantity="other">Ready · last space: %1$d windows</item>
+    </plurals>
+    <string name="home_space_unverified">Ready · head tracking not verified on these glasses</string>
+    <plurals name="home_space_unverified_last">
+        <item quantity="one">Ready · head tracking not verified on these glasses · last space: %1$d window</item>
+        <item quantity="other">Ready · head tracking not verified on these glasses · last space: %1$d windows</item>
+    </plurals>
+    <!-- %1$s: why, a whole sentence. -->
+    <string name="home_space_refused">Didn\'t open: %1$s</string>
+    <!-- XR Space closed by itself. %1$s: why, a whole sentence. -->
+    <string name="home_space_closed">Closed: %1$s</string>
+    <!-- Why the button XR Space is greyed out, as the next ones: short. The session starts again, and the space with it. -->
+    <string name="home_space_returning">XR Space is coming back</string>
+    <string name="home_space_starting">The session is starting</string>
+    <string name="home_space_no_session">Start a session first</string>
+    <string name="home_space_hud">Turn off HUD first</string>
+    <string name="home_space_desktop3d">Turn off the 3D desktop first</string>
+    <string name="home_space_film">Stop the film first</string>
+    <!-- The hint in the empty search field. -->
+    <string name="home_search">Search apps</string>
+    <!-- TalkBack: empties the search field. -->
+    <string name="home_search_clear">Clear</string>
+    <!-- TalkBack: the button that closes a running app. %1$s: its name. -->
+    <string name="home_close_app">Close %1$s</string>
+    <!-- The menu of an app. -->
+    <string name="home_favourite_remove">Remove from favourites</string>
+    <!-- Why the row "Add to favourites" is greyed out. %1$d: how many there can be. -->
+    <string name="home_favourites_full">Favourites full (%1$d)</string>
+    <string name="home_favourite_add">Add to favourites</string>
+    <string name="home_move_to_folder">Move to folder…</string>
+    <!-- %1$s: the name of the folder that the app is in. -->
+    <string name="home_folder_take_out">Remove from %1$s</string>
+    <!-- The heading over the list of folders. -->
+    <string name="home_move_to">Move to</string>
+    <!-- The last row of that list. -->
+    <string name="home_move_to_new">New folder…</string>
+    <string name="home_folder_delete">Delete folder, keep its apps</string>
+    <!-- The trackpad on the phone, and its button that types a text. -->
+    <string name="home_folder_type">Type the name with the trackpad keyboard.</string>
+    <!-- The hint in the empty field. -->
+    <string name="home_folder_name">Folder name</string>
+    <string name="home_folder_save">Save</string>
+    <string name="home_running_empty">Nothing running. Tap anywhere to go back.</string>
+    <!-- The card at the first session: how the phone moves the pointer. "Here" is Glasses Home. -->
+    <string name="home_coach">Move a finger on the phone to move this dot. Tap to click. Tap with three fingers to come back here.</string>
+    <!-- It goes away. -->
+    <string name="home_coach_goes">This note goes at your first click.</string>
+</resources>

@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -22,19 +23,25 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.XrBuddyApp
+import dev.nargarnd.xrbuddy.session.TaskLister
 import dev.nargarnd.xrbuddy.ui.theme.LaunchRow
 import dev.nargarnd.xrbuddy.ui.theme.LaunchStack
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
 import dev.nargarnd.xrbuddy.ui.theme.XrType
+import dev.nargarnd.xrbuddy.util.text
 
 /**
  * The question in a new window of XR Space whose app runs already, on the phone, on the glasses' own
@@ -56,8 +63,8 @@ class SpaceAskActivity : ComponentActivity() {
         val displayId = display.displayId
         if (displayId == Display.DEFAULT_DISPLAY) { finishAndRemoveTask(); return }
         val pkg = intent.getStringExtra(EXTRA_PACKAGE) ?: run { finishAndRemoveTask(); return }
-        val where = intent.getStringExtra(EXTRA_WHERE) ?: "on the phone"
-        val cantMove = intent.getStringExtra(EXTRA_CANT_MOVE)
+        val where = Where.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_WHERE) } ?: Where.Phone
+        val cantMove = TaskLister.NotMovable.entries.firstOrNull { it.name == intent.getStringExtra(EXTRA_CANT_MOVE) }
         enableEdgeToEdge()
         val app = XrBuddyApp.from(this)
         open[displayId] = this
@@ -65,11 +72,12 @@ class SpaceAskActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = Unit })
         val pm = packageManager
         val info = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull()
-        val label = info?.let { pm.getApplicationLabel(it).toString() } ?: pkg
         val icon = info?.let { runCatching { pm.getApplicationIcon(it).toBitmap(ICON_PX, ICON_PX).asImageBitmap() }.getOrNull() }
         setContent {
             XrTheme {
                 var answered by this@SpaceAskActivity.answered
+                // Read again in a new language: the activity stays as it is then.
+                val label = remember(LocalConfiguration.current.locales) { info?.let { pm.getApplicationLabel(it).toString() } ?: pkg }
                 fun answer(arrival: SpaceWindows.Arrival) {
                     if (answered) return
                     answered = true
@@ -82,30 +90,30 @@ class SpaceAskActivity : ComponentActivity() {
                             if (icon != null) Image(icon, null, Modifier.size(56.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(label, color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.Bold, maxLines = 1)
-                                Text("is open $where", color = Xr.TextMuted, fontSize = XrType.BodyLarge)
+                                Text(stringResource(where.isOpen), color = Xr.TextMuted, fontSize = XrType.BodyLarge)
                             }
                         }
                         LaunchStack {
                             LaunchRow(
-                                title = "Move it here",
+                                title = stringResource(R.string.space_ask_move),
                                 icon = Icons.Filled.SwapHoriz,
                                 // When it can't move, "Start fresh" is the one filled.
                                 primary = cantMove == null,
-                                status = cantMove ?: "As it is now, as far as the app keeps it",
+                                status = cantMove?.reason?.text() ?: stringResource(R.string.space_ask_move_caption),
                                 statusColor = if (cantMove == null) Xr.OnAccent else Xr.TextDim,
                                 enabled = !answered && cantMove == null,
                             ) { answer(SpaceWindows.Arrival.Move) }
                             LaunchRow(
-                                title = "Start fresh",
+                                title = stringResource(R.string.space_ask_fresh),
                                 icon = Icons.Filled.Replay,
                                 primary = cantMove != null,
-                                status = "Closes it $where and opens it new",
+                                status = stringResource(where.closes),
                                 statusColor = if (cantMove != null) Xr.OnAccent else Xr.TextDim,
                                 enabled = !answered,
                             ) { answer(SpaceWindows.Arrival.Fresh) }
                         }
                         Text(
-                            "To leave it $where, close this window.",
+                            stringResource(where.leave),
                             color = Xr.TextDim, fontSize = XrType.Body,
                         )
                     }
@@ -131,6 +139,13 @@ class SpaceAskActivity : ComponentActivity() {
         asking.value = open.isNotEmpty()
     }
 
+    /** Where the app runs now, with the question's sentences for it. */
+    enum class Where(@param:StringRes val isOpen: Int, @param:StringRes val closes: Int, @param:StringRes val leave: Int) {
+        Phone(R.string.space_ask_open_phone, R.string.space_ask_fresh_phone, R.string.space_ask_leave_phone),
+        Glasses(R.string.space_ask_open_glasses, R.string.space_ask_fresh_glasses, R.string.space_ask_leave_glasses),
+        Window(R.string.space_ask_open_window, R.string.space_ask_fresh_window, R.string.space_ask_leave_window),
+    }
+
     companion object {
         private const val EXTRA_PACKAGE = "package"
         private const val EXTRA_WHERE = "where"
@@ -141,11 +156,11 @@ class SpaceAskActivity : ComponentActivity() {
         private val open = java.util.concurrent.ConcurrentHashMap<Int, SpaceAskActivity>()
 
         /**
-         * What the activity needs: the app's package, where it runs ("on the phone", "on the
-         * glasses", "in another window") and, if its task can't move, why.
+         * What the activity needs: the app's package, where it runs and, if its task can't move, why.
+         * Names, not texts: the activity shows them in the user's language.
          */
-        fun extras(pkg: String, where: String, cantMove: String?): Map<String, String> =
-            mapOf(EXTRA_PACKAGE to pkg, EXTRA_WHERE to where) + (cantMove?.let { mapOf(EXTRA_CANT_MOVE to it) } ?: emptyMap())
+        fun extras(pkg: String, where: Where, cantMove: TaskLister.NotMovable?): Map<String, String> =
+            mapOf(EXTRA_PACKAGE to pkg, EXTRA_WHERE to where.name) + (cantMove?.let { mapOf(EXTRA_CANT_MOVE to it.name) } ?: emptyMap())
 
         /** Any thread: the answer on [displayId] was not acted on (the space closed meanwhile): its buttons work again. */
         fun rearm(displayId: Int) { open[displayId]?.let { a -> a.runOnUiThread { a.answered.value = false } } }

@@ -51,6 +51,7 @@ class XrBuddyApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        shownLocales = resources.configuration.locales
         // Before anything can log a message for the user: the log has it in English.
         dev.nargarnd.xrbuddy.text.UiText.english = dev.nargarnd.xrbuddy.text.ResourceTexts.english(this)
         // First: a crash anywhere below is kept for the next start's notice (#194).
@@ -115,6 +116,21 @@ class XrBuddyApp : Application() {
         thread(name = "app-catalog", isDaemon = true) { runCatching { AppCatalog.load(this) } }
         log.log("XR Buddy ${BuildConfig.VERSION_NAME} started on ${dev.nargarnd.xrbuddy.session.PhoneProfile.describe()}")
         ready.countDown()
+    }
+
+    /** The languages the names of the apps, and XR Space's texts, were last read in. */
+    private var shownLocales: android.os.LocaleList? = null
+
+    /**
+     * The language changed (Android's setting for the app, or the phone's). The activities follow by
+     * themselves; what lives outside them is told here: the list of the apps, and XR Space (#225).
+     */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (newConfig.locales == shownLocales) return
+        shownLocales = newConfig.locales
+        AppCatalog.invalidate()
+        if (::session.isInitialized) session.space.languageChanged()
     }
 
     /** One 3D depth for the 3D desktop and AI 3D video alike (Settings › 3D). */

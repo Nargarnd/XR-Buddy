@@ -339,8 +339,25 @@ def demo_controls(w=1920, h=1200):
     return img
 
 
+def demo_letters(w=1920, h=1200):
+    """Text with the letters and signs that other languages add, at the sizes of Glasses Home (240 dpi)."""
+    img = Image.new("RGB", (w, h), BG)
+    d = ImageDraw.Draw(img)
+    d.rectangle([w // 2, 0, w, h], fill="white")
+    lines = ["¿Qué año? ¡Sí, mañana!", "áéíóú ñ ü ¿? ¡! ÁÉÍÓÚ Ñ Ü", "aeiou n u ?? !! AEIOU N U", "miércoles, 30 de diciembre", "Añadir a favoritos · Atrás"]
+    for x, ink in ((60, TEXT), (w // 2 + 60, "#111111")):
+        y = 40
+        for dp, bold in ((14, False), (16, False), (20, True), (24, True)):
+            for line in lines:
+                d.text((x, y), line, font=font(int(dp * 1.5), bold), fill=ink)
+                y += int(dp * 1.5 * 1.55)
+            y += 28
+    return img
+
+
 DEMOS = {"page": demo_page, "digits": demo_digits, "junctions": demo_junctions, "home": demo_home, "cards": demo_cards,
-         "buttons": demo_buttons, "controls": demo_controls}
+         "buttons": demo_buttons, "controls": demo_controls,
+         "letters": demo_letters}
 
 
 def main():

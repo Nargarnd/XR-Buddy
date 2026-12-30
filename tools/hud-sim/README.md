@@ -29,6 +29,8 @@ Built-in pages (`--demo`), all synthetic:
 - `controls`: XR Buddy's own controls on the glasses (#149), each in its normal form and in the
   form it takes in HUD mode: the Moonlight stream row and a primary button (filled, then an
   outline), the search field and a running app's row (filled, then with a frame).
+- `letters`: the letters and signs that Spanish adds (á é í ó ú ñ ü ¿ ¡) beside the plain ones, from
+  21 to 36 px, light on dark and dark on light (#225).
 
 For your own input use a picture of a screen at the panel's size (1920 x 1200). Keep real
 screenshots out of the repository.

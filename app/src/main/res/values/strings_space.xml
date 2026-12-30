@@ -1,0 +1,55 @@
+<!-- XR Space on the glasses: the status line, the bar under a window, the dock, and the question when an app comes in. The user points with the phone. -->
+<resources>
+    <!-- On the bar under a window that is empty now, in place of the grab bar: short. The app went to another screen, or closed. -->
+    <string name="space_app_left">App left the window</string>
+    <!-- In an empty space. The dock is the row of apps under it; + is a button of the dock. -->
+    <string name="space_hint">Open an app from the dock below, or with +</string>
+    <!-- In the status line at the top, after "Tracking ·", as the next one: in lower case. -->
+    <string name="space_no_windows">no windows</string>
+    <plurals name="space_windows">
+        <item quantity="one">%1$d window</item>
+        <item quantity="other">%1$d windows</item>
+    </plurals>
+    <!-- The status line: the windows stay in place as the head moves. %1$s: space_no_windows, space_windows or one of the space_notice_ texts. -->
+    <string name="space_status_tracking">Tracking · %1$s</string>
+    <string name="space_status_not_tracking">Not tracking · %1$s</string>
+    <!-- TalkBack: the button that turns a window upright, or wide again. -->
+    <string name="space_rotate">Rotate</string>
+    <!-- A button of the small menu when a window closes: its app goes on, on the phone. Room for about 18 letters. -->
+    <string name="space_move_to_phone">Move to phone</string>
+    <!-- The other button: the app stops. Room for about 18 letters. -->
+    <string name="space_close_app">Close app</string>
+    <!-- TalkBack: the button + of the dock. -->
+    <string name="space_all_apps">All apps</string>
+    <!-- In the status line for a few seconds, as the next ones: short. The space has as many windows as it can. -->
+    <string name="space_notice_full">Close a window first</string>
+    <!-- Its window can't be turned upright. Moonlight is a name. -->
+    <string name="space_notice_moonlight">Moonlight stays wide</string>
+    <!-- %1$s: the name of an app. -->
+    <string name="space_notice_not_opened">%1$s did not open</string>
+    <string name="space_notice_not_moved">Could not move %1$s</string>
+    <!-- The glasses were in 3D, and XR Buddy switched them to 2D. -->
+    <string name="space_notice_2d">XR Space needs 2D: the glasses are back in 2D</string>
+    <!-- The question when an app that runs already comes into a window of XR Space. Under the name of the app, in lower case: it goes on from the name. -->
+    <string name="space_ask_open_phone">is open on the phone</string>
+    <string name="space_ask_open_glasses">is open on the glasses</string>
+    <string name="space_ask_open_window">is open in another window</string>
+    <!-- The first answer. "It" is the app. -->
+    <string name="space_ask_move">Move it here</string>
+    <!-- Under "Move it here": the app keeps its page or its place, if it can. -->
+    <string name="space_ask_move_caption">As it is now, as far as the app keeps it</string>
+    <!-- Why "Move it here" is greyed out, as the next ones. "It" is the app. -->
+    <string name="space_ask_split">It is in split screen</string>
+    <string name="space_ask_pip">It is in picture-in-picture</string>
+    <string name="space_ask_floating">It is in a floating window</string>
+    <string name="space_ask_not_full">It is not full screen</string>
+    <!-- The second answer. -->
+    <string name="space_ask_fresh">Start fresh</string>
+    <!-- Under "Start fresh". -->
+    <string name="space_ask_fresh_phone">Closes it on the phone and opens it new</string>
+    <string name="space_ask_fresh_glasses">Closes it on the glasses and opens it new</string>
+    <string name="space_ask_fresh_window">Closes it in another window and opens it new</string>
+    <string name="space_ask_leave_phone">To leave it on the phone, close this window.</string>
+    <string name="space_ask_leave_glasses">To leave it on the glasses, close this window.</string>
+    <string name="space_ask_leave_window">To leave it in another window, close this window.</string>
+</resources>
