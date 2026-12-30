@@ -16,6 +16,8 @@
     <!-- Why the choice of the time is greyed out. -->
     <string name="protection_unavailable_off">Turn on \"Protect the glasses\' screen\" first</string>
     <string name="protection_unavailable_sensor">Needs glasses with a wear sensor</string>
-    <!-- "Hold USB link", "On demand", "Advanced": as those settings are called. -->
+    <!-- "Settings › Advanced" is the page with the setting of the USB link. -->
     <string name="protection_unavailable_link">Needs the glasses\' USB link during a session: Settings › Advanced</string>
+    <!-- A session runs, but the app could not open its USB link to the glasses. "Connect" is a button of the Glasses panel. -->
+    <string name="protection_unavailable_closed">XR Buddy has no USB link to the glasses now: tap Connect in the Glasses panel</string>
 </resources>

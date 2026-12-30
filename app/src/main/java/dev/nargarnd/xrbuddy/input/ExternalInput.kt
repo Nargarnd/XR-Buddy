@@ -139,6 +139,8 @@ class ExternalInput(
     /** The mouse goes to the stream now (relative moves) instead of the pointer. */
     private var mouseOnStream = false
     private var streamButtons = 0
+    /** The buttons down at the last motion event ([onMotion]). */
+    private var motionButtons = 0
     private var streamDx = 0f
     private var streamDy = 0f
     private var streamV = 0f
@@ -398,7 +400,10 @@ class ExternalInput(
         val captured = event.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)
         if (!captured && !event.isFromSource(InputDevice.SOURCE_MOUSE)) return false
         val sink = pointer() ?: return false // the session's pointer is not ready yet (a start, a restart)
-        if (wakes()) return true
+        // A button let go always goes on: it may be held in an app since before the black picture.
+        val released = event.buttonState and motionButtons != motionButtons
+        motionButtons = event.buttonState
+        if (wakes() && !released) return true
         val stream = (sink as? PointerController)?.let { stream(it.displayId) }
         if ((stream != null) != mouseOnStream) {
             // From the pointer to the stream or back: what is held on the one let go.

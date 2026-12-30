@@ -21,6 +21,7 @@ class RestRules {
     private var lastInput = 0L
     private var pausedUntil = 0L
     private var swallowUntil = 0L
+    private var touchWoke = false
 
     @get:Synchronized var wear = Wear.Unknown
         private set
@@ -36,12 +37,25 @@ class RestRules {
     /**
      * Input for the glasses. True when it only wakes the picture, and must not reach an app: the
      * input that found it black, and what follows within [SWALLOW_MS] (the rest of that gesture).
+     * [shown]: the black window is up; without it nothing is swallowed, as the user sees the picture.
      */
-    @Synchronized fun input(now: Long): Boolean {
-        val woke = black(now)
+    @Synchronized fun input(now: Long, shown: Boolean = true): Boolean {
+        val woke = shown && black(now)
         lastInput = now
         if (woke) swallowUntil = now + SWALLOW_MS
         return now < swallowUntil
+    }
+
+    /** A finger comes down on the phone's remote ([down]) or leaves it: a touch that woke the picture is one gesture, however long. */
+    @Synchronized fun touch(down: Boolean, now: Long, shown: Boolean = true) {
+        if (down) {
+            touchWoke = input(now, shown)
+            if (touchWoke) swallowUntil = now + LONGEST_TOUCH_MS
+        } else {
+            lastInput = now
+            if (touchWoke) swallowUntil = now + SWALLOW_MS // the tap is told a moment after the finger left
+            touchWoke = false
+        }
     }
 
     /** The user starts something on the glasses (a session): the time counts from now, and nothing is swallowed. */
@@ -74,5 +88,9 @@ class RestRules {
             if (black(now)) "black now" else blackIn(now)?.let { "black in ${(it + 999) / 1000} s" } ?: "not going black"
     }
 
-    companion object { const val SWALLOW_MS = 500L }
+    companion object {
+        const val SWALLOW_MS = 500L
+        /** A touch whose end never comes (its window went away) stops holding input back after this. */
+        const val LONGEST_TOUCH_MS = 10_000L
+    }
 }

@@ -53,6 +53,31 @@ class RestRulesTest {
         assertTrue(r.black(91 * s))
     }
 
+    @Test fun aTouchThatWakesIsOneGestureHoweverLong() {
+        val r = rules()
+        r.touch(down = true, now = 60 * s)
+        assertFalse(r.black(60 * s))
+        assertTrue(r.input(63 * s)) // still the same finger
+        r.touch(down = false, now = 64 * s)
+        assertTrue(r.input(64 * s + 300)) // its tap, told a moment later
+        assertFalse(r.input(65 * s))
+        r.touch(down = true, now = 66 * s)
+        assertFalse(r.input(66 * s))
+    }
+
+    @Test fun aTouchWithNoEndStopsHoldingInputBack() {
+        val r = rules()
+        r.touch(down = true, now = 60 * s)
+        assertFalse(r.input(60 * s + RestRules.LONGEST_TOUCH_MS))
+    }
+
+    @Test fun nothingIsSwallowedWhileTheBlackWindowIsNotUp() {
+        val r = rules()
+        assertFalse(r.input(60 * s, shown = false))
+        r.touch(down = true, now = 200 * s, shown = false)
+        assertFalse(r.input(200 * s, shown = false))
+    }
+
     @Test fun inputWithThePictureOnGoesToTheApps() {
         assertFalse(rules().input(10 * s))
         assertFalse(rules(wear = Wear.On).input(60 * s))

@@ -50,6 +50,16 @@ step() { adb shell input keyevent KEYCODE_WAKEUP < /dev/null; adb logcat -c < /d
 adb shell input keyevent KEYCODE_WAKEUP < /dev/null
 adb shell svc power stayon true < /dev/null
 
+# Also after Ctrl-C: no session and no pause stay behind (AGENTS.md).
+cleanup() {
+  send oled:pause:0
+  if [ -z "${KEEP_SESSION:-}" ]; then
+    send stop
+    echo "The session is stopped. Unplug the glasses if you are done: the phone is mirrored on them now."
+  fi
+  adb shell svc power stayon false < /dev/null
+}
+trap cleanup EXIT
 send oled:pause:15 # no black in the middle of a step; it ends by itself
 step state
 if ! logs | grep -q "session state = Active"; then
@@ -117,12 +127,6 @@ fi
 
 step state;                     expect "session still active"  10 "session state = Active"
 
-send oled:pause:0
-if [ -z "${KEEP_SESSION:-}" ]; then
-  send stop
-  echo; echo "The session is stopped. Unplug the glasses if you are done: the phone is mirrored on them now."
-fi
-adb shell svc power stayon false < /dev/null
 echo
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]

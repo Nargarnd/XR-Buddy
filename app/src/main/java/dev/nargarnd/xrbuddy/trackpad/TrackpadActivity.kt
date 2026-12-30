@@ -225,6 +225,15 @@ class TrackpadActivity : ComponentActivity() {
         if (app.session.lock.locked.value) app.session.lock.unlock("trackpad left the foreground")
     }
 
+    /** Any touch on the remotes brings a black picture on the glasses back (#235); the pointer's part of it stays here ([dev.nargarnd.xrbuddy.session.WakingSink]). */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> app.session.protection.touch(down = true)
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> app.session.protection.touch(down = false)
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
     /**
      * Fallback when the key accessibility service is not enabled: same policy, activity scope only.
      * An external keyboard's keys go to the glasses from here then (#123).

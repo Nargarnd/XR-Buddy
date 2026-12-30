@@ -73,7 +73,7 @@ class ScreenProtection(
                 while (true) {
                     val t = now()
                     if (rules.black(t)) {
-                        show(a.displayId, onTop = moved || window != null)
+                        show(a, onTop = moved || window != null)
                         delay(ON_TOP_MS) // something else may have opened above it
                     } else {
                         hide(if (rules.wear == RestRules.Wear.On) "put on" else "input or a setting")
@@ -88,23 +88,40 @@ class ScreenProtection(
 
     /** Input on its way to the glasses; true when it only woke the picture and must not go on ([RestRules.input]). Any thread. */
     fun input(): Boolean {
-        val only = rules.input(now())
-        if (_black.value) again()
+        val shown = _black.value
+        val only = rules.input(now(), shown)
+        if (shown) again()
         return only
     }
 
-    private fun show(displayId: Int, onTop: Boolean) {
+    /** A touch on the phone's remote (trackpad, film, XR Space), before any control has it: it wakes the picture. */
+    fun touch(down: Boolean) {
+        val shown = _black.value
+        rules.touch(down, now(), shown)
+        if (shown) again()
+    }
+
+    private fun show(a: SessionManager.State.Active, onTop: Boolean) {
+        val displayId = a.displayId
         val old = window
         if (old != null && old.displayId == displayId && !onTop) return
-        if (!Settings.canDrawOverlays(context)) return
-        val display = context.getSystemService(DisplayManager::class.java).getDisplay(displayId) ?: return
+        if (!Settings.canDrawOverlays(context)) return failed("no \"display over other apps\" permission")
+        val display = context.getSystemService(DisplayManager::class.java).getDisplay(displayId) ?: return failed("display $displayId is gone")
         // The new window first: no frame of the picture shows between the two.
-        val new = runCatching { BlackWindow(context, display).also { it.show() } }
-            .onFailure { log("Screen protection: the black window failed: $it") }.getOrNull() ?: return
+        val new = runCatching { BlackWindow(context, display, keepOn = a.workDisplayId != displayId).also { it.show() } }
+            .getOrElse { return failed("$it") }
+        failure = null
         old?.hide()
         window = new
         if (old == null) log("Screen protection: the glasses are not worn; black on display $displayId")
         _black.value = true
+    }
+
+    /** Why the last try to go black failed, logged once. */
+    private var failure: String? = null
+    private fun failed(why: String) {
+        if (failure != why) log("Screen protection: can't go black: $why")
+        failure = why
     }
 
     private fun hide(why: String?) {
@@ -122,13 +139,14 @@ class ScreenProtection(
     /** Diag `oled:pause[:<minutes>]`: no black for a while; it ends by itself. */
     fun pause(ms: Long) { rules.pause(ms, now()); again() }
     fun summary(): String = rules.summary(now()) + (simulatedWear.value?.let { " (wear simulated)" } ?: "") +
-        if (window != null) "; window on display ${window?.displayId}" else ""
+        when { window != null -> "; window on display ${window?.displayId}"; failure != null -> "; can't go black: $failure"; else -> "" }
 
     /**
      * Touchable on purpose: Android caps non-touchable overlays at 80 % opacity, which is not black.
-     * It keeps the screen on as the windows under it do: a sleeping phone would end the session's display.
+     * [keepOn]: the session's own window under it keeps the screen on (a work display's renderer), so this one
+     * does too. On a display that hosts apps it leaves the phone's screen timeout alone.
      */
-    private class BlackWindow(context: Context, display: Display) {
+    private class BlackWindow(context: Context, display: Display, private val keepOn: Boolean) {
         val displayId = display.displayId
         private val windowContext = context.createDisplayContext(display)
             .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
@@ -141,7 +159,7 @@ class ScreenProtection(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or (if (keepOn) WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON else 0) or
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.OPAQUE,
             ).apply { title = "XR Buddy screen protection"; fitInsetsTypes = 0 },

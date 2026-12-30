@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.XrBuddyApp
+import dev.nargarnd.xrbuddy.glasses.GlassesController
 import dev.nargarnd.xrbuddy.home.AppCatalog
 import dev.nargarnd.xrbuddy.home.AppEntry
 import dev.nargarnd.xrbuddy.ui.theme.ChevronRow
@@ -174,6 +175,8 @@ internal fun ProtectionSettingsScreen(onBack: () -> Unit) {
     val app = XrBuddyApp.from(LocalContext.current)
     val settings by app.session.settings.collectAsStateWithLifecycle()
     val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
+    val session by app.session.state.collectAsStateWithLifecycle()
+    val glasses by app.glasses.state.collectAsStateWithLifecycle()
     SettingsPage(stringResource(R.string.protection_title), onBack) {
         XrCard {
             ToggleRow(
@@ -185,6 +188,7 @@ internal fun ProtectionSettingsScreen(onBack: () -> Unit) {
                 !settings.protectScreen -> stringResource(R.string.protection_unavailable_off)
                 !caps.wearSensor -> stringResource(R.string.protection_unavailable_sensor)
                 settings.linkPolicy == SessionManager.LinkPolicy.OnDemand -> stringResource(R.string.protection_unavailable_link)
+                session is SessionManager.State.Active && glasses.phase != GlassesController.Phase.Connected -> stringResource(R.string.protection_unavailable_closed)
                 else -> null
             }
             AvailableWhen(reason) {

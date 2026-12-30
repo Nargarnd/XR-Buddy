@@ -2428,6 +2428,9 @@ class SessionManager(
                 _state.value = State.Starting(info.displayId, "configuring glasses")
                 glasses.autoConnect = true
                 connectGlassesWithRetry()
+            } else if (_settings.value.protectScreen && _settings.value.linkPolicy != LinkPolicy.OnDemand) {
+                // The wear sensor needs the link too (#235); the glasses' own mode is left alone.
+                connectGlassesWithRetry(applyMode = false)
             }
             var work = info.displayId
             val overlayOnly = !hostApps
@@ -2514,7 +2517,7 @@ class SessionManager(
      * connect attempt can miss the glasses. Retry for a while, then apply the standard mode.
      */
     private var glassesJob: kotlinx.coroutines.Job? = null
-    private fun connectGlassesWithRetry() {
+    private fun connectGlassesWithRetry(applyMode: Boolean = true) {
         glassesJob?.cancel()
         // Refused by the user: a session start (a display re-plug restarts it) doesn't ask again;
         // Connect does, and unplugging the glasses forgets the refusal.
@@ -2534,10 +2537,10 @@ class SessionManager(
                 }
                 val phase = glasses.state.value.phase
                 if (phase == GlassesController.Phase.Connected) {
-                    glasses.applyStandardMode()
+                    if (applyMode) glasses.applyStandardMode()
                     return@launch
                 }
-                if (glasses.findGlasses() != null && attempt > 0 && phase == GlassesController.Phase.Disconnected) {
+                if (applyMode && glasses.findGlasses() != null && attempt > 0 && phase == GlassesController.Phase.Disconnected) {
                     // Device present: queue the standard mode; the controller connects on demand.
                     glasses.applyStandardMode()
                     return@launch

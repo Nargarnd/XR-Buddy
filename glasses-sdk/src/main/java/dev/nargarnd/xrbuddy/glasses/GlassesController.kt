@@ -745,7 +745,7 @@ class GlassesController(
                     it.copy(
                         phase = Phase.Connected, marketName = name, firmware = fw,
                         sdkVersion = link.sdkVersion, deviceType = type, snHash = sn,
-                        supportsNativeDof = supportsNative,
+                        supportsNativeDof = supportsNative, wearStatus = -1,
                     )
                 }
                 // The app's head tracking comes back with the link; a DoF that a dead process left
@@ -903,7 +903,8 @@ class GlassesController(
             displaySize = if (nativeMode == Viture.MODE_NATIVE) link.nativeGetDisplaySize() else -1,
             displayDistance = if (nativeMode == Viture.MODE_NATIVE) link.nativeGetDisplayDistance() else -1,
             sideMode = if (nativeMode == Viture.MODE_NATIVE) link.nativeGetSideMode() else -1,
-            wearStatus = link.getWearStatus(),
+            // One getter without an answer keeps what this link said before (a new link starts at -1).
+            wearStatus = link.getWearStatus().let { if (it >= 0) it else s.wearStatus },
             displayMode = if (nativeMode == Viture.MODE_NATIVE) readDisplayMode() else link.getDisplayModeSafe(),
         )
     }
