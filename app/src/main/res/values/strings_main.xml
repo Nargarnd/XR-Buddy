@@ -1,0 +1,87 @@
+<!-- The main screen (MainActivity, OnGlasses). -->
+<resources>
+    <string name="main_no_glasses">No glasses</string>
+    <string name="main_crash_title">XR Buddy closed last time</string>
+    <string name="main_crash_text">An error closed XR Buddy. Copy the details and add them to a bug report on GitHub. They give the app\'s version, the phone and the error, with file paths and network addresses removed. Read the text before you post it.</string>
+    <string name="main_crash_copy">Copy</string>
+    <string name="main_crash_dismiss">Dismiss</string>
+    <string name="main_new_display">New display</string>
+    <string name="main_new_display_text">Are these XR glasses? XR Buddy only takes over displays you say are glasses.</string>
+    <string name="main_new_display_yes">Use as XR glasses</string>
+    <string name="main_new_display_no">Not glasses</string>
+    <!-- The heading of the card with the state below: one word each. -->
+    <string name="main_session">Session</string>
+    <string name="main_state_restarting">Restarting</string>
+    <string name="main_state_idle">Idle</string>
+    <string name="main_state_starting">Starting</string>
+    <string name="main_state_active">Active</string>
+    <string name="main_state_restoring">Restoring</string>
+    <string name="main_state_error">Error</string>
+    <!-- Width, height and refresh rate of the glasses' picture. -->
+    <string name="main_connected_hz">Glasses connected · %1$d × %2$d · %3$d Hz</string>
+    <string name="main_connected">Glasses connected · %1$d × %2$d</string>
+    <string name="main_plug_in_restore">Plug in the glasses · display settings pending restore</string>
+    <string name="main_plug_in">Plug in the glasses to start</string>
+    <!-- %1$s: one of the on_glasses_... texts below. -->
+    <string name="main_on_glasses">On the glasses: %1$s</string>
+    <!-- The heading above the display modes. -->
+    <string name="main_glasses_show">Glasses show</string>
+    <!-- A small chip. -->
+    <string name="main_shizuku_stopped">Shizuku stopped · Start it</string>
+    <!-- Read by TalkBack: what a tap on the chip does. -->
+    <string name="main_shizuku_open">Open the Shizuku app</string>
+    <!-- Read by TalkBack, as the one above. -->
+    <string name="main_shizuku_fix">Fix Shizuku</string>
+    <!-- A small chip: the permission to draw over other apps is missing. -->
+    <string name="main_overlay">Overlay</string>
+    <string name="main_overlay_fix">Allow drawing over other apps</string>
+    <!-- A small chip: the accessibility service for the volume keys is off. -->
+    <string name="main_keys">Volume keys</string>
+    <string name="main_keys_fix">Open the accessibility settings</string>
+    <!-- Other texts name this button: loop_try_again. -->
+    <string name="main_start">Start session</string>
+    <string name="main_stop">Stop session</string>
+    <string name="main_video_playing">Playing</string>
+    <string name="main_video_starting">Starting…</string>
+    <!-- Under "Play a video": two short lines at most. -->
+    <string name="main_video_hint">3D films, or make one 3D</string>
+    <!-- Shows the glasses' camera on the glasses. -->
+    <string name="main_camera">Camera peek</string>
+    <!-- Two short lines at most, as the five texts after it. -->
+    <string name="main_camera_usb">Accept the USB dialog · tap to cancel</string>
+    <string name="main_camera_small">Small · tap for full view</string>
+    <string name="main_camera_full">Full view · tap to close</string>
+    <string name="main_camera_none">Not on these glasses</string>
+    <string name="main_camera_hint">See the room</string>
+    <string name="main_camera_session">Needs a session</string>
+    <string name="main_all_controls">All controls ›</string>
+    <string name="main_use_buttons">Use the buttons on the glasses</string>
+    <!-- %1$s: the model of the glasses. -->
+    <string name="main_use_buttons_of">Use the buttons on %1$s</string>
+    <string name="main_settings">Settings</string>
+    <!-- Short: at the end of the row. -->
+    <string name="main_setup_ok">All good</string>
+    <!-- How many permissions are missing. -->
+    <plurals name="main_setup_missing">
+        <item quantity="one">%1$d to fix</item>
+        <item quantity="other">%1$d to fix</item>
+    </plurals>
+    <!-- What the glasses show, put into main_on_glasses. -->
+    <string name="on_glasses_film_playing">a film, playing</string>
+    <string name="on_glasses_film_paused">a film, paused</string>
+    <string name="on_glasses_film_starting">a film, starting</string>
+    <string name="on_glasses_space_empty">XR Space · no windows</string>
+    <plurals name="on_glasses_space">
+        <item quantity="one">XR Space · %1$d window</item>
+        <item quantity="other">XR Space · %1$d windows</item>
+    </plurals>
+    <!-- A stream from a PC. -->
+    <string name="on_glasses_stream">Moonlight · stream</string>
+    <!-- %1$s: the PC, or the app on it. -->
+    <string name="on_glasses_stream_from">Moonlight · %1$s</string>
+    <string name="on_glasses_home" translatable="false">Glasses Home</string>
+    <!-- The three buttons that open the phone's remote. -->
+    <string name="on_glasses_open_film">Open film remote</string>
+    <string name="on_glasses_open_space">Open XR Space remote</string>
+    <string name="on_glasses_open_trackpad">Open trackpad</string>
+</resources>

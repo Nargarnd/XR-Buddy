@@ -1,26 +1,35 @@
 package dev.nargarnd.xrbuddy.ui
 
 import dev.nargarnd.xrbuddy.moonlight.MoonlightScreens
+import dev.nargarnd.xrbuddy.texts.EnglishTexts
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Test
 
-/** The main screen's "On the glasses" line and its button (#145). */
+/** The main screen's "On the glasses" line and its button (#145), by their English texts. */
 class OnGlassesTest {
-    private val stream = MoonlightScreens.Stream(pc = "Desk PC", app = "Desktop")
+    @Before fun english() = EnglishTexts.install()
 
-    @Test fun `a film comes first, also inside XR Space or during a stream`() =
-        assertEquals(OnGlasses("a film, paused", "Open film remote"), onGlasses("paused", 2, stream))
+    private val stream = MoonlightScreens.Stream(pc = "Desk PC", app = "Desktop")
+    private fun shown(film: FilmNow?, windows: Int?, stream: MoonlightScreens.Stream?) = onGlasses(film, windows, stream).let { it.line.toString() to it.button.toString() }
+
+    @Test fun `a film comes first, also inside XR Space or during a stream`() {
+        assertEquals("a film, paused" to "Open film remote", shown(FilmNow.Paused, 2, stream))
+        assertEquals("a film, playing", shown(FilmNow.Playing, null, null).first)
+        assertEquals("a film, starting", shown(FilmNow.Starting, null, null).first)
+    }
 
     @Test fun `XR Space counts its windows`() {
-        assertEquals(OnGlasses("XR Space · no windows", "Open XR Space remote"), onGlasses(null, 0, null))
-        assertEquals("XR Space · 1 window", onGlasses(null, 1, stream).line)
-        assertEquals("XR Space · 3 windows", onGlasses(null, 3, null).line)
+        assertEquals("XR Space · no windows" to "Open XR Space remote", shown(null, 0, null))
+        assertEquals("XR Space · 1 window", shown(null, 1, stream).first)
+        assertEquals("XR Space · 3 windows", shown(null, 3, null).first)
     }
 
     @Test fun `a stream names its PC, else its app`() {
-        assertEquals(OnGlasses("Moonlight · Desk PC", "Open trackpad"), onGlasses(null, null, stream))
-        assertEquals("Moonlight · Desktop", onGlasses(null, null, MoonlightScreens.Stream("", "Desktop")).line)
+        assertEquals("Moonlight · Desk PC" to "Open trackpad", shown(null, null, stream))
+        assertEquals("Moonlight · Desktop", shown(null, null, MoonlightScreens.Stream("", "Desktop")).first)
+        assertEquals("Moonlight · stream", shown(null, null, MoonlightScreens.Stream("", "")).first)
     }
 
-    @Test fun `else Glasses Home`() = assertEquals(OnGlasses("Glasses Home", "Open trackpad"), onGlasses(null, null, null))
+    @Test fun `else Glasses Home`() = assertEquals("Glasses Home" to "Open trackpad", shown(null, null, null))
 }

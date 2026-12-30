@@ -1,0 +1,59 @@
+<!-- The video page (SbsScreen). "SBS" is side by side; AI 3D, SBS, 2D and 3D stay as they are. -->
+<resources>
+    <string name="video_none">No video chosen</string>
+    <string name="video_paused">Paused</string>
+    <string name="video_playing">Playing</string>
+    <string name="video_restoring">Restoring the display mode…</string>
+    <string name="video_pick">Pick a file to play on the glasses</string>
+    <string name="video_failed">Did not play</string>
+    <!-- %1$s: a time in the film, 1:02:33. -->
+    <string name="video_resumes_at">Resumes at %1$s</string>
+    <string name="video_ready">Ready</string>
+    <string name="video_play">Play on the glasses</string>
+    <string name="video_session_starting">Starting the session…</string>
+    <string name="video_start_play">Start session and play</string>
+    <string name="video_blink">The glasses blink for a few seconds while they switch.</string>
+    <!-- One of four small buttons in one row: this one, Play or Pause, +10 s and Stop. -->
+    <string name="video_back_10">−10 s</string>
+    <string name="video_button_play">Play</string>
+    <string name="video_button_pause">Pause</string>
+    <string name="video_forward_10">+10 s</string>
+    <string name="video_button_stop">Stop</string>
+    <string name="video_remote_hint">The phone shows the film remote while it plays; tap on the glasses pauses too.</string>
+    <!-- How the 3D picture is packed in the file. -->
+    <string name="video_format">Format</string>
+    <!-- "Top and bottom" and "Normal 2D" are two of the formats. -->
+    <string name="video_format_auto">Side by side, told apart by shape: 32:9 and wider plays as full SBS, anything else as half SBS. Pick Top and bottom or Normal 2D yourself.</string>
+    <!-- The same, with the size of the film that plays. -->
+    <string name="video_format_auto_full">Side by side, told apart by shape: 32:9 and wider plays as full SBS, anything else as half SBS. Pick Top and bottom or Normal 2D yourself. This one: %1$d × %2$d → full SBS.</string>
+    <string name="video_format_auto_half">Side by side, told apart by shape: 32:9 and wider plays as full SBS, anything else as half SBS. Pick Top and bottom or Normal 2D yourself. This one: %1$d × %2$d → half SBS.</string>
+    <string name="video_format_full">Full SBS: two full-width views side by side (3840 × 1080 or similar). Shown as is.</string>
+    <string name="video_format_half">Half SBS: both views squeezed into a normal frame. Each half is stretched back to its true width.</string>
+    <string name="video_format_tb">Top-bottom: the top view goes to the left eye. Squeezed (half) and full files are told apart by shape.</string>
+    <string name="video_format_mono">A normal 2D film: the same picture in both eyes, like a big flat screen.</string>
+    <string name="video_format_ai">A normal 2D film turned into 3D: a depth model estimates how far everything is and each eye gets its own view.</string>
+    <!-- %1$s: what to do, or what is in the way. -->
+    <string name="video_no_3d">To see it in 3D: %1$s.</string>
+    <!-- %1$s: why this phone can't compute depth. -->
+    <string name="video_depth_off">%1$s: AI 3D shows the film flat.</string>
+    <string name="video_depth_slow">%1$s: the 3D will lag behind the picture.</string>
+    <string name="video_zoom">Zoom</string>
+    <string name="video_zoom_caption">Crops into the picture; 1.0× shows all of it</string>
+    <string name="video_zoom_value">%1$.1f×</string>
+    <!-- Standard is a display mode: its name stays in English. -->
+    <string name="video_revert">Back to Standard when it ends</string>
+    <string name="video_revert_caption">Off keeps the glasses in 3D; the notification has a Back to Standard button</string>
+    <string name="video_about">Playing switches the glasses to 3D (the display blinks, the session restarts) and switches back when done. Meanwhile the phone is the film\'s remote, and the glasses show no cursor.</string>
+    <string name="video_replace">The new one replaces the film that plays; the glasses stay in 3D.</string>
+    <!-- In the list of films, after the length: "1:42:10 · watched". -->
+    <string name="video_recent_playing">playing</string>
+    <string name="video_recent_watched">watched</string>
+    <string name="video_recent_resume">resume at %1$s</string>
+    <string name="video_recent_remove">Remove from the list</string>
+    <string name="video_browse">Browse files…</string>
+    <!-- After "Playing · ". -->
+    <string name="video_layout_sbs">side by side</string>
+    <string name="video_layout_tb">top-bottom</string>
+    <string name="video_layout_ai" translatable="false">AI 3D</string>
+    <string name="video_layout_2d" translatable="false">2D</string>
+</resources>

@@ -212,8 +212,6 @@ session/PhoneProfile.kt: Samsung
 session/PhoneProfile.kt: Google Pixel
 session/PhoneProfile.kt: Honor / MagicOS
 session/PhoneProfile.kt: Android
-session/PhoneProfile.kt: Installed apps
-session/PhoneProfile.kt: Downloaded apps
 session/PhoneProfile.kt: {} · {} {} · Android {} (API {}) · {} {}
 session/RunningAppsOverlay.kt: Nothing running on the glasses
 session/RunningAppsOverlay.kt: Running on the glasses
@@ -257,11 +255,6 @@ session/SessionManager.kt: configuring glasses
 session/SessionManager.kt: starting the {}
 session/SessionManager.kt: launching Glasses Home
 session/SessionManager.kt: Connect was tapped
-session/SessionManager.kt: Mint
-session/SessionManager.kt: Cyan
-session/SessionManager.kt: Amber
-session/SessionManager.kt: Magenta
-session/SessionManager.kt: White
 session/SessionTileService.kt: Locked
 session/SessionTileService.kt: Tap to lock
 session/SessionTileService.kt: Starting…
@@ -277,105 +270,6 @@ session/TaskLister.kt: It is in a floating window
 session/TaskLister.kt: It is not full screen
 session/UnshownModes.kt: This phone did not show {} on the glasses, at 3840×1200 or 3840×1080. To try again, stop the session and tap Start session
 session/UnshownModes.kt: This phone showed the glasses at {} Hz only. To try 120 Hz again, stop the session and tap Start session.
-setup/SetupModel.kt: Draw over other apps
-setup/SetupModel.kt: The cursor on the glasses and the lock-screen blocker.
-setup/SetupModel.kt: Notifications
-setup/SetupModel.kt: The session notification with Lock, Recenter and Stop.
-setup/SetupModel.kt: Phone calls
-setup/SetupModel.kt: Answer or reject calls from the glasses while the phone is locked.
-setup/SetupModel.kt: Volume keys while locked
-setup/SetupModel.kt: Hold Volume Down to unlock, hold Volume Up to answer a call. An external mouse and keyboard work on the glasses.
-setup/SetupModel.kt: No battery restrictions
-setup/SetupModel.kt: Keeps the session alive while the phone screen is off.
-setup/SetupModel.kt: Autostart
-setup/SetupModel.kt: HyperOS, MIUI and MagicOS stop apps that aren't allowed to start by themselves.
-setup/SetupModel.kt: In Accessibility, open {} › {}.
-setup/SetupModel.kt: In App launch, set XR Buddy to Manage manually, with all three switches on: Auto-launch, Secondary launch and Run in background.
-setup/SetupWizard.kt: Welcome
-setup/SetupWizard.kt: Install Shizuku
-setup/SetupWizard.kt: Start Shizuku
-setup/SetupWizard.kt: Allow XR Buddy
-setup/SetupWizard.kt: Permissions
-setup/SetupWizard.kt: Done
-setup/SetupWizard.kt: Set up later
-setup/SetupWizard.kt: Step {} of {} · {}
-setup/SetupWizard.kt: Back
-setup/SetupWizard.kt: Finish
-setup/SetupWizard.kt: Let's go
-setup/SetupWizard.kt: Next
-setup/SetupWizard.kt: Waiting…
-setup/SetupWizard.kt: Let's get your glasses ready
-setup/SetupWizard.kt: XR Buddy runs your apps on the glasses and turns the phone into a trackpad. To do that it needs a 
-setup/SetupWizard.kt: What we'll set up
-setup/SetupWizard.kt: Shizuku
-setup/SetupWizard.kt: Lets XR Buddy open apps on the glasses and send them touches. Free and open source.
-setup/SetupWizard.kt: Permissions
-setup/SetupWizard.kt: Granted in one tap once Shizuku is running.
-setup/SetupWizard.kt: Background
-setup/SetupWizard.kt: So Android doesn't stop the session while the phone screen is off.
-setup/SetupWizard.kt: Install Shizuku
-setup/SetupWizard.kt: Shizuku gives apps the same rights as a computer connected over adb, without root. XR Buddy uses it to 
-setup/SetupWizard.kt: Shizuku is installed
-setup/SetupWizard.kt: Waiting for Shizuku to be installed…
-setup/SetupWizard.kt: Install it from either store, then come back here.
-setup/SetupWizard.kt: Google Play
-setup/SetupWizard.kt: GitHub releases
-setup/SetupWizard.kt: Start Shizuku
-setup/SetupWizard.kt: Shizuku starts through Wireless debugging. The phone needs to be on Wi-Fi.
-setup/SetupWizard.kt: Shizuku is running
-setup/SetupWizard.kt: Waiting for Shizuku to start…
-setup/SetupWizard.kt: Turn on Developer options
-setup/SetupWizard.kt: Settings › About {}: tap OS version seven times.
-setup/SetupWizard.kt: Settings › About {} › Software information: tap Build number seven times.
-setup/SetupWizard.kt: Settings › About {}: tap Build number seven times.
-setup/SetupWizard.kt: Open About {}
-setup/SetupWizard.kt: Turn on Wireless debugging
-setup/SetupWizard.kt: Settings › Additional settings › Developer options › Wireless debugging.
-setup/SetupWizard.kt: Settings › Developer options (at the bottom) › Wireless debugging.
-setup/SetupWizard.kt: Settings › System & updates › Developer options › Wireless debugging.
-setup/SetupWizard.kt: Settings › System › Developer options › Wireless debugging.
-setup/SetupWizard.kt: Open Developer options
-setup/SetupWizard.kt: Start Shizuku
-setup/SetupWizard.kt: The first time, tap Pairing in Shizuku, then in Wireless debugging tap \"Pair device with pairing code\" and 
-setup/SetupWizard.kt: Open Shizuku
-setup/SetupWizard.kt: Shizuku stops when the phone restarts. After a restart, open Shizuku and tap Start again.
-setup/SetupWizard.kt: Allow XR Buddy in Shizuku
-setup/SetupWizard.kt: Shizuku asks once whether XR Buddy may use it. Choose Allow all the time.
-setup/SetupWizard.kt: XR Buddy can use Shizuku
-setup/SetupWizard.kt: Connecting to Shizuku…
-setup/SetupWizard.kt: Shizuku failed: {}
-setup/SetupWizard.kt: Waiting for permission…
-setup/SetupWizard.kt: Allow
-setup/SetupWizard.kt: Permissions
-setup/SetupWizard.kt: Everything else XR Buddy needs. With Shizuku running it can grant all of it for you; whatever doesn't 
-setup/SetupWizard.kt: Everything is granted
-setup/SetupWizard.kt: Granting…
-setup/SetupWizard.kt: Try again
-setup/SetupWizard.kt: Grant everything
-setup/SetupWizard.kt: Asking Shizuku…
-setup/SetupWizard.kt: I've turned it on
-setup/SetupWizard.kt: Volume keys greyed out?
-setup/SetupWizard.kt: Android blocks accessibility for apps installed from outside the Play Store until you allow it:\n
-setup/SetupWizard.kt: 1. Open App info below.\n2. Tap ⋮ in the top-right corner › Allow restricted settings.\n
-setup/SetupWizard.kt: 3. Come back and tap Open settings next to Volume keys.
-setup/SetupWizard.kt: Open App info
-setup/SetupWizard.kt: You're all set
-setup/SetupWizard.kt: Almost there
-setup/SetupWizard.kt: Plug your glasses into the phone. The session starts by itself and Glasses Home appears on them.
-setup/SetupWizard.kt: XR Buddy can't start a session until Shizuku is running and it may draw over other apps. You can finish 
-setup/SetupWizard.kt: Still missing
-setup/SetupWizard.kt:  (optional)
-setup/SetupWizard.kt: Setup & permissions on the main screen has all of these.
-setup/SetupWizard.kt: When Android asks which app should open the glasses, pick XR Buddy and tick Always.
-setup/SetupWizard.kt: Done
-setup/SetupWizard.kt: To do
-setup/SetupWizard.kt: Granted
-setup/SetupWizard.kt: Needs a fix
-setup/SetupWizard.kt: Not granted
-setup/SetupWizard.kt:   · optional
-setup/SetupWizard.kt: Grant
-setup/SetupWizard.kt: Allow
-setup/SetupWizard.kt: Open settings
 space/SpaceChrome.kt: XR Space controls
 space/SpaceChrome.kt: App left the window
 space/SpaceChrome.kt: Moonlight
@@ -611,70 +505,6 @@ ui/DiagnosticsScreen.kt: Try display mode
 ui/DiagnosticsScreen.kt:  · probing
 ui/DiagnosticsScreen.kt: Keep current
 ui/DiagnosticsScreen.kt: Back to standard
-ui/GlassesPanel.kt: Small
-ui/GlassesPanel.kt: Medium
-ui/GlassesPanel.kt: Large
-ui/GlassesPanel.kt: Extra large
-ui/GlassesPanel.kt: Ultra
-ui/GlassesPanel.kt: No built-in head tracking on {}. For windows that stay in place, open XR Space.
-ui/GlassesPanel.kt: Not available on {}
-ui/GlassesPanel.kt: Anchor
-ui/GlassesPanel.kt: Follow
-ui/GlassesPanel.kt: Off
-ui/GlassesPanel.kt: Update with current settings
-ui/GlassesPanel.kt: Rename
-ui/GlassesPanel.kt: Delete
-ui/GlassesPanel.kt: + Save current
-ui/GlassesPanel.kt: 3D depth
-ui/GlassesPanel.kt: For the 3D desktop and AI 3D video alike.
-ui/GlassesPanel.kt: HUD colour
-ui/GlassesPanel.kt: Fill
-ui/GlassesPanel.kt: Glow
-ui/GlassesPanel.kt: Thick strokes
-ui/GlassesPanel.kt: How solid headlines and big digits are: 0 % leaves them as outlines.
-ui/GlassesPanel.kt: These glasses
-ui/GlassesPanel.kt: Glasses
-ui/GlassesPanel.kt: Glasses
-ui/GlassesPanel.kt:  · fw {}
-ui/GlassesPanel.kt: Waiting for USB permission…
-ui/GlassesPanel.kt: Connecting…
-ui/GlassesPanel.kt: Link error
-ui/GlassesPanel.kt: Ready
-ui/GlassesPanel.kt: Not connected
-ui/GlassesPanel.kt: {} are display-only: XR Buddy can't change their settings. Use the buttons on the glasses.
-ui/GlassesPanel.kt: Connect
-ui/GlassesPanel.kt: Presets
-ui/GlassesPanel.kt: Edit
-ui/GlassesPanel.kt: Head tracking
-ui/GlassesPanel.kt: Anchor
-ui/GlassesPanel.kt: Follow
-ui/GlassesPanel.kt: Off
-ui/GlassesPanel.kt: Recenter
-ui/GlassesPanel.kt: Anchor: the screen stays where it is. Follow: it moves smoothly with your head. Off: it stays fixed in front of your eyes.
-ui/GlassesPanel.kt: Wide works with Anchor only. Switch to Standard for Follow or Off.
-ui/GlassesPanel.kt: Brightness
-ui/GlassesPanel.kt: Volume
-ui/GlassesPanel.kt: Lens tint
-ui/GlassesPanel.kt: Screen size
-ui/GlassesPanel.kt: Screen distance
-ui/GlassesPanel.kt: %.1f
-ui/GlassesPanel.kt: {} · ~{} m
-ui/GlassesPanel.kt: Side mode
-ui/GlassesPanel.kt: Image to one side · needs Follow or Off (switches to Follow)
-ui/GlassesPanel.kt: Last error: {}
-ui/GlassesPanel.kt: Edit presets
-ui/GlassesPanel.kt: Update
-ui/GlassesPanel.kt: Rename
-ui/GlassesPanel.kt: Delete
-ui/GlassesPanel.kt: Restore default presets
-ui/GlassesPanel.kt: Done
-ui/GlassesPanel.kt: Save current settings as preset
-ui/GlassesPanel.kt: Name
-ui/GlassesPanel.kt: Save
-ui/GlassesPanel.kt: Cancel
-ui/GlassesPanel.kt: Rename preset
-ui/GlassesPanel.kt: Rename
-ui/GlassesPanel.kt: Cancel
 ui/HeadCheckScreen.kt: Check head tracking
 ui/HeadCheckScreen.kt: Checks how XR Buddy reads the motion sensor of your glasses. It takes about a minute. The result goes into the device report.
 ui/HeadCheckScreen.kt: Glasses lying still
@@ -702,64 +532,6 @@ ui/HeadCheckScreen.kt: . From your moves: {}
 ui/HeadCheckScreen.kt: Use these axes for these glasses
 ui/HeadCheckScreen.kt: Go back to the standard axes
 ui/HeadCheckScreen.kt: {} s
-ui/MainActivity.kt: screen
-ui/MainActivity.kt: XR Buddy
-ui/MainActivity.kt: Glasses
-ui/MainActivity.kt: No glasses
-ui/MainActivity.kt: XR Buddy closed last time
-ui/MainActivity.kt: An error closed XR Buddy. Copy the details and add them to a bug report on GitHub. They give the app's version, the phone and the error, with file paths and network addresses removed. Read the text before you post it.
-ui/MainActivity.kt: Copy
-ui/MainActivity.kt: Dismiss
-ui/MainActivity.kt: New display
-ui/MainActivity.kt: Are these XR glasses? XR Buddy only takes over displays you say are glasses.
-ui/MainActivity.kt: Use as XR glasses
-ui/MainActivity.kt: Not glasses
-ui/MainActivity.kt: Session
-ui/MainActivity.kt: Restarting
-ui/MainActivity.kt: Idle
-ui/MainActivity.kt: Starting
-ui/MainActivity.kt: Active
-ui/MainActivity.kt: Restoring
-ui/MainActivity.kt: Error
-ui/MainActivity.kt: Glasses connected · {} × {}
-ui/MainActivity.kt:  · {} Hz
-ui/MainActivity.kt: Plug in the glasses · display settings pending restore
-ui/MainActivity.kt: Plug in the glasses to start
-ui/MainActivity.kt: On the glasses: 
-ui/MainActivity.kt: Glasses show
-ui/MainActivity.kt: Shizuku stopped · Start it
-ui/MainActivity.kt: Shizuku
-ui/MainActivity.kt: Open the Shizuku app
-ui/MainActivity.kt: Fix Shizuku
-ui/MainActivity.kt: Overlay
-ui/MainActivity.kt: Allow drawing over other apps
-ui/MainActivity.kt: Volume keys
-ui/MainActivity.kt: Open the accessibility settings
-ui/MainActivity.kt: Open trackpad
-ui/MainActivity.kt: Working…
-ui/MainActivity.kt: Start session
-ui/MainActivity.kt: Plug in the glasses
-ui/MainActivity.kt: The glasses are in use by {}. Stop its session there to start here.
-ui/MainActivity.kt: Stop session
-ui/MainActivity.kt: Play a video
-ui/MainActivity.kt: Playing
-ui/MainActivity.kt: Starting…
-ui/MainActivity.kt: 3D films, or make one 3D
-ui/MainActivity.kt: Camera peek
-ui/MainActivity.kt: Accept the USB dialog · tap to cancel
-ui/MainActivity.kt: Small · tap for full view
-ui/MainActivity.kt: Full view · tap to close
-ui/MainActivity.kt: Not on these glasses
-ui/MainActivity.kt: See the room
-ui/MainActivity.kt: Needs a session
-ui/MainActivity.kt: Glasses
-ui/MainActivity.kt: All controls ›
-ui/MainActivity.kt: Use the buttons on {}
-ui/MainActivity.kt: Brightness
-ui/MainActivity.kt: Settings
-ui/MainActivity.kt: Setup & permissions
-ui/MainActivity.kt: All good
-ui/MainActivity.kt: {} to fix
 ui/NpuSetup.kt: Faster AI 3D on the NPU
 ui/NpuSetup.kt: Set up
 ui/NpuSetup.kt: Off: AI 3D uses the GPU
@@ -787,67 +559,6 @@ ui/NpuSetup.kt: Read Qualcomm's terms
 ui/NpuSetup.kt: Download ({} MB)
 ui/NpuSetup.kt: I already have the file
 ui/NpuSetup.kt: Not now
-ui/OnGlasses.kt: Open film remote
-ui/OnGlasses.kt: XR Space · 
-ui/OnGlasses.kt: Open XR Space remote
-ui/OnGlasses.kt: Open trackpad
-ui/OnGlasses.kt: Glasses Home
-ui/OnGlasses.kt: Open trackpad
-ui/PresetStore.kt: Work
-ui/PresetStore.kt: Movie
-ui/PresetStore.kt: Walk
-ui/PresetStore.kt: Night
-ui/SbsScreen.kt: Play a video
-ui/SbsScreen.kt: No video chosen
-ui/SbsScreen.kt: Paused
-ui/SbsScreen.kt: Playing
-ui/SbsScreen.kt: Restoring the display mode…
-ui/SbsScreen.kt: Pick a file to play on the glasses
-ui/SbsScreen.kt: Did not play
-ui/SbsScreen.kt: Resumes at {}
-ui/SbsScreen.kt: Ready
-ui/SbsScreen.kt: Change video
-ui/SbsScreen.kt: Choose a video
-ui/SbsScreen.kt: Play on the glasses
-ui/SbsScreen.kt: Starting the session…
-ui/SbsScreen.kt: Working…
-ui/SbsScreen.kt: Plug in the glasses
-ui/SbsScreen.kt: Start session and play
-ui/SbsScreen.kt: The glasses are in use by {}. Stop its session there to start here.
-ui/SbsScreen.kt: Start session and play
-ui/SbsScreen.kt: The glasses blink for a few seconds while they switch.
-ui/SbsScreen.kt: Cancel
-ui/SbsScreen.kt: −10 s
-ui/SbsScreen.kt: Play
-ui/SbsScreen.kt: Pause
-ui/SbsScreen.kt: +10 s
-ui/SbsScreen.kt: Stop
-ui/SbsScreen.kt: The phone shows the film remote while it plays; tap on the glasses pauses too.
-ui/SbsScreen.kt: Format
-ui/SbsScreen.kt: Side by side, told apart by shape: 32:9 and wider plays as full SBS, anything else as half SBS. Pick Top and bottom or Normal 2D yourself.
-ui/SbsScreen.kt: full
-ui/SbsScreen.kt: half
-ui/SbsScreen.kt:  This one: {} × {} → {} SBS.
-ui/SbsScreen.kt: Full SBS: two full-width views side by side (3840 × 1080 or similar). Shown as is.
-ui/SbsScreen.kt: Half SBS: both views squeezed into a normal frame. Each half is stretched back to its true width.
-ui/SbsScreen.kt: Top-bottom: the top view goes to the left eye. Squeezed (half) and full files are told apart by shape.
-ui/SbsScreen.kt: A normal 2D film: the same picture in both eyes, like a big flat screen.
-ui/SbsScreen.kt: A normal 2D film turned into 3D: a depth model estimates how far everything is and each eye gets its own view.
-ui/SbsScreen.kt: To see it in 3D: {}.
-ui/SbsScreen.kt: {}: AI 3D shows the film flat.
-ui/SbsScreen.kt: {}: the 3D will lag behind the picture.
-ui/SbsScreen.kt: Zoom
-ui/SbsScreen.kt: Crops into the picture; 1.0× shows all of it
-ui/SbsScreen.kt: %.1f×
-ui/SbsScreen.kt: Back to Standard when it ends
-ui/SbsScreen.kt: Off keeps the glasses in 3D; the notification has a Back to Standard button
-ui/SbsScreen.kt: Playing switches the glasses to 3D (the display blinks, the session restarts) and switches back when done. Meanwhile the phone is the film's remote, and the glasses show no cursor.
-ui/SbsScreen.kt: Change video
-ui/SbsScreen.kt: Choose a video
-ui/SbsScreen.kt: The new one replaces the film that plays; the glasses stay in 3D.
-ui/SbsScreen.kt: Remove from the list
-ui/SbsScreen.kt: Browse files…
-ui/SbsScreen.kt: AI 3D
 ui/SettingsNav.kt: 3D
 ui/SettingsNav.kt: Depth, NPU
 ui/SettingsNav.kt: App tour
@@ -959,42 +670,6 @@ ui/SettingsScreen.kt: Skip all
 ui/SettingsScreen.kt: Reset all tours
 ui/SettingsScreen.kt: Every popup shows again, the card on Glasses Home, and the unlock explanation before the next lock.
 ui/SettingsScreen.kt: Reset all
-ui/SetupScreen.kt: Setup & permissions
-ui/SetupScreen.kt: New phone, or something stopped working? The guided setup walks through Shizuku and grants every permission in one tap.
-ui/SetupScreen.kt: Run guided setup
-ui/SetupScreen.kt: Shizuku service
-ui/SetupScreen.kt: Checking
-ui/SetupScreen.kt: Not running. Start it from the Shizuku app (Wireless debugging).
-ui/SetupScreen.kt: Running; XR Buddy needs permission.
-ui/SetupScreen.kt: Binding…
-ui/SetupScreen.kt: Ready · uid {}
-ui/SetupScreen.kt: Failed: {}
-ui/SetupScreen.kt: Grant
-ui/SetupScreen.kt: Refresh
-ui/SetupScreen.kt: Draw over other apps
-ui/SetupScreen.kt: Cursor on the glasses, lock screen blocker.
-ui/SetupScreen.kt: Allow
-ui/SetupScreen.kt: Notifications
-ui/SetupScreen.kt: Session notification with Lock and Stop.
-ui/SetupScreen.kt: Grant
-ui/SetupScreen.kt: Volume keys while locked
-ui/SetupScreen.kt: Accessibility service: hold Volume Down to unlock; an external mouse and keyboard work on the glasses.
-ui/SetupScreen.kt: Enabled but not running (Android stops it when the app updates). XR Buddy re-enables it through Shizuku when a session starts; or toggle it off and on in Accessibility settings. {}
-ui/SetupScreen.kt: Dropped by Android after a force-stop (swiping the app away does that on HyperOS). XR Buddy re-adds it through Shizuku when a session starts; or enable it again here. {}
-ui/SetupScreen.kt: Accessibility service: hold Volume Down to unlock; an external mouse and keyboard work on the glasses. {} Greyed out? Sideloaded apps need App info › ⋮ › Allow restricted settings first.
-ui/SetupScreen.kt: Open settings
-ui/SetupScreen.kt: Answer calls while locked
-ui/SetupScreen.kt: Phone permission: hold Volume Up to answer.
-ui/SetupScreen.kt: Grant
-ui/SetupScreen.kt: Glasses display
-ui/SetupScreen.kt: Display {} · {} · {} × {}
-ui/SetupScreen.kt: No external display. Plug in the glasses.
-ui/SetupScreen.kt: Shizuku
-ui/SetupScreen.kt: Refresh
-ui/SetupScreen.kt: Open Shizuku
-ui/SetupScreen.kt: When Android asks which app should open the VITURE glasses, pick XR Buddy and tick Always.
-ui/SetupScreen.kt: Ready
-ui/SetupScreen.kt: Needs a fix
 ui/SpaceSettingsScreen.kt: XR Space
 ui/SpaceSettingsScreen.kt: these glasses
 ui/SpaceSettingsScreen.kt: Head tracking is not verified on {}. If the windows do not stay in their place when you turn your head, 

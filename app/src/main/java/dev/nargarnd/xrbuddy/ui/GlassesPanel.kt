@@ -3,6 +3,7 @@ package dev.nargarnd.xrbuddy.ui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -11,6 +12,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.session.SessionManager
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -53,6 +57,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.glasses.Canvas
 import dev.nargarnd.xrbuddy.glasses.GlassesController
 import dev.nargarnd.xrbuddy.glasses.Viture
+import dev.nargarnd.xrbuddy.text.UiText
 import dev.nargarnd.xrbuddy.ui.theme.Divider
 import dev.nargarnd.xrbuddy.ui.theme.IconSquare
 import dev.nargarnd.xrbuddy.ui.theme.Pill
@@ -66,6 +71,7 @@ import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.glasses.GlassesState
 import dev.nargarnd.xrbuddy.glasses.XrGlasses
 import dev.nargarnd.xrbuddy.ui.theme.AvailableWhen
+import dev.nargarnd.xrbuddy.util.text
 import kotlin.math.roundToInt
 import dev.nargarnd.xrbuddy.ui.theme.XrType
 import androidx.compose.foundation.selection.selectable
@@ -73,27 +79,45 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 
-fun sizeName(size: Int) = when (size) {
-    Viture.SIZE_SMALL -> "Small"; Viture.SIZE_MEDIUM -> "Medium"; Viture.SIZE_LARGE -> "Large"
-    Viture.SIZE_EXTRA -> "Extra large"; Viture.SIZE_ULTRA -> "Ultra"; else -> "—"
+@Composable
+fun sizeName(size: Int): String = when (size) {
+    Viture.SIZE_SMALL -> stringResource(R.string.glasses_size_small)
+    Viture.SIZE_MEDIUM -> stringResource(R.string.glasses_size_medium)
+    Viture.SIZE_LARGE -> stringResource(R.string.glasses_size_large)
+    Viture.SIZE_EXTRA -> stringResource(R.string.glasses_size_extra)
+    Viture.SIZE_ULTRA -> stringResource(R.string.glasses_size_ultra)
+    else -> "—"
 }
 
 /**
  * Why Anchor, Follow and Off are greyed, or null when the glasses have them. They are the head
  * tracking built into the glasses. Glasses whose sensor the app can read get XR Space instead, and
- * the reason says so (#200).
+ * the reason says so (#200). [name]: the glasses' model, empty when it is not known.
  */
-fun headTrackingReason(name: String, builtIn: Boolean, appTracking: Boolean): String? = when {
+fun headTrackingReason(name: String, builtIn: Boolean, appTracking: Boolean): UiText? = when {
     builtIn -> null
-    appTracking -> "No built-in head tracking on $name. For windows that stay in place, open XR Space."
-    else -> notAvailableOn(name)
+    !appTracking -> notAvailableOn(name)
+    name.isEmpty() -> UiText(R.string.glasses_no_tracking)
+    else -> UiText(R.string.glasses_no_tracking_on, name)
 }
 
-/** The reason for a control the connected glasses don't have. */
-fun notAvailableOn(name: String) = "Not available on $name"
+/** The reason for a control the connected glasses don't have. [name]: their model, empty when it is not known. */
+fun notAvailableOn(name: String): UiText = if (name.isEmpty()) UiText(R.string.glasses_not_available) else UiText(R.string.glasses_not_available_on, name)
 
-fun dofName(dof: Int) = when (dof) { Viture.DOF_3 -> "Anchor"; Viture.DOF_SMOOTH_FOLLOW -> "Follow"; Viture.DOF_OFF -> "Off"; else -> "" }
+/** The name of a head tracking mode; empty for an unknown one. */
+@Composable
+fun dofName(dof: Int): String = when (dof) {
+    Viture.DOF_3 -> stringResource(R.string.glasses_dof_anchor)
+    Viture.DOF_SMOOTH_FOLLOW -> stringResource(R.string.glasses_dof_follow)
+    Viture.DOF_OFF -> stringResource(R.string.glasses_dof_off)
+    else -> ""
+}
 
+/** The name a preset shows: a built-in one's in the user's language, any other as the user wrote it. */
+fun GlassesPreset.title(context: Context): String = PresetStore.BUILT_IN[name]?.takeIf { !own }?.let { context.getString(it) } ?: name
+
+@Composable
+fun GlassesPreset.title(): String = title(LocalContext.current)
 
 /** Preset chips: tap applies, long-press opens Update / Rename / Delete. Shared by the main card and the sheet. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
@@ -105,15 +129,15 @@ fun PresetChips(glasses: XrGlasses, presets: PresetStore, showSave: Boolean = fa
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         presetList.forEach { p ->
             Box {
-                Pill(p.name, selected = matches(p, s), onLongClick = { menuFor = p.name }) { glasses.applyPreset(p) }
-                DropdownMenu(expanded = menuFor == p.name, onDismissRequest = { menuFor = null }) {
-                    DropdownMenuItem(text = { Text("Update with current settings") }, onClick = { presets.put(presets.fromCurrent(p.name, s)); menuFor = null })
-                    DropdownMenuItem(text = { Text("Rename") }, onClick = { onRename(p); menuFor = null })
-                    DropdownMenuItem(text = { Text("Delete") }, onClick = { presets.delete(p.name); menuFor = null })
+                Pill(p.title(), selected = matches(p, s), onLongClick = { menuFor = p.id }) { glasses.applyPreset(p) }
+                DropdownMenu(expanded = menuFor == p.id, onDismissRequest = { menuFor = null }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.glasses_preset_update_long)) }, onClick = { presets.put(presets.fromCurrent(p.name, s, p.own)); menuFor = null })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.common_rename)) }, onClick = { onRename(p); menuFor = null })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.common_delete)) }, onClick = { presets.delete(p); menuFor = null })
                 }
             }
         }
-        if (showSave) Pill("+ Save current", dashed = true, onClick = onSave)
+        if (showSave) Pill(stringResource(R.string.glasses_preset_save_current), dashed = true, onClick = onSave)
     }
 }
 
@@ -178,36 +202,43 @@ fun GlassesSheet(app: XrBuddyApp, onDismiss: () -> Unit) {
 fun DepthControls(app: XrBuddyApp) {
     val settings by app.session.settings.collectAsStateWithLifecycle()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("3D depth", color = Xr.Text, fontSize = XrType.Body)
+        Text(stringResource(R.string.glasses_depth), color = Xr.Text, fontSize = XrType.Body)
         Segmented(SbsSession.Strength.entries.map { it.ordinal to it.label }, selected = settings.desktopStrength.ordinal) { i ->
             app.setDepthStrength(SbsSession.Strength.entries[i])
         }
-        Text("For the 3D desktop and AI 3D video alike.", color = Xr.TextDim, fontSize = XrType.Caption)
+        Text(stringResource(R.string.glasses_depth_caption), color = Xr.TextDim, fontSize = XrType.Caption)
     }
 }
+
+/** What TalkBack reads for each of [SessionManager.HUD_COLORS]. */
+private val HUD_COLOUR_NAMES = mapOf(
+    "Mint" to R.string.glasses_hud_mint, "Cyan" to R.string.glasses_hud_cyan, "Amber" to R.string.glasses_hud_amber,
+    "Magenta" to R.string.glasses_hud_magenta, "White" to R.string.glasses_hud_white,
+)
 
 /** Settings › HUD: the HUD's colour, fill, glow and strokes. */
 @Composable
 fun HudControls(app: XrBuddyApp) {
     val settings by app.session.settings.collectAsStateWithLifecycle()
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("HUD colour", color = Xr.Text, fontSize = XrType.Body)
+        Text(stringResource(R.string.glasses_hud_colour), color = Xr.Text, fontSize = XrType.Body)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            SessionManager.HUD_COLORS.forEach { (name, argb) ->
+            SessionManager.HUD_COLORS.forEach { (key, argb) ->
+                val colour = HUD_COLOUR_NAMES[key]?.let { stringResource(it) } ?: key
                 val selected = settings.hudColor == argb
                 Box(
                     Modifier.size(36.dp).clip(CircleShape)
                         .background(Color(argb))
                         .then(if (selected) Modifier.border(BorderStroke(3.dp, Xr.Text), CircleShape) else Modifier)
                         .selectable(selected = selected, role = Role.RadioButton) { app.session.setHudStyle(color = argb) }
-                        .semantics { contentDescription = name },
+                        .semantics { contentDescription = colour },
                 )
             }
         }
-        ValueSlider("Fill", settings.hudFill, 0f..0.3f, 5, { v -> "${(v * 100).toInt()} %" }) { app.session.setHudStyle(fill = it) }
-        ValueSlider("Glow", settings.hudGlow, 0f..1f, 9, { v -> "${(v * 100).toInt()} %" }) { app.session.setHudStyle(glow = it) }
-        ValueSlider("Thick strokes", settings.hudStroke, 0f..1f, 19, { v -> "${(v * 100).roundToInt()} %" }) { app.session.setHudStyle(stroke = it) }
-        Text("How solid headlines and big digits are: 0 % leaves them as outlines.", color = Xr.TextDim, fontSize = XrType.Caption)
+        ValueSlider(stringResource(R.string.glasses_hud_fill), settings.hudFill, 0f..0.3f, 5, { v -> "${(v * 100).toInt()} %" }) { app.session.setHudStyle(fill = it) }
+        ValueSlider(stringResource(R.string.glasses_hud_glow), settings.hudGlow, 0f..1f, 9, { v -> "${(v * 100).toInt()} %" }) { app.session.setHudStyle(glow = it) }
+        ValueSlider(stringResource(R.string.glasses_hud_strokes), settings.hudStroke, 0f..1f, 19, { v -> "${(v * 100).roundToInt()} %" }) { app.session.setHudStyle(stroke = it) }
+        Text(stringResource(R.string.glasses_hud_strokes_caption), color = Xr.TextDim, fontSize = XrType.Caption)
     }
 }
 
@@ -227,35 +258,39 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
     // Controls these glasses don't have are greyed. Display-only glasses have none: one banner says
     // so and the controls are greyed without repeating it.
     val caps by glasses.capabilities.collectAsStateWithLifecycle()
-    val name = s.marketName.ifEmpty { "These glasses" }
+    val name = s.marketName
     val displayOnly = !(caps.dof || caps.recenter || caps.brightness || caps.volume || caps.dimming || caps.displaySize || caps.displayDistance || caps.sideMode)
-    fun missing(has: Boolean) = if (has) null else notAvailableOn(name)
+    val notAvailable = notAvailableOn(name).text()
+    fun missing(has: Boolean) = if (has) null else notAvailable
+    val context = LocalContext.current
 
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text("Glasses", Modifier.weight(1f), color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
+            Text(stringResource(R.string.common_glasses), Modifier.weight(1f), color = Xr.Text, fontSize = XrType.Title, fontWeight = FontWeight.ExtraBold, letterSpacing = (-0.02).em)
             Text(
                 when (s.phase) {
-                    GlassesController.Phase.Connected -> s.marketName.ifEmpty { "Glasses" } + if (s.firmware.isNotEmpty()) " · fw ${s.firmware}" else ""
-                    GlassesController.Phase.WaitingPermission -> "Waiting for USB permission…"
-                    GlassesController.Phase.Connecting -> "Connecting…"
-                    GlassesController.Phase.Error -> "Link error"
+                    GlassesController.Phase.Connected -> s.marketName.ifEmpty { stringResource(R.string.common_glasses) }.let {
+                        if (s.firmware.isEmpty()) it else stringResource(R.string.glasses_firmware, it, s.firmware)
+                    }
+                    GlassesController.Phase.WaitingPermission -> stringResource(R.string.glasses_link_permission)
+                    GlassesController.Phase.Connecting -> stringResource(R.string.glasses_link_connecting)
+                    GlassesController.Phase.Error -> stringResource(R.string.glasses_link_error)
                     // The link opens when a control is used: nothing is wrong (#153). With no glasses
                     // or no permission the reason shows under it, so this does not say "Ready".
-                    GlassesController.Phase.Disconnected -> if (noControl == null) "Ready" else "Not connected"
+                    GlassesController.Phase.Disconnected -> stringResource(if (noControl == null) R.string.glasses_link_ready else R.string.glasses_link_none)
                 },
                 color = if (s.phase == GlassesController.Phase.Error) Xr.Bad else Xr.TextDim, fontSize = XrType.Small,
             )
         }
         if (displayOnly) {
-            Text("$name are display-only: XR Buddy can't change their settings. Use the buttons on the glasses.", color = Xr.TextMuted, fontSize = XrType.Small)
+            Text(if (name.isEmpty()) stringResource(R.string.glasses_display_only) else stringResource(R.string.glasses_display_only_of, name), color = Xr.TextMuted, fontSize = XrType.Small)
         }
         // Why the link can't open (no USB control, a permission not given): the modes and controls
         // that need it do nothing until then. Connect asks for the permission again.
         if (noControl != null) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(noControl, Modifier.weight(1f), color = Xr.Warn, fontSize = XrType.Small)
-                QuietButton("Connect", color = Xr.Accent, onClick = onConnect)
+                QuietButton(stringResource(R.string.glasses_connect), color = Xr.Accent, onClick = onConnect)
             }
         } else if (!connected && s.phase == GlassesController.Phase.Error && s.lastError.isNotEmpty()) {
             Text(s.lastError, color = Xr.TextDim, fontSize = XrType.Small)
@@ -263,8 +298,8 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SectionLabel("Presets", Modifier.weight(1f))
-                QuietButton("Edit", color = Xr.Accent) { editorOpen = true }
+                SectionLabel(stringResource(R.string.glasses_presets), Modifier.weight(1f))
+                QuietButton(stringResource(R.string.glasses_presets_edit), color = Xr.Accent) { editorOpen = true }
             }
             AvailableWhen(missing(caps.dof || caps.brightness), showReason = !displayOnly) {
                 PresetChips(glasses, presets, showSave = true, onSave = { saveDialog = true }, onRename = { renameTarget = it })
@@ -273,28 +308,28 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
 
         if (!caps.dof || s.supportsNativeDof || !connected) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                SectionLabel("Head tracking")
-                AvailableWhen(headTrackingReason(name, caps.dof, caps.hostImu), showReason = !displayOnly) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionLabel(stringResource(R.string.glasses_tracking))
+                AvailableWhen(headTrackingReason(name, caps.dof, caps.hostImu)?.text(), showReason = !displayOnly) { Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Segmented(
-                        listOf(Viture.DOF_3 to "Anchor", Viture.DOF_SMOOTH_FOLLOW to "Follow", Viture.DOF_OFF to "Off"),
+                        listOf(Viture.DOF_3, Viture.DOF_SMOOTH_FOLLOW, Viture.DOF_OFF).map { it to dofName(it) },
                         selected = s.dof, modifier = Modifier.weight(1f),
                     ) { glasses.setDof(it) }
-                    IconSquare(Icons.Filled.CenterFocusStrong, "Recenter") { glasses.recenter() }
+                    IconSquare(Icons.Filled.CenterFocusStrong, stringResource(R.string.glasses_recenter)) { glasses.recenter() }
                 } }
                 // Where the choice is greyed, its reason says enough.
-                if (caps.dof) Text("Anchor: the screen stays where it is. Follow: it moves smoothly with your head. Off: it stays fixed in front of your eyes.", color = Xr.TextDim, fontSize = XrType.Caption)
+                if (caps.dof) Text(stringResource(R.string.glasses_tracking_caption), color = Xr.TextDim, fontSize = XrType.Caption)
                 if (Canvas.of(s.displayMode) == Canvas.UltraWide) {
-                    Text("Wide works with Anchor only. Switch to Standard for Follow or Off.", color = Xr.TextDim, fontSize = XrType.Caption)
+                    Text(stringResource(R.string.glasses_tracking_wide), color = Xr.TextDim, fontSize = XrType.Caption)
                 }
             }
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            AvailableWhen(missing(caps.brightness), showReason = !displayOnly) { ValueSlider("Brightness", s.brightness.toFloat(), 0f..Viture.BEAST_BRIGHTNESS_MAX.toFloat(), Viture.BEAST_BRIGHTNESS_MAX - 1,
+            AvailableWhen(missing(caps.brightness), showReason = !displayOnly) { ValueSlider(stringResource(R.string.common_brightness), s.brightness.toFloat(), 0f..Viture.BEAST_BRIGHTNESS_MAX.toFloat(), Viture.BEAST_BRIGHTNESS_MAX - 1,
                 { v -> if (s.brightness < 0) "—" else "${v.toInt()} / ${Viture.BEAST_BRIGHTNESS_MAX}" }) { glasses.setBrightness(it.toInt()) } }
-            AvailableWhen(missing(caps.volume), showReason = !displayOnly) { ValueSlider("Volume", s.volume.toFloat(), 0f..caps.volumeMax.coerceAtLeast(1).toFloat(), caps.volumeMax.coerceAtLeast(1) - 1,
+            AvailableWhen(missing(caps.volume), showReason = !displayOnly) { ValueSlider(stringResource(R.string.glasses_volume), s.volume.toFloat(), 0f..caps.volumeMax.coerceAtLeast(1).toFloat(), caps.volumeMax.coerceAtLeast(1) - 1,
                 { v -> if (s.volume < 0) "—" else "${v.toInt()} / ${caps.volumeMax}" }) { glasses.setVolume(it.toInt()) } }
-            AvailableWhen(missing(caps.dimming), showReason = !displayOnly) { ValueSlider("Lens tint", s.film.toFloat(), 0f..Viture.BEAST_FILM_STEPS.toFloat(), Viture.BEAST_FILM_STEPS - 1,
+            AvailableWhen(missing(caps.dimming), showReason = !displayOnly) { ValueSlider(stringResource(R.string.glasses_tint), s.film.toFloat(), 0f..Viture.BEAST_FILM_STEPS.toFloat(), Viture.BEAST_FILM_STEPS - 1,
                 { v -> if (s.film < 0) "—" else "${v.toInt()} / ${Viture.BEAST_FILM_STEPS}" }) { glasses.setFilmSteps(it.toInt()) } }
         }
 
@@ -302,7 +337,7 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
             Column {
                 Divider()
                 AvailableWhen(missing(caps.displaySize), showReason = !displayOnly) { Box {
-                    ValueRow("Screen size", sizeName(s.displaySize), onClick = { sizeMenu = true })
+                    ValueRow(stringResource(R.string.glasses_size), sizeName(s.displaySize), onClick = { sizeMenu = true })
                     DropdownMenu(expanded = sizeMenu, onDismissRequest = { sizeMenu = false }) {
                         listOf(Viture.SIZE_SMALL, Viture.SIZE_MEDIUM, Viture.SIZE_LARGE, Viture.SIZE_EXTRA, Viture.SIZE_ULTRA).forEach { size ->
                             DropdownMenuItem(text = { Text(sizeName(size)) }, onClick = { glasses.setDisplaySize(size); sizeMenu = false })
@@ -311,55 +346,61 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
                 } }
                 if (s.displayDistance >= 1) {
                     // 1..9 most likely spans 1.0–5.0 m in 0.5 m steps (inference); the glasses refuse 10 (#183, docs/VITURE-PROTOCOL.md).
-                    ValueSlider("Screen distance", s.displayDistance.toFloat(), 1f..Viture.BEAST_DISTANCE_MAX.toFloat(), Viture.BEAST_DISTANCE_MAX - 2, { v -> "${v.toInt()} · ~${"%.1f".format(1.0 + (v.toInt() - 1) * 0.5)} m" }) { glasses.setDisplayDistance(it.toInt()) }
+                    ValueSlider(stringResource(R.string.glasses_distance), s.displayDistance.toFloat(), 1f..Viture.BEAST_DISTANCE_MAX.toFloat(), Viture.BEAST_DISTANCE_MAX - 2, { v -> context.getString(R.string.glasses_distance_value, v.toInt(), 1.0 + (v.toInt() - 1) * 0.5) }) { glasses.setDisplayDistance(it.toInt()) }
                 }
                 AvailableWhen(missing(caps.sideMode), showReason = !displayOnly) {
-                    ToggleRow("Side mode", s.sideMode == 1, caption = "Image to one side · needs Follow or Off (switches to Follow)") { glasses.setSideMode(it) }
+                    ToggleRow(stringResource(R.string.glasses_side), s.sideMode == 1, caption = stringResource(R.string.glasses_side_caption)) { glasses.setSideMode(it) }
                 }
             }
         }
-        if (connected && s.lastError.isNotEmpty()) Text("Last error: ${s.lastError}", color = Xr.Bad, fontSize = XrType.Caption)
+        if (connected && s.lastError.isNotEmpty()) Text(stringResource(R.string.glasses_last_error, s.lastError), color = Xr.Bad, fontSize = XrType.Caption)
         Spacer(Modifier.height(4.dp))
     }
 
     if (editorOpen) {
         AlertDialog(
             onDismissRequest = { editorOpen = false },
-            title = { Text("Edit presets") },
+            title = { Text(stringResource(R.string.glasses_presets_edit_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     presetList.forEach { p ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            Text(p.name, Modifier.weight(1f))
-                            TextButton(onClick = { presets.put(presets.fromCurrent(p.name, s)) }) { Text("Update") }
-                            TextButton(onClick = { renameTarget = p }) { Text("Rename") }
-                            TextButton(onClick = { presets.delete(p.name) }) { Text("Delete") }
+                            Text(p.title(), Modifier.weight(1f))
+                            TextButton(onClick = { presets.put(presets.fromCurrent(p.name, s, p.own)) }) { Text(stringResource(R.string.glasses_preset_update)) }
+                            TextButton(onClick = { renameTarget = p }) { Text(stringResource(R.string.common_rename)) }
+                            TextButton(onClick = { presets.delete(p) }) { Text(stringResource(R.string.common_delete)) }
                         }
                     }
-                    TextButton(onClick = { presets.resetToDefaults() }) { Text("Restore default presets") }
+                    TextButton(onClick = { presets.resetToDefaults() }) { Text(stringResource(R.string.glasses_presets_restore)) }
                 }
             },
-            confirmButton = { TextButton(onClick = { editorOpen = false }) { Text("Done") } },
+            confirmButton = { TextButton(onClick = { editorOpen = false }) { Text(stringResource(R.string.common_done)) } },
         )
     }
     if (saveDialog) {
         var name by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { saveDialog = false },
-            title = { Text("Save current settings as preset") },
-            text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text("Name") }) },
-            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { presets.put(presets.fromCurrent(name.trim(), s)); saveDialog = false }) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { saveDialog = false }) { Text("Cancel") } },
+            title = { Text(stringResource(R.string.glasses_preset_save_title)) },
+            text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text(stringResource(R.string.glasses_preset_name)) }) },
+            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = {
+                // The name of a preset that is there replaces it, as it reads on its chip.
+                val there = PresetStore.shownAs(presetList, name.trim()) { it.title(context) }
+                presets.put(presets.fromCurrent(there?.name ?: name.trim(), s, own = there?.own ?: true)); saveDialog = false
+            }) { Text(stringResource(R.string.glasses_preset_save)) } },
+            dismissButton = { TextButton(onClick = { saveDialog = false }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
     renameTarget?.let { target ->
-        var name by remember(target) { mutableStateOf(target.name) }
+        // Starts with the name on the chip; a built-in preset that keeps it stays the built-in one.
+        val title = target.title()
+        var name by remember(target) { mutableStateOf(title) }
         AlertDialog(
             onDismissRequest = { renameTarget = null },
-            title = { Text("Rename preset") },
+            title = { Text(stringResource(R.string.glasses_preset_rename_title)) },
             text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
-            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { presets.rename(target.name, name.trim()); renameTarget = null }) { Text("Rename") } },
-            dismissButton = { TextButton(onClick = { renameTarget = null }) { Text("Cancel") } },
+            confirmButton = { TextButton(enabled = name.isNotBlank() && (name.trim() == title || PresetStore.shownAs(presetList, name.trim()) { it.title(context) } == null), onClick = { if (name.trim() != title) presets.rename(target, name.trim()); renameTarget = null }) { Text(stringResource(R.string.common_rename)) } },
+            dismissButton = { TextButton(onClick = { renameTarget = null }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
 }
