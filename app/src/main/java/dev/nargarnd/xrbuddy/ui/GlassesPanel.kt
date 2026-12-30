@@ -3,6 +3,7 @@ package dev.nargarnd.xrbuddy.ui
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -113,8 +114,10 @@ fun dofName(dof: Int): String = when (dof) {
 }
 
 /** The name a preset shows: a built-in one's in the user's language, any other as the user wrote it. */
+fun GlassesPreset.title(context: Context): String = PresetStore.BUILT_IN[name]?.takeIf { !own }?.let { context.getString(it) } ?: name
+
 @Composable
-fun GlassesPreset.title(): String = PresetStore.BUILT_IN[name]?.let { stringResource(it) } ?: name
+fun GlassesPreset.title(): String = title(LocalContext.current)
 
 /** Preset chips: tap applies, long-press opens Update / Rename / Delete. Shared by the main card and the sheet. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
@@ -126,11 +129,11 @@ fun PresetChips(glasses: XrGlasses, presets: PresetStore, showSave: Boolean = fa
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         presetList.forEach { p ->
             Box {
-                Pill(p.title(), selected = matches(p, s), onLongClick = { menuFor = p.name }) { glasses.applyPreset(p) }
-                DropdownMenu(expanded = menuFor == p.name, onDismissRequest = { menuFor = null }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.glasses_preset_update_long)) }, onClick = { presets.put(presets.fromCurrent(p.name, s)); menuFor = null })
+                Pill(p.title(), selected = matches(p, s), onLongClick = { menuFor = p.id }) { glasses.applyPreset(p) }
+                DropdownMenu(expanded = menuFor == p.id, onDismissRequest = { menuFor = null }) {
+                    DropdownMenuItem(text = { Text(stringResource(R.string.glasses_preset_update_long)) }, onClick = { presets.put(presets.fromCurrent(p.name, s, p.own)); menuFor = null })
                     DropdownMenuItem(text = { Text(stringResource(R.string.common_rename)) }, onClick = { onRename(p); menuFor = null })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.common_delete)) }, onClick = { presets.delete(p.name); menuFor = null })
+                    DropdownMenuItem(text = { Text(stringResource(R.string.common_delete)) }, onClick = { presets.delete(p); menuFor = null })
                 }
             }
         }
@@ -363,9 +366,9 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
                     presetList.forEach { p ->
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                             Text(p.title(), Modifier.weight(1f))
-                            TextButton(onClick = { presets.put(presets.fromCurrent(p.name, s)) }) { Text(stringResource(R.string.glasses_preset_update)) }
+                            TextButton(onClick = { presets.put(presets.fromCurrent(p.name, s, p.own)) }) { Text(stringResource(R.string.glasses_preset_update)) }
                             TextButton(onClick = { renameTarget = p }) { Text(stringResource(R.string.common_rename)) }
-                            TextButton(onClick = { presets.delete(p.name) }) { Text(stringResource(R.string.common_delete)) }
+                            TextButton(onClick = { presets.delete(p) }) { Text(stringResource(R.string.common_delete)) }
                         }
                     }
                     TextButton(onClick = { presets.resetToDefaults() }) { Text(stringResource(R.string.glasses_presets_restore)) }
@@ -380,7 +383,11 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
             onDismissRequest = { saveDialog = false },
             title = { Text(stringResource(R.string.glasses_preset_save_title)) },
             text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true, label = { Text(stringResource(R.string.glasses_preset_name)) }) },
-            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { presets.put(presets.fromCurrent(name.trim(), s)); saveDialog = false }) { Text(stringResource(R.string.glasses_preset_save)) } },
+            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = {
+                // The name of a preset that is there replaces it, as it reads on its chip.
+                val there = PresetStore.shownAs(presetList, name.trim()) { it.title(context) }
+                presets.put(presets.fromCurrent(there?.name ?: name.trim(), s, own = there?.own ?: true)); saveDialog = false
+            }) { Text(stringResource(R.string.glasses_preset_save)) } },
             dismissButton = { TextButton(onClick = { saveDialog = false }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }
@@ -392,7 +399,7 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: String? = 
             onDismissRequest = { renameTarget = null },
             title = { Text(stringResource(R.string.glasses_preset_rename_title)) },
             text = { OutlinedTextField(value = name, onValueChange = { name = it }, singleLine = true) },
-            confirmButton = { TextButton(enabled = name.isNotBlank(), onClick = { if (name.trim() != title) presets.rename(target.name, name.trim()); renameTarget = null }) { Text(stringResource(R.string.common_rename)) } },
+            confirmButton = { TextButton(enabled = name.isNotBlank() && (name.trim() == title || PresetStore.shownAs(presetList, name.trim()) { it.title(context) } == null), onClick = { if (name.trim() != title) presets.rename(target, name.trim()); renameTarget = null }) { Text(stringResource(R.string.common_rename)) } },
             dismissButton = { TextButton(onClick = { renameTarget = null }) { Text(stringResource(R.string.common_cancel)) } },
         )
     }

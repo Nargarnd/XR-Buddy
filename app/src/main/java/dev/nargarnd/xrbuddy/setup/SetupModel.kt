@@ -15,6 +15,7 @@ import dev.nargarnd.xrbuddy.session.KeyAccessibilityService
 import dev.nargarnd.xrbuddy.session.PhoneProfile
 import dev.nargarnd.xrbuddy.shell.IShellService
 import dev.nargarnd.xrbuddy.shell.ShellClient
+import dev.nargarnd.xrbuddy.text.UiText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -165,10 +166,10 @@ object SetupModel {
      * Where the key service is, from the Accessibility page that [manualIntent] opens. Settings list
      * it under the service's own label ("XR Buddy keys and mouse"), not the app's name.
      */
-    fun keysWhere(context: Context): String = context.getString(
+    fun keysWhere(): UiText = UiText(
         // One UI has the services of other apps under another name.
         if (PhoneProfile.family == PhoneProfile.Family.Samsung) R.string.setup_keys_where_samsung else R.string.setup_keys_where,
-        context.getString(R.string.key_service_label),
+        UiText(R.string.key_service_label),
     )
 
     /**

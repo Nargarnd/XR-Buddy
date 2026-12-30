@@ -656,7 +656,7 @@ class DiagReceiver : BroadcastReceiver() {
                 // What the "Open settings" buttons for the key service open (lands on the focused display).
                 "open:keys" -> {
                     val r = runCatching { app.startActivity(dev.nargarnd.xrbuddy.setup.SetupModel.manualIntent(app, dev.nargarnd.xrbuddy.setup.SetupModel.Item.Keys)!!.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    app.log.log("setup: open:keys -> ${r.exceptionOrNull() ?: "started"}; ${dev.nargarnd.xrbuddy.setup.SetupModel.keysWhere(app)}")
+                    app.log.log("setup: open:keys -> ${r.exceptionOrNull() ?: "started"}; ${dev.nargarnd.xrbuddy.setup.SetupModel.keysWhere()}")
                 }
                 else -> app.log.log("diag: setup needs reset|show|state|open:keys|sim:noshizuku|sim:off")
             }

@@ -26,7 +26,15 @@ data class GlassesPreset(
     val distance: Int = -1,
     /** Side mode 0/1; -1 leaves it alone. */
     val sideMode: Int = -1,
-)
+    /**
+     * The user gave it this [name] (#222). False for a built-in one, which shows its name in the user's
+     * language ([PresetStore.BUILT_IN]). Lists stored before have no value: their "Work" is the built-in one.
+     */
+    val own: Boolean = false,
+) {
+    /** What tells it from the others: an own preset can have the stored name of a built-in one. */
+    val id: String get() = if (own) "own:$name" else name
+}
 
 /** User-editable presets, persisted as JSON in SharedPreferences. Seeded with defaults once. */
 class PresetStore(context: Context) {
@@ -49,23 +57,26 @@ class PresetStore(context: Context) {
         _presets.value = transform(_presets.value).also(::save)
     }
 
-    /** Adds or replaces (same name) a preset. */
-    fun put(preset: GlassesPreset) = update { list ->
-        if (list.any { it.name == preset.name }) list.map { if (it.name == preset.name) preset else it } else list + preset
-    }
+    /** Adds or replaces (same [GlassesPreset.id]) a preset. */
+    fun put(preset: GlassesPreset) = update { it.with(preset) }
 
-    fun rename(old: String, new: String) = update { list -> list.map { if (it.name == old) it.copy(name = new) else it } }
-    fun delete(name: String) = update { list -> list.filterNot { it.name == name } }
+    fun rename(preset: GlassesPreset, new: String) = update { list -> list.map { if (it.id == preset.id) it.copy(name = new, own = true) else it } }
+    fun delete(preset: GlassesPreset) = update { list -> list.filterNot { it.id == preset.id } }
     fun resetToDefaults() = update { DEFAULTS }
 
     /** Snapshot of the current glasses state as a preset. */
-    fun fromCurrent(name: String, s: GlassesState) = GlassesPreset(
-        name = name, dof = s.dof, brightness = s.brightness, film = s.film, size = s.displaySize, volume = s.volume,
+    fun fromCurrent(name: String, s: GlassesState, own: Boolean) = GlassesPreset(
+        name = name, own = own, dof = s.dof, brightness = s.brightness, film = s.film, size = s.displaySize, volume = s.volume,
         distance = s.displayDistance, sideMode = s.sideMode,
     )
 
     companion object {
         private const val KEY = "list"
+
+        internal fun List<GlassesPreset>.with(p: GlassesPreset) = if (any { it.id == p.id }) map { if (it.id == p.id) p else it } else this + p
+
+        /** The preset that shows [typed], a name the user wrote: saving under it replaces that one, whatever its stored name. */
+        internal fun shownAs(list: List<GlassesPreset>, typed: String, title: (GlassesPreset) -> String) = list.firstOrNull { title(it) == typed }
 
         /** The names the built-in presets are stored under, and the ones they show (`GlassesPreset.title`). */
         val BUILT_IN: Map<String, Int> = mapOf(

@@ -25,6 +25,8 @@
     <string name="setup_step_start">Start Shizuku</string>
     <string name="setup_step_allow">Allow XR Buddy</string>
     <string name="setup_step_permissions">Permissions</string>
+    <!-- The last step: the setup is finished. -->
+    <string name="setup_step_done">Done</string>
     <string name="setup_later">Set up later</string>
     <!-- %3$s: one of the setup_step_... texts. -->
     <string name="setup_step_of">Step %1$d of %2$d · %3$s</string>
@@ -45,7 +47,7 @@
     <string name="setup_install_ok">Shizuku is installed</string>
     <string name="setup_install_waiting">Waiting for Shizuku to be installed…</string>
     <string name="setup_install_where">Install it from either store, then come back here.</string>
-    <string name="setup_install_play">Google Play</string>
+    <string name="setup_install_play" translatable="false">Google Play</string>
     <string name="setup_install_github">GitHub releases</string>
     <!-- The page of Android's settings with the version of the phone. -->
     <string name="setup_about_phone">About phone</string>
@@ -97,7 +99,8 @@
     <string name="setup_missing_optional">· %1$s (optional)</string>
     <string name="setup_missing_where">Setup &amp; permissions on the main screen has all of these.</string>
     <string name="setup_always">When Android asks which app should open the glasses, pick XR Buddy and tick Always.</string>
-    <!-- Read by TalkBack: a step that is not done yet. -->
+    <!-- Read by TalkBack: a task of a step is done, or not yet. -->
+    <string name="setup_task_done">Done</string>
     <string name="setup_to_do">To do</string>
     <!-- Read by TalkBack: the state of a permission. -->
     <string name="setup_granted">Granted</string>

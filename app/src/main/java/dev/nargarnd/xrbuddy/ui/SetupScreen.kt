@@ -46,6 +46,7 @@ import dev.nargarnd.xrbuddy.ui.theme.SubScreenHeader
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
 import dev.nargarnd.xrbuddy.ui.theme.XrType
+import dev.nargarnd.xrbuddy.util.text
 
 @Composable
 internal fun SetupScreen(onBack: () -> Unit, onWizard: () -> Unit) {
@@ -91,9 +92,9 @@ internal fun SetupScreen(onBack: () -> Unit, onWizard: () -> Unit) {
                 stringResource(R.string.setup_item_keys), setup.keys && keysConnected,
                 detail = when {
                     setup.keys && keysConnected -> stringResource(R.string.setup_page_keys)
-                    keysListed -> stringResource(R.string.setup_page_keys_stopped, SetupModel.keysWhere(context))
-                    KeyAccessibilityService.wasEnabledOnce(context) -> stringResource(R.string.setup_page_keys_dropped, SetupModel.keysWhere(context))
-                    else -> stringResource(R.string.setup_page_keys_off, SetupModel.keysWhere(context))
+                    keysListed -> stringResource(R.string.setup_page_keys_stopped, SetupModel.keysWhere().text())
+                    KeyAccessibilityService.wasEnabledOnce(context) -> stringResource(R.string.setup_page_keys_dropped, SetupModel.keysWhere().text())
+                    else -> stringResource(R.string.setup_page_keys_off, SetupModel.keysWhere().text())
                 },
                 action = stringResource(R.string.common_open_settings),
             ) {

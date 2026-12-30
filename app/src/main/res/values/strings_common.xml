@@ -3,7 +3,7 @@
     <!-- The name in a heading; never translated. -->
     <string name="common_app_name_plain" translatable="false">XR Buddy</string>
     <string name="common_cancel">Cancel</string>
-    <!-- Closes a dialog, or a step that is finished. -->
+    <!-- The button that closes a dialog. -->
     <string name="common_done">Done</string>
     <string name="common_rename">Rename</string>
     <string name="common_delete">Delete</string>

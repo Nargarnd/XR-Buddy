@@ -13,7 +13,7 @@
     <string name="video_session_starting">Starting the session…</string>
     <string name="video_start_play">Start session and play</string>
     <string name="video_blink">The glasses blink for a few seconds while they switch.</string>
-    <!-- Four small buttons in one row, with the three after it. -->
+    <!-- One of four small buttons in one row: this one, Play or Pause, +10 s and Stop. -->
     <string name="video_back_10">−10 s</string>
     <string name="video_button_play">Play</string>
     <string name="video_button_pause">Pause</string>

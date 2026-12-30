@@ -66,10 +66,11 @@ import dev.nargarnd.xrbuddy.ui.theme.XrCard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import dev.nargarnd.xrbuddy.ui.theme.XrType
+import dev.nargarnd.xrbuddy.util.text
 
 private enum class Step(@param:StringRes val title: Int) {
     Welcome(R.string.setup_step_welcome), Install(R.string.setup_step_install), Start(R.string.setup_step_start), Allow(R.string.setup_step_allow),
-    Permissions(R.string.setup_step_permissions), Done(R.string.common_done),
+    Permissions(R.string.setup_step_permissions), Done(R.string.setup_step_done),
 }
 
 /**
@@ -382,7 +383,7 @@ private fun StatusCard(ok: Boolean, okText: String, waitingText: String) {
 @Composable
 private fun Task(n: Int, title: String, done: Boolean, body: String, action: String, onAction: () -> Unit) {
     // The state in words for TalkBack, not the check mark and its colour (#175); the action stays its own item.
-    val state = stringResource(if (done) R.string.common_done else R.string.setup_to_do)
+    val state = stringResource(if (done) R.string.setup_task_done else R.string.setup_to_do)
     Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { stateDescription = state }.padding(18.dp)) {
         Box(
             Modifier.clearAndSetSemantics {}.size(26.dp).clip(CircleShape).background(if (done) Xr.Good.copy(alpha = 0.18f) else Xr.SurfaceHi),
@@ -415,7 +416,7 @@ private fun ItemRow(item: Item, ok: Boolean, showManual: Boolean, last: Boolean,
                 Text(stringResource(item.title).let { if (item.optional) stringResource(R.string.setup_optional, it) else it }, color = Xr.Text, fontSize = XrType.Body, fontWeight = FontWeight.SemiBold)
                 Text(stringResource(item.why), color = Xr.TextDim, fontSize = XrType.Small, lineHeight = 18.sp)
                 // Settings opens at the top of Accessibility: say the rest of the way.
-                if (showManual && item == Item.Keys) Text(SetupModel.keysWhere(LocalContext.current), color = Xr.TextDim, fontSize = XrType.Small, lineHeight = 18.sp)
+                if (showManual && item == Item.Keys) Text(SetupModel.keysWhere().text(), color = Xr.TextDim, fontSize = XrType.Small, lineHeight = 18.sp)
                 // The shell can't set MagicOS "App launch": say what to set there.
                 if (showManual && item == Item.Autostart) SetupModel.autostartWhat?.let { Text(stringResource(it), color = Xr.TextDim, fontSize = XrType.Small, lineHeight = 18.sp) }
             }

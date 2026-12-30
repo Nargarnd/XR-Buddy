@@ -47,7 +47,7 @@
     <string name="main_video_hint">3D films, or make one 3D</string>
     <!-- Shows the glasses' camera on the glasses. -->
     <string name="main_camera">Camera peek</string>
-    <!-- Two short lines at most, as the six texts after it. -->
+    <!-- Two short lines at most, as the five texts after it. -->
     <string name="main_camera_usb">Accept the USB dialog · tap to cancel</string>
     <string name="main_camera_small">Small · tap for full view</string>
     <string name="main_camera_full">Full view · tap to close</string>
