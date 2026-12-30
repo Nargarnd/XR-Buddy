@@ -32,6 +32,7 @@ import dev.nargarnd.xrbuddy.glasses.UvcCapture
 import dev.nargarnd.xrbuddy.glasses.UvcInfo
 import dev.nargarnd.xrbuddy.glasses.Viture
 import dev.nargarnd.xrbuddy.shell.ShellClient
+import dev.nargarnd.xrbuddy.text.us
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -331,7 +332,7 @@ class CameraPeek(
         lastFrameNs = timestamp
         if (dumpLeft > 0) {
             val n = dumpLeft--
-            runCatching { java.io.File(context.filesDir, "camdump").apply { mkdirs() }.resolve("f%03d_%s.jpg".format(40 - n, if (JpegCheck.isIntact(jpeg)) "ok" else "bad")).writeBytes(jpeg) }
+            runCatching { java.io.File(context.filesDir, "camdump").apply { mkdirs() }.resolve("f%03d_%s.jpg".us(40 - n, if (JpegCheck.isIntact(jpeg)) "ok" else "bad")).writeBytes(jpeg) }
         }
         if (!isWholeJpeg(jpeg)) { framesBad.incrementAndGet(); if (lost) lostCheckedBad.incrementAndGet(); return }
         val i = busy.indexOfFirst { it.compareAndSet(false, true) }
@@ -377,7 +378,7 @@ class CameraPeek(
             val secs = (now - decodedSince) / 1000f
             val sorted = gaps.copyOf(gapCount).also { it.sort(); gapCount = 0 }
             val dropped = uvc?.dropped ?: 0
-            log("Camera: %.0f fps from the camera, %d bad, %d patched, %d lost data on USB (%d of them bad, %d whole), %.0f shown (%dx%d), check %d ms, decode %d ms; frame gaps %d/%d/%d ms (min/median/max), %d dropped in the capture; picture luma %.0f, gain %s".format(
+            log("Camera: %.0f fps from the camera, %d bad, %d patched, %d lost data on USB (%d of them bad, %d whole), %.0f shown (%dx%d), check %d ms, decode %d ms; frame gaps %d/%d/%d ms (min/median/max), %d dropped in the capture; picture luma %.0f, gain %s".us(
                 framesIn.getAndSet(0) / secs, framesBad.getAndSet(0), framesPatched.getAndSet(0), framesLost.getAndSet(0),
                 lostCheckedBad.getAndSet(0), lostCheckedOk.getAndSet(0), n / secs, w, h,
                 checkMs.getAndSet(0) / maxOf(1, n), decodeMs.getAndSet(0) / maxOf(1, n),
@@ -450,7 +451,7 @@ class CameraPeek(
         if (!runCatching { UvcInfo.setGain(c, g, next) }.getOrDefault(false)) return
         gainShare = next
         if (dev.nargarnd.xrbuddy.BuildConfig.DEBUG) {
-            log("Camera: gain %d -> %d of %d-%d (picture luma %.0f, target %.0f)".format(g.value(share), g.value(next), g.min, g.max, luma, UvcInfo.TARGET_LUMA))
+            log("Camera: gain %d -> %d of %d-%d (picture luma %.0f, target %.0f)".us(g.value(share), g.value(next), g.min, g.max, luma, UvcInfo.TARGET_LUMA))
         }
     }
 

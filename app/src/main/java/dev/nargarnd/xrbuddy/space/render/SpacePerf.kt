@@ -1,5 +1,7 @@
 package dev.nargarnd.xrbuddy.space.render
 
+import dev.nargarnd.xrbuddy.text.us
+
 /**
  * What the renderer's last frames cost (diag `space:perf`): GPU time per frame where the phone can
  * measure it (`GL_EXT_disjoint_timer_query`), the GL thread's time per frame, the time between
@@ -46,7 +48,7 @@ class SpacePerf(private val size: Int = 1200) {
         if (count == 0) return "no frames"
         fun ms(a: LongArray, k: Int, p: Double): String {
             val s = a.copyOf(k).sorted()
-            return "%.2f".format(s[((k - 1) * p).toInt()] / 1e6)
+            return "%.2f".us(s[((k - 1) * p).toInt()] / 1e6)
         }
         val gpuCount = minOf(gpuN, size)
         val gpuText = when {
@@ -58,7 +60,7 @@ class SpacePerf(private val size: Int = 1200) {
         val win = windows.copyOf(count).average()
         return "$count frames; p50 / p95: $gpuText, GL thread ${ms(cpu, count, 0.5)} / ${ms(cpu, count, 0.95)} ms, " +
             "between frames ${ms(interval, count, 0.5)} / ${ms(interval, count, 0.95)} ms; " +
-            "%.1f window(s) drawn and %.2f with a new frame per frame; held still %.0f %%, on whole pixels %.0f %% of frames".format(
+            "%.1f window(s) drawn and %.2f with a new frame per frame; held still %.0f %%, on whole pixels %.0f %% of frames".us(
                 win, lat, 100.0 * held.copyOf(count).count { it } / count, 100.0 * snapped.copyOf(count).count { it } / count)
     }
 }

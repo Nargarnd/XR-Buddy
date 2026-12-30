@@ -1,5 +1,6 @@
 package dev.nargarnd.xrbuddy.media.depth
 
+import dev.nargarnd.xrbuddy.text.us
 import java.io.DataInputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -34,7 +35,7 @@ object ModelDelta {
 
     class Header(val baseSize: Long, val targetSize: Long, val targetSha256: ByteArray) {
         /** A short name for the rebuilt file: changes whenever the target does. */
-        val tag: String get() = targetSha256.take(8).joinToString("") { "%02x".format(it) }
+        val tag: String get() = targetSha256.take(8).joinToString("") { "%02x".us(it) }
     }
 
     /** Reads the header of [delta] and leaves the stream at the operation count. */

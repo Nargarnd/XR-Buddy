@@ -1,5 +1,7 @@
 package dev.nargarnd.xrbuddy.glasses
 
+import dev.nargarnd.xrbuddy.text.us
+
 /** Constants mirrored from viture_protocol_public.h / viture_result.h (SDK 2.4.0). */
 object Viture {
     const val VENDOR_ID = 0x35CA
@@ -55,7 +57,7 @@ object Viture {
     private val NATIVE_RATES = listOf(60, 90, 120)
 
     fun nativeDisplayModeName(code: Int): String {
-        if (code !in 0x31..0x42) return if (code < 0) "unknown" else "0x%02x".format(code)
+        if (code !in 0x31..0x42) return if (code < 0) "unknown" else "0x%02x".us(code)
         val i = code - 0x31
         return "${NATIVE_FAMILIES[i / 3]} @${NATIVE_RATES[i % 3]} Hz"
     }

@@ -6,6 +6,7 @@ import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import androidx.annotation.Keep
+import dev.nargarnd.xrbuddy.text.us
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -104,7 +105,7 @@ class UvcCapture(private val log: (String) -> Unit) {
         handle = nativeStart(conn.fileDescriptor, endpoint.address, packet, PACKETS_PER_URB, URBS)
         if (handle == 0L) { log("uvc: native start failed"); stop(); return -7 }
         captures[handle] = this
-        log("uvc: MJPEG ${frame.width}x${frame.height} @${10_000_000 / agreed.u32(4).coerceAtLeast(1)} fps, UVC %x.%02x, alt ${alt.alternateSetting} (${packet} B/µframe for ${payload} B)".format(bcdUvc shr 8, bcdUvc and 0xff))
+        log("uvc: MJPEG ${frame.width}x${frame.height} @${10_000_000 / agreed.u32(4).coerceAtLeast(1)} fps, UVC %x.%02x, alt ${alt.alternateSetting} (${packet} B/µframe for ${payload} B)".us(bcdUvc shr 8, bcdUvc and 0xff))
         return 0
     }
 

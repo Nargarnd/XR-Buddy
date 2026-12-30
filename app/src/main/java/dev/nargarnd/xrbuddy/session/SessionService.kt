@@ -7,12 +7,15 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.content.res.Configuration
 import android.os.IBinder
+import android.os.LocaleList
 import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.glasses.Canvas
+import dev.nargarnd.xrbuddy.input.ExternalInput
 import dev.nargarnd.xrbuddy.input.KeyRouting
-import dev.nargarnd.xrbuddy.input.label
+import dev.nargarnd.xrbuddy.input.place
 import dev.nargarnd.xrbuddy.trackpad.TrackpadActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +33,11 @@ class SessionService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        createChannel()
+    }
+
+    /** Again when the language changes: Android then shows the channel's new name. */
+    private fun createChannel() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_ID, getString(R.string.notification_channel), NotificationManager.IMPORTANCE_LOW)
@@ -65,6 +73,18 @@ class SessionService : Service() {
         return START_STICKY
     }
 
+    /** The language changed (Android's setting for the app, or the phone's): the notification follows. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val locales = newConfig.locales
+        if (locales == shownLocales || lockJob == null) return
+        createChannel()
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, buildNotification())
+    }
+
+    /** The languages the notification was last built in. */
+    private var shownLocales: LocaleList? = null
+
     private var lockJob: Job? = null
 
     override fun onDestroy() {
@@ -73,6 +93,7 @@ class SessionService : Service() {
     }
 
     private fun buildNotification(): Notification {
+        shownLocales = resources.configuration.locales
         val app = XrBuddyApp.from(this)
         val locked = app.session.lock.locked.value
         val active = app.session.state.value is SessionManager.State.Active
@@ -89,9 +110,9 @@ class SessionService : Service() {
             .setContentText(
                 when {
                     !active -> getString(R.string.notification_text_standby)
-                    locked -> "Phone locked. Hold Volume Down to unlock."
+                    locked -> getString(R.string.notification_text_locked)
                     // An external mouse and keyboard: where they are; tapping opens the trackpad, which has the switch (#123).
-                    input.devices > 0 -> "${input.label()}. ${KeyRouting.SHORTCUT} gives them to the ${if (input.on) "phone" else "glasses"}."
+                    input.devices > 0 -> getString(inputText(input), KeyRouting.SHORTCUT)
                     else -> getString(R.string.notification_text)
                 },
             )
@@ -121,6 +142,13 @@ class SessionService : Service() {
         if (nonStandard) action(R.string.notification_canvas_standard, ACTION_CANVAS_STANDARD, 3)
         else action(R.string.notification_stop, ACTION_STOP, 1)
         return builder.build()
+    }
+
+    /** Where the external mouse and keyboard are, and how to send them to the other side; as [ExternalInput.State.place] says. */
+    private fun inputText(input: ExternalInput.State): Int = when (input.place()) {
+        ExternalInput.Place.Phone -> R.string.notification_input_on_phone
+        ExternalInput.Place.Glasses -> R.string.notification_input_on_glasses
+        ExternalInput.Place.GlassesWithTrackpad -> R.string.notification_input_on_trackpad
     }
 
     companion object {

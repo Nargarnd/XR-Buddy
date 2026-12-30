@@ -79,6 +79,7 @@ import androidx.compose.runtime.key
 import dev.nargarnd.xrbuddy.tour.TourHost
 import dev.nargarnd.xrbuddy.tour.rememberTourState
 import dev.nargarnd.xrbuddy.tour.tourAnchor
+import dev.nargarnd.xrbuddy.util.text
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import dev.nargarnd.xrbuddy.ui.theme.XrType
@@ -393,7 +394,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
             Text(
                 when (val s = session) {
                     is SessionManager.State.Starting -> s.step.replaceFirstChar { it.uppercase() } + "…"
-                    is SessionManager.State.Error -> s.message
+                    is SessionManager.State.Error -> s.message.text()
                     else -> display?.let { d ->
                         val hz = runCatching { context.getSystemService(DisplayManager::class.java).getDisplay(d.displayId)?.refreshRate }.getOrNull()
                         "Glasses connected · ${d.width} × ${d.height}" + (hz?.let { " · ${it.toInt()} Hz" } ?: "")

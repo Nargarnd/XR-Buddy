@@ -1,0 +1,16 @@
+# Strings in the Kotlin code that look like a text and stay in English on purpose: a line of the log, a
+# part of the device report, a name. One line each, "<file>: <text>", with {} for a template.
+# UntranslatedTextsTest reads this list. What stays in English: docs/TRANSLATING.md.
+media/StereoView.kt: Depth: GPU preprocessing unavailable (float target incomplete); preparing on the CPU
+media/StereoView.kt: Depth: a readback in flight was dropped ({})
+media/StereoView.kt: Depth: GPU preprocessing shader failed: {}
+media/StereoView.kt: Depth: GPU preprocessing unavailable on '{}'; preparing on the CPU
+media/StereoView.kt: Frames: content %.0f fps, %.0f draws/s, %.1f ms between stamps (no depth)
+media/StereoView.kt: Depth lag: content %.0f fps (%.0f draws/s, %.1f ms between stamps), depth %.0f fps, age %.0f ms avg / %.0f max = %.1f frames behind
+media/depth/DepthEngine.kt:  (LiteRT's default precision)
+media/depth/DepthEngine.kt: Depth shaping: curve {}, black bars 
+media/depth/DepthEngine.kt: GPU (fp32)
+media/depth/DepthEngine.kt: {}: {} (NPU output {}, reference {})
+session/RestartGuard.kt: diag loop:restart
+session/RestartGuard.kt: unknown
+space/windows/SpaceLaunch.kt: Exception

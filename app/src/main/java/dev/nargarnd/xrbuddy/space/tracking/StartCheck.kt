@@ -1,5 +1,6 @@
 package dev.nargarnd.xrbuddy.space.tracking
 
+import dev.nargarnd.xrbuddy.text.us
 import kotlin.math.acos
 import kotlin.math.sqrt
 
@@ -82,16 +83,16 @@ class StartCheck(private val windowNs: Long = WINDOW_NS, private val minSamples:
         val tiltDeg = Math.toDegrees(acos((my / norm).coerceIn(-1.0, 1.0)))
         val arrived = (lastArrived - firstArrived).coerceAtLeast(1L)
         val clock = (lastT - firstT).toDouble() / arrived
-        val figures = "%d samples; accelerometer %.2f g; gravity %.0f° from up; the glasses' clock %.2f× the phone's".format(n, g, tiltDeg, clock)
+        val figures = "%d samples; accelerometer %.2f g; gravity %.0f° from up; the glasses' clock %.2f× the phone's".us(n, g, tiltDeg, clock)
         return when {
-            g !in G_MIN..G_MAX -> Verdict.Failed("Head tracking reads %.2f g, not 1 g. Send a device report.".format(g), figures)
+            g !in G_MIN..G_MAX -> Verdict.Failed("Head tracking reads %.2f g, not 1 g. Send a device report.".us(g), figures)
             // About 1 g, the wrong way: glasses upside down, or a unit whose sensor is turned (#195).
             tiltDeg > MAX_TILT_DEG -> Verdict.Failed(
                 ("Gravity reads %.0f° from up. Put the glasses on and try again. If you wear them, run " +
-                    "Settings › Diagnostics & logs › Check head tracking.").format(tiltDeg),
+                    "Settings › Diagnostics & logs › Check head tracking.").us(tiltDeg),
                 figures,
             )
-            clock !in CLOCK_MIN..CLOCK_MAX -> Verdict.Failed("The sensor's clock runs %.2f× the phone's. Send a device report.".format(clock), figures)
+            clock !in CLOCK_MIN..CLOCK_MAX -> Verdict.Failed("The sensor's clock runs %.2f× the phone's. Send a device report.".us(clock), figures)
             else -> Verdict.Passed(figures)
         }
     }

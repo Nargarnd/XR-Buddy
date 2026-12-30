@@ -7,7 +7,8 @@ uid), `glasses-sdk` (VITURE USB protocol, UVC camera, optional SDK bridge), `moo
 
 Reference hardware: VITURE Beast + POCO F8 Ultra (Android 16 and 17, HyperOS). Everything else is
 greyed out with a reason, never broken.
-Language: English for code, UI strings, docs, commits, issues and PRs.
+Language: English for code, docs, commits, issues and PRs. A text for the user is a string resource,
+with English as the base and never a literal in the code: [docs/TRANSLATING.md](docs/TRANSLATING.md).
 
 ## Hard rules
 
@@ -45,6 +46,7 @@ Language: English for code, UI strings, docs, commits, issues and PRs.
 - `docs/SUPPORTED-DEVICES.md` what works on which phone and glasses.
 - `docs/TESTING-OTHER-DEVICES.md` how changes for other hardware are checked.
 - `docs/VITURE-PROTOCOL.md` the glasses' USB protocol. `docs/SDK-VERIFICATION.md` diag checks.
+- `docs/TRANSLATING.md` how to add a text or a language, and what stays in English.
 - `docs/DESIGN.md` UI direction; shared controls in `app/src/main/java/dev/nargarnd/xrbuddy/ui/theme/XrTheme.kt`.
 - `tools/regression/smoke.sh` regression smoke test on the reference devices; `sbs-cycle.sh`
   opens and closes the SBS player in quick cycles (overlapping canvas switches).

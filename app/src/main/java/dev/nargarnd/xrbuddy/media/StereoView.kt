@@ -9,6 +9,7 @@ import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.view.Surface
 import dev.nargarnd.xrbuddy.media.depth.DepthEngine
+import dev.nargarnd.xrbuddy.text.us
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.atomic.AtomicReference
@@ -1115,8 +1116,8 @@ class StereoView(context: Context) : GLSurfaceView(context) {
             val span = now - since
             if (span < 5_000_000_000L) return null
             val secs = span / 1e9
-            val report = if (aged == 0) "Frames: content %.0f fps, %.0f draws/s, %.1f ms between stamps (no depth)".format(frames / secs, draws / secs, intervalSum / 1e6 / frames)
-            else "Depth lag: content %.0f fps (%.0f draws/s, %.1f ms between stamps), depth %.0f fps, age %.0f ms avg / %.0f max = %.1f frames behind".format(
+            val report = if (aged == 0) "Frames: content %.0f fps, %.0f draws/s, %.1f ms between stamps (no depth)".us(frames / secs, draws / secs, intervalSum / 1e6 / frames)
+            else "Depth lag: content %.0f fps (%.0f draws/s, %.1f ms between stamps), depth %.0f fps, age %.0f ms avg / %.0f max = %.1f frames behind".us(
                 frames / secs, draws / secs, intervalSum / 1e6 / frames, maps / secs, ageSum / 1e6 / aged, ageMax / 1e6, ageSum.toDouble() / aged / (intervalSum.toDouble() / frames),
             )
             since = now; frames = 0; draws = 0; maps = 0; ageSum = 0; ageMax = 0; intervalSum = 0; aged = 0

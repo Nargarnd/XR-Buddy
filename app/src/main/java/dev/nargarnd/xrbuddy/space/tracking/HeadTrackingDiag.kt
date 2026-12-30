@@ -1,6 +1,7 @@
 package dev.nargarnd.xrbuddy.space.tracking
 
 import android.os.SystemClock
+import dev.nargarnd.xrbuddy.text.us
 import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.max
@@ -36,7 +37,7 @@ object HeadTrackingDiag {
         val q = FloatArray(4); val step = FloatArray(4); val a = FloatArray(3)
         repeat(seconds.coerceIn(1, 600) * 2) {
             angles(t, q, step, a)
-            log("space:pose yaw %.1f pitch %.1f roll %.1f (%d samples)".format(a[0], a[1], a[2], t.samples))
+            log("space:pose yaw %.1f pitch %.1f roll %.1f (%d samples)".us(a[0], a[1], a[2], t.samples))
             Thread.sleep(500)
         }
     }
@@ -55,7 +56,7 @@ object HeadTrackingDiag {
         if (d > 180) d -= 360 else if (d < -180) d += 360
         // The smoke of a head that was moved: the tilt changed too.
         val moved = abs(a[1] - pitch0) > 2f || abs(a[2] - roll0) > 2f
-        log("space:drift: yaw %.2f degrees in 60 s%s; bias %.4f %.4f %.4f rad/s, learning %s -> %s, %.1f C".format(
+        log("space:drift: yaw %.2f degrees in 60 s%s; bias %.4f %.4f %.4f rad/s, learning %s -> %s, %.1f C".us(
             d, if (moved) " (the tilt changed too: the glasses were moved)" else "",
             t.bias.value[0], t.bias.value[1], t.bias.value[2], learningAtStart, t.bias.learning, t.tempC))
     }
@@ -67,8 +68,8 @@ object HeadTrackingDiag {
         log("space:calib: measuring for 5 s; leave the glasses still")
         val deadline = SystemClock.uptimeMillis() + 30_000
         while (!c.done && SystemClock.uptimeMillis() < deadline) Thread.sleep(100)
-        if (c.done) log("space:calib: bias %.4f %.4f %.4f rad/s from %d samples, %d restart(s)".format(c.bias[0], c.bias[1], c.bias[2], c.samples, c.restarts))
-        else { t.capture = null; log("space:calib: not finished in 30 s (%d restart(s): the glasses were moving)".format(c.restarts)) }
+        if (c.done) log("space:calib: bias %.4f %.4f %.4f rad/s from %d samples, %d restart(s)".us(c.bias[0], c.bias[1], c.bias[2], c.samples, c.restarts))
+        else { t.capture = null; log("space:calib: not finished in 30 s (%d restart(s): the glasses were moving)".us(c.restarts)) }
     }
 
     /** How old a pose is when a renderer would read it, and how evenly the samples arrive: 5 s, read 120 times a second. */
@@ -83,7 +84,7 @@ object HeadTrackingDiag {
             Thread.sleep(8)
         }
         if (n == 0) { log("space:latency: no pose"); return@run }
-        log("space:latency: %d samples in 5 s; newest pose is %.2f ms old on average, %.2f at most; a sample arrives %.2f ms later than the fastest on average, %.2f at most; clock offset %d ms; %d out of order, %d gap(s)".format(
+        log("space:latency: %d samples in 5 s; newest pose is %.2f ms old on average, %.2f at most; a sample arrives %.2f ms later than the fastest on average, %.2f at most; clock offset %d ms; %d out of order, %d gap(s)".us(
             t.samples - before, ageSum / n / 1e6, ageMax / 1e6, lateSum / n / 1e6, lateMax / 1e6, t.clockOffsetNs / 1_000_000, t.outOfOrder, t.gaps))
     }
 }

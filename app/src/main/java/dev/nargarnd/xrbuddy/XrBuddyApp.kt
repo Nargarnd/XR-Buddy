@@ -51,6 +51,8 @@ class XrBuddyApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Before anything can log a message for the user: the log has it in English.
+        dev.nargarnd.xrbuddy.text.UiText.english = dev.nargarnd.xrbuddy.text.ResourceTexts.english(this)
         // First: a crash anywhere below is kept for the next start's notice (#194).
         dev.nargarnd.xrbuddy.util.CrashRecord.install(this) { ready.count > 0 }
         thread(name = "crash-record", isDaemon = true) { dev.nargarnd.xrbuddy.util.CrashRecord.load(this, log::log) }

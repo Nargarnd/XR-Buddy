@@ -10,6 +10,7 @@ import dev.nargarnd.xrbuddy.glasses.GlassesController
 import dev.nargarnd.xrbuddy.glasses.Viture
 import dev.nargarnd.xrbuddy.media.SbsSession
 import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
+import dev.nargarnd.xrbuddy.text.us
 import dev.nargarnd.xrbuddy.ui.applyPreset
 
 /**
@@ -534,7 +535,7 @@ class DiagReceiver : BroadcastReceiver() {
             // A trackpad tap: a click wherever the pointer currently is.
             "tap" -> app.session.pointer?.click() ?: app.log.log("diag: no pointer")
             // #172: where the pointer is (the trackpad moved it, or not), and TalkBack's passthrough.
-            "pointer" -> app.log.log((app.session.pointer as? dev.nargarnd.xrbuddy.trackpad.PointerController)?.let { "pointer at %.0f,%.0f".format(it.x, it.y) } ?: "pointer: none")
+            "pointer" -> app.log.log((app.session.pointer as? dev.nargarnd.xrbuddy.trackpad.PointerController)?.let { "pointer at %.0f,%.0f".us(it.x, it.y) } ?: "pointer: none")
             "a11y" -> when (arg) {
                 "passthrough:on" -> dev.nargarnd.xrbuddy.trackpad.TouchPassthrough.enabled.value = true
                 "passthrough:off" -> dev.nargarnd.xrbuddy.trackpad.TouchPassthrough.enabled.value = false

@@ -4,6 +4,7 @@ import android.hardware.display.DisplayManager
 import dev.nargarnd.xrbuddy.BuildConfig
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.media.depth.DepthPerf
+import dev.nargarnd.xrbuddy.text.us
 
 /**
  * Everything needed to add support for a phone or glasses nobody here can test: what the phone is,
@@ -20,9 +21,9 @@ object DeviceReport {
 
         appendLine("Displays:")
         app.getSystemService(DisplayManager::class.java).displays.forEach { d ->
-            val modes = d.supportedModes.joinToString { "${it.physicalWidth}x${it.physicalHeight}@${"%.0f".format(it.refreshRate)}" }
+            val modes = d.supportedModes.joinToString { "${it.physicalWidth}x${it.physicalHeight}@${"%.0f".us(it.refreshRate)}" }
             appendLine("  id=${d.displayId} '${d.name}' product='${d.deviceProductInfo?.name ?: ""}' maker=${d.deviceProductInfo?.manufacturerPnpId ?: "?"} " +
-                "flags=0x${Integer.toHexString(d.flags)} now=${d.mode.physicalWidth}x${d.mode.physicalHeight}@${"%.0f".format(d.mode.refreshRate)} modes=[$modes]")
+                "flags=0x${Integer.toHexString(d.flags)} now=${d.mode.physicalWidth}x${d.mode.physicalHeight}@${"%.0f".us(d.mode.refreshRate)} modes=[$modes]")
         }
         val glassesDisplay = app.displays.display.value
         val unknown = app.displays.unknown.value

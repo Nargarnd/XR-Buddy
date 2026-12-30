@@ -2,6 +2,7 @@ package dev.nargarnd.xrbuddy.glasses
 
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbDeviceConnection
+import dev.nargarnd.xrbuddy.text.us
 
 /**
  * What a UVC camera offers (formats, frame sizes, frame rates) and its exposure controls, read from
@@ -106,7 +107,7 @@ object UvcInfo {
         for (f in d.formats) lines += "uvc info: ${f.kind}: " + f.frames.joinToString("; ")
         val e = d.entities ?: return lines + "uvc info: no camera terminal or processing unit"
         claim(device, conn, e.vcInterface)
-        lines += "uvc info: controls on interface ${e.vcInterface}: camera terminal ${e.camera} (bmControls 0x%x), processing unit ${e.processing} (bmControls 0x%x)".format(e.cameraControls, e.processingControls)
+        lines += "uvc info: controls on interface ${e.vcInterface}: camera terminal ${e.camera} (bmControls 0x%x), processing unit ${e.processing} (bmControls 0x%x)".us(e.cameraControls, e.processingControls)
         for (c in Control.entries) {
             val entity = if (c.onCamera) e.camera else e.processing
             val offered = entity >= 0 && ((if (c.onCamera) e.cameraControls else e.processingControls) shr c.bit) and 1 == 1

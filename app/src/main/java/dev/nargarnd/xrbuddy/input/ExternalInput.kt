@@ -64,6 +64,9 @@ class ExternalInput(
         None("none"),
     }
 
+    /** Where an external mouse and keyboard send their input ([place]). */
+    enum class Place { Phone, Glasses, GlassesWithTrackpad }
+
     data class State(
         /** A session runs. */
         val session: Boolean = false,
@@ -564,10 +567,10 @@ class ExternalInput(
     }
 }
 
-/** Where the mouse and keyboard are, for the notification and the trackpad screen. */
-fun ExternalInput.State.label(): String = when {
-    !on || unavailable != null -> "Mouse and keyboard on the phone"
-    keyService -> "Mouse and keyboard on the glasses"
-    else -> "Mouse and keyboard on the glasses while the trackpad is in front"
+/** Where the mouse and keyboard are now ([ExternalInput.Place]). */
+fun ExternalInput.State.place(): ExternalInput.Place = when {
+    !on || unavailable != null -> ExternalInput.Place.Phone
+    keyService -> ExternalInput.Place.Glasses
+    else -> ExternalInput.Place.GlassesWithTrackpad
 }
 

@@ -2,6 +2,7 @@ package dev.nargarnd.xrbuddy.space.render
 
 import android.os.SystemClock
 import dev.nargarnd.xrbuddy.shell.IShellService
+import dev.nargarnd.xrbuddy.text.us
 
 /**
  * Diag `space:mtp`: from the arrival of the IMU sample a frame's pose came from to that frame on the
@@ -48,9 +49,9 @@ object MotionToPhoton {
         val poses = perf.poses().map { (s, d) -> (s - boot) to (d - boot) }
         val mtp = match(parse(out), poses).sorted()
         if (mtp.isEmpty()) return "no frames matched (layer $name)"
-        fun ms(p: Double) = "%.1f".format(mtp[((mtp.size - 1) * p).toInt()] / 1e6)
+        fun ms(p: Double) = "%.1f".us(mtp[((mtp.size - 1) * p).toInt()] / 1e6)
         return "sample to the display: p50 ${ms(0.5)} ms, p95 ${ms(0.95)} ms over ${mtp.size} frames; " +
-            "the pose is predicted %.1f ms ahead; the glasses' panel delay comes on top".format(perf.leadNs / 1e6)
+            "the pose is predicted %.1f ms ahead; the glasses' panel delay comes on top".us(perf.leadNs / 1e6)
     }
 
     private fun quote(s: String) = "'" + s.replace("'", "'\\''") + "'"

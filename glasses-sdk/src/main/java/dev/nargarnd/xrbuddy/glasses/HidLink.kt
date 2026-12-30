@@ -5,6 +5,7 @@ import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbDeviceConnection
 import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
+import dev.nargarnd.xrbuddy.text.us
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
@@ -237,7 +238,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
         if (p.msgId == V1_POSE) return
         if (imuFrom.compareAndSet(-1, from)) {
             // Byte for byte: the units of the time fields in it are not known yet (#115).
-            log("hid: first IMU report 0x%04X".format(p.msgId) + " (${p.payload.size} bytes) on interface $from: ${hex(p.payload)}")
+            log("hid: first IMU report 0x%04X".us(p.msgId) + " (${p.payload.size} bytes) on interface $from: ${hex(p.payload)}")
         }
         if (imuFrom.get() != from) return
         val listener = rawListener ?: return
@@ -321,7 +322,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
             // Each id is logged the first time it comes, byte for byte: a model nobody here has may
             // send reports the table does not know. After that it is only counted.
             else -> {
-                if (unknownIds.size < MAX_UNKNOWN_IDS && unknownIds.add(p.msgId)) log("hid: unhandled report 0x%04X".format(p.msgId) + ": ${hex(b, n)}")
+                if (unknownIds.size < MAX_UNKNOWN_IDS && unknownIds.add(p.msgId)) log("hid: unhandled report 0x%04X".us(p.msgId) + ": ${hex(b, n)}")
                 odd(oddId, b, n)
                 return true
             }
@@ -336,7 +337,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
         replies.removeAll { it.msgId == msgId || it.msgId == msgId + REPLY }
         val packet = if (v1) buildV1(msgId, payload) else buildV2(msgId, payload)
         if (c.bulkTransfer(epOut, packet, packet.size, 500) < 0) {
-            log("hid: send 0x%04X failed".format(msgId)); return null
+            log("hid: send 0x%04X failed".us(msgId)); return null
         }
         val deadline = System.nanoTime() + timeoutMs * 1_000_000
         while (true) {
@@ -374,7 +375,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
      * would push the rest of the log out. [answered] gives the count when replies come again.
      */
     private fun noReply(msgId: Int): Int {
-        if (unanswered++ == 0) log("hid: no reply to 0x%04X".format(msgId))
+        if (unanswered++ == 0) log("hid: no reply to 0x%04X".us(msgId))
         return Viture.ERROR_NO_DATA
     }
 
@@ -407,8 +408,8 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
      * values alike (#103): the board serial read with [VitureModel.Ids.serial], then [serialHash].
      */
     override fun snHash(): String {
-        val r = request(model.ids.serial) ?: return "".also { log("hid: no reply to the serial request 0x%04X".format(model.ids.serial)) }
-        if (r.payload.isEmpty() || r.payload[0].toInt() != 0) return "".also { log("hid: the serial request 0x%04X failed".format(model.ids.serial)) }
+        val r = request(model.ids.serial) ?: return "".also { log("hid: no reply to the serial request 0x%04X".us(model.ids.serial)) }
+        if (r.payload.isEmpty() || r.payload[0].toInt() != 0) return "".also { log("hid: the serial request 0x%04X failed".us(model.ids.serial)) }
         return serialHash(r.payload)
     }
 
@@ -500,7 +501,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
         for ((id, payload) in rawStart(imu.format, frequency)) {
             lastReply = null
             val r = if (v1) setTolerant(id, payload) else set(id, payload)
-            trace += "0x%04X [%s] -> %s".format(id, hex(payload), lastReply?.let { "reply 0x%04X [%s]".format(it.msgId, hex(it.payload)) } ?: "no reply") +
+            trace += "0x%04X [%s] -> %s".us(id, hex(payload), lastReply?.let { "reply 0x%04X [%s]".us(it.msgId, hex(it.payload)) } ?: "no reply") +
                 if (r == Viture.SUCCESS) "" else " (${Viture.describe(r)})"
             if (r != Viture.SUCCESS) { streaming = false; closeImuInterface(); return r }
         }
@@ -518,7 +519,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
     /** A Gen1 IMU command: refused only when the glasses say so; no reply is logged and taken as sent. */
     private fun setTolerant(msgId: Int, payload: ByteArray): Int {
         val r = request(msgId, payload, 500)
-        if (r == null) { log("hid: no reply to 0x%04X (IMU command); going on".format(msgId)); return Viture.SUCCESS }
+        if (r == null) { log("hid: no reply to 0x%04X (IMU command); going on".us(msgId)); return Viture.SUCCESS }
         return if (r.payload.isEmpty() || r.payload[0].toInt() == 0) Viture.SUCCESS else Viture.ERROR_DEVICE_REJECTED
     }
 
@@ -531,7 +532,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
         fun serialHash(payload: ByteArray): String {
             val ascii = payload.filter { it in 0x20..0x7E }.toByteArray()
             if (ascii.isEmpty()) return ""
-            return java.security.MessageDigest.getInstance("SHA-256").digest(ascii).joinToString("") { "%02x".format(it) }
+            return java.security.MessageDigest.getInstance("SHA-256").digest(ascii).joinToString("") { "%02x".us(it) }
         }
 
         const val REPORT = 64

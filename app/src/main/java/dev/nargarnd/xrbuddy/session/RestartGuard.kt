@@ -1,5 +1,8 @@
 package dev.nargarnd.xrbuddy.session
 
+import dev.nargarnd.xrbuddy.R
+import dev.nargarnd.xrbuddy.text.UiText
+
 /**
  * Stops a session that restarts itself again and again (#193). [SessionManager] counts each
  * restart it does by itself (a display re-plugged into the same mode, a lost renderer, a new shell
@@ -13,22 +16,22 @@ package dev.nargarnd.xrbuddy.session
  */
 class RestartGuard(private val limit: Int = LIMIT, private val windowMs: Long = WINDOW_MS) {
 
-    enum class Cause(val label: String) {
-        Replugged("the glasses display was re-plugged"),
-        Replaced("the glasses display was replaced"),
-        Removed("the glasses display went away with the glasses on USB"),
-        CanvasChanged("the glasses changed their canvas without a display event"),
-        Renderer("the picture lost its renderer"),
-        Shell("the shell service was started again"),
-        StartFailed("the session start failed"),
-        Diag("diag loop:restart"),
+    enum class Cause(val label: UiText) {
+        Replugged(UiText(R.string.loop_cause_replugged)),
+        Replaced(UiText(R.string.loop_cause_replaced)),
+        Removed(UiText(R.string.loop_cause_removed)),
+        CanvasChanged(UiText(R.string.loop_cause_canvas)),
+        Renderer(UiText(R.string.loop_cause_renderer)),
+        Shell(UiText(R.string.loop_cause_shell)),
+        StartFailed(UiText(R.string.loop_cause_start_failed)),
+        Diag(UiText.plain("diag loop:restart")),
     }
 
     private val restarts = ArrayDeque<Pair<Long, Cause>>()
     private var excusedUntil = 0L
 
     /** Why the guard stopped the session; null while it has not. */
-    @get:Synchronized var tripped: String? = null
+    @get:Synchronized var tripped: UiText? = null
         private set
 
     /** The app asked the glasses for another mode at [now]: the restarts that follow are expected. */
@@ -52,7 +55,7 @@ class RestartGuard(private val limit: Int = LIMIT, private val windowMs: Long = 
     }
 
     /** Stops the session for [why] that is not a count (a picture that can't be kept). */
-    @Synchronized fun trip(why: String) { tripped = why }
+    @Synchronized fun trip(why: UiText) { tripped = why }
 
     /** The glasses were unplugged, or the user tapped Start or Connect: count from zero. */
     @Synchronized fun reset() {
@@ -90,17 +93,17 @@ class RestartGuard(private val limit: Int = LIMIT, private val windowMs: Long = 
         /** How long after the app asked the glasses for a mode a restart is not counted. */
         const val EXCUSE_MS = 20_000L
         /** How to start again after the guard stopped the session ([SessionManager.UNPLUG_MS]). */
-        const val TRY_AGAIN = "To try again, unplug the glasses for 5 s, or tap Start session."
+        val TRY_AGAIN = UiText(R.string.loop_try_again)
 
-        /** "re-plugged 3, shell 2", the most frequent first. */
+        /** "re-plugged 3, shell 2", the most frequent first; in English, for the log. */
         fun describe(counts: Map<Cause, Int>): String =
             counts.entries.sortedByDescending { it.value }.joinToString { "${it.key.label}: ${it.value}" }
 
         /** The error the session shows when the guard trips. */
-        fun reason(counts: Map<Cause, Int>, windowMs: Long = WINDOW_MS): String {
+        fun reason(counts: Map<Cause, Int>, windowMs: Long = WINDOW_MS): UiText {
             val n = counts.values.sum()
-            val top = counts.maxByOrNull { it.value }?.key?.label ?: "unknown"
-            return "The session restarted $n times in ${windowMs / 1000} s ($top), so XR Buddy stopped it. $TRY_AGAIN"
+            val top = counts.maxByOrNull { it.value }?.key?.label ?: UiText.plain("unknown")
+            return UiText(R.string.loop_reason, n, windowMs / 1000, top, TRY_AGAIN)
         }
     }
 }

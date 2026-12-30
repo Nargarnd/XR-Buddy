@@ -18,6 +18,7 @@ import dev.nargarnd.xrbuddy.space.render.SpaceView
 import dev.nargarnd.xrbuddy.space.tracking.HeadTracking
 import dev.nargarnd.xrbuddy.space.tracking.Quat
 import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
+import dev.nargarnd.xrbuddy.text.us
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -348,7 +349,7 @@ class XrSpace(
             val q = FloatArray(4); val a = FloatArray(3)
             t.pose(q, FloatArray(4))
             Quat.yawPitchRollDeg(q, a)
-            "pose yaw %.1f pitch %.1f roll %.1f, %d samples".format(a[0], a[1], a[2], t.samples)
+            "pose yaw %.1f pitch %.1f roll %.1f, %d samples".us(a[0], a[1], a[2], t.samples)
         }
         val s = (SystemClock.uptimeMillis() - openedAtMs) / 1000
         val controls = when {
