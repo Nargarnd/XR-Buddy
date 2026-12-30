@@ -1,0 +1,4 @@
+<resources>
+    <string name="key_service_label">XR Buddy: teclas y ratón</string>
+    <string name="key_service_description">Permite que XR Buddy responda a los botones de volumen con la pantalla del teléfono apagada en el modo gafas: mantén pulsado Bajar volumen para desbloquear y Subir volumen para responder a una llamada. Durante una sesión, también envía a las gafas un ratón y un teclado externos (Ctrl+Alt+Esc los devuelve al teléfono). No lee el contenido de la pantalla.</string>
+</resources>

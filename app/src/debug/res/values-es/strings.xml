@@ -1,5 +1,6 @@
-<!-- "debug" tells this build from the release in Android's settings: take it out when the texts move to src/main (#228). -->
+<?xml version="1.0" encoding="utf-8"?>
+<!-- As values/strings.xml of the debug build: this name tells the debug build from the release in Shizuku
+     and the accessibility settings. Each language has it here: its text in src/main would win over the English one. -->
 <resources>
     <string name="key_service_label">XR Buddy debug: teclas y ratón</string>
-    <string name="key_service_description">Permite que XR Buddy responda a los botones de volumen con la pantalla del teléfono apagada en el modo gafas: mantén pulsado Bajar volumen para desbloquear y Subir volumen para responder a una llamada. Durante una sesión, también envía a las gafas un ratón y un teclado externos (Ctrl+Alt+Esc los devuelve al teléfono). No lee el contenido de la pantalla.</string>
 </resources>

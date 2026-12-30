@@ -393,7 +393,7 @@ internal fun snapToStep(value: Float, range: ClosedFloatingPointRange<Float>, st
 fun ValueRow(label: String, value: String, modifier: Modifier = Modifier, mono: Boolean = false, onClick: (() -> Unit)? = null) {
     Row(
         modifier.fillMaxWidth().heightIn(min = 52.dp).then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(label, Modifier.weight(1f), color = Xr.Text, fontSize = XrType.Body)
         Text(
@@ -467,7 +467,7 @@ fun ValueSlider(
     }
 }
 
-/** Custom segmented control: 14 dp shell, 10 dp items, 44 dp tall. */
+/** Custom segmented control: 14 dp shell, 10 dp items, 44 dp tall; all grow together when a label needs more. */
 @Composable
 fun Segmented(
     options: List<Pair<Int, String>>,
@@ -476,18 +476,21 @@ fun Segmented(
     onSelect: (Int) -> Unit,
 ) {
     Row(
-        modifier.clip(RoundedCornerShape(14.dp)).background(Xr.SurfaceHi).padding(4.dp),
+        modifier.clip(RoundedCornerShape(14.dp)).background(Xr.SurfaceHi).padding(4.dp).height(androidx.compose.foundation.layout.IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         options.forEach { (key, label) ->
             val on = key == selected
             Box(
-                Modifier.weight(1f).height(44.dp).clip(RoundedCornerShape(10.dp))
+                Modifier.weight(1f).fillMaxHeight().heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp))
                     .background(if (on) Xr.Accent else Color.Transparent)
                     .selectable(selected = on, role = Role.RadioButton) { onSelect(key) },
                 contentAlignment = Alignment.Center,
             ) {
-                Text(label, color = if (on) Xr.OnAccent else Xr.TextMuted, fontSize = XrType.Body, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold)
+                Text(
+                    label, color = if (on) Xr.OnAccent else Xr.TextMuted, fontSize = XrType.Body, fontWeight = if (on) FontWeight.ExtraBold else FontWeight.SemiBold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
             }
         }
     }

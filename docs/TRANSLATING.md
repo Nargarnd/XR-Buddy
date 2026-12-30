@@ -173,8 +173,14 @@ names that Java gives, such as those of a film's audio tracks, follow it.
 
 1. While it is in the works, its texts are in `app/src/debug/res/values-<language>/` and
    `glasses-sdk/src/debug/res/values-<language>/`, in files with the same names as the English ones, and its line is
-   in `app/src/debug/res/xml/locales_config.xml`: debug builds have it, release builds do not. Spanish is here.
-2. When every text is translated and every screen has been checked in that language, move the texts to
+   in `app/src/debug/res/xml/locales_config.xml`: debug builds have it, release builds do not.
+2. The last step before the release is a review of every screen in that language: the phone's screens (Settings
+   and its pages, the guided setup, the video page, the glasses panel), the three remotes, upright and sideways, the
+   tours, Glasses Home, the HUD, XR Space, the call card and the notification, with the font size at its default
+   and at its largest, and a sample with TalkBack. A text that is cut gets a shorter translation first; only when
+   there is none, a layout that lets it grow and that looks the same in English.
+3. Then move the texts to
    `src/main/res/values-<language>/` of the two modules and add the language to `app/src/main/res/xml/locales_config.xml`.
    `key_service_label` stays in the debug folder too, with "debug" in it; `src/main` gets it without that word.
+   Name the language in `README.md`.
    Settings › Language is there as soon as a build has more than one language.
