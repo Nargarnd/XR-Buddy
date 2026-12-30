@@ -15,7 +15,7 @@
     <string name="settings_tour_inside">Saltar, restablecer</string>
     <string name="settings_camera_title">Cámara</string>
     <string name="settings_camera_inside">Cámara más fluida</string>
-    <string name="settings_diagnostics_inside">Registro, herramientas</string>
+    <string name="settings_diagnostics_inside">Herramientas</string>
     <string name="settings_display_title">Pantalla</string>
     <string name="settings_display_inside">120 Hz, densidad, puntero</string>
     <string name="settings_hud_inside">Color, relleno, resplandor, trazos</string>
