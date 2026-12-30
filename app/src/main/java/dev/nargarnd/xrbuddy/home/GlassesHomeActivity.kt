@@ -278,8 +278,8 @@ private fun HomeContent(
     var query by remember { mutableStateOf("") }
     val locales = LocalConfiguration.current.locales
     val clock by produceState(initialValue = "" to "", locales) {
-        val locale = HomeClock.locale(ResourceTexts(context.resources).locale, locales[0])
         while (true) {
+            val locale = HomeClock.locale(ResourceTexts(context.resources).locale, HomeClock.phoneLocales(context)[0])
             val now = Date()
             value = HomeClock.time(context, locale, now) to HomeClock.date(locale, now)
             // Wake just after the next minute boundary instead of polling.

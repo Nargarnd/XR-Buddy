@@ -1,6 +1,9 @@
 package dev.nargarnd.xrbuddy.home
 
+import android.app.LocaleManager
 import android.content.Context
+import android.content.res.Configuration
+import android.os.LocaleList
 import android.text.format.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -8,15 +11,18 @@ import java.util.Locale
 
 /** Glasses Home's clock and date (#225): in the language of its texts, and with the phone's 12 or 24 hour setting. */
 internal object HomeClock {
-    /**
-     * The language of the date: the phone's own ([phone]) when it is a kind of the language of the
-     * [texts], for its order of the words (British or American English); else the one of the texts.
-     */
-    fun locale(texts: Locale, phone: Locale): Locale = if (phone.language == texts.language) phone else texts
+    /** The language of the [texts], as the country of the [phone] writes it: the order of the day and the month. */
+    fun locale(texts: Locale, phone: Locale): Locale =
+        if (phone.language == texts.language) phone else Locale.Builder().setLanguage(texts.language).setRegion(phone.country).build()
+
+    /** The phone's own language and country, also when Android's setting gives XR Buddy another language. */
+    fun phoneLocales(context: Context): LocaleList = context.getSystemService(LocaleManager::class.java).systemLocales
 
     /** Without AM and PM, as the status bar's clock. */
     fun time(context: Context, locale: Locale, at: Date): String {
-        val skeleton = if (DateFormat.is24HourFormat(context)) "Hm" else "hm"
+        // A phone whose setting was never touched goes by its country: the phone's, not that of the app's language.
+        val phone = context.createConfigurationContext(Configuration().apply { setLocales(phoneLocales(context)) })
+        val skeleton = if (DateFormat.is24HourFormat(phone)) "Hm" else "hm"
         return SimpleDateFormat(noDayPeriod(DateFormat.getBestDateTimePattern(locale, skeleton)), locale).format(at)
     }
 

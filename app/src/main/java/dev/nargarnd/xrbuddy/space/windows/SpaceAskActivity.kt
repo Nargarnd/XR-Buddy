@@ -23,10 +23,12 @@ import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -70,11 +72,12 @@ class SpaceAskActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = Unit })
         val pm = packageManager
         val info = runCatching { pm.getApplicationInfo(pkg, 0) }.getOrNull()
-        val label = info?.let { pm.getApplicationLabel(it).toString() } ?: pkg
         val icon = info?.let { runCatching { pm.getApplicationIcon(it).toBitmap(ICON_PX, ICON_PX).asImageBitmap() }.getOrNull() }
         setContent {
             XrTheme {
                 var answered by this@SpaceAskActivity.answered
+                // Read again in a new language: the activity stays as it is then.
+                val label = remember(LocalConfiguration.current.locales) { info?.let { pm.getApplicationLabel(it).toString() } ?: pkg }
                 fun answer(arrival: SpaceWindows.Arrival) {
                     if (answered) return
                     answered = true
