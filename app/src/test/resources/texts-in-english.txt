@@ -12,6 +12,7 @@ media/depth/DepthEngine.kt: ; NPU -> {} ({})
 media/depth/NpuRuntime.kt: {}: SHA-256 {} is not a known release
 session/RestartGuard.kt: diag loop:restart
 session/RestartGuard.kt: unknown
+session/ScreenProtection.kt: XR Buddy screen protection
 space/windows/SpaceLaunch.kt: Exception
 glasses-sdk/glasses/GlassesController.kt: Gen1, V1 packet
 glasses-sdk/glasses/GlassesController.kt: Gen2, V2 packet
