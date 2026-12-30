@@ -41,6 +41,8 @@
     <string name="session_no_display">Glasses display not connected</string>
     <!-- %1$s: the other build of the app, XR Buddy Debug. -->
     <string name="session_other_has_glasses">The glasses are in use by %1$s. Stop its session there first.</string>
+    <!-- %1$s: the error, for a bug report, in English. -->
+    <string name="session_failed">An error stopped the start (%1$s)</string>
     <string name="session_cancelled">The start was cancelled.</string>
     <string name="session_home_refused">Glasses Home can\'t open on the glasses: this phone keeps XR Buddy\'s screens on its own display</string>
     <!-- %1$s: its state, for a bug report, in English. -->

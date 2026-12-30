@@ -112,8 +112,7 @@ internal fun HeadCheckScreen(onBack: () -> Unit) {
             }
         }
 
-        // Not running, with a result from before: what the device report holds now.
-        // The copy that the device report holds, in English.
+        // The last run's result, as the device report has it: in English.
         (state as? HeadCheckRunner.State.Idle)?.last?.let { last ->
             XrCard {
                 SectionLabel(stringResource(R.string.head_check_last))

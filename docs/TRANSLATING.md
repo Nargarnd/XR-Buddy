@@ -65,6 +65,8 @@ window's, which stays in the language it was made in. In a view's `apply` block,
 
 - The log, the device report, the crash record and the output of the diag checks: a bug report must be
   readable, and `tools/regression/smoke.sh` matches lines of the log.
+- "Last result" of Check head tracking: it is the copy that the device report has. The error in brackets at the
+  end of a message ("The glasses did not take a command (…)"), for a bug report.
 - The names XR Buddy, XR Space, Glasses Home, HUD, Shizuku and Moonlight.
 - The names of the display modes: Standard, Wide, 3D, 3D Game, HUD.
 - The docs, issues, commits and PRs.

@@ -759,7 +759,7 @@ class GlassesController(
                 log("Glasses connect failed: ${t.message}")
                 hostImuLinkFailed()
                 teardownLocked()
-                _state.update { it.copy(phase = Phase.Error, lastError = UiText.plain(t.message ?: t.toString())) }
+                _state.update { it.copy(phase = Phase.Error, lastError = UiText(R.string.link_failed, t.message ?: t.toString())) }
             }
         }
     }
@@ -1644,7 +1644,7 @@ class GlassesController(
     private fun report(what: String, code: Int) {
         if (code != Viture.SUCCESS) {
             log("$what: ${Viture.describe(code)}")
-            _state.update { it.copy(lastError = UiText.plain("$what: ${Viture.describe(code)}")) }
+            _state.update { it.copy(lastError = UiText(R.string.link_refused, "$what: ${Viture.describe(code)}")) }
         }
     }
 

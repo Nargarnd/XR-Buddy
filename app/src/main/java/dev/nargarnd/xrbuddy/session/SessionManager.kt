@@ -2581,7 +2581,7 @@ class SessionManager(
         } catch (t: Throwable) {
             log("Session start failed: $t")
             desktop.stop()
-            _state.value = State.Error(UiText.plain(t.message ?: t.toString()))
+            _state.value = State.Error(UiText(R.string.session_failed, t.message ?: t.toString()))
             withContext(Dispatchers.IO) { runCatching { displayConfig.restore(service) } }
         }
     }

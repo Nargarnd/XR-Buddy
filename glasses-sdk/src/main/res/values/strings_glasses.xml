@@ -1,5 +1,6 @@
 <!-- What the control of the glasses says: why it can not run, and its errors. The app shows these texts. USB, VITURE and XR Buddy stay as they are. -->
 <resources>
+    <!-- Why the app can not control the glasses. No full stop in this one and the next three: some places add one. -->
     <string name="link_replug">Plug the glasses in again (XR Buddy has no USB link to control them)</string>
     <!-- The build is the release or the debug build of the app. -->
     <string name="link_other_build">Stop the session in the other XR Buddy build, which has the glasses</string>
@@ -9,6 +10,9 @@
     <string name="link_denied">USB permission denied</string>
     <string name="link_no_glasses">No VITURE glasses on USB (yet)</string>
     <string name="link_not_open">The control link to the glasses did not open</string>
+    <!-- %1$s: the error, for a bug report, in English. The same in the next one. -->
+    <string name="link_failed">The control link to the glasses failed (%1$s)</string>
+    <string name="link_refused">The glasses did not take a command (%1$s)</string>
     <!-- Wide is a display mode. Anchor is a head tracking mode: glasses_dof_anchor in the app. -->
     <string name="link_wide_anchor">Wide works with Anchor only</string>
     <!-- Carina is a name. -->
