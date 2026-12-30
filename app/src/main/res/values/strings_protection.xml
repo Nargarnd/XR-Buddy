@@ -1,0 +1,23 @@
+<!-- Settings › Display › Screen protection (#235). -->
+<resources>
+    <string name="protection_title">Screen protection</string>
+    <!-- At the end of the row that opens the page. Short. -->
+    <string name="protection_on">On</string>
+    <string name="protection_off">Off</string>
+    <string name="protection_switch">Protect the glasses\' screen</string>
+    <string name="protection_switch_caption">Rests the screen when nobody looks at it, so a still picture leaves no mark</string>
+    <string name="protection_switch_caption_off">Off: a picture that stays still for hours can leave a permanent mark on the glasses\' screen (burn-in)</string>
+    <string name="protection_black_after">Black when the glasses are off your head, after</string>
+    <string name="protection_black_after_caption">Apps and films go on. The picture comes back when you put the glasses on, or use the trackpad, mouse or keyboard.</string>
+    <!-- The times to choose from: very short, five in one row. -->
+    <string name="protection_seconds">%1$d s</string>
+    <string name="protection_minutes">%1$d min</string>
+    <string name="protection_never">Never</string>
+    <!-- Why the choice of the time is greyed out. -->
+    <string name="protection_unavailable_off">Turn on \"Protect the glasses\' screen\" first</string>
+    <string name="protection_unavailable_sensor">Needs glasses with a wear sensor</string>
+    <!-- "Settings › Advanced" is the page with the setting of the USB link. -->
+    <string name="protection_unavailable_link">Needs the glasses\' USB link during a session: Settings › Advanced</string>
+    <!-- A session runs, but the app could not open its USB link to the glasses. "Connect" is a button of the Glasses panel. -->
+    <string name="protection_unavailable_closed">XR Buddy has no USB link to the glasses now: tap Connect in the Glasses panel</string>
+</resources>

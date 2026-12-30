@@ -34,6 +34,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *         space:<vd | pose[:<seconds>] | drift | calib[:forget] | latency | filter:<fusion|gyro> | open[:<package[/activity]>|home] |
  *               close:<id|all>[:app|phone] | layout | resume | ...> (the full list: the `space` branch below) |
  *         camera:<on | small | full | next | off | dump | uvc | sdk | auto> |
+ *         oled[:worn:<0|1|auto> | :idle:<seconds|auto> | :pause[:<minutes>]] |
  *         depthmodels[:reset] | sibling | audio | input[:<on|off|toggle>] | crash[:test|forget] |
  *         npu[:<on | off | download | install:<path> | failtest:<0|1> | recompile | remove>] | power[:<seconds>] |
  *         depthperf[:reset] | depth[:badmap:<nan|inf|const>[:<gpu|gpu32|cpu>] | :badmap:off]
@@ -810,6 +811,19 @@ class DiagReceiver : BroadcastReceiver() {
             "audio" -> kotlin.concurrent.thread(name = "diag-audio") { app.log.log("audio: ${app.session.audio.report()}") }
             // The release build installed next to this one: whether it or this build holds the glasses.
             "sibling" -> kotlin.concurrent.thread(name = "diag-sibling") { app.log.log("sibling: ${app.session.siblingReport()}") }
+            // Burn-in protection (#235): the state; the wear sensor played; other times; a pause that ends by itself.
+            "oled" -> {
+                val value = arg?.substringAfter(':', "").orEmpty()
+                val p = app.session.protection
+                when (arg?.substringBefore(':')) {
+                    null, "" -> {}
+                    "worn" -> p.simulateWear(when (value) { "1" -> dev.nargarnd.xrbuddy.session.RestRules.Wear.On; "0" -> dev.nargarnd.xrbuddy.session.RestRules.Wear.Off; else -> null })
+                    "idle" -> p.simulateAfter(value.toLongOrNull()?.let { it.coerceIn(1, 3600) * 1000 })
+                    "pause" -> p.pause((value.toLongOrNull() ?: 10L).coerceIn(0, 60) * 60_000)
+                    else -> app.log.log("diag: oled takes worn:<0|1|auto> | idle:<seconds|auto> | pause[:<minutes, 60 at most>]")
+                }
+                app.log.log("oled: ${p.summary()}")
+            }
             "wear" -> app.log.log("wear status (cached) = ${app.glasses.state.value.wearStatus}")
             else -> app.log.log("diag: unknown check '$check'")
         }

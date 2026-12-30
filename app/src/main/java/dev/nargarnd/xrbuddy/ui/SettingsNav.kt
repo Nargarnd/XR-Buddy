@@ -7,7 +7,7 @@ import dev.nargarnd.xrbuddy.tour.Tours
 internal enum class Screen {
     Home, Sbs, Setup, Wizard, Settings,
     Settings3D, SettingsCamera, Diagnostics, SettingsDisplay, SettingsHud, SettingsSession, SettingsSound, SettingsTrackpad,
-    SpaceSettings, SpaceCalibrate, Advanced, SettingsTour, HeadCheck,
+    SpaceSettings, SpaceCalibrate, Advanced, SettingsTour, HeadCheck, SettingsProtection,
 }
 
 /** A row of Settings: the subsection it opens, its title, and what is inside (shown on its right). */
@@ -35,7 +35,7 @@ internal val SETTINGS_SECTIONS = listOf(
 /**
  * The tour of [screen] (#122). The guided setup, the calibration and the head tracking check (each a
  * list of steps already) and Settings › App tour have none, nor do the Settings subsections whose labels and captions say
- * all there is to say (3D, Camera, HUD, Session, Trackpad).
+ * all there is to say (3D, Camera, HUD, Screen protection, Session, Trackpad).
  */
 internal fun tourOf(screen: Screen): Tour? = when (screen) {
     Screen.Home -> Tours.Main
@@ -47,14 +47,15 @@ internal fun tourOf(screen: Screen): Tour? = when (screen) {
     Screen.SettingsSound -> Tours.SettingsSound
     Screen.SpaceSettings -> Tours.SpaceSettings
     Screen.Advanced -> Tours.Advanced
-    Screen.Wizard, Screen.SpaceCalibrate, Screen.SettingsTour, Screen.HeadCheck -> null
+    Screen.Wizard, Screen.SpaceCalibrate, Screen.SettingsTour, Screen.HeadCheck, Screen.SettingsProtection -> null
     Screen.Settings3D, Screen.SettingsCamera, Screen.SettingsHud, Screen.SettingsSession, Screen.SettingsTrackpad -> null
 }
 
-/** Where Back goes from [screen]: a subsection returns to Settings, the calibration to XR Space, the head tracking check to Diagnostics, the rest to Home. */
+/** Where Back goes from [screen]: a subsection returns to Settings, the calibration to XR Space, the head tracking check to Diagnostics, the screen protection to Display, the rest to Home. */
 internal fun parentOf(screen: Screen): Screen = when {
     screen == Screen.SpaceCalibrate -> Screen.SpaceSettings
     screen == Screen.HeadCheck -> Screen.Diagnostics
+    screen == Screen.SettingsProtection -> Screen.SettingsDisplay
     SETTINGS_SECTIONS.any { it.screen == screen } -> Screen.Settings
     else -> Screen.Home
 }

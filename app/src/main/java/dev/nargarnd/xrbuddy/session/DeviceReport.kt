@@ -66,6 +66,7 @@ object DeviceReport {
         } ?: "none"))
         appendLine()
         appendLine("External input: ${app.session.input.summary()}")
+        appendLine("Screen protection: ${app.session.protection.summary()}")
         appendLine("Depth model: ${DepthPerf.measures.value.entries.joinToString { (p, m) -> "${p.name} ${m.ms} ms on ${m.accelerator}" }.ifEmpty { "not run yet" }}")
         // Which path the model runs on and what its maps looked like (#196).
         appendLine("  ${DepthPerf.report()}")
