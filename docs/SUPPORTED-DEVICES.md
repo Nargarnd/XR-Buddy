@@ -71,6 +71,7 @@ install on it, and the control was not yet tried on a console.
 | Brightness, volume, lens tint | Yes | Brightness and volume; tint on or off, none on the Pro 2 (untested) | Greyed (glasses' buttons) |
 | Unlock when the glasses come off | Yes | If they have a wear sensor | Greyed |
 | Black picture while the glasses are not worn (burn-in protection) | Yes | If they have a wear sensor (untested) | Greyed |
+| Dimming, dark screen and pixel shift in a session (burn-in protection) | Yes | Yes (untested) | Yes (untested) |
 | Camera peek | Yes | No | No |
 
 VITURE glasses are driven by XR Buddy's own protocol ([VITURE-PROTOCOL.md](VITURE-PROTOCOL.md)): the
