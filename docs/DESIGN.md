@@ -75,6 +75,11 @@ Home, raises the foreground service, builds the pointer and cursor overlay.
   recorded with what `dumpsys display` said about the display just before (listed but disabled, not
   listed, listed and enabled): the diag check `recovery` and the device report show the tally.
 - When the phone sleeps, Android turns the external display off too. Lock mode exists for that.
+- The glasses' panels are OLED: a still picture can burn in. During a session, 30 s after the wear sensor
+  says that the glasses came off (Settings › Display › Screen protection), an opaque black overlay window
+  covers the glasses display (`ScreenProtection`, rules in `RestRules`); the session goes on under it. It
+  goes when the glasses are put on, or with input for the glasses, whose first gesture only wakes the
+  picture. A wear value counts only while the USB link is open: an old one never makes the picture black.
 - `KEYCODE_APP_SWITCH` always opens Recents on the phone; the running-apps overlay is our own.
 - The IME does not appear on the glasses by default; text is typed on the phone and injected.
 - Freeform windows on the glasses are rendered scaled down like HyperOS mini windows, and the

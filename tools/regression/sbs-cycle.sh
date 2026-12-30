@@ -12,8 +12,8 @@
 #
 # Needs what smoke.sh needs: glasses plugged in, Shizuku running, a debug build, the test clip
 # files/test/mono.mp4 in the app's private storage. Like smoke.sh it turns the phone's "stay awake"
-# on for the run and off at the end, whatever it was before. It leaves the session in the mode it started from
-# (the player restores it). If it reports a loop, stop the player (diag sbs:stop); if the display
+# on for the run and off at the end, whatever it was before. The session comes back in the mode it started
+# from (the player restores it), and the script then stops it, as smoke.sh does (KEEP_SESSION=1 leaves it). If it reports a loop, stop the player (diag sbs:stop); if the display
 # keeps re-plugging, unplug the glasses. It tests the debug build (XRBUDDY_PKG names another), which
 # installs next to the release; see smoke.sh.
 set -u
@@ -31,10 +31,10 @@ now() { adb shell date +%s.%N < /dev/null | tr -d '\r' | cut -c1-14; }
 
 LOG=$(mktemp); LOGCAT=; SYSLOG=
 # KEEP_LOG=1 keeps the log of a passing run too.
-trap 'kill $LOGCAT $SYSLOG 2>/dev/null; [ -n "${KEEP_LOG:-}" ] && cp "$LOG" "$LOG.keep" && echo "      log kept in $LOG.keep"; rm -f "$LOG"; adb shell svc power stayon false < /dev/null' EXIT
+trap 'kill $LOGCAT $SYSLOG 2>/dev/null; [ -n "${KEEP_LOG:-}" ] && cp "$LOG" "$LOG.keep" && echo "      log kept in $LOG.keep"; rm -f "$LOG"; send oled:pause:0; if [ -z "${KEEP_SESSION:-}" ]; then send stop; echo "The session is stopped. Unplug the glasses if you are done."; fi; adb shell svc power stayon false < /dev/null' EXIT
 wake; adb shell svc power stayon true < /dev/null
 # The broadcast starts the app if it isn't running: its process id is needed below.
-send state; sleep 2
+send oled:pause:15; send state; sleep 2
 PID=$(adb shell pidof "$PKG" < /dev/null | tr -d '\r')
 if [ -z "$PID" ]; then echo "FAIL  $PKG is not running"; exit 1; fi
 adb logcat -c < /dev/null

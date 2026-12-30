@@ -36,13 +36,16 @@ class SettingsNavTest {
     @Test fun `Back from the head tracking check goes to Diagnostics`() =
         assertEquals(Screen.Diagnostics, parentOf(Screen.HeadCheck))
 
+    @Test fun `Back from the screen protection goes to Display`() =
+        assertEquals(Screen.SettingsDisplay, parentOf(Screen.SettingsProtection))
+
     @Test fun `the main screen's other pages go back to it`() {
         listOf(Screen.Sbs, Screen.Setup).forEach { assertEquals(Screen.Home, parentOf(it)) }
     }
 
     @Test fun `every page is Home, a row of Settings, or one of the pages Back knows`() {
         val known = SETTINGS_SECTIONS.map { it.screen }.toSet() +
-            setOf(Screen.Home, Screen.Sbs, Screen.Setup, Screen.Wizard, Screen.Settings, Screen.SpaceCalibrate, Screen.HeadCheck)
+            setOf(Screen.Home, Screen.Sbs, Screen.Setup, Screen.Wizard, Screen.Settings, Screen.SpaceCalibrate, Screen.HeadCheck, Screen.SettingsProtection)
         assertEquals(Screen.entries.toSet(), known)
     }
 }
@@ -50,7 +53,7 @@ class SettingsNavTest {
 class ScreenTourTest {
     @Test fun `a page has a tour, except the lists of steps and the pages that explain themselves`() {
         val none = setOf(
-            Screen.Wizard, Screen.SpaceCalibrate, Screen.SettingsTour, Screen.HeadCheck,
+            Screen.Wizard, Screen.SpaceCalibrate, Screen.SettingsTour, Screen.HeadCheck, Screen.SettingsProtection,
             Screen.Settings3D, Screen.SettingsCamera, Screen.SettingsHud, Screen.SettingsSession, Screen.SettingsTrackpad,
         )
         Screen.entries.forEach { s -> assertEquals(s.name, s !in none, tourOf(s) != null) }

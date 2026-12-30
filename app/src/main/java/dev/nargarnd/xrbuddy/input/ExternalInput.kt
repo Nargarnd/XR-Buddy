@@ -51,6 +51,8 @@ class ExternalInput(
     private val shell: () -> IShellService?,
     /** The session's pointer: XR Space's while it is open, else the display's. */
     private val pointer: () -> PointerSink?,
+    /** Input for the glasses: true when it only wakes their black picture and stays here (`ScreenProtection.input`). */
+    private val wakes: () -> Boolean,
     session: StateFlow<Boolean>,
     private val mouseSpeed: () -> Float,
     private val scrollSpeed: () -> Float,
@@ -242,7 +244,8 @@ class ExternalInput(
             KeyRouting.Route.Phone -> { counts.toPhone++; false }
             KeyRouting.Route.Swallow -> true
             KeyRouting.Route.Toggle -> { toggle(KeyRouting.SHORTCUT); true }
-            is KeyRouting.Route.Send -> { deliver(r.target, event, side); true }
+            // A release always goes on: its key may have gone down before.
+            is KeyRouting.Route.Send -> { if (!(event.action == KeyEvent.ACTION_DOWN && wakes())) deliver(r.target, event, side); true }
         }
     }
 
@@ -395,6 +398,7 @@ class ExternalInput(
         val captured = event.isFromSource(InputDevice.SOURCE_MOUSE_RELATIVE)
         if (!captured && !event.isFromSource(InputDevice.SOURCE_MOUSE)) return false
         val sink = pointer() ?: return false // the session's pointer is not ready yet (a start, a restart)
+        if (wakes()) return true
         val stream = (sink as? PointerController)?.let { stream(it.displayId) }
         if ((stream != null) != mouseOnStream) {
             // From the pointer to the stream or back: what is held on the one let go.

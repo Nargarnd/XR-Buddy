@@ -20,6 +20,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import dev.nargarnd.xrbuddy.session.PicturePath
+import dev.nargarnd.xrbuddy.session.ScreenProtection
 import dev.nargarnd.xrbuddy.session.SessionManager
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import androidx.compose.runtime.Composable
@@ -31,8 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.home.AppCatalog
 import dev.nargarnd.xrbuddy.home.AppEntry
@@ -123,7 +126,7 @@ internal fun CameraSettingsScreen(onBack: () -> Unit) {
 
 /** Settings › Display: the glasses display, the phone's screen during a session, and the cursor. */
 @Composable
-internal fun DisplaySettingsScreen(onBack: () -> Unit) {
+internal fun DisplaySettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     val app = XrBuddyApp.from(LocalContext.current)
     val settings by app.session.settings.collectAsStateWithLifecycle()
     val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
@@ -155,7 +158,51 @@ internal fun DisplaySettingsScreen(onBack: () -> Unit) {
             Divider()
             ToggleRow("Draw cursor on the glasses", settings.drawCursor, caption = "Needs a session restart") { v -> app.session.updateSettings { it.copy(drawCursor = v) } }
             Divider()
+            ValueRow(
+                stringResource(R.string.protection_title), stringResource(if (settings.protectScreen) R.string.protection_on else R.string.protection_off),
+                onClick = { onOpen(Screen.SettingsProtection) },
+            )
+            Divider()
             AyaneoScreenFixRow(app)
+        }
+    }
+}
+
+/** Settings › Display › Screen protection (#235): the burn-in protection of the glasses' OLED panels ([ScreenProtection]). */
+@Composable
+internal fun ProtectionSettingsScreen(onBack: () -> Unit) {
+    val app = XrBuddyApp.from(LocalContext.current)
+    val settings by app.session.settings.collectAsStateWithLifecycle()
+    val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
+    SettingsPage(stringResource(R.string.protection_title), onBack) {
+        XrCard {
+            ToggleRow(
+                stringResource(R.string.protection_switch), settings.protectScreen,
+                caption = stringResource(if (settings.protectScreen) R.string.protection_switch_caption else R.string.protection_switch_caption_off),
+            ) { v -> app.session.updateSettings { it.copy(protectScreen = v) } }
+            Divider()
+            val reason = when {
+                !settings.protectScreen -> stringResource(R.string.protection_unavailable_off)
+                !caps.wearSensor -> stringResource(R.string.protection_unavailable_sensor)
+                settings.linkPolicy == SessionManager.LinkPolicy.OnDemand -> stringResource(R.string.protection_unavailable_link)
+                else -> null
+            }
+            AvailableWhen(reason) {
+                Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.protection_black_after), color = Xr.Text, fontSize = XrType.Body)
+                    Segmented(
+                        ScreenProtection.OFF_AFTER_S.map { s ->
+                            s to when {
+                                s == 0 -> stringResource(R.string.protection_never)
+                                s < 60 -> stringResource(R.string.protection_seconds, s)
+                                else -> stringResource(R.string.protection_minutes, s / 60)
+                            }
+                        },
+                        selected = settings.protectOffAfterS,
+                    ) { s -> app.session.updateSettings { it.copy(protectOffAfterS = s) } }
+                    Text(stringResource(R.string.protection_black_after_caption), color = Xr.TextDim, fontSize = XrType.Small)
+                }
+            }
         }
     }
 }

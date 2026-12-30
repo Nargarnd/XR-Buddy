@@ -148,6 +148,10 @@ To go back to an SDK-free build, delete both copied paths and `glasses-sdk/.cxx`
   is in front.
 - **Some characters do not arrive from an external keyboard.** Characters that a US keyboard can't
   type, such as ñ, á or €, are dropped in the apps on the glasses.
+- **The picture on the glasses goes black.** XR Buddy rests the glasses' OLED screen while nobody wears
+  them, 30 seconds after they come off. Put them on, or touch the trackpad: the picture comes back. If it
+  goes black while you wear them, the wear sensor does not see your face: clean the inside between the
+  lenses, or change the time or turn it off in Settings › Display › Screen protection.
 - **Camera peek stays black after installing an update.** Android asks again for USB access to the
   camera after every install. Accept the dialog on the phone.
 - **An AYANEO console's screen goes black when the glasses are plugged in.** AYANEO's Android

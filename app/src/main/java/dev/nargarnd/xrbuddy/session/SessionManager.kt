@@ -145,6 +145,10 @@ class SessionManager(
         val hudGlow: Float = 0.40f,
         /** HUD wide-stroke fill opacity, 0..1 (0 = outlines only, 1 = solid). */
         val hudStroke: Float = 0.25f,
+        /** Burn-in protection of the glasses' OLED panels ([ScreenProtection], #235): the main switch. */
+        val protectScreen: Boolean = true,
+        /** The picture goes black this many seconds after the glasses come off; 0 is never. */
+        val protectOffAfterS: Int = 30,
     )
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -306,7 +310,23 @@ class SessionManager(
         context, { shell.service }, { pointer },
         session = _state.map { it is State.Active }.distinctUntilChanged().stateIn(scope, SharingStarted.Eagerly, false),
         mouseSpeed = { _settings.value.mouseSpeed }, scrollSpeed = { _settings.value.scrollSpeed },
-        scope = scope, log = log,
+        wakes = { protection.input() }, scope = scope, log = log,
+    )
+
+    /** The glasses' panels rest while nobody wears them (#235). */
+    val protection: ScreenProtection = ScreenProtection(
+        context, scope,
+        wear = glasses.state.map {
+            when {
+                it.phase != GlassesController.Phase.Connected -> RestRules.Wear.Unknown
+                it.wearStatus == 1 -> RestRules.Wear.On
+                it.wearStatus == 0 -> RestRules.Wear.Off
+                else -> RestRules.Wear.Unknown
+            }
+        },
+        config = _settings.map { RestRules.Config(it.protectScreen, it.protectOffAfterS.takeIf { s -> s > 0 }?.let { s -> s * 1000L }) },
+        active = _state.map { it as? State.Active }.distinctUntilChanged(),
+        log = log,
     )
 
     /** The 3D desktop; running only while a session is Active with [State.Active.desktop3d]. */
@@ -1416,6 +1436,7 @@ class SessionManager(
             _probedModes.value = (_probedModes.value + (code to accepted)).also(::saveProbedModes)
         }
         calls.start()
+        protection.start()
         // Incoming call while a session is active: card on the glasses; volume keys answer/reject.
         scope.launch {
             calls.state.collectLatest { c ->
@@ -2801,6 +2822,8 @@ class SessionManager(
         hudColor = prefs.getInt("hudColor", HUD_MINT),
         hudFill = prefs.getFloat("hudFill", 0.06f),
         hudGlow = prefs.getFloat("hudGlow", 0.40f),
+        protectScreen = prefs.getBoolean("protectScreen", true),
+        protectOffAfterS = prefs.getInt("protectOffAfterS", 30).takeIf { it in ScreenProtection.OFF_AFTER_S } ?: 30,
         hudStroke = prefs.getFloat("hudStroke", 0.25f),
         display = DisplayConfig.Prefs(
             density = prefs.getInt("density", 240),
@@ -2842,6 +2865,8 @@ class SessionManager(
             .putFloat("hudFill", s.hudFill)
             .putFloat("hudGlow", s.hudGlow)
             .putFloat("hudStroke", s.hudStroke)
+            .putBoolean("protectScreen", s.protectScreen)
+            .putInt("protectOffAfterS", s.protectOffAfterS)
             .putInt("density", s.display.density)
             .putBoolean("ignoreOrientation", s.display.ignoreOrientation)
             // freeform / forceDesktopMode are parked and forced off in loadSettings; not persisted.

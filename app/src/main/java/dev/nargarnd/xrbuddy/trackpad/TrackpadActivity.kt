@@ -270,7 +270,9 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
     val settings by app.session.settings.collectAsStateWithLifecycle()
     val glasses by app.glasses.state.collectAsStateWithLifecycle()
     val locked by app.session.lock.locked.collectAsStateWithLifecycle()
-    val pointer = app.session.pointer
+    // What reaches the glasses also wakes their black picture (#235).
+    val sink = app.session.pointer
+    val pointer = remember(sink) { sink?.let { dev.nargarnd.xrbuddy.session.WakingSink(it, app.session.protection) } }
     var showTyping by remember { mutableStateOf(false) }
     var showGlasses by remember { mutableStateOf(false) }
     var showModes by remember { mutableStateOf(false) }
