@@ -22,7 +22,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  * The debug build's id has a `.debug` suffix and its classes don't, so the class name is written out.
  *
  * Checks: info | imu_pose | imu_raw[:<rate code 0..5>[:<seconds>]] | imu_bypass | imu_stream:<rate code|off> | imu_tap[:<reports>] | hostimu[:<seconds>|on|off] |
- *         axes[:set:<x>,<y>,<z> | clear] | xreal[:sim[:<host>|:off] | bright:<n> | tint:<n> | 3d:<0|1>] | duty:<0..100> | mode:<hex code> | keep |
+ *         axes[:set:<x>,<y>,<z> | clear] | xreal[:sim[:<host>|:off|:replug[:<ms>]] | bright:<n> | tint:<n> | 3d:<0|1>] | duty:<0..100> | mode:<hex code> | keep |
  *         standard | usb | sdklog:<0..3> | link:<ondemand|session|always> | connect | wear | hz120:<0|1> |
  *         display | state | start | autostart:<on|off> | home[:where|simulate-refused|clear] | tasks | launch:<package/class> | stop | gc | recovery[:reset] |
  *         loop[:restart | reset | forget | unshown:<1200|both|gone|off>] |
@@ -754,7 +754,7 @@ class DiagReceiver : BroadcastReceiver() {
                 else -> app.log.log("diag: glasses needs generic|auto|link:hid|link:sdk|link:auto")
             }
             // XREAL One glasses (#210): the device report's lines; sim[:<host>] takes tools/xreal-sim for a pair
-            // (127.0.0.1 with `adb reverse`), sim:off ends it; bright:<0..8>, tint:<0..8>, 3d:<0|1> as the app sends them.
+            // (127.0.0.1 with `adb reverse`), sim:off ends it, sim:replug[:<ms>] takes it off USB for that time; bright:<0..8>, tint:<0..8>, 3d:<0|1> as the app sends them.
             "xreal" -> {
                 val x = app.glasses.xreal
                 val a = arg.orEmpty().split(':', limit = 2)
@@ -762,11 +762,12 @@ class DiagReceiver : BroadcastReceiver() {
                 when {
                     arg == null -> x.report().ifEmpty { listOf("none seen yet") }.forEach { app.log.log("xreal: $it") }
                     arg == "sim:off" -> x.simulate(null)
+                    a.getOrNull(1)?.startsWith("replug") == true -> x.simulateReplug(a[1].substringAfter(':', "2000").toLongOrNull() ?: 2000L)
                     a[0] == "sim" -> x.simulate(a.getOrNull(1) ?: "127.0.0.1")
                     a[0] == "bright" && n != null -> x.setBrightness(n)
                     a[0] == "tint" && n != null -> x.setFilmSteps(n)
                     a[0] == "3d" && n != null -> x.setCanvas(if (n == 1) dev.nargarnd.xrbuddy.glasses.Canvas.Sbs3D else dev.nargarnd.xrbuddy.glasses.Canvas.Standard)
-                    else -> app.log.log("diag: xreal takes sim[:<host>|:off], bright:<0..8>, tint:<0..8> or 3d:<0|1>")
+                    else -> app.log.log("diag: xreal takes sim[:<host>|:off|:replug[:<ms>]], bright:<0..8>, tint:<0..8> or 3d:<0|1>")
                 }
             }
             "displays" -> when (arg) {

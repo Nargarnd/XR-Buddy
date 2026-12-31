@@ -155,15 +155,31 @@ object XrealProtocol {
  */
 data class XrealModel(
     val name: String,
-    val pids: Set<Int>,
+    /** The USB product id it was found with. */
+    val pid: Int,
     /** XREAL's published figure, for a pair whose factory configuration can't be read; null when the model is not known. */
     val fovDiagonalDeg: Float?,
 ) {
     companion object {
-        val ALL = listOf(
-            XrealModel("XREAL One", setOf(0x0438), 50f),
-            XrealModel("XREAL One Pro", setOf(0x0436), 57f),
+        val ONE = XrealModel("XREAL One", 0x0438, 50f)
+        private val ALL = listOf(ONE, XrealModel("XREAL One Pro", 0x0436, 57f))
+
+        /**
+         * Ids nobody confirmed: they only give the name of a pair that has the network interface.
+         * 0x0435 and 0x0437 are also what the One Pro and the One show in their firmware's recovery
+         * mode (xr-tools), where they are not to be controlled.
+         */
+        private val UNCONFIRMED = mapOf(
+            0x0437 to "XREAL One", 0x0435 to "XREAL One Pro",
+            0x043D to "XREAL 1S", 0x043E to "XREAL 1S",
+            0x0443 to "XREAL One Pro+", 0x0444 to "XREAL One Pro+",
+            0x1D9C to "ROG XREAL R1", 0x1D9D to "ROG XREAL R1", 0x1E74 to "ROG XREAL R1",
         )
+        /** ASUS makes the R1: which of the two vendors it has on USB is not known. */
+        private const val VENDOR_ASUS = 0x0B05
+        val VENDORS = setOf(XrealProtocol.VENDOR_ID, VENDOR_ASUS)
+        /** XREAL Aura: other glasses, not known to speak this protocol. */
+        private val OTHERS = setOf(0x0439, 0x043A)
 
         /** USB interface class and subclasses (ECM, NCM) of a network interface. */
         private const val CLASS_COMM = 2
@@ -175,10 +191,15 @@ data class XrealModel(
          * [interfaces]: class and subclass of each.
          */
         fun of(vid: Int, pid: Int, productName: String?, interfaces: List<Pair<Int, Int>>): XrealModel? {
-            if (vid != XrealProtocol.VENDOR_ID) return null
-            ALL.firstOrNull { pid in it.pids }?.let { return it }
+            val name = UNCONFIRMED[pid]
+            when (vid) {
+                XrealProtocol.VENDOR_ID -> ALL.firstOrNull { it.pid == pid }?.let { return it }
+                VENDOR_ASUS -> if (name?.contains("R1") != true) return null
+                else -> return null
+            }
+            if (pid in OTHERS) return null
             if (interfaces.none { (c, s) -> c == CLASS_COMM && s in SUBCLASS_NETWORK }) return null
-            return XrealModel(productName?.trim().orEmpty().ifEmpty { "XREAL" }, setOf(pid), null)
+            return XrealModel(name ?: productName?.trim().orEmpty().ifEmpty { "XREAL" }, pid, null)
         }
     }
 }
@@ -400,9 +421,13 @@ class XrealSampler(private val config: XrealConfig, private val axes: ImuAxes, p
     /** Reports that were not in the stream, by their number. */
     @Volatile var lost = 0L
         private set
-    /** Reports with a value that is not a number. */
+    /** Reports left out: a value that is not a number, or that the sensor can't measure. */
     @Volatile var odd = 0L
         private set
+    /** The values of the first one, for the report. */
+    @Volatile var firstOdd = ""
+        private set
+    private var temp = 30f
 
     /** One motion report. */
     fun add(r: XrealReports) {
@@ -413,11 +438,16 @@ class XrealSampler(private val config: XrealConfig, private val axes: ImuAxes, p
         }
         lastNumber = number
         val t = r.timeNs
-        val temp = r.tempC
         for (i in 0..2) { v[i] = r.gyro(i); v[3 + i] = r.accel(i) }
-        var finite = temp.isFinite()
-        for (x in v) if (!x.isFinite()) finite = false
-        if (!finite) { odd++; return }
+        // Written so that NaN fails too. Only the whole range counts: a shock is a good sample.
+        var possible = true
+        for (i in 0..2) if (!(abs(v[i]) <= MAX_GYRO && abs(v[3 + i]) <= MAX_ACCEL)) possible = false
+        if (!possible) {
+            if (odd++ == 0L) firstOdd = " (first: gyro ${v[0]} ${v[1]} ${v[2]}, accel ${v[3]} ${v[4]} ${v[5]})"
+            return
+        }
+        // Only the bias needs it: a wrong one is no reason to lose the motion.
+        if (r.tempC in MIN_TEMP..MAX_TEMP) temp = r.tempC
         // A gap or a clock that started again: what was collected belongs to before it.
         if (n > 0 && (t <= last || t - last > MAX_STEP_NS)) reset()
         last = t
@@ -444,6 +474,13 @@ class XrealSampler(private val config: XrealConfig, private val axes: ImuAxes, p
     companion object {
         /** The picture's frame (x right, y down, z forward) in the app's (x right, y up, z back). */
         val AXES = ImuAxes(1, -2, -3)
+        /** rad/s, a little over 2000° a second, the widest range of such sensors in use and far above a head. */
+        private const val MAX_GYRO = 35f
+        /** m/s², a little over 16 g, their widest range. */
+        private const val MAX_ACCEL = 160f
+        /** °C. */
+        private const val MIN_TEMP = -40f
+        private const val MAX_TEMP = 125f
         private const val MAX_STEP_NS = 10_000_000L
         /** A larger jump of the number is a counter that started again. */
         private const val MAX_LOST = 100_000

@@ -125,7 +125,7 @@ as a display only.
 |---|---|---|
 | One | USB product `0x0438` | the pair's own figure; 50° (XREAL's) when it is not read |
 | One Pro | USB product `0x0436` | the pair's own figure; 57° (XREAL's) when it is not read |
-| 1S and other One models | XREAL glasses with a USB network | the pair's own figure |
+| 1S, One Pro+, R1 and other One models | XREAL glasses with a USB network; the ids known for them are not confirmed | the pair's own figure |
 
 - The glasses talk to the phone over a network on the USB cable, so the phone must bring that network up.
   When it does not, the controls are greyed with that reason and the glasses stay a display. The phone keeps its own

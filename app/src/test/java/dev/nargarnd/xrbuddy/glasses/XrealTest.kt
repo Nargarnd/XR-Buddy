@@ -72,6 +72,32 @@ class XrealTest {
         assertNull(XrealModel.of(0x0BDA, 0x0438, "USB LAN", listOf(2 to 6)))
     }
 
+    @Test fun unconfirmedIdsOnlyNameAPairWithTheNetwork() {
+        val network = listOf(3 to 0, 2 to 13)
+        assertEquals(XrealModel("XREAL 1S", 0x043E, null), XrealModel.of(0x3318, 0x043E, null, network))
+        assertEquals("XREAL One Pro+", XrealModel.of(0x3318, 0x0443, null, network)?.name)
+        assertEquals("XREAL One", XrealModel.of(0x3318, 0x0437, null, network)?.name)
+        assertNull("the One in recovery mode", XrealModel.of(0x3318, 0x0437, null, listOf(3 to 0)))
+        assertNull("the Aura", XrealModel.of(0x3318, 0x0439, "XREAL Aura", network))
+        assertEquals("ROG XREAL R1", XrealModel.of(0x3318, 0x1D9C, null, network)?.name)
+        assertEquals("ROG XREAL R1", XrealModel.of(0x0B05, 0x1E74, null, network)?.name)
+        assertNull("another ASUS network adapter", XrealModel.of(0x0B05, 0x043D, "USB LAN", network))
+    }
+
+    /** A damaged value must not turn the head; a shock or a fast turn is a good sample. */
+    @Test fun impossibleValuesAreLeftOut() {
+        val still = floatArrayOf(0f, 0f, 0f)
+        val one = floatArrayOf(0f, 9.8f, 0f)
+        val (got, sampler) = sample(XrealConfig.nominal(""), listOf(
+            report(1, still, one), report(2, floatArrayOf(0f, 1e6f, 0f), one), report(3, still, floatArrayOf(0f, 0f, -1e9f)),
+            report(4, floatArrayOf(Float.POSITIVE_INFINITY, 0f, 0f), one),
+            report(5, floatArrayOf(0f, 34f, 0f), one), report(6, still, floatArrayOf(0f, 150f, 0f)), report(7, still, still),
+        ))
+        assertEquals(3L, sampler.odd)
+        assertTrue(sampler.firstOdd, sampler.firstOdd.contains("1000000"))
+        assertEquals(4, got.t.size)
+    }
+
     @Test fun theGlassesNetworkIsPreferred() {
         val glasses = XrealNetwork.rank(listOf("fe80::1", "169.254.2.10"), wired = true, routed = true)
         val dock = XrealNetwork.rank(listOf("192.168.1.7"), wired = true, routed = false)

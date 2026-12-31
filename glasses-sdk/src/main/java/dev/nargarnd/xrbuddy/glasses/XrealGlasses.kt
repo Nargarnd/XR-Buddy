@@ -87,7 +87,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(ctx: Context, intent: Intent) {
             val d = intent.getParcelableExtra(UsbManager.EXTRA_DEVICE, UsbDevice::class.java) ?: return
-            if (d.vendorId != XrealProtocol.VENDOR_ID) return
+            if (d.vendorId !in XrealModel.VENDORS) return
             lookOnUsb()
             if (autoConnect && _usbPresent.value) connect()
         }
@@ -120,10 +120,12 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
             log("XREAL: the glasses left USB")
             _usbPresent.value = false
             // A stream asked for stays asked for: some phones see the glasses leave and come back at a
-            // display re-plug. The session's end takes it back ([closeImu]).
-            asked = null
-            askedWide = null
+            // display re-plug. The session's end takes it back ([closeImu]). A 3D switch the glasses
+            // took is still checked when they are back soon ([forgetCanvas]).
+            if (asked?.sent != true) asked = null
             worker.post {
+                worker.removeCallbacks(forgetCanvas)
+                worker.postDelayed(forgetCanvas, REPLUG_MS)
                 teardownLocked("unplugged")
                 keepReport()
                 if (!_usbPresent.value) network.stop()
@@ -132,9 +134,10 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
             }
             return
         }
-        if (reported?.pids != m.pids) { results.clear(); lastStream = emptyList() }
+        val otherModel = reported?.pid != m.pid
+        if (otherModel) { results.clear(); lastStream = emptyList() }
         reported = m
-        log("XREAL: ${m.name} on USB (pid 0x${m.pids.first().toString(16)}); control over their USB network, NOT verified on real glasses")
+        log("XREAL: ${m.name} on USB (pid 0x${m.pid.toString(16)}); control over their USB network, NOT verified on real glasses")
         pluggedAt = SystemClock.uptimeMillis()
         if (simulated == null) network.start()
         // After a re-plug that was too short for a detach to be seen: the old connection is dead.
@@ -144,7 +147,11 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
             config = null
             networkLines = emptyList()
             _state.value = GlassesState(device = d, marketName = m.name, displayMode = displayMode)
-            if (hostImu != null) connectLocked()
+            worker.removeCallbacks(forgetCanvas)
+            if (otherModel) forgetCanvas.run()
+            // The display has its whole time again, from here.
+            asked?.takeIf { it.sent }?.let { awaitCanvas(it.canvas) }
+            if (hostImu != null || backTo2d) connectLocked()
         }
         _usbPresent.value = true
     }
@@ -152,7 +159,14 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
     /** Diag `xreal:sim` (debug builds): takes the program at [host] for a One, until null. */
     fun simulate(host: String?) {
         simulated = host
-        if (host == null) { device = null; present(null, null); lookOnUsb() } else present(null, XrealModel.ALL.first())
+        if (host == null) { device = null; present(null, null); lookOnUsb() } else present(null, XrealModel.ONE)
+    }
+
+    /** Diag `xreal:sim:replug:<ms>`: the simulated pair leaves USB and is back after [ms]. */
+    fun simulateReplug(ms: Long) {
+        if (simulated == null) return
+        present(null, null)
+        Handler(android.os.Looper.getMainLooper()).postDelayed({ if (simulated != null) present(null, XrealModel.ONE) }, ms)
     }
     val isSimulated: Boolean get() = simulated != null
 
@@ -165,6 +179,14 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
     @Volatile private var asked: Asked? = null
     /** What a 3840-wide display is since the app asked for it; null: what [showDisplay] was told. */
     @Volatile private var askedWide: Canvas? = null
+    /**
+     * The glasses took 3D and the display did not follow: they must go back to one picture, or they
+     * split a flat one between the eyes. True until they answered to that. Worker thread only, but [setCanvas].
+     */
+    @Volatile private var backTo2d = false
+
+    /** The glasses are gone for longer than a re-plug: nothing of the switch counts any more. */
+    private val forgetCanvas = Runnable { if (asked?.sent == true) asked = null; askedWide = null; backTo2d = false }
 
     /** The glasses display in use: its width (0: none), and what a wide one means when the app did not ask for it. */
     fun showDisplay(width: Int, wideIsSbs: Boolean) {
@@ -189,6 +211,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         val a = Asked(canvas, SystemClock.uptimeMillis() + ASKED_MS, sent = false)
         asked = a
         askedWide = if (sbs) canvas else null
+        backTo2d = false
         if (sbs) _state.update { it.copy(lastError = null) }
         run {
             if (asked !== a) return@run // a newer one is on its way
@@ -196,24 +219,36 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
                 canvasFailed(a, notShown = false)
                 return@run
             }
-            val sent = Asked(canvas, SystemClock.uptimeMillis() + CANVAS_MS, sent = true)
-            asked = sent
-            worker.postDelayed({ checkCanvas(sent) }, CANVAS_MS)
+            awaitCanvas(canvas)
         }
+    }
+
+    /** Worker thread only. The glasses took [canvas]: the display has [CANVAS_MS] to follow. */
+    private fun awaitCanvas(canvas: Canvas) {
+        val sent = Asked(canvas, SystemClock.uptimeMillis() + CANVAS_MS, sent = true)
+        asked = sent
+        worker.postDelayed({ checkCanvas(sent) }, CANVAS_MS)
     }
 
     /** Worker thread only. Whether the phone shows what [setCanvas] asked for, once it had its time. */
     private fun checkCanvas(a: Asked) {
-        if (asked !== a) return
+        // Off USB there is no display to judge: the check starts again when they are back.
+        if (asked !== a || !_usbPresent.value) return
         asked = null
         scheduleIdleRelease()
         val shown = Canvas.of(displayMode)
         if (shown == a.canvas) { log("XREAL: canvas ${a.canvas.label}: the phone shows it"); return }
         note("canvas ${a.canvas.label}", "taken, but the phone's display did not follow in ${CANVAS_MS / 1000} s")
-        // One picture again, or they would split a flat one between the eyes.
-        if (a.canvas == Canvas.Sbs3D && link != null) command("canvas ${Canvas.Standard.label}", XrealProtocol.SET_INPUT_MODE, XrealProtocol.INPUT_REGULAR)
+        if (a.canvas == Canvas.Sbs3D) { backTo2d = true; if (link != null) sendBackTo2d() else wantLink() }
         _state.update { it.copy(lastError = NOT_SHOWN) }
         canvasFailed(a, notShown = true)
+    }
+
+    /** Worker thread only, with a connection. Again at the next connection when this one gave no answer. */
+    private fun sendBackTo2d() {
+        if (!backTo2d) return
+        command("canvas ${Canvas.Standard.label}", XrealProtocol.SET_INPUT_MODE, XrealProtocol.INPUT_REGULAR)
+        if (!silent) backTo2d = false
     }
 
     private fun canvasFailed(a: Asked, notShown: Boolean) {
@@ -232,6 +267,10 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
     /** The network the connection is on. */
     private var linkNetwork: Network? = null
     private var linkedAt = 0L
+    /** [link] is open and answers nothing any more: it is about to be replaced ([ask]). */
+    private var silent = false
+    /** A question [link] answered when it opened. */
+    private var known = XrealProtocol.GET_FIRMWARE
     /** Connections that did not open or ended by themselves, since one that lasted, the plug-in or the last [connect]. */
     private var tries = 0
     private val reconnect = Runnable { if (_usbPresent.value) connectLocked() }
@@ -295,6 +334,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         link = opened
         linkNetwork = via
         linkedAt = SystemClock.uptimeMillis()
+        silent = false
         ready.countDown()
 
         val firmware = opened.get(XrealProtocol.GET_FIRMWARE)
@@ -310,7 +350,8 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         }
         val c = if (json is Reply.Text) XrealConfig.parse(json.text) else XrealConfig.nominal("not given (${json.said})")
         config = c
-        if (simulated == null) c.fovDiagonalDeg?.let { f -> prefs.edit().putFloat(KEY_FOV + model?.pids?.first(), f).apply() }
+        known = if (firmware == Reply.None) XrealProtocol.GET_DSP_FIRMWARE else XrealProtocol.GET_FIRMWARE
+        if (simulated == null) c.fovDiagonalDeg?.let { f -> prefs.edit().putFloat(KEY_FOV + pid, f).apply() }
         networkLines = network.report()
         lastFailure = ""
         note("firmware", if (firmware is Reply.Text) firmware.text else firmware.said)
@@ -325,6 +366,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
             )
         }
         keepReport()
+        sendBackTo2d()
         if (hostImu == null) restoreStabilizer()
         val actions = pending.toList()
         pending.clear()
@@ -405,7 +447,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         note("connection", "ended: $why")
         teardownLocked("the connection ended")
         _state.update { it.copy(phase = GlassesPhase.Disconnected) }
-        if (!_usbPresent.value || (releaseWhenIdle && hostImu == null && pending.isEmpty())) return
+        if (!_usbPresent.value || (releaseWhenIdle && hostImu == null && pending.isEmpty() && !backTo2d)) return
         if (SystemClock.uptimeMillis() - linkedAt > LASTED_MS) tries = 0
         tryAgain(UiText(R.string.xreal_no_answer, why), "ended: $why")
     }
@@ -459,9 +501,25 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
 
     // ---- commands ------------------------------------------------------------------------
 
+    /**
+     * Worker thread only. Asks over the connection. Without an answer it asks something the glasses
+     * answered before: when that has no answer either, the connection is dead though open, and a new one
+     * takes its place. When it has, they only don't know the first request.
+     */
+    private fun ask(question: XrealLink.() -> Reply): Reply {
+        val l = link ?: return Reply.None
+        if (silent) return Reply.None
+        val r = l.question()
+        if (r != Reply.None || l.get(known) != Reply.None) return r
+        silent = true
+        // After what runs now, and before the commands that wait: each would wait for an answer too.
+        worker.postAtFrontOfQueue { if (link === l) linkClosed("the glasses stopped answering") }
+        return r
+    }
+
     /** Worker thread only, with a connection. False when the glasses did not do it. */
     private fun command(what: String, id: Int, value: Int): Boolean {
-        val r = link?.set(id, value) ?: Reply.None
+        val r = ask { set(id, value) }
         note(what, "$value: ${r.said}")
         val done = r == Reply.Ok || r is Reply.Number
         _state.update { it.copy(lastError = if (done) it.lastError.keptAfterSuccess() else UiText(R.string.link_refused, "$what: ${r.said}")) }
@@ -535,7 +593,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         }
 
         fun close() { closed = true; runCatching { socket.close() } }
-        fun describe() = "  stream: ${sampler.lost} report(s) lost by their number, ${sampler.odd} with values that are no numbers, ${reports.skipped} byte(s) between reports skipped"
+        fun describe() = "  stream: ${sampler.lost} report(s) lost by their number, ${sampler.odd} with impossible values${sampler.firstOdd}, ${reports.skipped} byte(s) between reports skipped"
     }
     @Volatile private var stream: Stream? = null
     private var streamTries = 0
@@ -563,11 +621,11 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
 
     private fun startStream() {
         val want = hostImu ?: return
-        val l = link ?: return
-        if (stream?.want === want) return
+        if (link == null || stream?.want === want) return
         closeStream("a new request took its place")
         val c = config ?: return
-        val stabilizer = stopStabilizer(l, c)
+        val stabilizer = stopStabilizer(c)
+        if (silent) return // the new connection starts it
         val socket = try { open(linkNetwork, XrealProtocol.SENSOR_PORT).apply { soTimeout = SILENT_MS } }
             catch (e: IOException) { return streamEnded("no connection to port ${XrealProtocol.SENSOR_PORT}: ${e.said()}") }
         val every = XrealSampler.every(want.hz)
@@ -575,7 +633,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         val axes = hostImuAxes ?: HostImuAxes(XrealSampler.AXES, null, XrealSampler.AXES)
         val s = _state.value
         val header = listOf(
-            "Host IMU stream: ${s.marketName} pid 0x${model?.pids?.first()?.toString(16)} (XREAL One series), firmware ${s.firmware.ifEmpty { "not read" }}, link ${if (simulated != null) "simulated" else "USB network"}, NOT verified on this model",
+            "Host IMU stream: ${s.marketName} pid 0x${pid?.toString(16)} (XREAL One series), firmware ${s.firmware.ifEmpty { "not read" }}, link ${if (simulated != null) "simulated" else "USB network"}, NOT verified on this model",
             "  $hz Hz, the mean of $every reports each; picture stabilizer $stabilizer; axes ${axes.describe()}",
             "  ${c.describe()}",
         )
@@ -618,8 +676,8 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
     }
 
     /** Turns the glasses' picture stabilizer off, and keeps on record that it was on. Says what happened. */
-    private fun stopStabilizer(l: XrealLink, c: XrealConfig): String {
-        val was = l.get(XrealProtocol.GET_STABILIZER)
+    private fun stopStabilizer(c: XrealConfig): String {
+        val was = ask { get(XrealProtocol.GET_STABILIZER) }
         note("stabilizer read", was.said)
         if (was !is Reply.Number || was.value != 1) return if (was == Reply.Ok || was is Reply.Number) "was off" else "not read (${was.said})"
         prefs.edit().putString(KEY_STABILIZER, c.serialHash).commit() // before the command: also after a crash it comes back
@@ -632,7 +690,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         if (command("stabilizer", XrealProtocol.SET_STABILIZER, 1)) prefs.edit().remove(KEY_STABILIZER).apply()
     }
 
-    private val pid: Int? get() = model?.pids?.first()
+    private val pid: Int? get() = model?.pid
 
     override val hostImuAxes: HostImuAxes?
         get() = pid?.let { p -> axesStore.load(p, _state.value.snHash).let { HostImuAxes(XrealSampler.AXES, it, it ?: XrealSampler.AXES) } }
@@ -664,7 +722,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
 
     private fun now(): List<String> = buildList {
         val m = reported ?: return@buildList
-        add("${m.name} pid 0x${m.pids.first().toString(16)}${if (simulated != null) " (simulated)" else ""}; phase ${_state.value.phase}")
+        add("${m.name} pid 0x${m.pid.toString(16)}${if (simulated != null) " (simulated)" else ""}; phase ${_state.value.phase}")
         synchronized(results) { results.forEach { (k, v) -> add("$k: $v") } }
         config?.let { add(it.describe()) }
         link?.let { add("messages nobody asked for: ${it.unasked()}") }
@@ -685,7 +743,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         canvases = setOf(Canvas.Standard, Canvas.Sbs3D), brightness = true, dimming = true,
         hostImu = true, hostImuVerified = false, ownTrackingByHand = true,
         // The pair's own; before the connection the one read last from this model, or XREAL's figure.
-        fovDiagonalDeg = fov ?: m?.let { prefs.getFloat(KEY_FOV + it.pids.first(), 0f).takeIf { f -> f > 0f } ?: it.fovDiagonalDeg },
+        fovDiagonalDeg = fov ?: m?.let { prefs.getFloat(KEY_FOV + it.pid, 0f).takeIf { f -> f > 0f } ?: it.fovDiagonalDeg },
     )
 
     private companion object {
@@ -700,6 +758,8 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         /** A connection that lasted this long starts counting the tries anew. */
         const val LASTED_MS = 30_000L
         const val KEEP_MS = 500L
+        /** Glasses back on USB within this were re-plugged by the phone, not by the user. */
+        const val REPLUG_MS = 10_000L
         const val RETRIES = 3
         /** A stream without a report this long is dead. */
         const val SILENT_MS = 3_000

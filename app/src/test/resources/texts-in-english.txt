@@ -156,3 +156,12 @@ glasses-sdk/glasses/XrealGlasses.kt:   {} Hz, the mean of {} reports each; pictu
 glasses-sdk/glasses/XrealNetwork.kt: ; WARNING: it is the glasses'
 glasses-sdk/glasses/XrealProtocol.kt: XREAL One
 glasses-sdk/glasses/XrealProtocol.kt: XREAL One Pro
+glasses-sdk/glasses/XrealProtocol.kt: XREAL One
+glasses-sdk/glasses/XrealProtocol.kt: XREAL One Pro
+glasses-sdk/glasses/XrealProtocol.kt: XREAL 1S
+glasses-sdk/glasses/XrealProtocol.kt: XREAL 1S
+glasses-sdk/glasses/XrealProtocol.kt: XREAL One Pro+
+glasses-sdk/glasses/XrealProtocol.kt: XREAL One Pro+
+glasses-sdk/glasses/XrealProtocol.kt: ROG XREAL R1
+glasses-sdk/glasses/XrealProtocol.kt: ROG XREAL R1
+glasses-sdk/glasses/XrealProtocol.kt: ROG XREAL R1

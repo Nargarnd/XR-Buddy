@@ -23,7 +23,9 @@ permission is asked.
 | What | Value |
 |---|---|
 | USB vendor | `0x3318` |
-| USB product | One `0x0438`, One Pro `0x0436`; another product of the vendor with a CDC ECM or NCM interface is taken as a One model whose id is not known yet (the 1S, for example) |
+| USB product | One `0x0438`, One Pro `0x0436`; another product of the vendor with a CDC ECM or NCM interface is taken as a One model |
+| USB product, not confirmed | One `0x0437`, One Pro `0x0435`, 1S `0x043D` `0x043E`, One Pro+ `0x0443` `0x0444`, R1 `0x1D9C` `0x1D9D` `0x1E74` (as vendor `0x3318` or ASUS, `0x0B05`). They only name a pair that has the network interface: `0x0437` and `0x0435` are also the One's and the One Pro's firmware recovery mode |
+| Left out | Aura `0x0439` `0x043A`: not known to speak this protocol |
 | Address of the glasses | `169.254.2.1` |
 | Control | TCP port 52999 |
 | Motion sensor | TCP port 52998: the reports start with the connection, nothing is asked |
@@ -98,7 +100,8 @@ About 1000 motion reports a second, with magnetometer reports among them. The id
 | 0x40 | f32 | temperature, °C |
 | 0x45 | 3 | number of the report |
 
-XR Buddy makes one sample of two reports (their mean, 500 Hz): no part of a turn is lost.
+XR Buddy makes one sample of two reports (their mean, 500 Hz): no part of a turn is lost. A report with a
+value beyond the sensor's range (35 rad/s, 160 m/s²) or that is not a number is left out and counted.
 
 ## The factory configuration
 
@@ -123,10 +126,13 @@ then maps the picture's axes to the app's: `1,-2,-3`. An owner can store other a
 
 - **Connection.** It opens when a control or the motion sensor needs it, and closes after 15 s
   without use. When it does not open or ends by itself, XR Buddy tries again up to 3 times, after 1, 2
-  and 3 s. A connection that lasted 30 s starts this count anew.
+  and 3 s. A connection that lasted 30 s starts this count anew. When a
+  request has no answer, XR Buddy asks for the firmware's version: with no answer to that either, it
+  closes the connection and opens a new one.
 - **2D and 3D.** After `0x2822`, the phone's display must show the other picture within 10 s. If it
   does not, the glasses are set back to one picture and the session leaves the 3D mode, with the
-  reason. Ultrawide is chosen with the glasses' buttons.
+  reason. The check goes on when the glasses leave USB and are back within 10 s, and the way back to one
+  picture is sent again until the glasses answer. Ultrawide is chosen with the glasses' buttons.
 - **The glasses' own tracking.** Follow and Anchor can't be read or set. With Anchor, XR Space's
   windows would move twice, so Settings › XR Space and a notice ask for Follow. The picture
   stabilizer is turned off while the motion sensor is read, and turned on again after it when it

@@ -70,7 +70,9 @@ adb shell am broadcast ... --es check depthperf:reset
 `tools/xreal-sim/server.py` stands in for the glasses on a PC: the control port, and a motion sensor
 on a head that is still or turns (`--motion still|yaw|pitch|roll`). It also fails on purpose:
 `--mute` answers nothing, `--refuse` refuses each set command, `--drop <s>` ends each
-motion sensor connection after that time. With a debug build on the phone:
+motion sensor connection after that time, `--silent <s>` stops answering on an open control connection,
+`--spike` sends impossible gyroscope values. Diag `xreal:sim:replug[:<ms>]` takes the pair off USB for
+a moment. With a debug build on the phone:
 
 ```bash
 python tools/xreal-sim/server.py --motion yaw

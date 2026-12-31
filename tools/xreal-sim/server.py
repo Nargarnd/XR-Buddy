@@ -3,6 +3,7 @@
 head that moves. For the debug build's diag `xreal:sim`, to try the app without the glasses:
 
     python tools/xreal-sim/server.py [--motion still|yaw|pitch|roll] [--mute] [--refuse] [--drop <s>]
+                                     [--silent <s>] [--spike]
     adb reverse tcp:52999 tcp:52999
     adb reverse tcp:52998 tcp:52998
     adb shell am broadcast ... --es check xreal:sim
@@ -65,12 +66,13 @@ def exact(s, n):
 
 def control(s, args):
     global stabilizer
+    began = time.perf_counter()
     while True:
         message, length = struct.unpack(">HI", exact(s, 6))
         body = exact(s, length)
         transaction = struct.unpack(">I", body[:4])[0] & 0x7FFFFFFF
         value = body[7] if body[4] == 0x1A else None
-        if args.mute:
+        if args.mute or (args.silent and time.perf_counter() - began > args.silent):
             print(f"control 0x{message:04x}: not answered")
             continue
         if message in TEXT:
@@ -122,6 +124,8 @@ def sensor(s, args):
                 return x, c * y - d * z, d * y + c * z
             g = [a + b for a, b in zip(to_sensor(gyro), BIAS)]
             a = [G * v + 0.01 for v in to_sensor(up)]
+            if args.spike and n % 500 == 250:
+                g[1] = 1e6
             body = struct.pack("<QQQI10fB3s", 0, 5_000_000_000 + n * 1_000_000, 0, 0x0B, *g, *a, 0, 0, 0, 31.0, 2, (n & 0xFFFFFF).to_bytes(3, "little"))
             block += struct.pack(">HI", 0x2836, 128) + body.ljust(128, b"\0")
             if n % 5 == 0:
@@ -156,6 +160,8 @@ def main():
     p.add_argument("--mute", action="store_true", help="answer no control request")
     p.add_argument("--refuse", action="store_true", help="refuse every setting")
     p.add_argument("--drop", type=float, default=0, help="end each sensor connection after this many seconds")
+    p.add_argument("--silent", type=float, default=0, help="answer nothing more on a control connection this old, and keep it open")
+    p.add_argument("--spike", action="store_true", help="twice a second, a gyroscope value that is impossible")
     p.add_argument("--bind", default="127.0.0.1")
     args = p.parse_args()
     threading.Thread(target=serve, args=(52999, control, args), daemon=True).start()
