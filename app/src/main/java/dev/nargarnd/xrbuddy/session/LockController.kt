@@ -38,6 +38,19 @@ class LockController(
     private val wm = context.getSystemService(WindowManager::class.java)
     private var blocker: View? = null
 
+    private val power = PanelPower(wantOn = { !_locked.value }) { on ->
+        withContext(Dispatchers.IO) { runCatching { shell.service?.setInternalDisplayPower(on) ?: false }.getOrDefault(false) }
+    }
+
+    init {
+        // The service that was to turn the panel on may have died with it off.
+        scope.launch {
+            shell.state.collect { s ->
+                if (s is ShellClient.State.Ready) power.serviceBack()?.let { ok -> log("Lock: the shell service is back; panel on" + if (ok) "" else " failed") }
+            }
+        }
+    }
+
     fun lock() {
         if (_locked.value) return
         _locked.value = true
@@ -45,9 +58,9 @@ class LockController(
         dev.nargarnd.xrbuddy.trackpad.TouchPassthrough.cover(this, true)
         showBlocker()
         scope.launch {
-            val ok = withContext(Dispatchers.IO) { runCatching { shell.service?.setInternalDisplayPower(false) ?: false }.getOrDefault(false) }
+            val ok = power.apply(on = false) ?: return@launch
             log(if (ok) "Locked: panel off" else "Lock: panel power call failed (overlay only)")
-            onLocked?.invoke()
+            if (_locked.value) onLocked?.invoke()
         }
     }
 
@@ -56,9 +69,11 @@ class LockController(
         _locked.value = false
         dev.nargarnd.xrbuddy.trackpad.TouchPassthrough.cover(this, false)
         scope.launch {
-            val ok = withContext(Dispatchers.IO) { runCatching { shell.service?.setInternalDisplayPower(true) ?: false }.getOrDefault(false) }
+            val ok = power.apply(on = true)
+            // Locked again meanwhile: the blocker is that lock's now.
+            if (_locked.value) return@launch
             hideBlocker()
-            log("Unlocked ($reason)${if (ok) "" else "; panel power call failed"}")
+            log("Unlocked ($reason)${if (ok == true) "" else "; panel power call failed, sent again when the shell service is back"}")
         }
     }
 
