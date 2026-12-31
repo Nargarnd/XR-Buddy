@@ -6,6 +6,7 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.os.SystemClock
+import dev.nargarnd.xrbuddy.session.Unseen
 import dev.nargarnd.xrbuddy.space.SpaceRules
 import dev.nargarnd.xrbuddy.space.tracking.HeadTracker
 import dev.nargarnd.xrbuddy.space.tracking.Quat
@@ -43,7 +44,7 @@ class SpaceView(
      * refuses. The view stays black meanwhile; the space should close with that reason.
      */
     private val onFailed: (String) -> Unit = {},
-) : GLSurfaceView(context) {
+) : GLSurfaceView(context), Unseen.Drawer {
 
     /** Frames drawn since the view was made (any thread may read it). */
     @Volatile var frames = 0L
@@ -68,6 +69,16 @@ class SpaceView(
         setRenderer(renderer)
         renderMode = RENDERMODE_CONTINUOUSLY
     }
+
+    /** Nobody sees the picture (#259): a frame now and then takes what the windows' displays drew, no more. */
+    private val restDraw = object : Runnable { override fun run() { requestRender(); postDelayed(this, Unseen.DRAW_MS) } }
+    @Volatile private var woken = false
+
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); Unseen.join(this) }
+    override fun onDetachedFromWindow() { Unseen.leave(this); removeCallbacks(restDraw); super.onDetachedFromWindow() }
+
+    override fun rest() { renderMode = RENDERMODE_WHEN_DIRTY; removeCallbacks(restDraw); restDraw.run() }
+    override fun wake() { removeCallbacks(restDraw); woken = true; renderMode = RENDERMODE_CONTINUOUSLY }
 
     private inner class ContextFactory : EGLContextFactory {
         private var config: EGLConfig? = null
@@ -190,6 +201,13 @@ class SpaceView(
         }
 
         override fun onDrawFrame(gl: GL10?) {
+            val first = woken
+            woken = false
+            draw()
+            if (first) Unseen.fresh(this@SpaceView)
+        }
+
+        private fun draw() {
             if (broken) { GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT); return }
             val t0 = System.nanoTime()
             timer.begin()

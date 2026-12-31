@@ -553,6 +553,13 @@ video page ("Play a video") says why and nothing else happens. A film chosen whi
 and does the AI 3D depth engine start. A player error after that stops the film, puts the canvas
 back and says why on the video page. The glasses get only the newest of several canvas requests
 (`GlassesController.setCanvas`): an older one is skipped, also when it asks for the same canvas.
+12. While nobody wears the glasses, the screen protection (`ScreenProtection`) holds a black window over
+    the picture, and `Unseen` tells the views that draw for the glasses to rest. The 3D desktop and HUD
+    take a frame of their virtual display every 500 ms, XR Space draws every 500 ms, and AI 3D runs no
+    model, also in a film. A film takes all its frames, because its decoder waits for the view. Apps,
+    films and streams go on. When the glasses are put on, the views draw first; the black window goes
+    when each has a new picture (with AI 3D, one with a new depth map), or after 300 ms. A dimmed or dark
+    screen stops nothing: the look for a moving picture needs the frames.
 
 ## Debugging over adb (debug builds)
 
