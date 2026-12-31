@@ -2,7 +2,7 @@
 
 Android app (Kotlin, Jetpack Compose) that turns a phone into a desktop in USB-C display glasses.
 Modules: `app` (UI, session, Glasses Home, SBS player, depth models), `shell` (Shizuku service, shell
-uid), `glasses-sdk` (VITURE USB protocol, UVC camera, optional SDK bridge), `moonlight` (built from the
+uid), `glasses-sdk` (VITURE USB protocol, XREAL One protocol, UVC camera, optional SDK bridge), `moonlight` (built from the
 `third_party/artemis` submodule). Android 15+, arm64. Licence GPL-3.0.
 
 Reference hardware: VITURE Beast + POCO F8 Ultra (Android 16 and 17, HyperOS). Everything else is
@@ -12,7 +12,8 @@ with English as the base and never a literal in the code: [docs/TRANSLATING.md](
 
 ## Hard rules
 
-- Never commit VITURE's SDK: `libglasses.so`, its headers, `VITURE_XR_Glasses_SDK_for_Android/`.
+- Never commit VITURE's SDK: `libglasses.so`, its headers, `VITURE_XR_Glasses_SDK_for_Android/`. The
+  same for any file of XREAL's SDK.
   A release build refuses to run while the library is present.
 - Never commit personal data: screenshots or recordings of real screens, app lists, logs with names,
   device identifiers. Use the synthetic test clips and blur or crop the rest.
@@ -45,7 +46,8 @@ with English as the base and never a literal in the code: [docs/TRANSLATING.md](
 - `docs/BUILDING.md` build, modules, how a session works, release builds.
 - `docs/SUPPORTED-DEVICES.md` what works on which phone and glasses.
 - `docs/TESTING-OTHER-DEVICES.md` how changes for other hardware are checked.
-- `docs/VITURE-PROTOCOL.md` the glasses' USB protocol. `docs/SDK-VERIFICATION.md` diag checks.
+- `docs/VITURE-PROTOCOL.md` the glasses' USB protocol; `docs/XREAL-PROTOCOL.md` the XREAL One series'
+  (not verified on real glasses). `docs/SDK-VERIFICATION.md` diag checks.
 - `docs/TRANSLATING.md` how to add a text or a language, and what stays in English.
 - `docs/DESIGN.md` UI direction; shared controls in `app/src/main/java/dev/nargarnd/xrbuddy/ui/theme/XrTheme.kt`.
 - `tools/regression/smoke.sh` regression smoke test on the reference devices; `sbs-cycle.sh`
@@ -56,6 +58,7 @@ with English as the base and never a literal in the code: [docs/TRANSLATING.md](
   frames, with the left/right offsets measured from the output.
 - `tools/space-sim/` runs XR Space's window shader on a PC against a synthetic text page, and
   measures how much text shimmers as the head moves.
+- `tools/xreal-sim/` stands in for XREAL One glasses on a PC, for the debug build's diag `xreal:sim`.
 
 ## Commands
 

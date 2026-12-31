@@ -6,7 +6,7 @@
 |---|---|
 | `app` | Phone UI (Compose), session state machine, Glasses Home, trackpad, lock mode, SBS player, depth models, foreground service |
 | `shell` | Shizuku `UserService` running as the shell uid: input injection per display, `wm` / `am` / `settings` commands, SurfaceControl panel power. AIDL contract in `IShellService.aidl` |
-| `glasses-sdk` | `GlassesController` over a `VitureLink`: XR Buddy's own USB protocol for VITURE Gen1 and Gen2 glasses (`HidLink`, see [VITURE-PROTOCOL.md](VITURE-PROTOCOL.md)) or, when present, a JNI bridge over VITURE's `libglasses` 2.4.0 (`SdkLink`). Also the `XrGlasses` interface and the display-only implementation for other glasses |
+| `glasses-sdk` | `GlassesController` over a `VitureLink`: XR Buddy's own USB protocol for VITURE Gen1 and Gen2 glasses (`HidLink`, see [VITURE-PROTOCOL.md](VITURE-PROTOCOL.md)) or, when present, a JNI bridge over VITURE's `libglasses` 2.4.0 (`SdkLink`). `XrealGlasses`: XREAL One series glasses over their USB network ([XREAL-PROTOCOL.md](XREAL-PROTOCOL.md)), not verified on real glasses. Also the `XrGlasses` interface and the display-only implementation for other glasses |
 | `moonlight` | The Moonlight / Artemis client, built as a library from the `third_party/artemis` submodule (a fork of [ClassicOldSong/moonlight-android](https://github.com/ClassicOldSong/moonlight-android), GPL-3.0) |
 
 ## Requirements
