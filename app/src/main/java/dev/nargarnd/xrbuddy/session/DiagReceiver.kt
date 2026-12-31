@@ -23,7 +23,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *
  * Checks: info | imu_pose | imu_raw[:<rate code 0..5>[:<seconds>]] | imu_bypass | imu_stream:<rate code|off> | imu_tap[:<reports>] | hostimu[:<seconds>|on|off] |
  *         axes[:set:<x>,<y>,<z> | clear] | xreal[:sim[:<host>|:off|:replug[:<ms>]] | bright:<n> | tint:<n> | 3d:<0|1>] | duty:<0..100> | mode:<hex code> | keep |
- *         standard | usb | sdklog:<0..3> | link:<ondemand|session|always> | connect | wear | hz120:<0|1> |
+ *         standard | usb | sdklog:<0..3> | link:<ondemand|session|always> | connect | wear | hz120:<0|1> | lock[:<on|off>] |
  *         display | state | start | autostart:<on|off> | home[:where|simulate-refused|clear] | tasks | launch:<package/class> | stop | gc | recovery[:reset] |
  *         loop[:restart | reset | forget | unshown:<1200|both|gone|off>] |
  *         sbs:<play | file:<path> | preview:<path> | pause | seek:<ms> | stop | format:<name> | zoom:<x> |
@@ -164,6 +164,11 @@ class DiagReceiver : BroadcastReceiver() {
                     }
                 }
                 else -> app.log.log("diag: tour takes reset, skipall, lock or show:<tour>")
+            }
+            // Lock mode (#248): on locks at once, without the explanation before the first lock; off unlocks.
+            "lock" -> {
+                when (arg) { "on" -> app.session.lock.lock(); "off" -> app.session.lock.unlock("diag") }
+                app.log.log("lock: ${if (app.session.lock.locked.value) "locked" else "unlocked"}")
             }
             // Closes the phone maker's DisplayPort error tip if it has the focus.
             "vendortip" -> kotlin.concurrent.thread(name = "diag-vendortip", isDaemon = true) { app.log.log("diag vendortip: ${app.vendorTip.check()}") }
