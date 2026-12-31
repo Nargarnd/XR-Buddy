@@ -77,13 +77,13 @@ object DepthPerf {
         prefs?.edit()?.putString("${profile.name}.acc", accelerator)?.putLong("${profile.name}.ms", ms)?.apply()
     }
 
-    /** [DepthEngine]: the path before [step] gave unusable maps; start on [step] from now on. */
-    fun recordFallback(step: Step, why: String, forced: Boolean) {
+    /** [DepthEngine]: the path before [step] failed; start on [step] from now on, or, without [store], until the app restarts. */
+    fun recordFallback(step: Step, why: String, forced: Boolean, store: Boolean) {
         // A later step only: two engines (the film's and the desktop's) may report the same failure.
         val now = _fallback.value
         if (now != null && now.step >= step) return
         _fallback.value = Fallback(step, why, forced)
-        if (!forced) prefs?.edit()?.putString("fallback.build", build)?.putString("fallback.step", step.name)?.putString("fallback.why", why)?.apply()
+        if (store) prefs?.edit()?.putString("fallback.build", build)?.putString("fallback.step", step.name)?.putString("fallback.why", why)?.apply()
     }
 
     /** Diag `depth:badmap:off`: forgets a fallback the forcing caused; a real one stays. */

@@ -38,7 +38,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *         oled[:worn:<0|1|auto> | :idle:<seconds|auto> | :shift:<step|auto> | :nosession:<0|1> | :pause[:<minutes>]] |
  *         depthmodels[:reset] | sibling | audio | input[:<on|off|toggle>] | crash[:test|forget] |
  *         npu[:<on | off | download | install:<path> | failtest:<0|1> | recompile | remove>] | power[:<seconds>] |
- *         depthperf[:reset] | depth[:badmap:<nan|inf|const>[:<gpu|gpu32|cpu>] | :badmap:off]
+ *         depthperf[:reset] | depth[:badmap:<nan|inf|const|fail>[:<gpu|gpu32|cpu>] | :badmap:off]
  */
 class DiagReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -718,7 +718,7 @@ class DiagReceiver : BroadcastReceiver() {
             "depthperf" -> if (arg == "reset") dev.nargarnd.xrbuddy.media.depth.DepthPerf.reset()
                 else app.log.log("depth perf: ${dev.nargarnd.xrbuddy.media.depth.DepthPerf.measures.value}")
             // AI 3D's depth path (#196): the status (the device report's line), or
-            // badmap:<nan|inf|const>[:<gpu|gpu32|cpu>] to make the model give unusable maps on the NPU
+            // badmap:<nan|inf|const|fail>[:<gpu|gpu32|cpu>] to make the model give unusable maps (fail: its runs fail, #249) on the NPU
             // and every path up to that one (gpu32 without it), from the next map; badmap:off ends it.
             "depth" -> {
                 val a = arg.orEmpty().split(':')
@@ -736,7 +736,7 @@ class DiagReceiver : BroadcastReceiver() {
                             dev.nargarnd.xrbuddy.media.depth.DepthPerf.clearForced()
                         }
                         kind != null && upTo != null -> dev.nargarnd.xrbuddy.media.depth.DepthDebug.badMap = dev.nargarnd.xrbuddy.media.depth.DepthDebug.BadMap(kind, upTo)
-                        else -> app.log.log("diag: depth:badmap takes nan, inf or const, then gpu, gpu32 or cpu; or off")
+                        else -> app.log.log("diag: depth:badmap takes nan, inf, const or fail, then gpu, gpu32 or cpu; or off")
                     }
                     app.log.log("depth: badmap ${dev.nargarnd.xrbuddy.media.depth.DepthDebug.badMap ?: "off"}")
                 }
