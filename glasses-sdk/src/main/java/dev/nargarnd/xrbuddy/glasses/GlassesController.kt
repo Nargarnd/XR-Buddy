@@ -456,7 +456,7 @@ class GlassesController(
     @Volatile var probing: Boolean = false
         private set
 
-    private val pendingActions = ArrayDeque<() -> Unit>()
+    private val waiting = WaitingCommands(COMMAND_WAIT_MS) { SystemClock.uptimeMillis() }
     /** IMU stream currently open on the worker (-1 none), so teardown can close it first. */
     private var imuOpenMode = -1
 
@@ -477,13 +477,16 @@ class GlassesController(
         }
     }
 
-    /** Runs [action] on the worker with an open link, connecting first if needed. */
-    fun runWhenConnected(action: () -> Unit) {
+    /**
+     * Runs [action] on the worker with an open link, connecting first if needed. [dropped] is called
+     * instead when the link did not open in time for it ([WaitingCommands]).
+     */
+    fun runWhenConnected(dropped: () -> Unit = {}, action: () -> Unit) {
         worker.removeCallbacks(idleRelease)
         when (_state.value.phase) {
             Phase.Connected -> worker.post { action(); scheduleIdleRelease() }
             else -> {
-                synchronized(pendingActions) { pendingActions.addLast(action) }
+                waiting.add(dropped, action)
                 connect()
             }
         }
@@ -499,7 +502,7 @@ class GlassesController(
      * command was among them, and [currentCanvas] must not give it until [CANVAS_ASKED_MS] runs out.
      */
     private fun dropPending() {
-        synchronized(pendingActions) { pendingActions.clear() }
+        waiting.clear()
         asked = null
         hostImuLinkFailed()
     }
@@ -516,8 +519,7 @@ class GlassesController(
     }
 
     private fun drainPending() {
-        val actions = synchronized(pendingActions) { val l = pendingActions.toList(); pendingActions.clear(); l }
-        actions.forEach { it() }
+        waiting.take().forEach { it() }
         scheduleIdleRelease()
     }
 
@@ -533,7 +535,7 @@ class GlassesController(
                     permissionDenied = !granted
                     pendingPermissionFor = null
                     if (granted) open(device) else {
-                        hostImuLinkFailed()
+                        dropPending() // the user may allow it much later; a session sends its mode again then
                         log("USB permission denied for ${device.productName}")
                         _state.update { it.copy(phase = Phase.Disconnected, lastError = UiText(R.string.link_denied)) }
                     }
@@ -624,6 +626,9 @@ class GlassesController(
         refusedLogged = false
         if (cur.phase == Phase.Connecting) return
         if (pendingPermissionFor == device.deviceName) { log("connect: still waiting for USB permission"); return }
+        // Left from a try that failed, or from when no glasses were on USB. Not later than here: the
+        // user may take their time for the permission, and what they asked for still counts then.
+        waiting.dropOld().let { if (it > 0) log("connect: $it command(s) for the glasses dropped, asked for over ${COMMAND_WAIT_MS / 1000} s ago") }
 
         if (usb.hasPermission(device)) {
             open(device)
@@ -766,6 +771,7 @@ class GlassesController(
 
     fun disconnect() {
         pendingPermissionFor = null
+        waiting.clear()
         asked = null
         worker.post {
             teardownLocked()
@@ -920,7 +926,7 @@ class GlassesController(
         // From now on this is the canvas to count on; the command may wait for a switch in flight.
         val request = Asked(canvas, SystemClock.uptimeMillis() + CANVAS_ASKED_MS)
         val turn = synchronized(askedLock) { asked = request; ++canvasTurn }
-        runWhenConnected {
+        runWhenConnected(dropped = { if (turn == canvasTurn) forgetAsked(canvas) }) {
             if (_state.value.phase != Phase.Connected) { forgetAsked(canvas); return@runWhenConnected }
             awaitModeSettled()
             // Several calls can queue up behind a switch (a film opened and closed again at once):
@@ -1733,6 +1739,11 @@ class GlassesController(
          * back, and the queued switch left the glasses in SBS.
          */
         private const val CANVAS_ASKED_MS = 60_000L
+        /**
+         * How long a command waits for the link ([WaitingCommands]): over [ABSENT_MS], as a switch of
+         * the display mode can enumerate the glasses again, and over some tries to connect.
+         */
+        private const val COMMAND_WAIT_MS = 10_000L
         /** Gap between commands of a batch. */
         private const val PACE_MS = 150L
         private const val KEY_DOF_BEFORE = "dofBefore"

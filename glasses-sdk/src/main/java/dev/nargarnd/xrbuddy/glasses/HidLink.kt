@@ -101,10 +101,21 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
      */
     private fun readReports(endpoint: UsbEndpoint?, from: Int, imu: ImuBuffers, imuOnly: Boolean, go: () -> Boolean) {
         val buf = ByteArray(REPORT)
+        var failedReads = 0
         while (go()) {
             val c = connection ?: break
-            var n = c.bulkTransfer(endpoint, buf, buf.size, 200)
-            if (n <= 0) continue
+            val asked = System.nanoTime()
+            var n = c.bulkTransfer(endpoint, buf, buf.size, READ_MS)
+            if (n <= 0) {
+                // Nothing came in the time given, or an error, which comes back at once: on glasses that
+                // are gone every read is one, until the unplug closes the link (#254).
+                if (System.nanoTime() - asked < READ_MS * 1_000_000L / 2) {
+                    if (failedReads++ == 0) log("hid: a read failed ($from); trying again every $READ_PAUSE_MS ms")
+                    Thread.sleep(READ_PAUSE_MS)
+                }
+                continue
+            }
+            failedReads = 0
             if (tapLeft > 0) { tapLeft--; log("hid tap ($from): " + hex(buf, n)) }
             if (garble > 0 && streaming && isImuAny(buf, n) && garbleSeen++ % garble == 0L) n = garbled(buf, n)
             // IMU samples first: up to 500 a second, and they are neither replies nor state reports.
@@ -524,6 +535,10 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
     }
 
     companion object {
+        /** How long one read waits for a report. */
+        private const val READ_MS = 200
+        /** The pause after a read that failed at once. */
+        private const val READ_PAUSE_MS = 100L
         /**
          * The SDK's serial hash of a serial reply's payload (libglasses 2.4.0): SHA-256 over its
          * printable ASCII bytes (0x20-0x7E) in order, which leaves out the status byte and the
