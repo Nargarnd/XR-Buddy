@@ -3,10 +3,8 @@ package dev.nargarnd.xrbuddy.space.input
 import android.content.ComponentName
 import android.os.Handler
 import android.os.Looper
-import android.os.RemoteException
 import android.os.SystemClock
 import android.view.KeyEvent
-import android.view.MotionEvent
 import dev.nargarnd.xrbuddy.session.AppLauncher
 import dev.nargarnd.xrbuddy.shell.IShellService
 import dev.nargarnd.xrbuddy.space.render.SpaceCamera
@@ -16,9 +14,9 @@ import dev.nargarnd.xrbuddy.space.render.SpaceMarkers
 import dev.nargarnd.xrbuddy.space.render.SpaceScene
 import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
 import dev.nargarnd.xrbuddy.text.us
+import dev.nargarnd.xrbuddy.trackpad.MouseInjector
+import dev.nargarnd.xrbuddy.trackpad.MouseInjector.Move
 import dev.nargarnd.xrbuddy.trackpad.PointerSink
-import java.util.concurrent.Executors
-import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.hypot
@@ -30,12 +28,12 @@ import kotlin.math.hypot
  * content, the close menu or the dock. Content gets mouse events on its window's display; the
  * handle bar grabs the window; a held corner resizes it.
  *
- * Main thread (the trackpad's and the diag's); the shell calls run on a worker of their own.
+ * Main thread (the trackpad's and the diag's); the shell calls run on a worker of their own ([MouseInjector]).
  */
 class SpacePointer(
     private val scene: SpaceScene,
     private val windows: SpaceWindows,
-    private val shell: () -> IShellService?,
+    shell: () -> IShellService?,
     val viewWidth: Int,
     val viewHeight: Int,
     private val fovDiagonalDeg: Float,
@@ -86,15 +84,7 @@ class SpacePointer(
     private val local = FloatArray(2)
     private val main = Handler(Looper.getMainLooper())
 
-    private val executor = Executors.newSingleThreadExecutor { r -> Thread(r, "space-pointer").apply { isDaemon = true } }
-    @Volatile private var goneLogged = false
-    private val hoverScheduled = AtomicBoolean(false)
-
-    /** A move to inject: a hover, or ([downTime] > 0) a drag's move with the button down. */
-    private data class Move(val displayId: Int, val x: Float, val y: Float, val downTime: Long)
-
-    /** The newest move not injected yet; the worker takes it. */
-    @Volatile private var pending: Move? = null
+    private val mouse = MouseInjector("XR Space pointer", "space-pointer", shell, log)
 
     /** Where a drag in an app is now: its button is let go there. */
     private var dragAt: Move? = null
@@ -109,20 +99,6 @@ class SpacePointer(
 
     init {
         update()
-    }
-
-    private fun shellCall(block: (IShellService) -> Unit) {
-        if (executor.isShutdown) return
-        runCatching {
-            executor.execute {
-                try {
-                    shell()?.let(block)
-                } catch (e: RemoteException) {
-                    if (!goneLogged) log("XR Space pointer: the shell service is gone ($e)")
-                    goneLogged = true
-                }
-            }
-        }
     }
 
     // ---- PointerSink ----------------------------------------------------------------------------
@@ -157,12 +133,12 @@ class SpacePointer(
                 if (SpaceCamera.hitPlane(ray, w.yawDeg, w.pitchDeg, camera.pxPerRad, local)) {
                     val ax = (local[0] / w.scale + w.width / 2f).coerceIn(0f, w.width - 1f)
                     val ay = (w.height / 2f - local[1] / w.scale).coerceIn(0f, w.height - 1f)
-                    Move(m.displayId, ax, ay, m.downTime).also { dragAt = it; queue(it) }
+                    Move(m.displayId, ax, ay, m.downTime).also { dragAt = it; mouse.move(it) }
                 }
             }
             Mode.None -> {
                 val h = hit()
-                if (h is Hit.Content) windows.displayOf(h.window).takeIf { it >= 0 }?.let { queue(Move(it, h.ax, h.ay, 0L)) }
+                if (h is Hit.Content) windows.displayOf(h.window).takeIf { it >= 0 }?.let { mouse.move(Move(it, h.ax, h.ay)) }
             }
         }
         update()
@@ -193,7 +169,7 @@ class SpacePointer(
                 windows.focus(h.window)
                 log("XR Space: ${h.handle} of window ${h.window}")
                 when (h.handle) {
-                    Handle.Back -> windows.displayOf(h.window).takeIf { it >= 0 }?.let { d -> shellCall { it.injectKey(d, KeyEvent.KEYCODE_BACK) } }
+                    Handle.Back -> windows.displayOf(h.window).takeIf { it >= 0 }?.let { d -> mouse.call { it.injectKey(d, KeyEvent.KEYCODE_BACK) } }
                     Handle.Rotate -> act("rotate") { it.rotate(h.window) }
                     // Moonlight's window holds no app to move to the phone: it closes at once.
                     Handle.Close -> if (windows.closesAtOnce(h.window)) act("close") { it.close(h.window, SpaceWindows.Close.App) } else scene.closeMenu = h.window
@@ -226,7 +202,7 @@ class SpacePointer(
         val d = windows.displayOf(window)
         val at = "window $window at (%.0f, %.0f)".us(ax, ay)
         if (d < 0) { log("XR Space: click on $at: the window has no display"); return }
-        shellCall { log("XR Space: click on $at, display $d: ${if (it.injectClick(d, ax, ay, button)) "delivered" else "refused"}") }
+        mouse.call { log("XR Space: click on $at, display $d: ${if (it.injectClick(d, ax, ay, button)) "delivered" else "refused"}") }
     }
 
     override fun scroll(vertical: Float, horizontal: Float) {
@@ -247,7 +223,7 @@ class SpacePointer(
             else -> return
         }
         val d = windows.displayOf(window).takeIf { it >= 0 } ?: return
-        shellCall { it.injectMouse(d, MotionEvent.ACTION_SCROLL, ax, ay, 0, vertical, horizontal, 0L) }
+        mouse.scroll(d, ax, ay, vertical, horizontal)
     }
 
     override fun dragStart() {
@@ -275,13 +251,7 @@ class SpacePointer(
                 windows.focus(h.window)
                 val down = SystemClock.uptimeMillis()
                 mode = Mode.Drag(h.window, d, down)
-                dragAt = Move(d, h.ax, h.ay, down)
-                // A hover still queued is not sent after the press.
-                pending = null
-                shellCall {
-                    it.injectMouse(d, MotionEvent.ACTION_DOWN, h.ax, h.ay, MotionEvent.BUTTON_PRIMARY, 0f, 0f, down)
-                    it.injectMouse(d, MotionEvent.ACTION_BUTTON_PRESS, h.ax, h.ay, MotionEvent.BUTTON_PRIMARY, 0f, 0f, down)
-                }
+                mouse.press(Move(d, h.ax, h.ay, down).also { dragAt = it })
             }
             else -> Unit
         }
@@ -293,10 +263,7 @@ class SpacePointer(
             is Mode.Drag -> {
                 val at = dragAt ?: Move(m.displayId, 0f, 0f, m.downTime)
                 dragAt = null
-                shellCall {
-                    it.injectMouse(at.displayId, MotionEvent.ACTION_BUTTON_RELEASE, at.x, at.y, 0, 0f, 0f, m.downTime)
-                    it.injectMouse(at.displayId, MotionEvent.ACTION_UP, at.x, at.y, 0, 0f, 0f, m.downTime)
-                }
+                mouse.release(at)
             }
             is Mode.Grab, is Mode.Resize -> windows.keep()
             Mode.None -> Unit
@@ -308,7 +275,7 @@ class SpacePointer(
     override fun key(keyCode: Int) {
         if (released) return
         val d = windows.focused()?.let { windows.displayOf(it) }?.takeIf { it >= 0 } ?: run { log("XR Space: no window to send the key to"); return }
-        shellCall { if (!it.injectKey(d, keyCode)) log("XR Space: key ${KeyEvent.keyCodeToString(keyCode)} not injected") }
+        mouse.call { if (!it.injectKey(d, keyCode)) log("XR Space: key ${KeyEvent.keyCodeToString(keyCode)} not injected") }
     }
 
     override val keyDisplayId: Int
@@ -318,7 +285,7 @@ class SpacePointer(
         if (released || text.isEmpty()) return
         val id = windows.focused()
         val d = id?.let { windows.displayOf(it) }?.takeIf { it >= 0 } ?: run { log("XR Space: no window to type into"); return }
-        shellCall {
+        mouse.call {
             // `input text` prints an error only when the command itself fails: "delivered" means
             // the events were injected, not that a field on that display took them.
             val out = it.exec("input -d $d text ${AppLauncher.shellQuote(text.replace(" ", "%s"))}").trim()
@@ -334,7 +301,7 @@ class SpacePointer(
         scene.hover = null
         scene.closeMenu = null
         main.removeCallbacks(endLinger)
-        executor.shutdown()
+        mouse.close()
     }
 
     // ---- What the cursor points at ---------------------------------------------------------------
@@ -494,22 +461,6 @@ class SpacePointer(
         }
         // A handle the cursor just left stays larger for a moment, so it does not flicker at its edge.
         scene.hover = hover ?: lingering?.takeIf { now < lingerUntil }
-    }
-
-    /**
-     * A hover or drag move, coalesced: a fast finger never queues up. What it injects was decided
-     * here, on the main thread, so a press or a release queued after it can't change it.
-     */
-    private fun queue(move: Move) {
-        pending = move
-        if (!hoverScheduled.compareAndSet(false, true)) return
-        shellCall { s ->
-            hoverScheduled.set(false)
-            val m = pending ?: return@shellCall
-            pending = null
-            if (m.downTime > 0L) s.injectMouse(m.displayId, MotionEvent.ACTION_MOVE, m.x, m.y, MotionEvent.BUTTON_PRIMARY, 0f, 0f, m.downTime)
-            else s.injectMouse(m.displayId, MotionEvent.ACTION_HOVER_MOVE, m.x, m.y, 0, 0f, 0f, 0L)
-        }
     }
 
     companion object {
