@@ -3,6 +3,7 @@ package dev.nargarnd.xrbuddy.session
 import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.os.PowerManager
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
@@ -11,6 +12,7 @@ import dev.nargarnd.xrbuddy.shell.ShellClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -36,7 +38,26 @@ class LockController(
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val wm = context.getSystemService(WindowManager::class.java)
+    private val pm = context.getSystemService(PowerManager::class.java)
     private var blocker: View? = null
+
+    private val power = PanelPower(wantOn = { !_locked.value }) { on ->
+        withContext(Dispatchers.IO) { runCatching { shell.service?.setInternalDisplayPower(on) ?: false }.getOrDefault(false) }
+    }
+
+    init {
+        // The service that was to turn the panel on may have died with it off.
+        scope.launch { shell.state.collect { s -> if (s is ShellClient.State.Ready) sendOwed() } }
+    }
+
+    /**
+     * Turns the panel on if an "on" is owed. Not on a phone that sleeps: Android turns the panel on
+     * itself as it wakes, and must not find it lit before that.
+     */
+    private suspend fun sendOwed() {
+        if (!pm.isInteractive) return
+        power.sendOwed()?.let { ok -> log("Lock: panel on, sent again" + if (ok) "" else ": failed") }
+    }
 
     fun lock() {
         if (_locked.value) return
@@ -45,9 +66,9 @@ class LockController(
         dev.nargarnd.xrbuddy.trackpad.TouchPassthrough.cover(this, true)
         showBlocker()
         scope.launch {
-            val ok = withContext(Dispatchers.IO) { runCatching { shell.service?.setInternalDisplayPower(false) ?: false }.getOrDefault(false) }
+            val ok = power.apply(on = false) ?: return@launch
             log(if (ok) "Locked: panel off" else "Lock: panel power call failed (overlay only)")
-            onLocked?.invoke()
+            if (_locked.value) onLocked?.invoke()
         }
     }
 
@@ -56,9 +77,13 @@ class LockController(
         _locked.value = false
         dev.nargarnd.xrbuddy.trackpad.TouchPassthrough.cover(this, false)
         scope.launch {
-            val ok = withContext(Dispatchers.IO) { runCatching { shell.service?.setInternalDisplayPower(true) ?: false }.getOrDefault(false) }
+            val ok = power.apply(on = true)
+            // Locked again meanwhile: the blocker is that lock's now.
+            if (_locked.value) return@launch
             hideBlocker()
-            log("Unlocked ($reason)${if (ok) "" else "; panel power call failed"}")
+            log("Unlocked ($reason)${if (ok == true) "" else "; panel power call failed, will be sent again"}")
+            // With no service it is sent when that is back; a service that is there may just have failed once.
+            if (ok != true) for (wait in RETRY_MS) { delay(wait); if (_locked.value) break; sendOwed() }
         }
     }
 
@@ -101,5 +126,10 @@ class LockController(
     private fun hideBlocker() {
         blocker?.let { runCatching { wm.removeViewImmediate(it) } }
         blocker = null
+    }
+
+    private companion object {
+        /** The waits before each new try of an "on" that failed. */
+        val RETRY_MS = longArrayOf(1_000, 3_000, 10_000)
     }
 }
