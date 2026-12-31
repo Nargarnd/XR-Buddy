@@ -1,6 +1,7 @@
 package dev.nargarnd.xrbuddy.session
 
 import android.content.SharedPreferences
+import dev.nargarnd.xrbuddy.glasses.Canvas
 import dev.nargarnd.xrbuddy.session.SessionManager.Settings
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -13,7 +14,7 @@ class SettingsStoreTest {
 
     @Test fun `with nothing stored every setting has its default`() = assertEquals(Settings(), store().settings.value)
 
-    /** One setting at a time is changed, stored and read again: fails for a setting missing in load or save, or under a wrong key. */
+    /** One setting at a time is changed, stored and read again: fails for a setting missing in load or save, or stored under another one's key. */
     @Test fun `every setting comes back as it was stored`() {
         val names = Settings::class.java.declaredFields.map { it.name }.filter { it.first().isLowerCase() && !it.startsWith("$") }
         val constructor = Settings::class.java.declaredConstructors.single { it.parameterCount == names.size }
@@ -45,6 +46,14 @@ class SettingsStoreTest {
     @Test fun `the parked multi-window settings stay off`() {
         store().update { it.copy(display = DisplayConfig.Prefs(forceDesktopMode = true, freeform = true)) }
         assertEquals(DisplayConfig.Prefs(), store().settings.value.display)
+    }
+
+    @Test fun `settings of older versions are carried over, and a value no longer offered gives the default`() {
+        prefs.map["holdGlassesLink"] = true
+        prefs.map["wideCanvas"] = true
+        prefs.map["protectOffAfterS"] = 7
+        val d = Settings()
+        assertEquals(d.copy(linkPolicy = SessionManager.LinkPolicy.Always, canvas = Canvas.UltraWide), store().settings.value)
     }
 
     @Test fun `two threads that change settings lose none of the changes`() {
