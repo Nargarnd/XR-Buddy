@@ -2218,8 +2218,9 @@ class SessionManager(
 
     // ---- global keys (accessibility service or trackpad activity) ----
 
-    private val keyDownAt = HashMap<Int, Long>()
-    private val keyHandled = HashSet<Int>()
+    /** One key at a time: a button's release must not overtake its press. */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    private val gamepadIo = Dispatchers.IO.limitedParallelism(1)
     private val keyHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val holdRunnables = HashMap<Int, Runnable>()
 
@@ -2249,7 +2250,7 @@ class SessionManager(
         if (locked && isGamepadKey(event) && (event.flags and KeyEvent.FLAG_FROM_SYSTEM) != 0) {
             val id = (_state.value as? State.Active)?.workDisplayId ?: return false
             if (shell.service == null) return false
-            scope.launch(Dispatchers.IO) { shell.call("Gamepad key not sent") { it.injectKeyAction(id, event.action, code, event.metaState, event.source, event.repeatCount) } }
+            scope.launch(gamepadIo) { shell.call("Gamepad key not sent") { it.injectKeyAction(id, event.action, code, event.metaState, event.source, event.repeatCount) } }
             return true
         }
         if (code != KeyEvent.KEYCODE_VOLUME_DOWN && code != KeyEvent.KEYCODE_VOLUME_UP) return false
