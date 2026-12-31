@@ -653,6 +653,8 @@ class SessionManager(
         // Each time the space is back while the switch to 2D settles: the Beast comes back through
         // 60 Hz, so a first return is followed by another re-plug, and the line must outlast the last.
         spaceNotice?.let { if (android.os.SystemClock.uptimeMillis() < spaceNoticeUntil) space.notice(it) else spaceNotice = null }
+        // Glasses that may still move the picture themselves: the user is told what to set on them (#210).
+        if (!resume && glasses.capabilities.value.ownTrackingByHand) space.notice(UiText(R.string.space_notice_follow_first))
         // The activity host is paced by the phone's screen: held at its fastest rate meanwhile (#93).
         // A restart that brought the space back on the overlay host lets it go.
         if (kind == XrSpace.Host.Activity) holdPeakRefresh() else releasePeakRefresh()
@@ -1486,14 +1488,17 @@ class SessionManager(
             log("Display mode $name not shown by this phone (the display is ${shown ?: "gone"}; it offers ${offeredModes()})" +
                 if (remembered) "; remembered for $model on this phone" else "")
         }
-        viture.onWideGivenUp = { canvas ->
+        val givenUp = { canvas: Canvas ->
             wideStepAhead()
             wideGivenUp.add(canvas)
             log("${canvas.userLabel} is greyed out: ${UnshownModes.wideReason(canvas.userLabel)}")
             // Before the switch to Standard restarts the session: it must not start as a 3D desktop.
             if (canvas == Canvas.Sbs3D && _settings.value.desktop3d) updateSettings { it.copy(desktop3d = false) }
             scope.launch { if (carryOverCanvas == canvas) carryOverCanvas = Canvas.Standard }
+            Unit
         }
+        viture.onWideGivenUp = givenUp
+        (glasses as? GlassesSelector)?.xreal?.onWideGivenUp = givenUp
         // The glasses' model is known once their link opens: the rate asked of them follows what this phone shows.
         scope.launch { glasses.state.map { it.marketName }.distinctUntilChanged().collect { glasses.setPrefer120Hz(prefer120()) } }
         (glasses as? GlassesSelector)?.onModeAsked = { restartGuard.excuse(android.os.SystemClock.uptimeMillis()) }
@@ -2072,6 +2077,7 @@ class SessionManager(
      */
     private fun closeLinkForSibling() {
         if (!SiblingBuild.Rules.closeLink(holding, idle = _state.value.let { it is State.Idle || it is State.Error })) return
+        (glasses as? GlassesSelector)?.xreal?.closeIfRefused(LINK_CLOSE_MS)
         if (viture.state.value.phase == GlassesController.Phase.Disconnected) return
         val t0 = android.os.SystemClock.uptimeMillis()
         val closed = viture.closeIfRefusedAndWait(LINK_CLOSE_MS)

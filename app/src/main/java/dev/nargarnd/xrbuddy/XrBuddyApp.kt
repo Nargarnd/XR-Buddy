@@ -18,7 +18,7 @@ class XrBuddyApp : Application() {
 
     val log = AppLog()
     lateinit var shell: ShellClient
-    /** The glasses as the app sees them: VITURE ([GlassesController]) or display-only ([GlassesSelector]). */
+    /** The glasses as the app sees them: VITURE ([GlassesController]), XREAL One or display-only ([GlassesSelector]). */
     lateinit var glasses: GlassesSelector
     /** VITURE-only controls and diagnostics; null while other glasses are in use. */
     val viture: GlassesController? get() = glasses.viture.takeIf { glasses.active.value === it }
@@ -97,22 +97,25 @@ class XrBuddyApp : Application() {
             }
         }
         vitureGlasses.attach()
+        val xrealGlasses = dev.nargarnd.xrbuddy.glasses.XrealGlasses(this, log::log)
+        xrealGlasses.linkAllowed = vitureGlasses.linkAllowed
+        xrealGlasses.attach()
         vendorTip = dev.nargarnd.xrbuddy.session.VendorTip(shell, appScope, log::log)
         appScope.launch { vitureGlasses.usbPresent.collect { if (it) vendorTip.watch() } }
         // A dialog asked for before the shell was ready: grant through the shell once it is.
         appScope.launch {
             shell.state.collect { if (it is ShellClient.State.Ready && vitureGlasses.permissionPending) vitureGlasses.askPermissionAgain() }
         }
-        displays = GlassesDisplayMonitor(this, glassesStore, { vitureGlasses.usbPresent.value }, log::log).also { it.start() }
-        // Which display is the glasses depends on VITURE being on USB and on the user's answers.
+        displays = GlassesDisplayMonitor(this, glassesStore, { vitureGlasses.usbPresent.value || xrealGlasses.usbPresent.value }, log::log).also { it.start() }
+        // Which display is the glasses depends on glasses the app knows being on USB and on the user's answers.
         appScope.launch {
-            combine(vitureGlasses.usbPresent, glassesStore.accepted, glassesStore.rejected) { _, _, _ -> }.collect { displays.refresh() }
+            combine(vitureGlasses.usbPresent, xrealGlasses.usbPresent, glassesStore.accepted, glassesStore.rejected) { _, _, _, _ -> }.collect { displays.refresh() }
         }
         // The display's size keeps a stale mode read back from the glasses from being trusted.
         vitureGlasses.displayShown = {
             displays.display.value?.takeIf { it.viture }?.let { GlassesController.Shown(it.width, it.refreshRate, it.height) }
         }
-        glasses = GlassesSelector(vitureGlasses, displays, glassesStore, appScope, log::log)
+        glasses = GlassesSelector(vitureGlasses, xrealGlasses, displays, glassesStore, appScope, log::log)
         session = SessionManager(this, shell, displays, glasses, vitureGlasses, sibling, headTracking, log::log).also { it.start() }
         session.lockExplained = { tours.state.value.lockExplained }
         sbs = dev.nargarnd.xrbuddy.media.SbsSession(this)

@@ -149,3 +149,10 @@ glasses-sdk/glasses/VitureModels.kt: Pro
 glasses-sdk/glasses/VitureModels.kt: Luma
 glasses-sdk/glasses/VitureModels.kt: Luma Pro
 glasses-sdk/glasses/VitureModels.kt: Luma Cyber
+glasses-sdk/glasses/XrealGlasses.kt: DSP {}
+glasses-sdk/glasses/XrealGlasses.kt: USB network
+glasses-sdk/glasses/XrealGlasses.kt: Host IMU stream: {} pid 0x{} (XREAL One series), firmware {}, link {}, NOT verified on this model
+glasses-sdk/glasses/XrealGlasses.kt:   {} Hz, the mean of {} reports each; picture stabilizer {}; axes {}
+glasses-sdk/glasses/XrealNetwork.kt: ; WARNING: it is the glasses'
+glasses-sdk/glasses/XrealProtocol.kt: XREAL One
+glasses-sdk/glasses/XrealProtocol.kt: XREAL One Pro

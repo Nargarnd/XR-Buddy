@@ -22,7 +22,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  * The debug build's id has a `.debug` suffix and its classes don't, so the class name is written out.
  *
  * Checks: info | imu_pose | imu_raw[:<rate code 0..5>[:<seconds>]] | imu_bypass | imu_stream:<rate code|off> | imu_tap[:<reports>] | hostimu[:<seconds>|on|off] |
- *         axes[:set:<x>,<y>,<z> | clear] | duty:<0..100> | mode:<hex code> | keep |
+ *         axes[:set:<x>,<y>,<z> | clear] | xreal[:sim[:<host>|:off] | bright:<n> | tint:<n> | 3d:<0|1>] | duty:<0..100> | mode:<hex code> | keep |
  *         standard | usb | sdklog:<0..3> | link:<ondemand|session|always> | connect | wear | hz120:<0|1> |
  *         display | state | start | autostart:<on|off> | home[:where|simulate-refused|clear] | tasks | launch:<package/class> | stop | gc | recovery[:reset] |
  *         loop[:restart | reset | forget | unshown:<1200|both|gone|off>] |
@@ -68,7 +68,7 @@ class DiagReceiver : BroadcastReceiver() {
                 "on" -> app.hostImuDiag.start()
                 "off" -> app.hostImuDiag.stop()
                 // The device report's "Head tracking" lines (#117).
-                "report" -> app.viture?.hostImuReport()?.forEach { app.log.log("  $it") } ?: app.log.log("diag: hostimu:report needs VITURE glasses")
+                "report" -> app.viture?.hostImuReport()?.forEach { app.log.log("  $it") } ?: app.log.log("diag: hostimu:report needs VITURE glasses (XREAL: xreal)")
                 else -> app.hostImuDiag.run(arg?.toLongOrNull() ?: 5)
             }
             // Diagnostics › Check head tracking (#118): the last result; start (the still part), go (the
@@ -753,13 +753,29 @@ class DiagReceiver : BroadcastReceiver() {
                 }
                 else -> app.log.log("diag: glasses needs generic|auto|link:hid|link:sdk|link:auto")
             }
+            // XREAL One glasses (#210): the device report's lines; sim[:<host>] takes tools/xreal-sim for a pair
+            // (127.0.0.1 with `adb reverse`), sim:off ends it; bright:<0..8>, tint:<0..8>, 3d:<0|1> as the app sends them.
+            "xreal" -> {
+                val x = app.glasses.xreal
+                val a = arg.orEmpty().split(':', limit = 2)
+                val n = a.getOrNull(1)?.toIntOrNull()
+                when {
+                    arg == null -> x.report().ifEmpty { listOf("none seen yet") }.forEach { app.log.log("xreal: $it") }
+                    arg == "sim:off" -> x.simulate(null)
+                    a[0] == "sim" -> x.simulate(a.getOrNull(1) ?: "127.0.0.1")
+                    a[0] == "bright" && n != null -> x.setBrightness(n)
+                    a[0] == "tint" && n != null -> x.setFilmSteps(n)
+                    a[0] == "3d" && n != null -> x.setCanvas(if (n == 1) dev.nargarnd.xrbuddy.glasses.Canvas.Sbs3D else dev.nargarnd.xrbuddy.glasses.Canvas.Standard)
+                    else -> app.log.log("diag: xreal takes sim[:<host>|:off], bright:<0..8>, tint:<0..8> or 3d:<0|1>")
+                }
+            }
             "displays" -> when (arg) {
                 "accept" -> app.displays.unknown.value?.let { app.glassesStore.accept(it.key) } ?: app.log.log("diag: no unknown display")
                 "reject" -> app.displays.unknown.value?.let { app.glassesStore.reject(it.key) } ?: app.log.log("diag: no unknown display")
                 "forget" -> app.glassesStore.forgetAll()
                 else -> app.log.log("diag: displays needs accept|reject|forget")
             }
-            "state" -> app.log.log("session state = ${app.session.state.value}; display mode = ${app.session.displayMode().name}; glasses = ${if (app.viture != null) "viture" else "display-only"}; glasses phase = ${app.glasses.state.value.phase}; control = ${app.glasses.controlUnavailable ?: "ok"}; link releaseWhenIdle = ${app.glasses.releaseWhenIdle}; 3D SBS left by an unplug = ${app.session.sbsLeft ?: "no"}")
+            "state" -> app.log.log("session state = ${app.session.state.value}; display mode = ${app.session.displayMode().name}; glasses = ${if (app.viture != null) "viture" else if (app.glasses.active.value === app.glasses.xreal) "xreal" else "display-only"}; glasses phase = ${app.glasses.state.value.phase}; control = ${app.glasses.controlUnavailable ?: "ok"}; link releaseWhenIdle = ${app.glasses.releaseWhenIdle}; 3D SBS left by an unplug = ${app.session.sbsLeft ?: "no"}")
             "start" -> app.session.requestStart()
             // The main screen's "On the glasses" line and its button (#145).
             "card" -> app.log.log("Card: " + (dev.nargarnd.xrbuddy.ui.onGlassesNow(app)?.let { "on the glasses: ${it.line}; button: ${it.button}" } ?: "no session"))

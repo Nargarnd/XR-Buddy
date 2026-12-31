@@ -8,6 +8,7 @@ import dev.nargarnd.xrbuddy.glasses.GlassesCapabilities
 import dev.nargarnd.xrbuddy.glasses.GlassesController
 import dev.nargarnd.xrbuddy.glasses.GlassesState
 import dev.nargarnd.xrbuddy.glasses.XrGlasses
+import dev.nargarnd.xrbuddy.glasses.XrealGlasses
 import dev.nargarnd.xrbuddy.text.UiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,13 +21,14 @@ import kotlinx.coroutines.launch
 
 /**
  * The [XrGlasses] the app uses: the VITURE controller when the glasses are VITURE (or nothing is
- * plugged in, so a VITURE pair appearing on USB is handled as before), display-only glasses for any
- * other glasses display. [GlassesDisplayStore.forceGeneric] makes VITURE glasses display-only too,
+ * plugged in, so a VITURE pair appearing on USB is handled as before), [XrealGlasses] while XREAL One
+ * glasses are on USB, display-only glasses for any other glasses display. [GlassesDisplayStore.forceGeneric] makes VITURE glasses display-only too,
  * to try the generic path on VITURE hardware.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class GlassesSelector(
     val viture: GlassesController,
+    val xreal: XrealGlasses,
     private val displays: GlassesDisplayMonitor,
     private val store: GlassesDisplayStore,
     scope: CoroutineScope,
@@ -36,19 +38,28 @@ class GlassesSelector(
     private val generic = DisplayOnlyGlasses()
 
     /** The implementation in use. */
-    val active: StateFlow<XrGlasses> = combine(displays.display, store.forceGeneric, viture.usbPresent) { d, force, usb ->
+    val active: StateFlow<XrGlasses> = combine(displays.display, store.forceGeneric, viture.usbPresent, xreal.usbPresent) { d, force, usb, xrealUsb ->
         // Without VITURE's SDK in the build, only models XR Buddy's own protocol drives (usb = one of
         // them is on USB) get VITURE control; other VITURE glasses are display-only (controls greyed).
         val isViture = d == null || usb || (d.viture && dev.nargarnd.xrbuddy.glasses.GlassesBridge.available)
-        if (d != null) generic.update(d.productName.ifEmpty { d.name }, d.width, store.wideIsSbs(d.key, d.model?.wideIsSbs ?: true))
-        if (isViture && !force) viture else generic
+        if (d != null) {
+            val wideIsSbs = store.wideIsSbs(d.key, d.model?.wideIsSbs ?: true)
+            generic.update(d.productName.ifEmpty { d.name }, d.width, wideIsSbs)
+            xreal.showDisplay(d.width, wideIsSbs)
+        }
+        when {
+            force -> generic
+            xrealUsb && isXreal(d, usb, xreal.isSimulated) -> xreal
+            isViture -> viture
+            else -> generic
+        }
     }.stateIn(scope, SharingStarted.Eagerly, viture)
 
     init {
         scope.launch {
             var last: XrGlasses = viture
             active.collect { g ->
-                if (g !== last) log(if (g === viture) "Glasses: VITURE (${viture.link.kind} control)" else "Glasses: display-only")
+                if (g !== last) log(when { g === viture -> "Glasses: VITURE (${viture.link.kind} control)"; g === xreal -> "Glasses: XREAL One series (USB network control)"; else -> "Glasses: display-only" })
                 last = g
             }
         }
@@ -67,10 +78,10 @@ class GlassesSelector(
     // glasses ignore them anyway.
     override var autoConnect: Boolean
         get() = current.autoConnect
-        set(value) { current.autoConnect = value }
+        set(value) { viture.autoConnect = value; xreal.autoConnect = value }
     override var releaseWhenIdle: Boolean
         get() = viture.releaseWhenIdle
-        set(value) { viture.releaseWhenIdle = value }
+        set(value) { viture.releaseWhenIdle = value; xreal.releaseWhenIdle = value }
     override var preferredDisplayMode: Int
         get() = viture.preferredDisplayMode
         set(value) { viture.preferredDisplayMode = value }
@@ -92,8 +103,8 @@ class GlassesSelector(
     override val hostImuUnavailable: UiText? get() = current.hostImuUnavailable
     override fun openImu(hz: Int, sink: dev.nargarnd.xrbuddy.glasses.ImuSink, onStopped: ((reason: UiText) -> Unit)?): Boolean =
         current.openImu(hz, sink, onStopped)
-    // Always the VITURE controller too: the glasses in use can change while the stream is open.
-    override fun closeImu() { current.closeImu(); if (current !== viture) viture.closeImu() }
+    // Every one: the glasses in use can change while the stream is open.
+    override fun closeImu() { viture.closeImu(); xreal.closeImu() }
     override val hostImuAxes: dev.nargarnd.xrbuddy.glasses.HostImuAxes? get() = current.hostImuAxes
     override fun setHostImuAxes(axes: dev.nargarnd.xrbuddy.glasses.ImuAxes?): UiText? = current.setHostImuAxes(axes)
     // Only VITURE glasses take a refresh rate from the app; the session keeps the preference.
@@ -119,4 +130,14 @@ class GlassesSelector(
     override fun setDisplayDistance(d: Int) = current.setDisplayDistance(d)
     override fun setSideMode(on: Boolean) = current.setSideMode(on)
     override fun applyBatch(b: GlassesBatch) = current.applyBatch(b)
+
+    companion object {
+        /**
+         * XREAL One glasses are on USB: whether the display in use is theirs. VITURE glasses there too
+         * keep the app ([vitureUsb]), and so does a display of another brand; a simulated pair
+         * ([simulated], debug builds) stands in for whatever is plugged in.
+         */
+        internal fun isXreal(d: GlassesDisplayMonitor.Info?, vitureUsb: Boolean, simulated: Boolean): Boolean =
+            simulated || (!vitureUsb && (d == null || d.model == null || d.model.brand == "XREAL"))
+    }
 }
