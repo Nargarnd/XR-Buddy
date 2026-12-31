@@ -2635,9 +2635,11 @@ class SessionManager(
                     return@launch
                 }
                 if (applyMode && glasses.findGlasses() != null && attempt > 0 && phase == GlassesController.Phase.Disconnected) {
-                    // Device present: queue the standard mode; the controller connects on demand.
-                    glasses.applyStandardMode()
-                    return@launch
+                    // Device present: connect, and the next attempt applies the standard mode. Not queued
+                    // for the link: a command that waits too long is dropped, and nobody would send it again.
+                    glasses.connect()
+                    withTimeoutOrNull(1_500) { glasses.state.first { it.phase == GlassesController.Phase.Connected } }
+                    return@repeat
                 }
                 if (phase == GlassesController.Phase.Disconnected || phase == GlassesController.Phase.Error) {
                     if (attempt > 0) log("Glasses connect retry ${attempt}")

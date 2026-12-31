@@ -456,7 +456,7 @@ class GlassesController(
     @Volatile var probing: Boolean = false
         private set
 
-    private val waiting = WaitingCommands(COMMAND_WAIT_MS) { SystemClock.uptimeMillis() }
+    private val waiting = WaitingCommands(COMMAND_WAIT_MS) { SystemClock.elapsedRealtime() } // counts the phone's sleep too
     /** IMU stream currently open on the worker (-1 none), so teardown can close it first. */
     private var imuOpenMode = -1
 
@@ -488,7 +488,8 @@ class GlassesController(
             Phase.Connected -> worker.post { action(); scheduleIdleRelease() }
             else -> {
                 waiting.add(dropped, waitMs, action)
-                connect()
+                // The link may have opened, and run what waited, just before this one was added.
+                if (_state.value.phase == Phase.Connected) worker.post { drainPending() } else connect()
             }
         }
     }
@@ -935,7 +936,7 @@ class GlassesController(
         // From now on this is the canvas to count on; the command may wait for a switch in flight.
         val request = Asked(canvas, SystemClock.uptimeMillis() + CANVAS_ASKED_MS)
         val turn = synchronized(askedLock) { asked = request; ++canvasTurn }
-        runWhenConnected(dropped = { if (turn == canvasTurn) forgetAsked(canvas) }, waitMs = CANVAS_ASKED_MS) {
+        runWhenConnected(dropped = { canvasDropped(canvas, turn) }, waitMs = CANVAS_ASKED_MS) {
             if (_state.value.phase != Phase.Connected) { forgetAsked(canvas); return@runWhenConnected }
             awaitModeSettled()
             // Several calls can queue up behind a switch (a film opened and closed again at once):
@@ -1008,6 +1009,22 @@ class GlassesController(
             }
             refreshAll()
         }
+    }
+
+    /**
+     * The command of [setCanvas] call [turn] will not run. If it is still the newest one and was for
+     * Standard (a film that ended), Standard stays what the glasses should be in: the next session
+     * start applies it. Without that the glasses would be kept in the 3D SBS of a film long over.
+     */
+    private fun canvasDropped(canvas: Canvas, turn: Int) {
+        synchronized(askedLock) {
+            if (turn != canvasTurn) return
+            if (asked?.canvas == canvas) asked = null
+        }
+        if (canvas != Canvas.Standard || Canvas.of(preferredDisplayMode) == Canvas.Standard) return
+        preferredDisplayMode = standardDisplayMode()
+        onPreferredDisplayModeChanged?.invoke(preferredDisplayMode)
+        log("Glasses canvas -> ${canvas.label} not sent; the next session start does it")
     }
 
     /** [canvas] was not sent or not taken: the glasses' own report counts again. */

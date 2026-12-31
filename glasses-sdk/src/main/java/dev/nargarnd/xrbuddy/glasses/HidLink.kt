@@ -113,7 +113,8 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
                 // Nothing came in the time given, or an error, which comes back at once: on glasses that
                 // are gone every read is one, until the unplug closes the link (#254). The first ones
                 // are tried again at once: a pause costs an open IMU stream its samples.
-                if (System.nanoTime() - asked < READ_MS * 1_000_000L / 2 && ++failedReads > FAILED_READS) {
+                if (System.nanoTime() - asked >= READ_MS * 1_000_000L / 2) failedReads = 0
+                else if (++failedReads > FAILED_READS) {
                     if (!readsFailedLogged) log("hid: reads fail ($from); trying again every $READ_PAUSE_MS ms")
                     readsFailedLogged = true
                     Thread.sleep(READ_PAUSE_MS)
