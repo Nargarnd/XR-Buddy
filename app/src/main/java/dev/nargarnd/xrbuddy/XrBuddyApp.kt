@@ -106,7 +106,13 @@ class XrBuddyApp : Application() {
         appScope.launch {
             shell.state.collect { if (it is ShellClient.State.Ready && vitureGlasses.permissionPending) vitureGlasses.askPermissionAgain() }
         }
-        displays = GlassesDisplayMonitor(this, glassesStore, { vitureGlasses.usbPresent.value || xrealGlasses.usbPresent.value }, log::log).also { it.start() }
+        displays = GlassesDisplayMonitor(this, glassesStore, {
+            when {
+                vitureGlasses.usbPresent.value -> dev.nargarnd.xrbuddy.session.KnownGlasses.VITURE
+                xrealGlasses.usbPresent.value -> dev.nargarnd.xrbuddy.session.KnownGlasses.XREAL
+                else -> null
+            }
+        }, log::log).also { it.start() }
         // Which display is the glasses depends on glasses the app knows being on USB and on the user's answers.
         appScope.launch {
             combine(vitureGlasses.usbPresent, xrealGlasses.usbPresent, glassesStore.accepted, glassesStore.rejected) { _, _, _, _ -> }.collect { displays.refresh() }

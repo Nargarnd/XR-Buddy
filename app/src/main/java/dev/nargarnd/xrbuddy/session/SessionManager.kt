@@ -1345,6 +1345,13 @@ class SessionManager(
     private fun offeredModes(): String = displays.display.value?.displayId?.let { displayManager.getDisplay(it) }?.supportedModes
         ?.joinToString { "${it.physicalWidth}x${it.physicalHeight}@${"%.0f".us(it.refreshRate)}" } ?: "no display"
 
+    /** The session is not to go on in [canvas], which did not come. */
+    private fun takeBack(canvas: Canvas) {
+        // Before the switch to Standard restarts the session: it must not start as a 3D desktop.
+        if (canvas == Canvas.Sbs3D && _settings.value.desktop3d) updateSettings { it.copy(desktop3d = false) }
+        scope.launch { if (carryOverCanvas == canvas) carryOverCanvas = Canvas.Standard }
+    }
+
     /** The glasses are asked for another mode in place of a 3840-wide one: its re-plug is part of the switch. */
     private fun wideStepAhead() {
         restartGuard.excuse(android.os.SystemClock.uptimeMillis())
@@ -1488,17 +1495,16 @@ class SessionManager(
             log("Display mode $name not shown by this phone (the display is ${shown ?: "gone"}; it offers ${offeredModes()})" +
                 if (remembered) "; remembered for $model on this phone" else "")
         }
-        val givenUp = { canvas: Canvas ->
+        viture.onWideGivenUp = { canvas ->
             wideStepAhead()
             wideGivenUp.add(canvas)
             log("${canvas.userLabel} is greyed out: ${UnshownModes.wideReason(canvas.userLabel)}")
-            // Before the switch to Standard restarts the session: it must not start as a 3D desktop.
-            if (canvas == Canvas.Sbs3D && _settings.value.desktop3d) updateSettings { it.copy(desktop3d = false) }
-            scope.launch { if (carryOverCanvas == canvas) carryOverCanvas = Canvas.Standard }
-            Unit
+            takeBack(canvas)
         }
-        viture.onWideGivenUp = givenUp
-        (glasses as? GlassesSelector)?.xreal?.onWideGivenUp = givenUp
+        (glasses as? GlassesSelector)?.xreal?.onCanvasFailed = { canvas, notShown ->
+            // A switch that did not reach the glasses says nothing about the phone: it stays open to try.
+            if (notShown) viture.onWideGivenUp?.invoke(canvas) else { wideStepAhead(); takeBack(canvas) }
+        }
         // The glasses' model is known once their link opens: the rate asked of them follows what this phone shows.
         scope.launch { glasses.state.map { it.marketName }.distinctUntilChanged().collect { glasses.setPrefer120Hz(prefer120()) } }
         (glasses as? GlassesSelector)?.onModeAsked = { restartGuard.excuse(android.os.SystemClock.uptimeMillis()) }
@@ -2077,10 +2083,10 @@ class SessionManager(
      */
     private fun closeLinkForSibling() {
         if (!SiblingBuild.Rules.closeLink(holding, idle = _state.value.let { it is State.Idle || it is State.Error })) return
+        val t0 = android.os.SystemClock.uptimeMillis()
         (glasses as? GlassesSelector)?.xreal?.closeIfRefused(LINK_CLOSE_MS)
         if (viture.state.value.phase == GlassesController.Phase.Disconnected) return
-        val t0 = android.os.SystemClock.uptimeMillis()
-        val closed = viture.closeIfRefusedAndWait(LINK_CLOSE_MS)
+        val closed = viture.closeIfRefusedAndWait((LINK_CLOSE_MS - (android.os.SystemClock.uptimeMillis() - t0)).coerceAtLeast(0))
         val ms = android.os.SystemClock.uptimeMillis() - t0
         when (closed) {
             true -> log("${sibling.name} holds the glasses; closed this build's USB link in $ms ms")

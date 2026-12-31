@@ -46,7 +46,7 @@ class GlassesSelector(
             val wideIsSbs = store.wideIsSbs(d.key, d.model?.wideIsSbs ?: true)
             generic.update(d.productName.ifEmpty { d.name }, d.width, wideIsSbs)
             xreal.showDisplay(d.width, wideIsSbs)
-        }
+        } else xreal.showDisplay(0, wideIsSbs = true)
         when {
             force -> generic
             xrealUsb && isXreal(d, usb, xreal.isSimulated) -> xreal
@@ -78,7 +78,7 @@ class GlassesSelector(
     // glasses ignore them anyway.
     override var autoConnect: Boolean
         get() = current.autoConnect
-        set(value) { viture.autoConnect = value; xreal.autoConnect = value }
+        set(value) { current.autoConnect = value; xreal.autoConnect = value }
     override var releaseWhenIdle: Boolean
         get() = viture.releaseWhenIdle
         set(value) { viture.releaseWhenIdle = value; xreal.releaseWhenIdle = value }
@@ -138,6 +138,6 @@ class GlassesSelector(
          * ([simulated], debug builds) stands in for whatever is plugged in.
          */
         internal fun isXreal(d: GlassesDisplayMonitor.Info?, vitureUsb: Boolean, simulated: Boolean): Boolean =
-            simulated || (!vitureUsb && (d == null || d.model == null || d.model.brand == "XREAL"))
+            simulated || (!vitureUsb && (d == null || d.model == null || d.model.brand == KnownGlasses.XREAL))
     }
 }

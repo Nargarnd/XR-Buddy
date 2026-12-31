@@ -12,9 +12,9 @@ with English as the base and never a literal in the code: [docs/TRANSLATING.md](
 
 ## Hard rules
 
-- Never commit VITURE's SDK: `libglasses.so`, its headers, `VITURE_XR_Glasses_SDK_for_Android/`. The
-  same for any file of XREAL's SDK.
+- Never commit VITURE's SDK: `libglasses.so`, its headers, `VITURE_XR_Glasses_SDK_for_Android/`.
   A release build refuses to run while the library is present.
+- Never commit files of XREAL's SDK. No build checks this.
 - Never commit personal data: screenshots or recordings of real screens, app lists, logs with names,
   device identifiers. Use the synthetic test clips and blur or crop the rest.
 - Never commit `keystore.properties`, keystores, or depth models other than the two in

@@ -13,8 +13,9 @@ import kotlinx.coroutines.flow.StateFlow
  * Tracks the external display the glasses appear as. On the F8 Ultra the Beast shows up as a
  * presentation display named "HDMI Screen" whose DeviceProductInfo name is "VITURE Beast".
  *
- * Which display is the glasses: one named VITURE; while VITURE glasses are on USB, any external
- * display (as before: a re-plugging Beast can briefly show up without its product name); else a
+ * Which display is the glasses ([choose]): one named VITURE; while VITURE glasses are on USB, any external
+ * display (as before: a re-plugging Beast can briefly show up without its product name); while XREAL
+ * One glasses are, one named XREAL, else one without a known name that the user did not rule out; else a
  * display recognised by [KnownGlasses] or one the user said is XR glasses ([store]). Any other
  * external display is left alone and offered as [unknown], so a monitor or TV is never taken over.
  *
@@ -27,8 +28,8 @@ import kotlinx.coroutines.flow.StateFlow
 class GlassesDisplayMonitor(
     context: Context,
     private val store: GlassesDisplayStore,
-    /** True while VITURE glasses' control interface is on USB. */
-    private val vitureOnUsb: () -> Boolean,
+    /** The brand ([KnownGlasses.Model.brand]) of the glasses whose controls are on USB, or null. */
+    private val brandOnUsb: () -> String?,
     private val log: (String) -> Unit,
 ) {
 
@@ -113,10 +114,7 @@ class GlassesDisplayMonitor(
             // glasses re-plug they would otherwise be taken for the glasses.
             .filterNot { it.name.startsWith(OWN_DISPLAY_PREFIX_A) || it.name.startsWith(OWN_DISPLAY_PREFIX_B) }
             .map(::info)
-        val chosen = candidates.firstOrNull { it.productName.contains("VITURE", true) }
-            ?: candidates.firstOrNull()?.takeIf { vitureOnUsb() }
-            ?: candidates.firstOrNull { it.model != null }
-            ?: candidates.firstOrNull { it.key in store.accepted.value }
+        val chosen = choose(candidates, brandOnUsb(), store.accepted.value, store.rejected.value)
         val unknown = if (chosen != null) null else candidates.firstOrNull { it.key !in store.rejected.value }
         return chosen to unknown
     }
@@ -153,11 +151,20 @@ class GlassesDisplayMonitor(
     private fun displayUniqueId(display: Display): String? =
         UNIQUE_ID.find(display.toString())?.groupValues?.get(1)
 
-    private companion object {
-        const val GONE_CONFIRM_MS = 1_200L
-        val UNIQUE_ID = Regex("""uniqueId "([^"]+)"""")
+    companion object {
+        /** The glasses among the external displays: see the class. */
+        internal fun choose(candidates: List<Info>, brandOnUsb: String?, accepted: Set<String>, rejected: Set<String>): Info? =
+            candidates.firstOrNull { it.viture }
+                ?: candidates.firstOrNull()?.takeIf { brandOnUsb == KnownGlasses.VITURE }
+                ?: candidates.firstOrNull { brandOnUsb != null && it.model?.brand == brandOnUsb }
+                ?: candidates.firstOrNull { brandOnUsb != null && it.model == null && it.key !in rejected }
+                ?: candidates.firstOrNull { it.model != null }
+                ?: candidates.firstOrNull { it.key in accepted }
+
+        private const val GONE_CONFIRM_MS = 1_200L
+        private val UNIQUE_ID = Regex("""uniqueId "([^"]+)"""")
         /** Names of virtual displays this app creates: Desktop3D's "XR Buddy 3D desktop", the probe's "XrBuddyProbe". */
-        const val OWN_DISPLAY_PREFIX_A = "XR Buddy"
-        const val OWN_DISPLAY_PREFIX_B = "XrBuddy"
+        private const val OWN_DISPLAY_PREFIX_A = "XR Buddy"
+        private const val OWN_DISPLAY_PREFIX_B = "XrBuddy"
     }
 }

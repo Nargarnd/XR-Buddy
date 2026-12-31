@@ -19,35 +19,46 @@ import java.net.NetworkInterface
 class XrealNetwork(context: Context, private val log: (String) -> Unit, private val onChange: () -> Unit) {
     private val cm = context.getSystemService(ConnectivityManager::class.java)
     private class Seen { @Volatile var link: LinkProperties? = null; @Volatile var caps: NetworkCapabilities? = null }
-    private val seen = java.util.concurrent.ConcurrentHashMap<Network, Seen>()
-    private var watching = false
+    /** The networks since the last [start]; a late callback of an earlier one writes to its own map. */
+    @Volatile private var seen = java.util.concurrent.ConcurrentHashMap<Network, Seen>()
+    private var callback: ConnectivityManager.NetworkCallback? = null
 
-    private val callback = object : ConnectivityManager.NetworkCallback() {
+    private fun watcher(seen: java.util.concurrent.ConcurrentHashMap<Network, Seen>) = object : ConnectivityManager.NetworkCallback() {
         override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) {
             seen.getOrPut(network, ::Seen).link = link
             onChange()
         }
-        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) { seen.getOrPut(network, ::Seen).caps = caps }
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+            // The first one completes what [rank] needs; later ones are signal strength and the like.
+            val first = seen.getOrPut(network, ::Seen).let { s -> (s.caps == null).also { s.caps = caps } }
+            if (first) onChange()
+        }
         override fun onLost(network: Network) { seen.remove(network); onChange() }
     }
 
     /** Follows the networks from now on: only while the glasses are on USB. */
     @Synchronized fun start() {
-        if (watching) return
+        if (callback != null) return
+        seen = java.util.concurrent.ConcurrentHashMap()
+        val c = watcher(seen)
         // No capability asked for: the glasses' network has no internet.
-        try { cm.registerNetworkCallback(NetworkRequest.Builder().clearCapabilities().build(), callback); watching = true }
+        try { cm.registerNetworkCallback(NetworkRequest.Builder().clearCapabilities().build(), c); callback = c }
         catch (e: RuntimeException) { log("XREAL: the phone's networks can't be watched: $e") }
     }
 
     @Synchronized fun stop() {
-        if (!watching) return
-        watching = false
-        runCatching { cm.unregisterNetworkCallback(callback) }
-        seen.clear()
+        val c = callback ?: return
+        callback = null
+        runCatching { cm.unregisterNetworkCallback(c) }
+        seen = java.util.concurrent.ConcurrentHashMap()
     }
 
-    /** The glasses' network, or null while there is none. */
-    fun find(): Network? = seen.entries.map { (n, s) -> n to rank(s) }.filter { it.second > 0 }.maxByOrNull { it.second }?.first
+    /** The glasses' network, or null while there is none. [sure]: not one that could as well be a dock's ([SURE]). */
+    fun find(sure: Boolean = false): Network? =
+        seen.entries.map { (n, s) -> n to rank(s) }.filter { it.second >= if (sure) SURE else 1 }.maxByOrNull { it.second }?.first
+
+    /** Whether the phone still has [network]. */
+    fun has(network: Network): Boolean = seen.containsKey(network)
 
     /** The interface name of [network]. */
     fun nameOf(network: Network): String = seen[network]?.link?.interfaceName ?: "?"
@@ -90,6 +101,8 @@ class XrealNetwork(context: Context, private val log: (String) -> Unit, private 
 
     companion object {
         private const val LINK_LOCAL = "169.254."
+        /** The lowest [rank] with an address or a route that points to the glasses. */
+        const val SURE = 3
         private val SUBNET = XrealProtocol.HOST.substringBeforeLast('.') + "."
 
         /**

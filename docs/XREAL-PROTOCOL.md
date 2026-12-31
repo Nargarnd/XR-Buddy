@@ -31,7 +31,8 @@ permission is asked.
 Only the sockets to the glasses are bound to their network (`Network.getSocketFactory`). The process
 is not, so the app and the phone keep their own network and their internet. XR Buddy finds the
 network by its address, its transport and its routes (`XrealNetwork.rank`), and waits up to 15 s
-from the plug-in for it.
+from the plug-in for it. A wired network with no address or route of the glasses (a dock's, for example)
+is tried only after that wait.
 
 XR Buddy targets Android 16 (API 36). An app that targets API 37 needs Android's local network
 permission for these sockets.
@@ -121,7 +122,8 @@ then maps the picture's axes to the app's: `1,-2,-3`. An owner can store other a
 ## What XR Buddy does with it
 
 - **Connection.** It opens when a control or the motion sensor needs it, and closes after 15 s
-  without use. When it ends by itself, it is opened again up to 3 times.
+  without use. When it does not open or ends by itself, XR Buddy tries again up to 3 times, after 1, 2
+  and 3 s. A connection that lasted 30 s starts this count anew.
 - **2D and 3D.** After `0x2822`, the phone's display must show the other picture within 10 s. If it
   does not, the glasses are set back to one picture and the session leaves the 3D mode, with the
   reason. Ultrawide is chosen with the glasses' buttons.
@@ -129,7 +131,8 @@ then maps the picture's axes to the app's: `1,-2,-3`. An owner can store other a
   windows would move twice, so Settings › XR Space and a notice ask for Follow. The picture
   stabilizer is turned off while the motion sensor is read, and turned on again after it when it
   was on; this is kept on record, so a crash does not lose it.
-- **Privacy.** The configuration and other texts are never logged; only their length is.
+- **Privacy.** The configuration is never logged. Of the texts the glasses give, only the two
+  firmware versions are in the log and the device report.
 
 ## What is known and what is not
 
@@ -138,9 +141,9 @@ Checked:
   code with none lost or odd. The accelerometer reads 0.987 g, gravity is 11° from up, and
   the gyroscope and the accelerometer agree on the axes. So the units and the axes fit that
   recording.
-- The control requests, the reconnection and the stream run against `tools/xreal-sim`, a program
-  that stands in for the glasses. It follows this document, so it can't show that the document is
-  right.
+- Unit tests cover the messages, the configuration, the stream and the control connection.
+  `tools/xreal-sim`, a program that stands in for the glasses, is there to try the whole app. Both
+  follow this document, so they can't show that the document is right.
 
 Only a pair can tell:
 - whether each phone brings the glasses' network up, and keeps its own internet;
