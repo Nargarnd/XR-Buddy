@@ -461,6 +461,12 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
             if (stale && (lastEngine?.ready != true || hasDepth)) { stale = false; Unseen.fresh(this@StereoView) }
         }
 
+        /** Takes the next frame; after a rest, the frames that waited too, so that the newest is the one shown. */
+        private fun latch(st: SurfaceTexture) {
+            var left = if (resting || stale) MAX_WAITING else 1
+            do { val before = st.timestamp; st.updateTexImage() } while (--left > 0 && st.timestamp != before)
+        }
+
         private fun draw() {
             val st = texture ?: return
             // Throws once release() has run on the main thread; the view is going away then anyway.
@@ -531,12 +537,6 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             }
             GLES20.glDisableVertexAttribArray(p.aPos)
-        }
-
-        /** Takes the next frame; after a rest, the frames that waited too, so that the newest is the one shown. */
-        private fun latch(st: SurfaceTexture) {
-            var left = if (resting || stale) MAX_WAITING else 1
-            do { val before = st.timestamp; st.updateTexImage() } while (--left > 0 && st.timestamp != before)
         }
 
         private fun use(p: Program, f: StereoFrame) {
