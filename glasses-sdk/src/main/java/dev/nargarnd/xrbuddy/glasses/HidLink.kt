@@ -91,6 +91,9 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
         unknownIds.clear()
     }
 
+    /** Failed reads were logged for this link. */
+    @Volatile private var readsFailedLogged = false
+
     private fun readLoop() = readReports(epIn, model.hidInterface, ImuBuffers(), imuOnly = false) { running }
 
     /**
@@ -108,9 +111,11 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
             var n = c.bulkTransfer(endpoint, buf, buf.size, READ_MS)
             if (n <= 0) {
                 // Nothing came in the time given, or an error, which comes back at once: on glasses that
-                // are gone every read is one, until the unplug closes the link (#254).
-                if (System.nanoTime() - asked < READ_MS * 1_000_000L / 2) {
-                    if (failedReads++ == 0) log("hid: a read failed ($from); trying again every $READ_PAUSE_MS ms")
+                // are gone every read is one, until the unplug closes the link (#254). The first ones
+                // are tried again at once: a pause costs an open IMU stream its samples.
+                if (System.nanoTime() - asked < READ_MS * 1_000_000L / 2 && ++failedReads > FAILED_READS) {
+                    if (!readsFailedLogged) log("hid: reads fail ($from); trying again every $READ_PAUSE_MS ms")
+                    readsFailedLogged = true
                     Thread.sleep(READ_PAUSE_MS)
                 }
                 continue
@@ -537,7 +542,9 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
     companion object {
         /** How long one read waits for a report. */
         private const val READ_MS = 200
-        /** The pause after a read that failed at once. */
+        /** This many reads in a row that fail at once are tried again with no pause. */
+        private const val FAILED_READS = 2
+        /** The pause after each further one. */
         private const val READ_PAUSE_MS = 100L
         /**
          * The SDK's serial hash of a serial reply's payload (libglasses 2.4.0): SHA-256 over its

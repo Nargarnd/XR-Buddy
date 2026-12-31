@@ -479,14 +479,15 @@ class GlassesController(
 
     /**
      * Runs [action] on the worker with an open link, connecting first if needed. [dropped] is called
-     * instead when the link did not open in time for it ([WaitingCommands]).
+     * instead when it will not run: the link did not open in time ([waitMs], or [COMMAND_WAIT_MS]),
+     * the glasses were unplugged or let go, or the user refused the USB permission ([WaitingCommands]).
      */
-    fun runWhenConnected(dropped: () -> Unit = {}, action: () -> Unit) {
+    fun runWhenConnected(dropped: () -> Unit = {}, waitMs: Long? = null, action: () -> Unit) {
         worker.removeCallbacks(idleRelease)
         when (_state.value.phase) {
             Phase.Connected -> worker.post { action(); scheduleIdleRelease() }
             else -> {
-                waiting.add(dropped, action)
+                waiting.add(dropped, waitMs, action)
                 connect()
             }
         }
@@ -518,6 +519,8 @@ class GlassesController(
         runCatching { want.onStopped?.invoke(UiText(R.string.link_not_open)) }
     }
 
+    private fun logDropped(n: Int, why: String) { if (n > 0) log("connect: $n waiting command(s) for the glasses dropped: $why") }
+
     private fun drainPending() {
         waiting.take().forEach { it() }
         scheduleIdleRelease()
@@ -535,7 +538,10 @@ class GlassesController(
                     permissionDenied = !granted
                     pendingPermissionFor = null
                     if (granted) open(device) else {
-                        dropPending() // the user may allow it much later; a session sends its mode again then
+                        // The user may allow it much later: a session sends its mode again then, and a
+                        // canvas waits as long as it is trusted (a film waits for it).
+                        logDropped(waiting.refused(), "the USB permission was refused")
+                        hostImuLinkFailed()
                         log("USB permission denied for ${device.productName}")
                         _state.update { it.copy(phase = Phase.Disconnected, lastError = UiText(R.string.link_denied)) }
                     }
@@ -628,7 +634,7 @@ class GlassesController(
         if (pendingPermissionFor == device.deviceName) { log("connect: still waiting for USB permission"); return }
         // Left from a try that failed, or from when no glasses were on USB. Not later than here: the
         // user may take their time for the permission, and what they asked for still counts then.
-        waiting.dropOld().let { if (it > 0) log("connect: $it command(s) for the glasses dropped, asked for over ${COMMAND_WAIT_MS / 1000} s ago") }
+        logDropped(waiting.dropOld(), "asked for too long ago")
 
         if (usb.hasPermission(device)) {
             open(device)
@@ -729,7 +735,8 @@ class GlassesController(
                 return@post
             }
             try {
-                connection?.close()
+                // Still open to the device before this one: its reader must end too.
+                if (connection != null) teardownLocked()
                 val conn = usb.openDevice(device) ?: throw IllegalStateException("openDevice returned null")
                 connection = conn
                 val pid = device.productId
@@ -750,7 +757,9 @@ class GlassesController(
                 log("Glasses connected (${link.kind}): $name pid=0x${pid.toString(16)} fw=$fw sdk=${link.sdkVersion} type=$type nativeDof=$supportsNative sn=${if (sn.isEmpty()) "n/a" else "read"}")
                 _state.update {
                     it.copy(
-                        phase = Phase.Connected, marketName = name, firmware = fw,
+                        // The device again: a disconnect that ran between connect() and here has cleared it,
+                        // and an unplug is told by it.
+                        phase = Phase.Connected, device = device, marketName = name, firmware = fw,
                         sdkVersion = link.sdkVersion, deviceType = type, snHash = sn,
                         supportsNativeDof = supportsNative, wearStatus = -1,
                     )
@@ -771,7 +780,7 @@ class GlassesController(
 
     fun disconnect() {
         pendingPermissionFor = null
-        waiting.clear()
+        logDropped(waiting.clear(), "the glasses are gone")
         asked = null
         worker.post {
             teardownLocked()
@@ -926,7 +935,7 @@ class GlassesController(
         // From now on this is the canvas to count on; the command may wait for a switch in flight.
         val request = Asked(canvas, SystemClock.uptimeMillis() + CANVAS_ASKED_MS)
         val turn = synchronized(askedLock) { asked = request; ++canvasTurn }
-        runWhenConnected(dropped = { if (turn == canvasTurn) forgetAsked(canvas) }) {
+        runWhenConnected(dropped = { if (turn == canvasTurn) forgetAsked(canvas) }, waitMs = CANVAS_ASKED_MS) {
             if (_state.value.phase != Phase.Connected) { forgetAsked(canvas); return@runWhenConnected }
             awaitModeSettled()
             // Several calls can queue up behind a switch (a film opened and closed again at once):
@@ -1740,8 +1749,8 @@ class GlassesController(
          */
         private const val CANVAS_ASKED_MS = 60_000L
         /**
-         * How long a command waits for the link ([WaitingCommands]): over [ABSENT_MS], as a switch of
-         * the display mode can enumerate the glasses again, and over some tries to connect.
+         * How long a command waits for the link ([WaitingCommands]): over [ABSENT_MS], for one asked
+         * for while a switch of the display mode enumerates the glasses again, and over some tries to connect.
          */
         private const val COMMAND_WAIT_MS = 10_000L
         /** Gap between commands of a batch. */

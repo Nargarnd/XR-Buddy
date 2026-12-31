@@ -34,7 +34,20 @@ class WaitingCommandsTest {
         assertEquals(listOf("mode"), log)
     }
 
-    @Test fun `after an unplug or a refusal nothing is left`() {
+    @Test fun `a canvas a film waits for stays after a refusal, for its own time`() {
+        waiting.add({ log += "canvas dropped" }, forMs = 60_000) { log += "canvas" }
+        add("brightness")
+        assertEquals(1, waiting.refused())
+        now += 30_000
+        assertEquals(0, waiting.dropOld())
+        connect()
+        assertEquals(listOf("brightness dropped", "canvas"), log)
+        waiting.add({ log += "canvas dropped" }, forMs = 60_000) { log += "canvas" }
+        now += 60_001
+        assertEquals(1, waiting.dropOld())
+    }
+
+    @Test fun `clear drops all of them, and says so`() {
         add("a"); add("b")
         assertEquals(2, waiting.clear())
         connect()
