@@ -27,4 +27,10 @@
     <string name="tracking_receiver">The receiver of the samples failed</string>
     <string name="tracking_connect_first">Connect the glasses first</string>
     <string name="tracking_no_sensor">These glasses have no motion sensor XR Buddy can read</string>
+    <!-- XREAL is a brand. The glasses talk to the phone over a network on the USB cable. No full stop in this one and the next two. -->
+    <string name="xreal_replug">Plug the XREAL glasses in again (they are not on USB)</string>
+    <string name="xreal_no_network">The phone did not bring up the network of the XREAL glasses on USB. Plug them in again; if it stays, use the buttons on the glasses</string>
+    <!-- %1$s: the error, for a bug report, in English. -->
+    <string name="xreal_no_answer">The XREAL glasses did not answer (%1$s). Plug them in again, or turn a VPN off</string>
+    <string name="xreal_canvas_not_shown">The glasses took the switch, but their picture did not change</string>
 </resources>

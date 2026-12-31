@@ -43,4 +43,6 @@ android {
 dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.kotlinx.coroutines.android)
+    // The factory configuration of XREAL One glasses (JSON).
+    implementation(libs.kotlinx.serialization.json)
 }

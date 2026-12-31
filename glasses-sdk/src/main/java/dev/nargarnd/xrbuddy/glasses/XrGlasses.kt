@@ -41,6 +41,11 @@ data class GlassesCapabilities(
      * VITURE's library but that nobody checked yet: it runs, and the app says that it is not verified.
      */
     val hostImuVerified: Boolean = false,
+    /**
+     * The glasses can keep their own picture still in the world and the app can't turn that off:
+     * the user sets it on the glasses before the app tracks the head (XREAL: Follow).
+     */
+    val ownTrackingByHand: Boolean = false,
     /** The optical field of view across the diagonal, in degrees, for a renderer that keeps things still in the world; null while unknown. */
     val fovDiagonalDeg: Float? = null,
 ) {
@@ -98,7 +103,8 @@ fun interface ImuSink {
 /**
  * The glasses as the rest of the app sees them: their state, what they can do ([capabilities]) and
  * the controls behind it. Calls a pair can't honour are no-ops. VITURE glasses implement it with
- * their SDK ([GlassesController]); VITURE-only diagnostics (IMU, display-mode probes, duty cycle)
+ * their SDK or XR Buddy's own protocol ([GlassesController]), XREAL One glasses with
+ * [XrealGlasses]; VITURE-only diagnostics (IMU, display-mode probes, duty cycle)
  * stay on that class.
  */
 interface XrGlasses {
