@@ -101,9 +101,11 @@ object SpaceLaunch {
         val end = now() + limitMs
         var seen = false
         while (true) {
+            // Judged before the look, which takes a moment itself: the last one starts at the limit.
+            val last = now() >= end
             val here = there()
             if (here && seen) return true
-            if (!here && now() >= end) return false
+            if (!here && last) return false
             seen = here
             sleep(STEP_MS)
         }

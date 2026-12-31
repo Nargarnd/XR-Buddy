@@ -494,7 +494,8 @@ class SessionManager(
         return SpaceRules.entry(
             open = open, hostShown = space.hostShown, windows = space.windows.count,
             starting = s is State.Starting, unavailable = unavailable, restore = restore,
-            kept = if (parked) space.windows.count else 0,
+            // A restore that was cut short goes on at the open: the windows it still has to open count too.
+            kept = if (!parked) 0 else if (restore && space.windows.restoreCut) maxOf(space.windows.count, space.windows.storedCount()) else space.windows.count,
             refused = spaceRefused,
             viaStandard = unavailable != null && spaceViaStandard(),
             // Only read when it shows: the store and the installed apps.
@@ -663,7 +664,7 @@ class SessionManager(
         if (resume || space.windows.parked) {
             space.windows.resume()
             // The last space was still opening its windows when it closed: the rest.
-            if (restore && space.windows.restoreCut) space.windows.resumeStored { closersWaiting.get() == 0 }
+            if (restore && space.settings.value.restoreLastSpace && space.windows.restoreCut) space.windows.resumeStored { closersWaiting.get() == 0 }
         }
         // Settings › XR Space › Restore last space: the windows these glasses had last time.
         else if (restore && space.settings.value.restoreLastSpace && space.windows.count == 0) space.windows.resumeStored { closersWaiting.get() == 0 }
@@ -674,8 +675,8 @@ class SessionManager(
     /** The start check's verdict came after the space opened ([LATE_CHECK_MS] at most): a failed one closes it, with the reason. */
     private suspend fun lateStartCheck() {
         val v = space.awaitStartCheck(LATE_CHECK_MS) as? dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Failed ?: return
-        sessionMutex.withLock {
-            if ((_state.value as? State.Active)?.space == null) return
+        lockToClose {
+            if ((_state.value as? State.Active)?.space == null) return@lockToClose
             log("XR Space: closed (head tracking check: ${v.reason} ${v.figures})")
             spaceRefused = UiText(R.string.home_space_closed, v.reason)
             closeSpaceLocked(v.reason.toString(), report = false, keepWindows = true)
@@ -1566,7 +1567,7 @@ class SessionManager(
                 // Judge the session as a start or stop under way leaves it: an event that arrived in
                 // the middle of one matched no case below and was lost.
                 if (info != null) lastDisplayId = info.displayId
-                if (info == null) lockToClose { } else sessionMutex.withLock { }
+                if (info == null || replaced(info)) lockToClose { } else sessionMutex.withLock { }
                 val current = _state.value
                 if (info == null && (current is State.Active || current is State.Starting)) {
                     log("Glasses display removed while session active; restoring")
@@ -2476,6 +2477,12 @@ class SessionManager(
 
     /** Those who wait for [sessionMutex] to stop the session or close the space ([lockToClose]). */
     private val closersWaiting = java.util.concurrent.atomic.AtomicInteger()
+
+    /** The running session is on a display that [info] took the place of (another one, a short re-plug, another size): it restarts. */
+    private fun replaced(info: GlassesDisplayMonitor.Info): Boolean {
+        val s = _state.value as? State.Active ?: return false
+        return s.displayId != info.displayId || sessionPlug != info.plug || (sessionSize != null && sessionSize != info.width to info.height)
+    }
 
     /** [block] with [sessionMutex] held, for what takes the space away: a restore of its windows under way stops for it. */
     private suspend fun lockToClose(block: suspend () -> Unit) {
