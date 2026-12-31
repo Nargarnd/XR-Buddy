@@ -1012,8 +1012,8 @@ class GlassesController(
     }
 
     /**
-     * The command of [setCanvas] call [turn] will not run. If it is still the newest one and was for
-     * Standard (a film that ended), Standard stays what the glasses should be in: the next session
+     * The command of [setCanvas] call [turn] will not run. If it is still the newest one and was to
+     * leave 3D SBS (a film that ended), its canvas stays what the glasses should be in: the next session
      * start applies it. Without that the glasses would be kept in the 3D SBS of a film long over.
      */
     private fun canvasDropped(canvas: Canvas, turn: Int) {
@@ -1021,8 +1021,8 @@ class GlassesController(
             if (turn != canvasTurn) return
             if (asked?.canvas == canvas) asked = null
         }
-        if (canvas != Canvas.Standard || Canvas.of(preferredDisplayMode) == Canvas.Standard) return
-        preferredDisplayMode = standardDisplayMode()
+        if (canvas == Canvas.Sbs3D || Canvas.of(preferredDisplayMode) == canvas) return
+        preferredDisplayMode = canvas.code(prefer120Hz)
         onPreferredDisplayModeChanged?.invoke(preferredDisplayMode)
         log("Glasses canvas -> ${canvas.label} not sent; the next session start does it")
     }
