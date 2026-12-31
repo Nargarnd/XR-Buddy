@@ -57,9 +57,6 @@ doesn't pass; `recompile` forgets the compiled models, so the next AI 3D start r
 GPU-then-NPU path; `test` runs the setup's check on demand, the video model or the debug override in
 `files/models/depth.tflite` (`test:game` the game model) compiled for the NPU and one inference
 compared with the CPU's, logged as `NPU test: passed|failed, …`),
-`shaders[:fail:<plain|depth|hud|off>]` (the shader programs of the 3D views: the last build of each
-set, with its time, or why it failed; `fail` breaks a set from the next view on: the plain picture
-shows instead of AI 3D or HUD, and a broken plain set leaves the picture black),
 `depth[:badmap:<nan|inf|const>[:<gpu|gpu32|cpu>]|:badmap:off]` (AI 3D's depth path, #196: the
 device report's line, `AI 3D: last run …`, with the path, the GPU precision, the last raw map's
 range and values that are not numbers, the unusable maps, the fallbacks, the stored step and the
@@ -74,6 +71,9 @@ shows the next move later), `density:<dpi>` and
 `letterbox[:on|off|reset]` (Settings › Display › Density and "Letterbox portrait-only apps", applied at the next
 session start; `letterbox` alone says what Android did with that setting on the glasses display and
 the work display, and `reset` makes the next session check again),
+`shaders[:fail:<plain|depth|hud|off>]` (the shader programs of the 3D views: the last build of each
+set, with its time, or why it failed; `fail` breaks a set from the next view on: the plain picture
+shows instead of AI 3D or HUD, and a broken plain set leaves the picture black),
 `picture[:auto|composed|mirror]` (Settings › Advanced › Glasses picture, see [BUILDING.md](BUILDING.md): sets the
 path, live between the work display and its mirror, else with a session restart, and the
 `Glasses picture:` line that follows gives the result; alone it logs the path, whether apps run on the
