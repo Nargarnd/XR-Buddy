@@ -86,7 +86,7 @@ class SbsSession(private val app: XrBuddyApp) {
          */
         const val SESSION_FOR_FILM_MS = 45_000L
         /** How long [startWithSession] lets a film kept from before an unplug finish coming back. */
-        const val SBS_IDLE_MS = 15_000L
+        const val SBS_IDLE_MS = 25_000L
         /** How long the glasses may take to go back after a film ([awaitCanvas]): some switches in a row, each 3 s. */
         const val RESTORE_MS = 20_000L
         /** With no switch on its way, off USB or without a session for this long, the glasses don't go back any more. */
@@ -1094,7 +1094,8 @@ class SbsSession(private val app: XrBuddyApp) {
             if (pending && glasses.currentCanvas != target) return false
             val s = app.session.state.value
             val session = s !is SessionManager.State.Idle && s !is SessionManager.State.Error
-            if (pending && session && glasses.usbPresent.value && glasses.controlUnavailable == null) hopeful = now
+            val coming = s is SessionManager.State.Starting || (pending && session && glasses.controlUnavailable == null)
+            if (coming && glasses.usbPresent.value) hopeful = now
             if (now - hopeful > GONE_MS || now - start > RESTORE_MS) return false
             delay(100)
         }
