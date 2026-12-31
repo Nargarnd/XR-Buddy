@@ -34,17 +34,23 @@ import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegLibrary
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -87,6 +93,10 @@ class SbsSession(private val app: XrBuddyApp) {
         const val SESSION_FOR_FILM_MS = 45_000L
         /** How long [startWithSession] lets a film kept from before an unplug finish coming back. */
         const val SBS_IDLE_MS = 15_000L
+        /** How long the glasses may take to go back after a film ([awaitCanvas]): some switches in a row, each 3 s. */
+        const val RESTORE_MS = 20_000L
+        /** Away from USB, or without a session, for this long is not the switch any more. */
+        const val GONE_MS = 5_000L
         /** [FilmHold] of the film that runs, while it runs. */
         const val KEY_HOLD = "filmHold"
         /** Glasses back with no session: how long a session that starts by itself is given first. */
@@ -268,6 +278,8 @@ class SbsSession(private val app: XrBuddyApp) {
     private var restoreDesktopSetting = false
 
     private var launchJob: Job? = null
+    /** A film asked for while the glasses go back from the last one ([State.Restoring]). */
+    private var startAfterRestore: Job? = null
     private var tickerJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -611,6 +623,13 @@ class SbsSession(private val app: XrBuddyApp) {
     /** Starts the whole flow for [uri] (default: the remembered file). */
     fun start(uri: Uri? = _lastUri.value) {
         if (uri == null) { log("SBS: no video chosen"); return }
+        if (_state.value is State.Restoring) {
+            // The last film's display is about to go away: this one starts when the glasses are back (#256).
+            log("SBS: the glasses are still going back from the last film; starting after that")
+            startAfterRestore?.cancel()
+            startAfterRestore = scope.launch { _state.first { it is State.Idle }; start(uri) }
+            return
+        }
         if (_state.value !is State.Idle) { log("SBS: already ${_state.value::class.simpleName}"); return }
         if (uri != _lastUri.value) remember(uri)
         _failure.value = null
@@ -967,6 +986,8 @@ class SbsSession(private val app: XrBuddyApp) {
 
     /** Ends playback. [revert] false when the display is already gone (unplug) and a canvas change would be pointless. */
     fun stop(revert: Boolean = true) {
+        startAfterRestore?.cancel(); startAfterRestore = null
+        if (_state.value is State.Restoring) return // ended already, and on its way back
         launchJob?.cancel(); launchJob = null
         gate = null
         depthAllowed = false
@@ -1019,8 +1040,12 @@ class SbsSession(private val app: XrBuddyApp) {
             app.session.holdTrackpadAfterFilm()
             app.glasses.setCanvas(target)
             scope.launch {
-                withTimeoutOrNull(45_000) { app.session.state.first { it is SessionManager.State.Active } }
                 if (desktopSetting) restoreDesktopSettingAfterRevert(target)
+                else {
+                    val t = SystemClock.elapsedRealtime()
+                    val back = awaitCanvas(target)
+                    log("SBS: " + (if (back) "the glasses are back in ${target.label}" else "not waiting for ${target.label} any more") + " after ${SystemClock.elapsedRealtime() - t} ms")
+                }
                 _state.value = State.Idle
             }
         } else if (desktopSetting && restoreDesktopSettingNow()) {
@@ -1043,20 +1068,33 @@ class SbsSession(private val app: XrBuddyApp) {
      * 3D SBS, the setting comes back with its 3D desktop, as for any session there.
      */
     private suspend fun restoreDesktopSettingAfterRevert(target: Canvas) {
-        val back = withTimeoutOrNull(45_000) {
-            combine(app.session.state, app.displays.display, app.glasses.state) { s, d, g ->
-                val reported = Canvas.of(g.displayMode)
-                s is SessionManager.State.Active && d != null &&
-                    (reported == target || reported == null) && (target != Canvas.Standard || d.width < 3840)
-            }.first { it }
-        }
-        if (back != null) {
+        if (withTimeoutOrNull(45_000) { isBackIn(target).first { it } } != null) {
             log("SBS: 3D desktop setting back on")
             restoreDesktopFlag()
             settingBack()
         } else {
             restoreDesktopSettingNow()
         }
+    }
+
+    /** Whether a session runs with the glasses in [target] again, by their own word and by the display. */
+    private fun isBackIn(target: Canvas): Flow<Boolean> =
+        combine(app.session.state, app.displays.display, app.glasses.state) { s, d, g ->
+            val reported = Canvas.of(g.displayMode)
+            s is SessionManager.State.Active && d != null &&
+                (reported == target || reported == null) && (target != Canvas.Standard || d.width < 3840)
+        }
+
+    /**
+     * Waits until the glasses are back in [target]; false when they don't come back in time, were
+     * unplugged, or the session ended (the switch itself takes both away for a moment, #256).
+     */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun awaitCanvas(target: Canvas): Boolean {
+        val gone = combine(app.glasses.usbPresent, app.session.state) { usb, s -> !usb || s is SessionManager.State.Idle || s is SessionManager.State.Error }
+            .distinctUntilChanged()
+            .mapLatest { if (it) delay(GONE_MS); it }
+        return withTimeoutOrNull(RESTORE_MS) { merge(isBackIn(target).filter { it }, gone.filter { it }.map { false }).first() } ?: false
     }
 
     /** The 3D desktop setting is back (or another mode stands): the stored hold has done its work. */
