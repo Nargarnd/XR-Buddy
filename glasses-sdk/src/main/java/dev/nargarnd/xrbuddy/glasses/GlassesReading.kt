@@ -63,6 +63,7 @@ class GlassesReading(private val values: Map<GlassesValue, Int>, val silent: Set
                 when (v) {
                     GlassesValue.Brightness -> ask(v, link::getBrightness)
                     GlassesValue.Volume -> ask(v, link::getVolume)
+                    // VITURE's SDK link gives -1 for every failure: a lost reply there reads as unknown.
                     GlassesValue.Film -> ask(v) { link.getFilm().let { if (it == Viture.ERROR_NO_DATA.toFloat()) Viture.ERROR_NO_DATA else filmToSteps(it) } }
                     GlassesValue.Dof -> ask(v, link::nativeGetDof)
                     GlassesValue.Size -> ask(v, link::nativeGetDisplaySize)

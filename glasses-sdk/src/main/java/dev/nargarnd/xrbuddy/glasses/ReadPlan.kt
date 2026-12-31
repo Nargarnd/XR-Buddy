@@ -26,12 +26,14 @@ class ReadPlan(private val retryMs: Long) {
     /** The time for a read asked for at [asked], with a display mode that settles at [settled] (0 for none). Any thread. */
     fun due(asked: Long, settled: Long): Long = maxOf(asked, settled, retryAt)
 
-    /** A read at [now] is the second one, which asks for everything. */
+    /** A read that begins at [now] is the second one, which asks for everything. */
     fun isSecond(now: Long): Boolean = retryAt in 1..now
 
-    /** A read at [now] ended; whether another one must follow ([due] says when). */
-    fun done(now: Long, silent: Set<GlassesValue>, answered: Set<GlassesValue>): Boolean {
-        val second = isSecond(now)
+    /**
+     * A read ended at [now]; whether another one must follow ([due] says when). [second]: what
+     * [isSecond] said as it began, since a read with no reply takes a second or more.
+     */
+    fun done(now: Long, second: Boolean, silent: Set<GlassesValue>, answered: Set<GlassesValue>): Boolean {
         val lost = silent - never
         never -= answered
         if (lost.isEmpty()) { retryAt = 0L; return false }

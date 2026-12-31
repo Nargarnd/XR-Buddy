@@ -930,8 +930,9 @@ class GlassesController(
     /** Worker thread only: reads every value now, into the state. A second read follows when the glasses did not reply. */
     private fun readState(): GlassesReading {
         val t = SystemClock.uptimeMillis()
+        val second = plan.isSecond(t)
         reported.clear()
-        val read = GlassesReading.of(link, _state.value.supportsNativeDof, stopAtSilence = !plan.isSecond(t), last = plan.last) { readDisplayMode() }
+        val read = GlassesReading.of(link, _state.value.supportsNativeDof, stopAtSilence = !second, last = plan.last) { readDisplayMode() }
         val now = SystemClock.uptimeMillis()
         reads++; lastReadMs = now - t
         // The mode from before a switch must not pass for the one the glasses are in.
@@ -944,7 +945,8 @@ class GlassesController(
             } else modeLost = modeUnread
         }
         _state.update { read.into(it, reported).let { s -> if (modeLost) s.copy(displayMode = -1) else s } }
-        if (plan.done(now, read.silent, read.answered)) refreshAll()
+        // A read during a switch (a link that opened again in the middle of it) may still have the old mode.
+        if (plan.done(now, second, read.silent, read.answered) || t < modeSettledAt) refreshAll()
         return read
     }
 
@@ -987,7 +989,7 @@ class GlassesController(
             // The glasses pan UltraWide with head tracking: it only works in Anchor.
             if (canvas == Canvas.UltraWide && link.nativeGetDof() != Viture.DOF_3) {
                 log("UltraWide needs Anchor; switching head tracking to Anchor first")
-                report("native_set_dof", link.nativeSetDof(Viture.DOF_3))
+                if (report("native_set_dof", link.nativeSetDof(Viture.DOF_3))) _state.update { it.copy(dof = Viture.DOF_3) }
             }
             val picked = if (checkReadBack && canvas.wideCodes.isNotEmpty()) pickWide(canvas) else canvas.code(prefer120Hz)
             if (picked == null) {
@@ -1090,7 +1092,7 @@ class GlassesController(
         // yet has not recorded the DoF it replaces.) Not in UltraWide, which is Anchor-only: there
         // the glasses keep theirs until the canvas is another one again.
         val wanted = if (hostImuOpen != null && Canvas.of(preferredDisplayMode) != Canvas.UltraWide) Viture.DOF_OFF else dof
-        if (link.nativeGetDof() != wanted) report("native_set_dof", link.nativeSetDof(wanted))
+        if (link.nativeGetDof() != wanted && report("native_set_dof", link.nativeSetDof(wanted))) _state.update { it.copy(dof = wanted) }
         if (hostImu == null) forgetDofRecord() // the session start's DoF replaces whatever was to be put back
         report("native_recenter", link.nativeRecenter())
         refreshAll()
