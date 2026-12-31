@@ -11,6 +11,7 @@ import org.junit.Test
 class UnseenTest {
     private class View : Unseen.Drawer {
         val calls = mutableListOf<String>()
+        override var canDraw = true
         override fun rest() { calls += "rest" }
         override fun wake() { calls += "wake" }
     }
@@ -44,6 +45,15 @@ class UnseenTest {
         assertFalse(Unseen.awaitFresh(30))
         Unseen.leave(b)
         assertTrue(done.await())
+    }
+
+    @Test fun `a view without a surface wakes but is not waited for`() = runBlocking {
+        Unseen.join(a); Unseen.join(b)
+        b.canDraw = false
+        Unseen.begin(); Unseen.end()
+        Unseen.fresh(a)
+        assertTrue(Unseen.awaitFresh(30))
+        assertEquals(listOf("rest", "wake"), b.calls)
     }
 
     @Test fun `a picture drawn before the end does not count`() = runBlocking {

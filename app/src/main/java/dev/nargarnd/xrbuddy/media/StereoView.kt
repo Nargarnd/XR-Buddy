@@ -204,7 +204,8 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
     @Volatile private var resting = false
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); Unseen.join(this) }
-    override fun onDetachedFromWindow() { Unseen.leave(this); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { Unseen.leave(this); resting = false; super.onDetachedFromWindow() }
+    override val canDraw get() = holder.surface.isValid
 
     override fun rest() { resting = true }
     override fun wake() { renderer.woken = true; resting = false; requestRender() }

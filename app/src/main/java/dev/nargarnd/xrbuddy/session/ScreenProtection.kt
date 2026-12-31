@@ -38,7 +38,7 @@ import java.util.Date
  * Burn-in protection of the glasses' OLED panels (#235): a window over everything on the glasses
  * display that dims the picture, shows a dark screen with a small moving clock, or is black, as
  * [RestRules] say. A black pixel gives no light, so the panel rests. The session, its apps and a film go
- * on under it, but nothing is drawn for black glasses ([Unseen]). During a session the picture also moves by a pixel now and then ([PixelShift]).
+ * on under it, but for black glasses the views draw seldom and run no depth model ([Unseen]). During a session the picture also moves by a pixel now and then ([PixelShift]).
  * Settings › Display › Screen protection.
  *
  * [wear]: the wear sensor's value now, Unknown while the USB link is closed or on glasses without one.

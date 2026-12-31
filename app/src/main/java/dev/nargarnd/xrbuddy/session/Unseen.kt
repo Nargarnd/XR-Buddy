@@ -16,6 +16,8 @@ object Unseen {
         fun rest()
         /** Draw as usual again; [Unseen.fresh] once a new picture is drawn. */
         fun wake()
+        /** Whether it can draw now: a view of a stopped activity has no surface, and no picture comes from it. */
+        val canDraw: Boolean
     }
 
     /** At rest, a picture this often is enough: whoever draws into the view is never held up for long. */
@@ -46,7 +48,7 @@ object Unseen {
         if (!now) return
         now = false
         waiting.clear()
-        waiting.addAll(drawers)
+        waiting.addAll(drawers.filter { it.canDraw })
         allFresh = CompletableDeferred<Unit>().also { if (waiting.isEmpty()) it.complete(Unit) }
         drawers.toList().forEach { it.wake() }
     }
@@ -54,6 +56,6 @@ object Unseen {
     /** Any thread: [d] has drawn a new picture since [end]. */
     fun fresh(d: Drawer) { if (waiting.remove(d) && waiting.isEmpty()) allFresh?.complete(Unit) }
 
-    /** After [end]: waits until each view has a new picture, [ms] at most. False when one had none by then. */
+    /** After [end]: waits until each view that can draw has a new picture, [ms] at most. False when one had none by then. */
     suspend fun awaitFresh(ms: Long): Boolean = allFresh.let { it == null || withTimeoutOrNull(ms) { it.await() } != null }
 }

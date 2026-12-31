@@ -75,7 +75,8 @@ class SpaceView(
     @Volatile private var woken = false
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); Unseen.join(this) }
-    override fun onDetachedFromWindow() { Unseen.leave(this); removeCallbacks(restDraw); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { Unseen.leave(this); wake(); super.onDetachedFromWindow() }
+    override val canDraw get() = holder.surface.isValid
 
     override fun rest() { renderMode = RENDERMODE_WHEN_DIRTY; removeCallbacks(restDraw); restDraw.run() }
     override fun wake() { removeCallbacks(restDraw); woken = true; renderMode = RENDERMODE_CONTINUOUSLY }
@@ -202,7 +203,7 @@ class SpaceView(
 
         override fun onDrawFrame(gl: GL10?) {
             val first = woken
-            woken = false
+            if (first) woken = false
             draw()
             if (first) Unseen.fresh(this@SpaceView)
         }
