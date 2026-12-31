@@ -74,12 +74,16 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
     @Volatile private var binder: ComputerManagerService.ComputerManagerBinder? = null
     private var poller: ComputerManagerService.ApplistPoller? = null
     private var pollerFor: String? = null
+    /** The app list poller that is being made ([ensureAppPoller]); null once it runs or is not wanted. */
+    private var pollerAsked: Any? = null
     private var lastRawAppList: String? = null
     private var bound = false
 
     /**
      * Held while the PC polling starts or stops, so that one that is late can't come after [stop].
-     * Taken before the service's own lock and this object's, never inside one of them.
+     * Taken before the service's locks and this object's, never inside one of them. The service holds
+     * a lock of its own (the PC's, or its list's) when it calls [listener]: nothing there may ask the
+     * service for something that takes another.
      */
     private val pollLock = Any()
     /** Counts [start] and [stop]: work begun in an earlier turn starts no polling (#255). Changed under [pollLock]. */
@@ -138,15 +142,9 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
         stopAppPoller()
     }
 
+    @Synchronized
     private fun onComputerUpdated(details: ComputerDetails) {
         val uuid = details.uuid ?: return
-        // Before this object's lock: it takes the service's, which the service holds for some of its updates.
-        onComputerUpdated(uuid, details, binder?.getComputer(uuid))
-    }
-
-    /** [live]: the service's own object for the PC, which its polling keeps up to date. */
-    @Synchronized
-    private fun onComputerUpdated(uuid: String, details: ComputerDetails, live: ComputerDetails?) {
         val pc = Pc(uuid, details.name ?: "PC", details.state, details.pairState, details.runningGameId, details)
         if (_state.value.pcs.none { it.uuid == uuid && it.state == details.state }) log("Moonlight: ${pc.name} ${details.state} ${details.pairState} permission=0x${Integer.toHexString(details.permission)}")
         _state.update { s ->
@@ -161,7 +159,7 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
         val selected = s.pc ?: return
         if (selected.uuid != uuid) return
         if (selected.online && selected.paired) {
-            ensureAppPoller(uuid, live)
+            ensureAppPoller(uuid)
             val raw = details.rawAppList
             if (raw != null && raw != lastRawAppList) {
                 lastRawAppList = raw
@@ -173,19 +171,37 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
         }
     }
 
+    /**
+     * Polls the app list of the PC [uuid], when that does not run yet. On a thread of its own: it needs
+     * the service's live object for the PC (its polling keeps that one up to date), and the lock for
+     * that must not be waited for in an update from the service, which holds the PC's own lock then.
+     */
     @Synchronized
-    private fun ensureAppPoller(uuid: String, live: ComputerDetails?) {
+    private fun ensureAppPoller(uuid: String) {
         if (pollerFor == uuid) return
         stopAppPoller()
-        if (!polling || live == null) return
-        poller = binder?.createAppListPoller(live)?.also { it.start() }
+        val b = binder ?: return
+        if (!polling) return
+        val asked = Any()
+        pollerAsked = asked
         pollerFor = uuid
+        thread(name = "moonlight-applist", isDaemon = true) {
+            val live = b.getComputer(uuid)
+            synchronized(this) {
+                // Stopped, or another PC selected, meanwhile.
+                if (pollerAsked !== asked) return@synchronized
+                pollerAsked = null
+                // Found just now and not in the service's list yet: its next update asks again.
+                if (live == null) pollerFor = null else poller = b.createAppListPoller(live).also { it.start() }
+            }
+        }
     }
 
     @Synchronized
     private fun stopAppPoller() {
         poller?.stop()
         poller = null
+        pollerAsked = null
         pollerFor = null
         lastRawAppList = null
     }
