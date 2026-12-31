@@ -5,8 +5,9 @@ import dev.nargarnd.xrbuddy.text.us
 /**
  * What the renderer's last frames cost (diag `space:perf`): GPU time per frame where the phone can
  * measure it (`GL_EXT_disjoint_timer_query`), the GL thread's time per frame, the time between
- * frames, how many windows had a new frame to latch and how many small ones were copied for it, and how often the picture was held still (the
- * dead zone) or put on whole pixels (the snap). Written by the GL thread, read by any.
+ * frames, how many windows had a new frame to latch, how many small ones were copied for it, and how
+ * often the picture was held still (the dead zone) or put on whole pixels (the snap). Written by the
+ * GL thread, read by any.
  */
 class SpacePerf(private val size: Int = 1200) {
     private val gpu = LongArray(size); private var gpuN = 0
