@@ -468,7 +468,7 @@ class HidLink(private val log: (String) -> Unit) : VitureLink {
     /** The Beast's bypass display mode (raw); for models without native mode, the translated code. */
     override fun getDisplayModeSafe() = get(model.ids.displayGet).let {
         when {
-            it < 0 -> -1
+            it < 0 -> it
             model.native -> it
             else -> VitureModel.bypassToNative(it)
         }

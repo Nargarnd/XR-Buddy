@@ -1,8 +1,6 @@
 package dev.nargarnd.xrbuddy.glasses
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.lang.reflect.Proxy
 
@@ -18,8 +16,8 @@ class GlassesReadingTest {
         answers[m.name] ?: error("not expected: ${m.name}")
     } as VitureLink
 
-    private fun read(stopAtSilence: Boolean = true) =
-        GlassesReading.of(link, stopAtSilence) { asked += "displayMode"; answers["displayMode"] as Int? ?: 0x31 }
+    private fun read(stopAtSilence: Boolean = true, native: Boolean = true, last: Set<GlassesValue> = emptySet()) =
+        GlassesReading.of(link, native, stopAtSilence, last) { asked += "displayMode"; answers["displayMode"] as Int? ?: 0x31 }
 
     @Test fun `every value goes in the state`() {
         val s = read().into(GlassesState(), emptySet())
@@ -42,25 +40,33 @@ class GlassesReadingTest {
         answers["getVolume"] = Viture.ERROR_NO_DATA
         val r = read()
         assertEquals(listOf("nativeGetMode", "getBrightness", "getVolume"), asked)
-        assertEquals(1, r.silent)
+        assertEquals(setOf(GlassesValue.Volume), r.silent)
         val s = r.into(GlassesState(volume = 2, dof = 1, displayMode = 0x33), emptySet())
         assertEquals(GlassesState(nativeMode = Viture.MODE_NATIVE, brightness = 5, volume = 2, dof = 1, displayMode = 0x33), s)
     }
 
-    @Test fun `glasses that never answer one request give all the others`() {
+    @Test fun `a request these glasses never answer comes last and stops nothing`() {
         answers["getFilm"] = Viture.ERROR_NO_DATA.toFloat()
-        val r = read(stopAtSilence = false)
-        assertTrue(r.answeredAfterSilence)
+        val r = read(last = setOf(GlassesValue.Film))
+        assertEquals("getFilm", asked.last())
         val s = r.into(GlassesState(), emptySet())
         assertEquals(-1, s.film)
         assertEquals(1, s.wearStatus)
         assertEquals(0x31, s.displayMode)
     }
 
-    @Test fun `glasses that answer nothing are not taken for ones that skip a request`() {
-        for (k in answers.keys.toList()) answers[k] = if (k == "getFilm") Viture.ERROR_NO_DATA.toFloat() else Viture.ERROR_NO_DATA
-        answers["displayMode"] = Viture.ERROR_NO_DATA
-        assertFalse(read(stopAtSilence = false).answeredAfterSilence)
+    @Test fun `with no word of the native mode, only glasses without one are asked for the other display mode`() {
+        answers["nativeGetMode"] = Viture.ERROR_NO_DATA
+        answers["getDisplayModeSafe"] = 0x32
+        assertEquals(null, read(stopAtSilence = false)[GlassesValue.DisplayMode])
+        assertEquals(0x32, read(stopAtSilence = false, native = false)[GlassesValue.DisplayMode])
+    }
+
+    @Test fun `for a preset a value that was not read is unknown, not the old one`() {
+        answers["getBrightness"] = Viture.ERROR_NO_DATA
+        val s = read().into(GlassesState(brightness = 5, volume = 3), setOf(Viture.CB_VOLUME), unread = Viture.ERROR_NO_DATA)
+        assertEquals(Viture.ERROR_NO_DATA, s.brightness)
+        assertEquals("reported", 3, s.volume)
     }
 
     @Test fun `outside native mode the native values are unknown`() {
