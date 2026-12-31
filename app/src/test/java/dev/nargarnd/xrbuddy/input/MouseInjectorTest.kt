@@ -25,7 +25,8 @@ class MouseInjectorTest {
     } as IShellService
 
     @Volatile private var service: IShellService? = shell
-    private val mouse = MouseInjector("Test", "test-pointer", { service }, {})
+    private val asked = CountDownLatch(1)
+    private val mouse = MouseInjector("Test", "test-pointer", { service.also { asked.countDown() } }, {})
 
     /** Holds the worker, as a slow call would, until the returned latch is counted down. */
     private fun slowCall(): CountDownLatch {
@@ -72,9 +73,13 @@ class MouseInjectorTest {
 
     @Test fun `moves go on after the service was away for one`() {
         service = null
-        mouse.move(at(1)); settle()
+        mouse.move(at(1))
+        // Not settle(): what it queues would itself end the wait of the move that was dropped.
+        assertEquals(true, asked.await(5, TimeUnit.SECONDS))
+        Thread.sleep(50)
         service = shell
-        mouse.move(at(2)); settle()
+        mouse.move(at(2))
+        for (i in 0 until 100) { if (sent.isNotEmpty()) break; Thread.sleep(20) }
         assertEquals(listOf("hover 2 0"), sent)
     }
 

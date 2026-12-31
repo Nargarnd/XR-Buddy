@@ -11,7 +11,8 @@ import java.util.concurrent.Executors
  * decided when the gesture happens, not when the worker gets to it, so a press or a release queued
  * later can't change an event before it. Moves are joined, so a fast finger never queues up.
  *
- * While the shell service is away its events are dropped, with one log line for each time it goes.
+ * While the shell service is away its events are dropped; a call that finds it gone is logged once
+ * until one works again.
  */
 class MouseInjector(private val name: String, thread: String, private val shell: () -> IShellService?, private val log: (String) -> Unit) {
     /** A move to inject: a hover, or ([downTime] > 0) a drag's move with the button down. */
