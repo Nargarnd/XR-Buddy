@@ -226,4 +226,26 @@ class SpaceWindowsTest {
         // Both with windows: none is lost.
         assertEquals(SpaceStore.Adoption.Kept, SpaceStore.adoption(one, one))
     }
+
+    /** [SpaceLaunch.appears] with an app that is there at the looks [seen] says, and the time it took. */
+    private fun look(limitMs: Long, seen: (Int) -> Boolean): Pair<Boolean, Long> {
+        var t = 0L
+        var n = 0
+        return SpaceLaunch.appears(limitMs, now = { t }, sleep = { t += it }) { seen(n++) } to t
+    }
+
+    @Test fun `an app that is there at once is found after two looks`() =
+        assertEquals(true to SpaceLaunch.STEP_MS, look(500) { true })
+
+    @Test fun `an app that shows up and goes away is not there`() {
+        assertEquals(false, look(500) { it == 0 }.first)
+        assertEquals(false, look(500) { it % 2 == 0 }.first)
+    }
+
+    @Test fun `an app that never shows up is given up at the limit`() = assertEquals(false to 500L, look(500) { false })
+
+    @Test fun `an app first seen at the limit gets one more look`() {
+        assertEquals(true to 600L, look(500) { it >= 5 })
+        assertEquals(false, look(500) { it == 5 }.first)
+    }
 }
