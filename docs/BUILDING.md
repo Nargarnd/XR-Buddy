@@ -169,16 +169,18 @@ engine falls back, one log line per step:
 `DepthPerf` keeps the step for this phone build and app build, so the next start begins on the
 path that worked. A system update or an app update tries the GPU again. Diag `depthperf:reset`
 forgets the step and the speed measures. A model that is not the bundled planar one (a debug
-override) always passes the test picture, so it never falls back.
+override) always passes the test picture, so unusable maps never make it fall back; failed runs
+(below) do.
 
 The device report (and diag `depth`) shows the path of the last AI 3D run, the GPU precision, the
 last raw map's min and max, the count of sampled values that are not numbers, the unusable maps,
 the fallbacks taken, the stored step and the GL renderer and version.
 
-A run that fails with an error instead of giving a map (#249) counts apart. On the NPU the GPU takes
-over at the first one. Elsewhere five in a row start one step, and each step needs five more with no
-run that worked in between: a model that still runs on the test picture goes on; then the model is
-compiled anew; then the next path takes over, with the same test. That path holds until the app
+A run that fails with an error instead of giving a map (#249) counts apart (`FailedRuns`). On the NPU
+the GPU takes over at the first one. Elsewhere five in a row start one step: first a model that still
+runs on the test picture goes on; at the next five the model is compiled anew; at the next five the
+next path takes over, with the same test. Only 300 good runs in a row start this again from the first
+step, so a model that breaks again after each compile does move on. The next path holds until the app
 restarts and is not stored, as an error may come from something that passes (no memory). The log has
 the 1st, 2nd, 4th, 8th… failed run, and the report their number.
 

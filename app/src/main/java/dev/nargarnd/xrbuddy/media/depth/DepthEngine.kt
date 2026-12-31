@@ -96,6 +96,8 @@ class DepthHealth(val profile: DepthEngine.Profile) {
     @Volatile var badMaps = 0
     /** Model runs that failed with an error (#249). */
     @Volatile var failedRuns = 0
+    /** Times the model was compiled anew after failed runs. */
+    @Volatile var compiledAnew = 0
     @Volatile var lastMin = Float.NaN
     @Volatile var lastMax = Float.NaN
     @Volatile var lastNonFinite = 0
@@ -109,7 +111,7 @@ class DepthHealth(val profile: DepthEngine.Profile) {
     override fun toString() = "${profile.name} on $path" + (if (path == "GPU") " (LiteRT's default precision)" else "") + "; last raw map " +
         (if (lastMin.isNaN()) "no finite value" else "%.4g..%.4g".us(lastMin, lastMax)) +
         ", $lastNonFinite of $lastSampled sampled values not numbers" + (if (lastFlat) ", no usable range" else "") +
-        "; unusable maps $badMaps of $maps model runs" + (if (failedRuns > 0) "; failed runs $failedRuns" else "") + (if (alarmsCleared > 0) "; alarms the test picture cleared $alarmsCleared" else "") +
+        "; unusable maps $badMaps of $maps model runs" + (if (failedRuns > 0) "; failed runs $failedRuns, model compiled anew $compiledAnew times" else "") + (if (alarmsCleared > 0) "; alarms the test picture cleared $alarmsCleared" else "") +
         fallbacks.ifEmpty { "; no fallback" }
 
     companion object {
@@ -287,10 +289,8 @@ class DepthEngine private constructor(
     private var badRunForced = false
     /** The model that gave a usable map of the test picture after an alarm ([onBadMaps]): no more checks for it. */
     private var clearedGen = -1
-    /** Model runs that failed in a row since the last alarm ([inferenceFailed]). */
-    private var failRun = 0
-    /** What was tried for failed runs since the last run that worked ([onFailedRuns]). */
-    private var failStage = 0
+    /** Depth thread: what to do about failed runs on the path in use ([inferenceFailed]). */
+    private val failures = FailedRuns(BAD_RUN)
     /** [DepthDebug.badMapChanges] when the kept outputs were last cleared. */
     private var seenBadMapChanges = 0
     /** The last input had detail enough ([sceneCut]) that a flat map from it is a broken model's. */
@@ -545,16 +545,16 @@ class DepthEngine private constructor(
     /** Depth thread: the NPU failed during inference; carry on with the GPU (or the path it falls back to). */
     private fun fallBackFromNpu(error: Throwable) {
         npuFailed = true
+        failures.reset()
         log("Depth: NPU inference failed (${error.message}); switching to the GPU")
         val e = env ?: return
         val start = DepthPerf.startStep
-        for (s in listOf(start, DepthPerf.Step.Cpu).distinct()) {
-            if (s > DepthPerf.Step.Cpu) break
-            val m = compileFor(s, e) ?: continue
-            swapModel(m, s)
-            return
+        val took = listOf(start, DepthPerf.Step.Cpu).distinct().any { s ->
+            val m = if (s <= DepthPerf.Step.Cpu) compileFor(s, e) else null
+            m?.let { swapModel(it, s) } != null
         }
-        giveUp()
+        if (!took) giveUp()
+        health.fallbacks += "; NPU -> ${health.path} (${error.message})"
     }
 
     /**
@@ -583,11 +583,7 @@ class DepthEngine private constructor(
         }
         if (forced) forcedPath = true
         // The NPU: as an NPU error (its setup checked it against the CPU, so the GPU comes next).
-        if (from == null) {
-            fallBackFromNpu(IllegalStateException(why))
-            health.fallbacks += "; NPU -> ${health.path} ($why)"
-            return
-        }
+        if (from == null) { fallBackFromNpu(IllegalStateException(why)); return }
         fallBack(from, why, forced, store = !forced)
     }
 
@@ -599,6 +595,7 @@ class DepthEngine private constructor(
         val e = env ?: return
         log("Depth: $why on ${pathName(from)}; falling back")
         var next = DepthPerf.Step.entries[from.ordinal + 1]
+        failures.reset() // for the path that comes
         while (next != DepthPerf.Step.Off && !closed) {
             val m = compileFor(next, e)
             // The CPU too: it is the reference, so a CPU that fails the test picture means the
@@ -616,54 +613,51 @@ class DepthEngine private constructor(
         if (closed) return
         DepthPerf.recordFallback(DepthPerf.Step.Off, "${pathName(from)}: $why", forced, store)
         health.fallbacks += "; ${pathName(from)} -> none ($why)"
-        log("Depth: no depth path left; AI 3D is off on this phone" + if (forced) " (diag depth:badmap ${DepthDebug.badMap})" else "")
+        log("Depth: no depth path left; AI 3D is off " + (if (store) "on this phone" else "until the app restarts") + if (forced) " (diag depth:badmap ${DepthDebug.badMap})" else "")
         giveUp()
     }
 
-    /** Depth thread: a model run failed with [error]. On the NPU the GPU takes over at once; else [BAD_RUN] in a row are looked into. */
+    /** Depth thread: a model run failed with [error]. On the NPU the GPU takes over at once; else [failures] says what to do. */
     private fun inferenceFailed(error: Throwable) {
         val n = ++health.failedRuns
         // Every new picture runs the model again: a line for each would push all else out of the log.
         if (n and (n - 1) == 0) log("Depth: inference failed on ${pathName(step)} ($n so far): ${error.message}")
-        if (accelerator == Accelerator.NPU) { guarded("the fallback to the GPU") { fallBackFromNpu(error) }; return }
-        if (++failRun < BAD_RUN) return
-        failRun = 0
-        guarded("the fallback") { onFailedRuns("$BAD_RUN failed runs in a row (${error.message})") }
+        if (accelerator == Accelerator.NPU) {
+            guarded("the fallback to the GPU") { fallBackFromNpu(error) }
+            return
+        }
+        val act = failures.failed()
+        if (act != FailedRuns.Act.None) guarded("the fallback") { onFailedRuns(act, "$BAD_RUN failed runs in a row (${error.message})") }
     }
 
     /**
-     * Depth thread: [BAD_RUN] model runs in a row failed ([why], #249), with none that worked since
-     * the last alarm if [failStage] is over 0. One step for each alarm: a model that still runs on the
-     * test picture gets another chance; then the model is compiled anew (a driver may have lost its
-     * state); then the next path. That one is kept until the app restarts, not stored for the phone
-     * build as after unusable maps: an error may come from something that passes, such as no memory.
+     * Depth thread: [BAD_RUN] model runs in a row failed ([why], #249), and [act] is what to do about
+     * it ([FailedRuns]). The next path is kept until the app restarts, not stored for the phone build
+     * as after unusable maps: an error may come from something that passes, such as no memory.
      */
-    private fun onFailedRuns(why: String) {
+    private fun onFailedRuns(act: FailedRuns.Act, why: String) {
         if (!ready || closed) return
         val current = loaded ?: return
         val from = step ?: return
         val e = env ?: return
         val forced = DepthDebug.badMap != null
         if (forced) forcedPath = true
-        if (failStage == 0 && selfTest(current, from)) {
-            failStage = 1
+        if (act == FailedRuns.Act.TestPicture && selfTest(current, from)) {
             log("Depth: $why on ${pathName(from)}, but the test picture runs; going on")
             return
         }
-        if (failStage < 2 && !closed) {
+        if (act != FailedRuns.Act.NextPath && !closed) {
+            failures.compiledAnew()
             val fresh = compileFor(from, e)
             if (fresh != null && selfTest(fresh, from)) {
-                failStage = 2
                 swapModel(fresh, from)
-                health.fallbacks += "; ${pathName(from)} compiled anew ($why)"
+                health.compiledAnew++
                 log("Depth: $why on ${pathName(from)}; the model was compiled anew")
                 return
             }
             fresh?.close()
         }
-        if (closed) return
-        failStage = 0
-        fallBack(from, why, forced, store = false)
+        if (!closed) fallBack(from, why, forced, store = false)
     }
 
     /**
@@ -673,14 +667,15 @@ class DepthEngine private constructor(
     private fun selfTest(m: LoadedModel, s: DepthPerf.Step?): Boolean {
         if (!planar) return true
         val t = SystemClock.uptimeMillis()
+        // Any Throwable: with no memory left it is an Error, and the caller still has to close [m].
         val problem = try {
             m.write(testPicture(inputWidth, inputHeight))
             m.run()
             val raw = m.read()
             DepthDebug.badMap?.takeIf { it.appliesTo(s) }?.corrupt(raw)
             mapProblem(raw)
-        } catch (e: Exception) {
-            "the run failed (${e.message})"
+        } catch (e: Throwable) {
+            "the run failed (${e.message ?: e})"
         }
         log("Depth: test picture on ${pathName(s)}: ${problem ?: "usable"} (${SystemClock.uptimeMillis() - t} ms)")
         return problem == null
@@ -834,7 +829,7 @@ class DepthEngine private constructor(
         val raw = m.read()
         val t3 = SystemClock.uptimeMillis()
         val corrupted = DepthDebug.badMap?.takeIf { it.appliesTo(step) }?.also { it.corrupt(raw) } != null
-        failRun = 0; failStage = 0 // this one worked
+        failures.worked()
         lastRunMs = t3 - tPrep
         if (kept != null) { comparedTotal++; if (!kept.contentEquals(raw)) differedTotal++ }
         // Kept for an equal input later; the input array is the cache's now, the next goes in another.
