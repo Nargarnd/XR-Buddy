@@ -683,7 +683,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
 
     private fun capabilities(m: XrealModel?, fov: Float? = null) = GlassesCapabilities(
         canvases = setOf(Canvas.Standard, Canvas.Sbs3D), brightness = true, dimming = true,
-        hostImu = true, hostImuVerified = false, ownTrackingByHand = true, 
+        hostImu = true, hostImuVerified = false, ownTrackingByHand = true,
         // The pair's own; before the connection the one read last from this model, or XREAL's figure.
         fovDiagonalDeg = fov ?: m?.let { prefs.getFloat(KEY_FOV + it.pids.first(), 0f).takeIf { f -> f > 0f } ?: it.fovDiagonalDeg },
     )
