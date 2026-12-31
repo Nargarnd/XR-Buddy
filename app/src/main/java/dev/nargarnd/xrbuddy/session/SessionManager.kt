@@ -1548,7 +1548,8 @@ class SessionManager(
             }
         }, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         // Fail-safe lock: if the shell service goes away while the panel is off, drop the lock. The
-        // power call will fail, but the touch blocker goes and the log says why.
+        // power call will fail (it is sent again once the service is back), but the touch blocker goes
+        // and the log says why.
         scope.launch {
             shell.state.collectLatest { s ->
                 if (s !is ShellClient.State.Ready && lock.locked.value) lock.unlock("shell service lost")
