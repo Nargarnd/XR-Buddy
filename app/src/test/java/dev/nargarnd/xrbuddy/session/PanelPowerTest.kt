@@ -37,20 +37,20 @@ class PanelPowerTest {
         assertEquals(listOf(false), sent)
     }
 
-    @Test fun `an on that failed is sent once the service is back`() = runBlocking {
+    @Test fun `an on that failed is owed until it works`() = runBlocking {
         locked = true; power.apply(on = false)
         works = false; locked = false
         assertEquals(false, power.apply(on = true))
-        assertEquals(false, power.serviceBack()) // back, but the call fails: still owed
+        assertEquals(false, power.sendOwed()) // fails again: still owed
         works = true
-        assertEquals(true, power.serviceBack())
-        assertNull(power.serviceBack())
+        assertEquals(true, power.sendOwed())
+        assertNull(power.sendOwed())
     }
 
-    @Test fun `a service that comes back finds nothing to do on a phone never locked, or locked now`() = runBlocking {
-        assertNull(power.serviceBack())
+    @Test fun `nothing is owed on a phone never locked, or locked now`() = runBlocking {
+        assertNull(power.sendOwed())
         locked = true; power.apply(on = false)
-        assertNull(power.serviceBack())
+        assertNull(power.sendOwed())
         assertEquals(listOf(false), sent)
     }
 }
