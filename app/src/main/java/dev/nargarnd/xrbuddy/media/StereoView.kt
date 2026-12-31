@@ -367,7 +367,7 @@ class StereoView(context: Context) : GLSurfaceView(context) {
                 log?.log("shaders: " + ShaderSets.built(set, programs, System.nanoTime() - t))
                 true
             } catch (e: IllegalStateException) { // compile or link failed (linkProgram's checks)
-                log?.log("shaders: " + ShaderSets.failed(set, e.message) + if (set == ShaderSet.Plain) "; the picture stays black" else "; the plain picture shows instead")
+                log?.log("shaders: " + ShaderSets.failed(set, programs, e.message) + if (set == ShaderSet.Plain) "; the picture stays black" else "; the plain picture shows instead")
                 false
             }
         }

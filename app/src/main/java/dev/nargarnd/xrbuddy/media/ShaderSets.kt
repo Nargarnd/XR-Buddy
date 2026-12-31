@@ -24,13 +24,15 @@ object ShaderSets {
     fun built(set: ShaderSet, programs: Int, ns: Long): String =
         "${set.label}: $programs program(s) in %.0f ms".us(ns / 1e6).also { results[set] = it }
 
-    /** [why]: the driver's text, of which the first line that says something is kept. */
-    fun failed(set: ShaderSet, why: String?): String =
-        "${set.label}: failed (${why?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }?.take(MAX_WHY) ?: "no reason given"})".also { results[set] = it }
+    /** [program]: which one of the set, from 1, in the order that [StereoView] builds them. [why]: the driver's text, on one line. */
+    fun failed(set: ShaderSet, program: Int, why: String?): String {
+        val text = why.orEmpty().lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.joinToString(" | ").take(MAX_WHY)
+        return "${set.label}: failed at program $program (${text.ifEmpty { "no reason given" }})".also { results[set] = it }
+    }
 
     fun report(): String = ShaderSet.entries.joinToString("; ") { results[it] ?: "${it.label}: not used yet" }
 
     fun clear() = results.clear()
 
-    private const val MAX_WHY = 200
+    private const val MAX_WHY = 300
 }
