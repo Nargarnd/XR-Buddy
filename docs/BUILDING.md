@@ -212,7 +212,8 @@ are in [SDK-VERIFICATION.md](SDK-VERIFICATION.md).
 The cells marked "Not measured" are in the manual test of #78. A head that lies still lets the head tracker learn
 the gyroscope's bias, so the drift of glasses lying still is the best case.
 
-Windows outside the view cost the renderer nothing. On the POCO with four or six windows, most of
+Windows outside the view cost the renderer nothing: the copy of a window below scale 0.8 is made only
+while the window is in the picture. On the POCO with four or six windows, most of
 the whole GPU's load is Android composing each window's display. A window whose app redraws all the
 time (a video, a compass) costs most. On the Tab S8 with still pages, the renderer is most of it.
 The controls of mockup 2A add 0.06 ms per frame (POCO).
@@ -378,7 +379,7 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
     - A window is a flat rectangle facing the wearer at its direction, sized so that at scale 1 one
       pixel of the app is one pixel of the glasses at its centre (`SpaceCamera`, the field of view
       from the model table). Below scale 0.8 it is drawn through a mipmapped copy, or minified text
-      shimmers; at 1 and above with a light sharpen. A dead zone holds the picture while the head only
+      shimmers; the copy is made only while the window is in the picture; at 1 and above with a light sharpen. A dead zone holds the picture while the head only
       trembles (within 6 px) and pulls it along beyond; while the head is still, the focused window
       at scale 1 is shifted onto whole pixels. The shader (`SpaceShaders`) adds rounded corners, the
       focus border and 80 % for windows without focus, and leaves the app's colours as they are.

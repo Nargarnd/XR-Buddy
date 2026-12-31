@@ -5,12 +5,12 @@ import dev.nargarnd.xrbuddy.text.us
 /**
  * What the renderer's last frames cost (diag `space:perf`): GPU time per frame where the phone can
  * measure it (`GL_EXT_disjoint_timer_query`), the GL thread's time per frame, the time between
- * frames, how many windows had a new frame to latch, and how often the picture was held still (the
+ * frames, how many windows had a new frame to latch and how many small ones were copied for it, and how often the picture was held still (the
  * dead zone) or put on whole pixels (the snap). Written by the GL thread, read by any.
  */
 class SpacePerf(private val size: Int = 1200) {
     private val gpu = LongArray(size); private var gpuN = 0
-    private val cpu = LongArray(size); private val interval = LongArray(size); private val latched = IntArray(size)
+    private val cpu = LongArray(size); private val interval = LongArray(size); private val latched = IntArray(size); private val copied = IntArray(size)
     private var n = 0
     private val windows = IntArray(size)
     private val held = BooleanArray(size); private val snapped = BooleanArray(size)
@@ -18,10 +18,10 @@ class SpacePerf(private val size: Int = 1200) {
     /** The GPU can be timed on this phone; null until the view has looked. */
     @Volatile var gpuTimed: Boolean? = null
 
-    @Synchronized fun frame(cpuNs: Long, intervalNs: Long, latchedWindows: Int, drawnWindows: Int, heldStill: Boolean = false, onPixels: Boolean = false) {
+    @Synchronized fun frame(cpuNs: Long, intervalNs: Long, latchedWindows: Int, drawnWindows: Int, heldStill: Boolean = false, onPixels: Boolean = false, copiedWindows: Int = 0) {
         val i = n % size
         cpu[i] = cpuNs; interval[i] = intervalNs; latched[i] = latchedWindows; windows[i] = drawnWindows
-        held[i] = heldStill; snapped[i] = onPixels
+        held[i] = heldStill; snapped[i] = onPixels; copied[i] = copiedWindows
         n++
     }
 
@@ -60,7 +60,7 @@ class SpacePerf(private val size: Int = 1200) {
         val win = windows.copyOf(count).average()
         return "$count frames; p50 / p95: $gpuText, GL thread ${ms(cpu, count, 0.5)} / ${ms(cpu, count, 0.95)} ms, " +
             "between frames ${ms(interval, count, 0.5)} / ${ms(interval, count, 0.95)} ms; " +
-            "%.1f window(s) drawn and %.2f with a new frame per frame; held still %.0f %%, on whole pixels %.0f %% of frames".us(
-                win, lat, 100.0 * held.copyOf(count).count { it } / count, 100.0 * snapped.copyOf(count).count { it } / count)
+            "%.1f window(s) drawn and %.2f with a new frame per frame, %.2f copied small; held still %.0f %%, on whole pixels %.0f %% of frames".us(
+                win, lat, copied.copyOf(count).average(), 100.0 * held.copyOf(count).count { it } / count, 100.0 * snapped.copyOf(count).count { it } / count)
     }
 }
