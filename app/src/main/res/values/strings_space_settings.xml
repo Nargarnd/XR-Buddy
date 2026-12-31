@@ -3,6 +3,9 @@
     <!-- %1$s: the model of the glasses. The path names common_diagnostics and common_check_tracking. -->
     <string name="space_settings_unverified_on">Head tracking is not verified on %1$s. If the windows do not stay in their place when you turn your head, run Settings › Diagnostics &amp; logs › Check head tracking, and send its device report.</string>
     <string name="space_settings_unverified">Head tracking is not verified on these glasses. If the windows do not stay in their place when you turn your head, run Settings › Diagnostics &amp; logs › Check head tracking, and send its device report.</string>
+    <!-- Follow, Anchor and Stabilizer are names in the menu of XREAL glasses. The same in the notice. -->
+    <string name="space_settings_follow_first">XR Buddy can\'t turn off the glasses\' own head tracking. Before you open XR Space, set the glasses to Follow in their menu, with the largest screen and the stabilizer off.</string>
+    <string name="space_notice_follow_first">Windows drift or move twice? Set the glasses to Follow in their menu</string>
     <string name="space_settings_tracking">Tracking</string>
     <!-- Other texts name this row. -->
     <string name="space_settings_calibrate">Calibrate sensor</string>

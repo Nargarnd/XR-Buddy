@@ -92,6 +92,10 @@ internal fun SpaceSettingsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
                 if (glasses.marketName.isEmpty()) stringResource(R.string.space_settings_unverified) else stringResource(R.string.space_settings_unverified_on, glasses.marketName),
                 color = Xr.Warn, fontSize = XrType.Body,
             )
+            if (caps.ownTrackingByHand) {
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.space_settings_follow_first), color = Xr.TextMuted, fontSize = XrType.Body)
+            }
         }
         SectionLabel(stringResource(R.string.space_settings_tracking))
         // The chevron row has its own padding; the switch row gets the same 20 dp.

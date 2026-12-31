@@ -59,21 +59,21 @@ install on it, and the control was not yet tried on a console.
 
 ## Glasses
 
-| | VITURE Beast | Other VITURE | Other USB-C glasses (XREAL, RayNeo, Rokid, INMO…) |
-|---|---|---|---|
-| Recognised on plug-in | Yes | Yes | By product name (unverified names) or after "Use as XR glasses" |
-| Session, Home, trackpad, Moonlight, HUD | Yes | Expected | Expected |
-| Switch Standard / Wide / 3D from the app | Yes | Standard and 3D (untested); Wide greyed | No: use the glasses' buttons; the app follows |
-| SBS video, 3D desktop, 3D Game | Yes | Expected | When the glasses output 3840-wide side-by-side |
-| 120 Hz | Yes | Greyed: set on the glasses | Set on the glasses |
-| Head tracking, recenter, size, distance, side mode | Yes | Greyed | Greyed |
-| XR Space (head tracking by the app, over the glasses' motion sensor) | Yes | Implemented, not verified (below); the Luma Ultra: greyed | Greyed with the reason |
-| Brightness, volume, lens tint | Yes | Brightness and volume; tint on or off, none on the Pro 2 (untested) | Greyed (glasses' buttons) |
-| Unlock when the glasses come off | Yes | If they have a wear sensor | Greyed |
-| Black picture while the glasses are not worn (burn-in protection) | Yes | If they have a wear sensor (untested) | Greyed |
-| Dimming and dark screen in a session (burn-in protection) | Yes | Yes (untested) | Yes (untested) |
-| Pixel shift in a session | Yes, on phones where XR Buddy draws the picture (Android 17) | The same (untested) | The same (untested) |
-| Camera peek | Yes | No | No |
+| | VITURE Beast | Other VITURE | XREAL One series (not verified, below) | Other USB-C glasses (XREAL Air, RayNeo, Rokid, INMO…) |
+|---|---|---|---|---|
+| Recognised on plug-in | Yes | Yes | Implemented | By product name (unverified names) or after "Use as XR glasses" |
+| Session, Home, trackpad, Moonlight, HUD | Yes | Expected | Expected | Expected |
+| Switch Standard / Wide / 3D from the app | Yes | Standard and 3D (untested); Wide greyed | Standard and 3D implemented; Wide: use the glasses' buttons | No: use the glasses' buttons; the app follows |
+| SBS video, 3D desktop, 3D Game | Yes | Expected | Expected | When the glasses output 3840-wide side-by-side |
+| 120 Hz | Yes | Greyed: set on the glasses | Greyed: set on the glasses | Set on the glasses |
+| Head tracking, recenter, size, distance, side mode | Yes | Greyed | Greyed: use the glasses' menu | Greyed |
+| XR Space (head tracking by the app, over the glasses' motion sensor) | Yes | Implemented, not verified (below); the Luma Ultra: greyed | Implemented | Greyed with the reason |
+| Brightness, volume, lens tint | Yes | Brightness and volume; tint on or off, none on the Pro 2 (untested) | Brightness and tint (3 levels) implemented; volume greyed | Greyed (glasses' buttons) |
+| Unlock when the glasses come off | Yes | If they have a wear sensor | Greyed | Greyed |
+| Black picture while the glasses are not worn (burn-in protection) | Yes | If they have a wear sensor (untested) | Greyed | Greyed |
+| Dimming and dark screen in a session (burn-in protection) | Yes | Yes (untested) | Yes (untested) | Yes (untested) |
+| Pixel shift in a session | Yes, on phones where XR Buddy draws the picture (Android 17) | The same (untested) | The same (untested) | The same (untested) |
+| Camera peek | Yes | No | No | No |
 
 VITURE glasses are driven by XR Buddy's own protocol ([VITURE-PROTOCOL.md](VITURE-PROTOCOL.md)): the
 Beast is verified, and the Pro 2, One, Lite, Pro, Luma, Luma Pro and Luma Cyber are implemented but
@@ -113,6 +113,34 @@ sensor's units). To report how your model does, with any build of the app:
 
 A model is marked verified when a report confirms it
 ([#1](https://github.com/Nargarnd/XR-Buddy/issues/1) collects the reports).
+
+### XREAL One series
+
+XR Buddy controls the One and the One Pro, and other XREAL glasses with a USB network such as the 1S, without XREAL's
+SDK ([XREAL-PROTOCOL.md](XREAL-PROTOCOL.md)). **Nobody on the project has a pair: all of it is
+implemented from public descriptions and is not verified.** The Air series is not included: XR Buddy uses it
+as a display only.
+
+| Model | Recognised by | Field of view used |
+|---|---|---|
+| One | USB product `0x0438` | the pair's own figure; 50° (XREAL's) when it is not read |
+| One Pro | USB product `0x0436` | the pair's own figure; 57° (XREAL's) when it is not read |
+| 1S, One Pro+, R1 and other One models | XREAL glasses with a USB network; the ids known for them are not confirmed | the pair's own figure |
+
+- The glasses talk to the phone over a network on the USB cable, so the phone must bring that network up.
+  When it does not, the controls are greyed with that reason and the glasses stay a display. The phone keeps its own
+  internet. A VPN can block the connection.
+- **Before XR Space, set the glasses to Follow in their own menu**, with the largest screen and the
+  stabilizer off. XR Buddy can't turn off their own head tracking: with Anchor, the windows move twice.
+- The controls of the glasses' chip (Anchor, screen size, distance, 120 Hz, ultrawide) stay on the glasses'
+  buttons and menu.
+
+To report how your pair does:
+1. Plug the glasses in, start a session, and try the brightness, the lens tint and 3D in the app's glasses panel.
+2. Run "Check head tracking" as described above, then open XR Space.
+3. Settings › Diagnostics & logs › "Copy device report", with the glasses still plugged in, and paste it in a
+   [device report](https://github.com/Nargarnd/XR-Buddy/issues/new?template=device-report.yml). Say what
+   worked, what the windows did when you moved your head, and whether the phone kept its internet.
 
 A display that is not recognised is never taken over: the phone asks whether it is XR glasses.
 A 3840-wide output is taken as side-by-side 3D unless the glasses are known to mean ultrawide.

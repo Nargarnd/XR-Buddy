@@ -65,7 +65,27 @@ adb shell am broadcast ... --es check depthperf
 adb shell am broadcast ... --es check depthperf:reset
 ```
 
-## 6. Learning from people with other hardware
+## 6. XREAL One glasses, without a pair
+
+`tools/xreal-sim/server.py` stands in for the glasses on a PC: the control port, and a motion sensor
+on a head that is still or turns (`--motion still|yaw|pitch|roll`). It also fails on purpose:
+`--mute` answers nothing, `--refuse` refuses each set command, `--drop <s>` ends each
+motion sensor connection after that time, `--silent <s>` stops answering on an open control connection,
+`--spike` sends impossible gyroscope values. Diag `xreal:sim:replug[:<ms>]` takes the pair off USB for
+a moment. With a debug build on the phone:
+
+```bash
+python tools/xreal-sim/server.py --motion yaw
+adb reverse tcp:52999 tcp:52999
+adb reverse tcp:52998 tcp:52998
+adb shell am broadcast ... --es check xreal:sim       # xreal:sim:off ends it
+adb shell am broadcast ... --es check hostimu:on
+```
+
+It follows [XREAL-PROTOCOL.md](XREAL-PROTOCOL.md). It tests XR Buddy's code against that document, not the
+document against real glasses, and not the phone's USB network.
+
+## 7. Learning from people with other hardware
 
 Settings › Diagnostics & logs › This phone › **Copy device report** copies what is needed to support a phone or
 glasses: the phone profile and SoC, every display's product name and modes, what is on USB, the
@@ -76,6 +96,24 @@ did, and the depth model's speed, path and last raw map. No serial numbers. With
   `wideIsSbs` set from what their 3840-wide output is;
 - glasses with a public control SDK get their own `XrGlasses` implementation next to
   `GlassesController`, picked in `GlassesSelector`.
+
+### XREAL One glasses nobody here has
+
+The device report's "XREAL One series" lines, kept after an unplug:
+
+| Line | What it tells |
+|---|---|
+| `<model> pid …; phase …` | whether the model was recognised, and whether the connection is open |
+| `firmware: …`, `dsp firmware: …` | the versions, or how the glasses refused to give them |
+| `connection: open over <interface>; … ms` / `failed: …` / `ended: …` | which network was used, and the error when it did not open |
+| `brightness: <n>: ok`, `lens tint: …`, `canvas …: …` | the last answer to each command. `taken, but the phone's display did not follow` on a canvas: the 2D/3D command does not re-plug the picture on that firmware |
+| `stabilizer read: …`, `stabilizer: …` | whether the picture stabilizer was on, and turned off for the stream |
+| `configuration version …; sensor …° against the picture (…); field of view …` | what the factory configuration gave; `assumed` when the pair did not give its lean |
+| `messages nobody asked for: …` | ids and counts: button or wear events of a firmware we do not know |
+| `Host IMU …`, `stream: …` | the head tracking figures, as on VITURE glasses (below), and the reports lost, odd or skipped |
+| `network <interface> […] <- the glasses'` | the phone brought the glasses' network up; without this line it did not |
+| `interfaces up: …` | an interface such as `usb0` or `eth0` here with no `<- the glasses'` line: the kernel sees the adapter, Android does not use it |
+| `the phone's own network: […] internet works` | the phone kept its internet; `WARNING: it is the glasses'`: it did not |
 
 ### Head tracking on a VITURE model nobody here has
 

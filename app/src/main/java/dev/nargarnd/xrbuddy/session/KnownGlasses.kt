@@ -18,9 +18,12 @@ object KnownGlasses {
         val wideIsSbs: Boolean = true,
     )
 
+    const val VITURE = "VITURE"
+    const val XREAL = "XREAL"
+
     val models = listOf(
-        Model("VITURE", listOf("VITURE"), vitureSdk = true),
-        Model("XREAL", listOf("XREAL", "Nreal")),
+        Model(VITURE, listOf("VITURE"), vitureSdk = true),
+        Model(XREAL, listOf("XREAL", "Nreal")),
         Model("RayNeo", listOf("RayNeo", "NXTWEAR")),
         Model("Rokid", listOf("Rokid")),
         Model("INMO", listOf("INMO Air")),
