@@ -58,5 +58,5 @@
     <string name="glasses_preset_save_title">Guardar los ajustes actuales como preajuste</string>
     <string name="glasses_preset_name">Nombre</string>
     <string name="glasses_preset_save">Guardar</string>
-    <string name="glasses_preset_rename_title">Cambiar el nombre del preajuste</string>
+    <string name="glasses_preset_rename_title">Renombrar preajuste</string>
 </resources>

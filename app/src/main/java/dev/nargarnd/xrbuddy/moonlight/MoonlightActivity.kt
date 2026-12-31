@@ -259,7 +259,7 @@ private fun MoonlightScreen(
                         Text(running.appName, color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         PrimaryButton(stringResource(R.string.moonlight_resume), icon = Icons.Filled.PlayArrow) { onPlay(pc, running) }
                         Box(
-                            Modifier.fillMaxWidth().height(44.dp).clip(RoundedCornerShape(12.dp)).background(Xr.SurfaceHi).clickable(role = Role.Button) { model.quit(pc) },
+                            Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).background(Xr.SurfaceHi).clickable(role = Role.Button) { model.quit(pc) },
                             contentAlignment = Alignment.Center,
                         ) { Text(stringResource(R.string.moonlight_quit, running.appName), color = Xr.TextMuted, fontSize = XrType.Body, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp)) }
                     }
@@ -315,7 +315,7 @@ private fun MoonlightScreen(
                     Text(stringResource(R.string.moonlight_switch_text, switchTo.appName, running.appName), color = Xr.TextMuted, fontSize = XrType.BodyLarge)
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(
-                            Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp)).background(Xr.SurfaceHi).clickable(role = Role.Button) { confirmSwitch = null },
+                            Modifier.weight(1f).heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp)).background(Xr.SurfaceHi).clickable(role = Role.Button) { confirmSwitch = null },
                             contentAlignment = Alignment.Center,
                         ) { Text(stringResource(R.string.common_cancel), color = Xr.Text, fontSize = XrType.BodyLarge, fontWeight = FontWeight.Bold) }
                         PrimaryButton(stringResource(R.string.moonlight_switch_yes), modifier = Modifier.weight(1f)) {
@@ -363,7 +363,7 @@ private fun StreamReadout(window: MoonlightModel.WindowStream?) {
 @Composable
 private fun NavRow(text: String, icon: ImageVector, selected: Boolean = false, trailing: String? = null, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().height(48.dp).clip(RoundedCornerShape(14.dp))
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(RoundedCornerShape(14.dp))
             // Selected: in the HUD look a frame, which the shader keeps where it loses the soft fill (#149).
             .background(if (selected) Xr.AccentSoft else Color.Transparent).then(if (selected) Modifier.hudFrame(RoundedCornerShape(14.dp)) else Modifier)
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
@@ -416,7 +416,7 @@ private fun PairingCard(pairing: MoonlightModel.Pairing, onCancel: () -> Unit) {
             Text(stringResource(R.string.moonlight_pair_waiting), color = Xr.TextDim, fontSize = XrType.Body)
         }
         Box(
-            Modifier.fillMaxWidth().height(56.dp).clip(RoundedCornerShape(16.dp)).background(Xr.SurfaceHi).clickable(role = Role.Button, onClick = onCancel),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp)).background(Xr.SurfaceHi).clickable(role = Role.Button, onClick = onCancel),
             contentAlignment = Alignment.Center,
         ) { Text(stringResource(R.string.common_cancel), color = Xr.Text, fontSize = XrType.BodyLarge, fontWeight = FontWeight.Bold) }
     }

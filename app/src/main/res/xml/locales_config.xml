@@ -3,4 +3,5 @@
      complete and has had its layout review: docs/TRANSLATING.md. The debug build has its own list. -->
 <locale-config xmlns:android="http://schemas.android.com/apk/res/android" android:defaultLocale="en">
     <locale android:name="en" />
+    <locale android:name="es" />
 </locale-config>

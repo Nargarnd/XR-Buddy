@@ -1,11 +1,14 @@
 package dev.nargarnd.xrbuddy.trackpad
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -26,7 +29,7 @@ internal fun LockExplainDialog(onGotIt: () -> Unit) {
         properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
         title = { Text(stringResource(R.string.lock_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.lock_dark), color = Xr.TextMuted, fontSize = XrType.Body)
                 Text("• " + stringResource(R.string.lock_volume), color = Xr.Text, fontSize = XrType.Body)
                 Text("• " + stringResource(R.string.lock_fingers), color = Xr.Text, fontSize = XrType.Body)

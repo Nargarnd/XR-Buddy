@@ -1,7 +1,7 @@
 <resources>
     <string name="common_cancel">Cancelar</string>
     <string name="common_done">Hecho</string>
-    <string name="common_rename">Cambiar nombre</string>
+    <string name="common_rename">Renombrar</string>
     <string name="common_delete">Eliminar</string>
     <string name="common_working">En ello…</string>
     <string name="common_plug_in">Conecta las gafas</string>

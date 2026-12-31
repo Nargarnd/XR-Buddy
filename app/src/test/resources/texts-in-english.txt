@@ -97,6 +97,7 @@ space/windows/SpaceWindows.kt: Text page
 space/windows/SpaceWindows.kt: Moonlight
 tour/TourStore.kt: Tour: {} of {} steps seen, skip all {}, 
 trackpad/CursorOverlay.kt: XR Buddy cursor
+ui/AppLanguage.kt: Language: chosen {}, given {}, texts in {}, font {}
 ui/DiagnosticsScreen.kt: BACK on {}
 ui/GlassesPanel.kt: Mint
 ui/GlassesPanel.kt: Cyan

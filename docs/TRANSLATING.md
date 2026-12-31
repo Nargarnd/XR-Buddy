@@ -57,9 +57,14 @@ log("stopped: $why")      // toString() is always English
 ## When the language changes while the app runs
 
 A screen follows by itself. What lives outside an activity does not: XR Space's own controls, the names of
-its windows, the list of the apps. `XrBuddyApp.onConfigurationChanged` tells them, and they read their texts
-again from the app's resources. An overlay reads its texts each time it shows, from the app's context and not from its
+its windows, the list of the apps, the notification. `XrBuddyApp.followLanguage` tells them, when the app's
+configuration changes and when a screen opens, and they read their texts again from the app's resources.
+An overlay reads its texts each time it shows, from the app's context and not from its
 window's, which stays in the language it was made in. In a view's `apply` block, `context` is the view's: the window's.
+
+Android can give the process the phone's language only, without the one chosen for the app (seen at Stop).
+The application and the services that show a text therefore override `getResources` with
+`AppLanguage.OwnResources`; a new service with a text must do the same. The diag check `language` shows both.
 
 ## What stays in English
 
@@ -173,8 +178,14 @@ names that Java gives, such as those of a film's audio tracks, follow it.
 
 1. While it is in the works, its texts are in `app/src/debug/res/values-<language>/` and
    `glasses-sdk/src/debug/res/values-<language>/`, in files with the same names as the English ones, and its line is
-   in `app/src/debug/res/xml/locales_config.xml`: debug builds have it, release builds do not. Spanish is here.
-2. When every text is translated and every screen has been checked in that language, move the texts to
+   in `app/src/debug/res/xml/locales_config.xml`: debug builds have it, release builds do not.
+2. The last step before the release is a review of every screen in that language: the phone's screens (Settings
+   and its pages, the guided setup, the video page, the glasses panel), the three remotes, upright and sideways, the
+   tours, Glasses Home, the HUD, XR Space, the call card and the notification, with the font size at its default
+   and at its largest, and a sample with TalkBack. A text that is cut gets a shorter translation first; only when
+   there is none, a layout that lets it grow and that looks the same in English.
+3. Then move the texts to
    `src/main/res/values-<language>/` of the two modules and add the language to `app/src/main/res/xml/locales_config.xml`.
    `key_service_label` stays in the debug folder too, with "debug" in it; `src/main` gets it without that word.
+   Name the language in `README.md`.
    Settings › Language is there as soon as a build has more than one language.

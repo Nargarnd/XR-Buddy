@@ -6,7 +6,7 @@
     <string name="home_moonlight">Streaming con Moonlight</string>
     <string name="home_running">Abiertas</string>
     <string name="home_running_none">Aún no hay nada abierto</string>
-    <string name="home_folder_rename">Cambiar nombre de carpeta</string>
+    <string name="home_folder_rename">Renombrar carpeta</string>
     <string name="home_folder_new">Carpeta nueva</string>
     <plurals name="home_space_running">
         <item quantity="one">Abierto · %1$d ventana</item>

@@ -6,7 +6,7 @@
     <string name="space_remote_no_pointer">The space\'s pointer is not ready</string>
     <!-- The state of XR Space, in the pill at the top: after "XR Space ·", or alone. -->
     <string name="space_remote_paused">Paused</string>
-    <!-- The windows stay in place as the head moves. -->
+    <!-- The windows stay in place as the head moves. Room for about 11 letters. -->
     <string name="space_remote_tracking">Tracking</string>
     <string name="space_remote_not_tracking">Not tracking</string>
     <!-- The button at the top: closes XR Space. -->

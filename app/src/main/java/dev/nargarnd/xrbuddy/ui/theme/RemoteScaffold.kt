@@ -183,15 +183,15 @@ fun RemoteScaffold(
                         // the room they leave, and the status is cut only when that is too little.
                         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             RemoteStatus(statusWide ?: status, statusOn)
-                            Box(Modifier.weight(1f)) { strip?.invoke() }
+                            Box(Modifier.weight(1f)) { FixedRoom(SURFACE_FONT) { strip?.invoke() } }
                         }
                         exitButton()
                         lockButton()
                     }
-                    top()
+                    FixedRoom(SURFACE_FONT) { top() }
                     // ---- B: the surface; a panel at its bottom
                     Box(Modifier.fillMaxWidth().weight(1f).padding(top = 8.dp)) {
-                        surface()
+                        FixedRoom(SURFACE_FONT) { this@Box.surface() }
                         panel?.let { Box(Modifier.align(Alignment.BottomCenter).padding(8.dp)) { it() } }
                         // The line is over the top of the surface, as wide as it needs: row A has no room for a
                         // long reason. Touches fall through it.
@@ -221,10 +221,10 @@ fun RemoteScaffold(
                     exitButton()
                     lockButton()
                 }
-                top()
+                FixedRoom(SURFACE_FONT) { top() }
                 // ---- B: the surface, and a panel above C
                 Box(Modifier.fillMaxWidth().weight(1f).padding(top = 12.dp)) {
-                    surface()
+                    FixedRoom(SURFACE_FONT) { this@Box.surface() }
                     panel?.let { Box(Modifier.align(Alignment.BottomCenter).padding(8.dp)) { it() } }
                 }
                 Text(
@@ -290,10 +290,12 @@ private fun RemoteStatus(status: String, on: Boolean) {
         StatusDot(if (on) Xr.Good else Xr.TextDim)
         // A live region on the text itself, as the message line has it: a change of display mode, a film's
         // state or XR Space's tracking is read (#173).
-        Text(
-            status, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-            color = Xr.TextMuted, fontSize = XrType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        )
+        FixedRoom(LABEL_FONT) {
+            Text(
+                status, Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                color = Xr.TextMuted, fontSize = XrType.Small, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -306,7 +308,7 @@ private fun RemoteExit(e: RemoteAction, height: Dp, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(e.icon, null, Modifier.size(18.dp), tint = Xr.TextMuted)
-        Text(e.label, color = Xr.Text, fontSize = XrType.Small, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        FixedRoom(LABEL_FONT) { Text(e.label, color = Xr.Text, fontSize = XrType.Small, fontWeight = FontWeight.SemiBold, maxLines = 1) }
     }
 }
 
@@ -356,7 +358,9 @@ private fun RemoteTool(t: RemoteAction, modifier: Modifier, onClick: () -> Unit)
         val tint = if (t.selected) Xr.OnAccent else Xr.Text
         Icon(t.icon, null, Modifier.size(22.dp), tint = tint)
         Spacer(Modifier.height(4.dp))
-        Text(t.label, color = tint, fontSize = XrType.Caption, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        FixedRoom(LABEL_FONT) {
+            Text(t.label, color = tint, fontSize = XrType.Caption, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+        }
     }
 }
 
@@ -376,12 +380,19 @@ private fun RemoteRound(a: RemoteAction, size: Dp, primary: Boolean = false, slo
         }
         Spacer(Modifier.height(6.dp))
         // The button already says it to TalkBack.
-        Text(a.label, Modifier.clearAndSetSemantics {}, color = Xr.TextDim, fontSize = XrType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        FixedRoom(LABEL_FONT) { Text(a.label, Modifier.clearAndSetSemantics {}, color = Xr.TextDim, fontSize = XrType.Caption, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
 
 /** The height of the round buttons' row: the centre button's size. */
 private val ROUND_SLOT = 80.dp
+
+/**
+ * How far a remote's texts follow the phone's font size ([FixedRoom]): those on the surface, which does not
+ * scroll, and the labels of the buttons. The message line and the panels follow it whole.
+ */
+private const val SURFACE_FONT = 1.25f
+private const val LABEL_FONT = 1.1f
 
 /** The wide layout's columns: the tools on the left, the round buttons on the right. */
 private val WIDE_TOOLS = 88.dp

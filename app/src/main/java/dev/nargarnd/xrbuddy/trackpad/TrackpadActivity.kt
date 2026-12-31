@@ -400,12 +400,12 @@ private fun TrackpadScreen(app: XrBuddyApp, onOpenSettings: () -> Unit, onCalibr
                             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Send),
                             keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = { if (text.isNotEmpty()) { pointer?.typeText(text); text = "" } }),
                         )
-                        dev.nargarnd.xrbuddy.ui.theme.PrimaryButton(stringResource(R.string.type_send), enabled = text.isNotEmpty(), modifier = Modifier.width(96.dp)) { pointer?.typeText(text); text = "" }
+                        dev.nargarnd.xrbuddy.ui.theme.FixedRoom(1.3f) { dev.nargarnd.xrbuddy.ui.theme.PrimaryButton(stringResource(R.string.type_send), enabled = text.isNotEmpty(), modifier = Modifier.width(96.dp)) { pointer?.typeText(text); text = "" } }
                     }
                     Text(stringResource(R.string.type_caption), color = Xr.TextDim, fontSize = dev.nargarnd.xrbuddy.ui.theme.XrType.Small)
                     Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-                        dev.nargarnd.xrbuddy.ui.theme.SecondaryButton(stringResource(R.string.type_enter), Icons.AutoMirrored.Filled.KeyboardReturn, Modifier.weight(1f)) { pointer?.key(KeyEvent.KEYCODE_ENTER) }
-                        dev.nargarnd.xrbuddy.ui.theme.SecondaryButton(stringResource(R.string.type_backspace), Icons.AutoMirrored.Filled.Backspace, Modifier.weight(1f)) { pointer?.key(KeyEvent.KEYCODE_DEL) }
+                        dev.nargarnd.xrbuddy.ui.theme.FixedRoom(1.3f) { dev.nargarnd.xrbuddy.ui.theme.SecondaryButton(stringResource(R.string.type_enter), Icons.AutoMirrored.Filled.KeyboardReturn, Modifier.weight(1f)) { pointer?.key(KeyEvent.KEYCODE_ENTER) } }
+                        dev.nargarnd.xrbuddy.ui.theme.FixedRoom(1.3f) { dev.nargarnd.xrbuddy.ui.theme.SecondaryButton(stringResource(R.string.type_backspace), Icons.AutoMirrored.Filled.Backspace, Modifier.weight(1f)) { pointer?.key(KeyEvent.KEYCODE_DEL) } }
                     }
                 }
             },

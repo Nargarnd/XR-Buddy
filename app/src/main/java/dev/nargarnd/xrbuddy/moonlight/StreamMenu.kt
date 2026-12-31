@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -219,7 +220,7 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
                                 // Greyed when these glasses can't show it; tapping says why.
                                 val reason = app.session.unavailableReason(m)
                                 Box(
-                                    Modifier.weight(1f).height(44.dp).alpha(if (reason != null && !on) 0.38f else 1f).clip(RoundedCornerShape(11.dp))
+                                    Modifier.weight(1f).heightIn(min = 44.dp).alpha(if (reason != null && !on) 0.38f else 1f).clip(RoundedCornerShape(11.dp))
                                         .background(if (on) Xr.Accent else Color.Transparent)
                                         .selectable(selected = on, role = Role.RadioButton) { if (reason != null) modeWhy = reason else switchMode(app, m) },
                                     contentAlignment = Alignment.Center,
@@ -235,7 +236,7 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 row.forEach { k ->
                                     Box(
-                                        Modifier.weight(1f).height(48.dp).clip(RoundedCornerShape(12.dp)).background(Xr.SurfaceHi)
+                                        Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(Xr.SurfaceHi)
                                             .clickable(role = Role.Button) { thenInGame { XrBuddyApp.from(game).log.log("Moonlight: send ${k.label}"); game.sendKeys(k.codes) } },
                                         contentAlignment = Alignment.Center,
                                     ) { Text(k.label.text(), color = Xr.Text, fontSize = XrType.Body) }
@@ -261,12 +262,12 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(
-                        Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp)).background(Xr.SurfaceHi)
+                        Modifier.weight(1f).heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp)).background(Xr.SurfaceHi)
                             .clickable(role = Role.Button) { if (confirmQuit) confirmQuit = false else { hideMenu(); game.disconnect() } },
                         contentAlignment = Alignment.Center,
                     ) { Text(stringResource(if (confirmQuit) R.string.stream_keep else R.string.stream_disconnect), color = Xr.Text, fontSize = XrType.Body, fontWeight = FontWeight.Bold) }
                     Box(
-                        Modifier.weight(1f).height(56.dp).clip(RoundedCornerShape(16.dp)).background(if (confirmQuit) Xr.Bad else Xr.Bad.copy(alpha = 0.16f))
+                        Modifier.weight(1f).heightIn(min = 56.dp).clip(RoundedCornerShape(16.dp)).background(if (confirmQuit) Xr.Bad else Xr.Bad.copy(alpha = 0.16f))
                             .clickable(role = Role.Button) { if (confirmQuit) { hideMenu(); game.quitNow() } else confirmQuit = true },
                         contentAlignment = Alignment.Center,
                     ) { Text(if (confirmQuit) stringResource(R.string.stream_quit) else stringResource(R.string.moonlight_quit, appName), color = if (confirmQuit) Xr.OnAccent else Xr.Bad, fontSize = XrType.Body, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 10.dp)) }
@@ -286,10 +287,10 @@ class StreamMenu(private val game: Game) : Game.GameMenuCallbacks {
     private fun MenuRow(text: String, trailing: String? = null, divider: Boolean = true, onClick: () -> Unit) {
         Column {
             Row(
-                Modifier.fillMaxWidth().height(52.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().heightIn(min = 52.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(text, color = Xr.Text, fontSize = XrType.Body, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(text, color = Xr.Text, fontSize = XrType.Body, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(trailing?.let { "$it ›" } ?: "›", color = Xr.TextDim, fontSize = XrType.Body)
             }
             if (divider) Box(Modifier.fillMaxWidth().height(1.dp).background(Xr.Line))

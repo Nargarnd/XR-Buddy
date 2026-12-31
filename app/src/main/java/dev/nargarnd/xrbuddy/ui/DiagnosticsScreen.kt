@@ -135,7 +135,7 @@ internal fun DiagnosticsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedTextField(value = command, onValueChange = { command = it }, singleLine = true, modifier = Modifier.weight(1f), label = { Text(stringResource(R.string.diagnostics_command)) })
+                    OutlinedTextField(value = command, onValueChange = { command = it }, singleLine = true, modifier = Modifier.weight(1f), label = { dev.nargarnd.xrbuddy.ui.theme.FixedRoom(1.2f) { Text(stringResource(R.string.diagnostics_command)) } })
                     Spacer(Modifier.width(8.dp))
                     Pill(stringResource(R.string.common_run), selected = true) { shellDo("$ $command") { it.exec(command) } }
                 }

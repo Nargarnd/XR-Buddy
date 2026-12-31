@@ -55,6 +55,7 @@ import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.session.PhoneProfile
 import dev.nargarnd.xrbuddy.setup.SetupModel.Item
 import dev.nargarnd.xrbuddy.shell.ShellClient
+import dev.nargarnd.xrbuddy.ui.theme.FixedRoom
 import dev.nargarnd.xrbuddy.ui.theme.Divider
 import dev.nargarnd.xrbuddy.ui.theme.Pill
 import dev.nargarnd.xrbuddy.ui.theme.PrimaryButton
@@ -149,12 +150,15 @@ fun SetupWizard(onFinish: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (step != Step.Welcome) QuietButton(stringResource(R.string.setup_back)) { go(-1) } else Spacer(Modifier.width(1.dp))
             Spacer(Modifier.weight(1f))
-            when (step) {
-                Step.Done -> PrimaryButton(stringResource(R.string.setup_finish), modifier = Modifier.width(180.dp)) { finish() }
-                Step.Welcome -> PrimaryButton(stringResource(R.string.setup_go), modifier = Modifier.width(180.dp)) { go(+1) }
-                else -> PrimaryButton(
-                    stringResource(if (ok(step)) R.string.setup_next else R.string.setup_waiting), enabled = ok(step), modifier = Modifier.width(180.dp),
-                ) { go(+1) }
+            // The buttons keep their width.
+            FixedRoom(1.4f) {
+                when (step) {
+                    Step.Done -> PrimaryButton(stringResource(R.string.setup_finish), modifier = Modifier.width(180.dp)) { finish() }
+                    Step.Welcome -> PrimaryButton(stringResource(R.string.setup_go), modifier = Modifier.width(180.dp)) { go(+1) }
+                    else -> PrimaryButton(
+                        stringResource(if (ok(step)) R.string.setup_next else R.string.setup_waiting), enabled = ok(step), modifier = Modifier.width(180.dp),
+                    ) { go(+1) }
+                }
             }
         }
     }

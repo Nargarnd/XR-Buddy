@@ -95,6 +95,7 @@ smaller for it.
   Settings › App tour skips them or shows them again.
 - **TalkBack**: the controls have labels and say their state, and the trackpad takes plain touches
   while TalkBack is on (with "Volume keys while locked" turned on in Setup & permissions).
+- **English and Spanish**: the app follows the phone's language. Settings › Language gives XR Buddy its own.
 - **Other glasses and phones**: anything the hardware can't do is greyed out with the reason, and a
   device report helps add support.
 

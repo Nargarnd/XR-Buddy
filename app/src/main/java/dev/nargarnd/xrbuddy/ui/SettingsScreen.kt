@@ -328,7 +328,7 @@ private fun AyaneoScreenFixRow(app: XrBuddyApp) {
             onDismissRequest = { confirm = false },
             title = { Text(stringResource(R.string.settings_ayaneo_dialog)) },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(R.string.settings_ayaneo_dialog_1))
                     Text(stringResource(R.string.settings_ayaneo_dialog_2))
                     Text(stringResource(R.string.settings_ayaneo_dialog_3))
