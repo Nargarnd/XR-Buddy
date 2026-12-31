@@ -664,10 +664,10 @@ class SessionManager(
         if (resume || space.windows.parked) {
             space.windows.resume()
             // The last space was still opening its windows when it closed: the rest.
-            if (restore && space.settings.value.restoreLastSpace && space.windows.restoreCut) space.windows.resumeStored { closersWaiting.get() == 0 }
+            if (restore && space.settings.value.restoreLastSpace && space.windows.restoreCut) space.windows.resumeStored { restoreGoesOn() }
         }
         // Settings › XR Space › Restore last space: the windows these glasses had last time.
-        else if (restore && space.settings.value.restoreLastSpace && space.windows.count == 0) space.windows.resumeStored { closersWaiting.get() == 0 }
+        else if (restore && space.settings.value.restoreLastSpace && space.windows.count == 0) space.windows.resumeStored { restoreGoesOn() }
     }
 
     private var lateCheckJob: kotlinx.coroutines.Job? = null
@@ -756,7 +756,7 @@ class SessionManager(
     }
 
     /** Opens again the windows the space of these glasses had ("Resume"). */
-    fun spaceResume() = spaceWindows("resume") { it.resumeStored { closersWaiting.get() == 0 } }
+    fun spaceResume() = spaceWindows("resume") { it.resumeStored { restoreGoesOn() } }
 
     /** Turns window [id] between landscape and portrait (its handle bar's Rotate). */
     fun spaceRotate(id: Int) = spaceWindows("rotate") { if (!it.rotate(id)) log("XR Space: window $id not turned") }
@@ -2483,6 +2483,13 @@ class SessionManager(
         val s = _state.value as? State.Active ?: return false
         return s.displayId != info.displayId || sessionPlug != info.plug || (sessionSize != null && sessionSize != info.width to info.height)
     }
+
+    /**
+     * A restore of the space's windows opens the next one: nobody waits to close the space, and the
+     * session's display is still there. Looked at here too, because a start after a re-plug runs in the
+     * display collector's own block: the next event waits for that before it can ask for the lock.
+     */
+    private fun restoreGoesOn(): Boolean = closersWaiting.get() == 0 && displays.display.value?.let { !replaced(it) } == true
 
     /** [block] with [sessionMutex] held, for what takes the space away: a restore of its windows under way stops for it. */
     private suspend fun lockToClose(block: suspend () -> Unit) {
