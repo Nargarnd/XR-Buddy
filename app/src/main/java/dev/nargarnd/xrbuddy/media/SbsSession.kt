@@ -34,23 +34,17 @@ import io.github.anilbeesetti.nextlib.media3ext.ffdecoder.FfmpegLibrary
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.mapLatest
-import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -95,7 +89,7 @@ class SbsSession(private val app: XrBuddyApp) {
         const val SBS_IDLE_MS = 15_000L
         /** How long the glasses may take to go back after a film ([awaitCanvas]): some switches in a row, each 3 s. */
         const val RESTORE_MS = 20_000L
-        /** Away from USB, or without a session, for this long is not the switch any more. */
+        /** With no switch on its way, off USB or without a session for this long, the glasses don't go back any more. */
         const val GONE_MS = 5_000L
         /** [FilmHold] of the film that runs, while it runs. */
         const val KEY_HOLD = "filmHold"
@@ -279,7 +273,7 @@ class SbsSession(private val app: XrBuddyApp) {
 
     private var launchJob: Job? = null
     /** A film asked for while the glasses go back from the last one ([State.Restoring]). */
-    private var startAfterRestore: Job? = null
+    private var afterRestore: Uri? = null
     private var tickerJob: Job? = null
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -581,7 +575,8 @@ class SbsSession(private val app: XrBuddyApp) {
      */
     fun startWithSession(uri: Uri? = null) {
         val session = app.session
-        if (session.state.value is SessionManager.State.Active) { start(uri ?: _lastUri.value); return }
+        // The switch back from a film takes the session away for a moment: it is not one to start.
+        if (_state.value is State.Restoring || session.state.value is SessionManager.State.Active) { start(uri ?: _lastUri.value); return }
         if ((uri ?: _lastUri.value) == null) { log("SBS: no video chosen"); return }
         if (_startingSession.value || _state.value !is State.Idle) return
         _failure.value = null
@@ -626,8 +621,7 @@ class SbsSession(private val app: XrBuddyApp) {
         if (_state.value is State.Restoring) {
             // The last film's display is about to go away: this one starts when the glasses are back (#256).
             log("SBS: the glasses are still going back from the last film; starting after that")
-            startAfterRestore?.cancel()
-            startAfterRestore = scope.launch { _state.first { it is State.Idle }; start(uri) }
+            afterRestore = uri
             return
         }
         if (_state.value !is State.Idle) { log("SBS: already ${_state.value::class.simpleName}"); return }
@@ -986,7 +980,7 @@ class SbsSession(private val app: XrBuddyApp) {
 
     /** Ends playback. [revert] false when the display is already gone (unplug) and a canvas change would be pointless. */
     fun stop(revert: Boolean = true) {
-        startAfterRestore?.cancel(); startAfterRestore = null
+        afterRestore = null
         if (_state.value is State.Restoring) return // ended already, and on its way back
         launchJob?.cancel(); launchJob = null
         gate = null
@@ -1028,8 +1022,7 @@ class SbsSession(private val app: XrBuddyApp) {
             app.session.holdTrackpadAfterFilm() // the switch back restarts the session: the phone stays on the SBS screen
             app.session.setDisplayMode(mode)
             scope.launch {
-                withTimeoutOrNull(45_000) { app.session.state.first { it is SessionManager.State.Active && it.desktop3d } }
-                _state.value = State.Idle
+                restored(withTimeoutOrNull(45_000) { app.session.state.first { it is SessionManager.State.Active && it.desktop3d } } != null)
             }
             return
         }
@@ -1040,21 +1033,18 @@ class SbsSession(private val app: XrBuddyApp) {
             app.session.holdTrackpadAfterFilm()
             app.glasses.setCanvas(target)
             scope.launch {
-                if (desktopSetting) restoreDesktopSettingAfterRevert(target)
-                else {
-                    val t = SystemClock.elapsedRealtime()
-                    val back = awaitCanvas(target)
+                val t = SystemClock.elapsedRealtime()
+                val back = if (desktopSetting) restoreDesktopSettingAfterRevert(target) else awaitCanvas(target).also { back ->
                     log("SBS: " + (if (back) "the glasses are back in ${target.label}" else "not waiting for ${target.label} any more") + " after ${SystemClock.elapsedRealtime() - t} ms")
                 }
-                _state.value = State.Idle
+                restored(back)
             }
         } else if (desktopSetting && restoreDesktopSettingNow()) {
             app.session.holdTrackpadAfterFilm()
             // A 3D desktop is coming up in 3D SBS: no new film until it is there.
             _state.value = State.Restoring
             scope.launch {
-                withTimeoutOrNull(45_000) { app.session.state.first { it is SessionManager.State.Active && it.desktop3d } }
-                _state.value = State.Idle
+                restored(withTimeoutOrNull(45_000) { app.session.state.first { it is SessionManager.State.Active && it.desktop3d } } != null)
             }
         } else {
             _state.value = State.Idle
@@ -1067,34 +1057,56 @@ class SbsSession(private val app: XrBuddyApp) {
      * restart on the 3D SBS canvas in between can't start a 3D desktop. Should the glasses stay in
      * 3D SBS, the setting comes back with its 3D desktop, as for any session there.
      */
-    private suspend fun restoreDesktopSettingAfterRevert(target: Canvas) {
-        if (withTimeoutOrNull(45_000) { isBackIn(target).first { it } } != null) {
+    private suspend fun restoreDesktopSettingAfterRevert(target: Canvas): Boolean {
+        val back = withTimeoutOrNull(45_000) { while (!isBackIn(target)) delay(100); true } == true
+        if (back) {
             log("SBS: 3D desktop setting back on")
             restoreDesktopFlag()
             settingBack()
         } else {
             restoreDesktopSettingNow()
         }
+        return back
     }
 
-    /** Whether a session runs with the glasses in [target] again, by their own word and by the display. */
-    private fun isBackIn(target: Canvas): Flow<Boolean> =
-        combine(app.session.state, app.displays.display, app.glasses.state) { s, d, g ->
-            val reported = Canvas.of(g.displayMode)
-            s is SessionManager.State.Active && d != null &&
-                (reported == target || reported == null) && (target != Canvas.Standard || d.width < 3840)
-        }
+    /** Whether a session runs with the glasses in [target] again, by their own word and by the display; not before a switch has settled. */
+    private fun isBackIn(target: Canvas): Boolean {
+        if (app.glasses.canvasPending || app.session.state.value !is SessionManager.State.Active) return false
+        val width = app.displays.display.value?.width ?: return false
+        val reported = Canvas.of(app.glasses.state.value.displayMode)
+        return (reported == target || reported == null) && (target != Canvas.Standard || width < 3840)
+    }
 
     /**
-     * Waits until the glasses are back in [target]; false when they don't come back in time, were
-     * unplugged, or the session ended (the switch itself takes both away for a moment, #256).
+     * Waits until the glasses are back in [target] (#256). False when they will not be: the app can't
+     * switch them, another canvas was asked for since, or for [GONE_MS] nothing is on its way, they
+     * are off USB or no session runs (the switch itself takes the last two away for a moment).
      */
-    @OptIn(ExperimentalCoroutinesApi::class)
     private suspend fun awaitCanvas(target: Canvas): Boolean {
-        val gone = combine(app.glasses.usbPresent, app.session.state) { usb, s -> !usb || s is SessionManager.State.Idle || s is SessionManager.State.Error }
-            .distinctUntilChanged()
-            .mapLatest { if (it) delay(GONE_MS); it }
-        return withTimeoutOrNull(RESTORE_MS) { merge(isBackIn(target).filter { it }, gone.filter { it }.map { false }).first() } ?: false
+        val glasses = app.glasses
+        if (target !in glasses.capabilities.value.canvases || (glasses.controlUnavailable != null && !glasses.permissionPending)) return isBackIn(target)
+        val start = SystemClock.elapsedRealtime()
+        var hopeful = start
+        while (true) {
+            if (isBackIn(target)) return true
+            val now = SystemClock.elapsedRealtime()
+            val pending = glasses.canvasPending
+            if (pending && glasses.currentCanvas != target) return false
+            val s = app.session.state.value
+            val session = s !is SessionManager.State.Idle && s !is SessionManager.State.Error
+            if (pending && session && glasses.usbPresent.value && glasses.controlUnavailable == null) hopeful = now
+            if (now - hopeful > GONE_MS || now - start > RESTORE_MS) return false
+            delay(100)
+        }
+    }
+
+    /** The glasses are [back] from a film, or will not be: a film that waited for that starts now, or not at all. */
+    private fun restored(back: Boolean) {
+        _state.value = State.Idle
+        val next = afterRestore ?: return
+        afterRestore = null
+        if (back && app.session.state.value is SessionManager.State.Active) start(next)
+        else log("SBS: the film that waited does not start: the glasses did not come back from the last one")
     }
 
     /** The 3D desktop setting is back (or another mode stands): the stored hold has done its work. */

@@ -166,6 +166,8 @@ class GlassesController(
     override val currentCanvas: Canvas?
         get() = asked?.takeIf { SystemClock.uptimeMillis() < it.until }?.canvas ?: Canvas.of(_state.value.displayMode)
 
+    override val canvasPending: Boolean get() = asked?.let { SystemClock.uptimeMillis() < it.until } == true
+
     /** The canvas of the newest [setCanvas] call and until when (uptime ms) it is trusted. */
     private class Asked(val canvas: Canvas, val until: Long)
     /** Counts the [setCanvas] calls (under [askedLock]): only the newest one is sent. */

@@ -205,6 +205,8 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
     override val currentCanvas: Canvas?
         get() = asked?.takeIf { SystemClock.uptimeMillis() < it.until }?.canvas ?: Canvas.of(displayMode)
 
+    override val canvasPending: Boolean get() = asked?.let { SystemClock.uptimeMillis() < it.until } == true
+
     override fun setCanvas(canvas: Canvas) {
         if (canvas == Canvas.UltraWide) { log("XREAL: ultrawide is chosen with the glasses' buttons"); return }
         val sbs = canvas == Canvas.Sbs3D
