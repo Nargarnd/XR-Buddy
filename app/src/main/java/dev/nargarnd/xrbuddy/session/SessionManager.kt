@@ -220,7 +220,8 @@ class SessionManager(
     /** The session stopped because its display went away, and starts again when it is back ([SessionReturn], #215). */
     @Volatile private var returning = false
 
-    private val _settings = MutableStateFlow(loadSettings())
+    private val settingsStore = SettingsStore(prefs) { SbsSession.Strength.storedForFilms(context) }
+    private val _settings = settingsStore.settings
     init {
         camera.setSmooth(_settings.value.cameraSmooth)
         // A restart ends when the session is active again or fails; a restart that never starts again
@@ -1416,8 +1417,9 @@ class SessionManager(
         return s is State.Active || s is State.Starting || s is State.Restoring || (_restarting.value && s !is State.Error)
     }
 
+    /** Any thread: the glasses worker changes settings too ([takeBack]). [transform] only computes the new ones. */
     fun updateSettings(transform: (Settings) -> Settings) {
-        _settings.value = transform(_settings.value).also(::saveSettings)
+        settingsStore.update(transform)
         applyLinkPolicy()
         viture.setSdkLogLevel(_settings.value.sdkLogLevel)
         glasses.setPrefer120Hz(prefer120())
@@ -1546,7 +1548,8 @@ class SessionManager(
             }
         }, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         // Fail-safe lock: if the shell service goes away while the panel is off, drop the lock. The
-        // power call will fail, but the touch blocker goes and the log says why.
+        // power call will fail (it is sent again once the service is back), but the touch blocker goes
+        // and the log says why.
         scope.launch {
             shell.state.collectLatest { s ->
                 if (s !is ShellClient.State.Ready && lock.locked.value) lock.unlock("shell service lost")
@@ -2636,7 +2639,10 @@ class SessionManager(
                     return@launch
                 }
                 if (applyMode && glasses.findGlasses() != null && attempt > 0 && phase == GlassesController.Phase.Disconnected) {
-                    // Device present: queue the standard mode; the controller connects on demand.
+                    // Device present: connect, then apply the standard mode. Not queued for the link: a
+                    // command that waits too long is dropped, and nobody would send it again.
+                    glasses.connect()
+                    withTimeoutOrNull(1_500) { glasses.state.first { it.phase == GlassesController.Phase.Connected } } ?: return@repeat
                     glasses.applyStandardMode()
                     return@launch
                 }
@@ -2891,97 +2897,6 @@ class SessionManager(
             "Magenta" to 0xFFFF5CE1.toInt(),
             "White" to 0xFFF2F5F7.toInt(),
         )
-    }
-
-    private fun loadSettings() = Settings(
-        autoStart = prefs.getBoolean("autoStart", true),
-        applyGlassesMode = prefs.getBoolean("applyGlassesMode", true),
-        openTrackpadOnStart = prefs.getBoolean("openTrackpadOnStart", true),
-        pointerSpeed = prefs.getFloat("pointerSpeed", 1f),
-        scrollSpeed = prefs.getFloat("scrollSpeed", 1f),
-        mouseSpeed = prefs.getFloat("mouseSpeed", 1f),
-        dimTrackpad = prefs.getBoolean("dimTrackpad", true),
-        useXiaomiRecents = prefs.getBoolean("useXiaomiRecents", false),
-        launchOnConnect = prefs.getString("launchOnConnect", null),
-        linkPolicy = prefs.getString("linkPolicy", null)?.let { n -> LinkPolicy.entries.firstOrNull { it.name == n } }
-            // Migration from the old boolean: "keep open" meant Always; otherwise the new default.
-            ?: if (prefs.getBoolean("holdGlassesLink", false)) LinkPolicy.Always else LinkPolicy.DuringSession,
-        sdkLogLevel = prefs.getInt("sdkLogLevel", Viture.LOG_ERROR),
-        canvas = prefs.getString("canvas", null)?.let { n -> Canvas.entries.firstOrNull { it.name == n } }
-            ?: if (prefs.getBoolean("wideCanvas", false)) Canvas.UltraWide else Canvas.Standard,
-        refresh120 = prefs.getBoolean("refresh120", true),
-        drawCursor = prefs.getBoolean("drawCursor", true),
-        picturePath = PicturePath.of(prefs.getString("picturePath", null)),
-        displayAudio = prefs.getBoolean("displayAudio", true),
-        cameraSmooth = prefs.getBoolean("cameraSmooth", true),
-        desktop3d = prefs.getBoolean("desktop3d", false),
-        desktopGame = prefs.getBoolean("desktopGame", false),
-        desktopStrength = SbsSession.Strength.ofDesktop(prefs.getString("desktopStrength", null), film = SbsSession.Strength.storedForFilms(context)),
-        desktopRevertCanvas = prefs.getString("desktopRevertCanvas", null)?.let { n -> Canvas.entries.firstOrNull { it.name == n } }
-            ?: Canvas.Standard,
-        hud = prefs.getBoolean("hud", false),
-        hudColor = prefs.getInt("hudColor", HUD_MINT),
-        hudFill = prefs.getFloat("hudFill", 0.06f),
-        hudGlow = prefs.getFloat("hudGlow", 0.40f),
-        protectScreen = prefs.getBoolean("protectScreen", true),
-        protectOffAfterS = prefs.getInt("protectOffAfterS", 30).takeIf { it in RestRules.OFF_AFTER_S } ?: 30,
-        protectDimAfterS = prefs.getInt("protectDimAfterS", 120).takeIf { it in RestRules.DIM_AFTER_S } ?: 120,
-        protectDarkAfterS = prefs.getInt("protectDarkAfterS", 300).takeIf { it in RestRules.DARK_AFTER_S } ?: 300,
-        protectClock = prefs.getBoolean("protectClock", true),
-        protectShift = prefs.getBoolean("protectShift", true),
-        hudStroke = prefs.getFloat("hudStroke", 0.25f),
-        display = DisplayConfig.Prefs(
-            density = prefs.getInt("density", 240),
-            ignoreOrientation = prefs.getBoolean("ignoreOrientation", true),
-            // Multi-window on the glasses is parked: HyperOS scales freeform tasks down and the
-            // desktop-mode setting breaks the trackpad. Both stay off regardless of old prefs.
-            forceDesktopMode = false,
-            freeform = false,
-        ),
-    )
-
-    private fun saveSettings(s: Settings) {
-        prefs.edit()
-            .putBoolean("autoStart", s.autoStart)
-            .putBoolean("applyGlassesMode", s.applyGlassesMode)
-            .putBoolean("openTrackpadOnStart", s.openTrackpadOnStart)
-            .putFloat("pointerSpeed", s.pointerSpeed)
-            .putFloat("scrollSpeed", s.scrollSpeed)
-            .putFloat("mouseSpeed", s.mouseSpeed)
-            .putBoolean("dimTrackpad", s.dimTrackpad)
-            .putBoolean("useXiaomiRecents", s.useXiaomiRecents)
-            .putString("launchOnConnect", s.launchOnConnect)
-            .putString("linkPolicy", s.linkPolicy.name)
-            .remove("holdGlassesLink")
-            .putInt("sdkLogLevel", s.sdkLogLevel)
-            .putString("canvas", s.canvas.name)
-            .remove("wideCanvas")
-            .putBoolean("refresh120", s.refresh120)
-            .putBoolean("drawCursor", s.drawCursor)
-            .putString("picturePath", s.picturePath.key)
-            .putBoolean("displayAudio", s.displayAudio)
-            .putBoolean("cameraSmooth", s.cameraSmooth)
-            .putBoolean("desktop3d", s.desktop3d)
-            .putBoolean("desktopGame", s.desktopGame)
-            .putString("desktopStrength", s.desktopStrength.name)
-            .putString("desktopRevertCanvas", s.desktopRevertCanvas.name)
-            .putBoolean("hud", s.hud)
-            .putInt("hudColor", s.hudColor)
-            .putFloat("hudFill", s.hudFill)
-            .putFloat("hudGlow", s.hudGlow)
-            .putFloat("hudStroke", s.hudStroke)
-            .putBoolean("protectScreen", s.protectScreen)
-            .putInt("protectOffAfterS", s.protectOffAfterS)
-            .putInt("protectDimAfterS", s.protectDimAfterS)
-            .putInt("protectDarkAfterS", s.protectDarkAfterS)
-            .putBoolean("protectClock", s.protectClock)
-            .putBoolean("protectShift", s.protectShift)
-            .putInt("density", s.display.density)
-            .putBoolean("ignoreOrientation", s.display.ignoreOrientation)
-            // freeform / forceDesktopMode are parked and forced off in loadSettings; not persisted.
-            .remove("freeform")
-            .remove("forceDesktopMode")
-            .apply()
     }
 
     private fun loadProbedModes(): Map<Int, Boolean> =
