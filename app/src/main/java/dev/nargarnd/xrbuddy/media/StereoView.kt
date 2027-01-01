@@ -9,6 +9,7 @@ import android.opengl.GLES30
 import android.opengl.GLSurfaceView
 import android.view.Surface
 import dev.nargarnd.xrbuddy.media.depth.DepthEngine
+import dev.nargarnd.xrbuddy.session.Unseen
 import dev.nargarnd.xrbuddy.text.us
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -117,7 +118,7 @@ data class HudStyle(
  * keeps the nearest one where several do (that is what makes foreground occlude background).
  * See docs/SPACEWALKER-3D-NOTES.md for where the approach comes from.
  */
-class StereoView(context: Context) : GLSurfaceView(context) {
+class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
 
     /** Called on the main thread with the decoder's surface once GL is up, and again if the context is recreated. */
     var onSurface: ((Surface) -> Unit)? = null
@@ -198,6 +199,26 @@ class StereoView(context: Context) : GLSurfaceView(context) {
         setRenderer(renderer)
         renderMode = RENDERMODE_WHEN_DIRTY
     }
+
+    /** Nobody sees the picture (#259): no depth, and a virtual display's frames are drawn seldom. */
+    @Volatile private var resting = false
+
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); Unseen.join(this) }
+    override fun onDetachedFromWindow() { Unseen.leave(this); resting = false; super.onDetachedFromWindow() }
+    override val canDraw get() = holder.surface.isValid
+
+    override fun rest() { resting = true }
+    override fun wake() { renderer.woken = true; resting = false; requestRender() }
+
+    /**
+     * A frame came in. At rest, a virtual display's are taken now and then only. A film's all are: its
+     * decoder waits for the surface, and the film would stop.
+     */
+    private fun onPicture() {
+        if (!resting || bufferSize == null) requestRender()
+        else if (restDraw.compareAndSet(false, true)) pollTimer.postDelayed({ restDraw.set(false); requestRender() }, Unseen.DRAW_MS)
+    }
+    private val restDraw = java.util.concurrent.atomic.AtomicBoolean()
 
     /**
      * Main thread, when the view goes away: frees the decoder surface and the depth engine, if a
@@ -407,7 +428,7 @@ class StereoView(context: Context) : GLSurfaceView(context) {
             val st = SurfaceTexture(ids[0]).apply {
                 // On the poll thread, not the main one: a busy phone UI there would set the flag late
                 // (depthArrived would offer an older picture) and hold back the draw.
-                setOnFrameAvailableListener({ pictureWaiting = true; requestRender() }, pollTimer)
+                setOnFrameAvailableListener({ pictureWaiting = true; onPicture() }, pollTimer)
                 bufferSize?.let { setDefaultBufferSize(it.width, it.height) }
             }
             val s = Surface(st)
@@ -455,11 +476,33 @@ class StereoView(context: Context) : GLSurfaceView(context) {
         /** A picture frame has come and isn't latched yet (set by the SurfaceTexture's listener). */
         @Volatile var pictureWaiting = false
 
+        /** The view rested and draws again: what the depth model knew is from another picture. */
+        @Volatile var woken = false
+        /** GL thread: since [woken], no picture was drawn that is all new. */
+        private var stale = false
+
         override fun onDrawFrame(gl: GL10?) {
+            if (woken) {
+                woken = false; stale = true
+                hasDepth = false; lastOfferedFrame = -1L; motion.keyCur = -1
+                lastEngine?.reset()
+            }
+            draw()
+            // With AI 3D, the picture is whole with its first depth map.
+            if (stale && (lastEngine?.ready != true || hasDepth)) { stale = false; Unseen.fresh(this@StereoView) }
+        }
+
+        /** Takes the next frame; after a rest, the frames that waited too, so that the newest is the one shown. */
+        private fun latch(st: SurfaceTexture) {
+            var left = if (resting || stale) MAX_WAITING else 1
+            do { val before = st.timestamp; st.updateTexImage() } while (--left > 0 && st.timestamp != before)
+        }
+
+        private fun draw() {
             val st = texture ?: return
             // Throws once release() has run on the main thread; the view is going away then anyway.
             pictureWaiting = false
-            if (runCatching { st.updateTexImage(); st.getTransformMatrix(stMatrix) }.isFailure) return
+            if (runCatching { latch(st); st.getTransformMatrix(stMatrix) }.isFailure) return
             draws++
             if (st.timestamp != lastPictureTime) {
                 if (lastPictureTime != 0L && st.timestamp > lastPictureTime) frameIntervalNs = st.timestamp - lastPictureTime
@@ -859,7 +902,7 @@ class StereoView(context: Context) : GLSurfaceView(context) {
                 lag.depth(m.sourceTime)
                 motion.keyCur = motion.keyTime.indexOf(m.sourceTime).takeIf { motion.keyTex[0] != 0 } ?: -1
             }
-            if (!collectPending() || !offer) return
+            if (!collectPending() || !offer || resting) return
             if (frameTime == lastOfferedFrame || !engine.ready) return
             if (frameTime - lastOfferedFrame < StereoDebug.depthIntervalMs * 1_000_000L) return
             val layout = engine.floatLayout
@@ -1178,6 +1221,9 @@ class StereoView(context: Context) : GLSurfaceView(context) {
         /** Bounds of [Renderer.redrawDelayMs]: a 120 Hz desktop up to a 24 fps film, with slack. */
         const val MIN_REDRAW_DELAY_MS = 10L
         const val MAX_REDRAW_DELAY_MS = 60L
+
+        /** The most frames taken at once after a rest; the queue behind the view holds fewer. */
+        const val MAX_WAITING = 8
         /** Motion-map size: coarse on purpose, HUD elements are tens of pixels wide. */
         const val MOTION_W = 256
         const val MOTION_H = 144

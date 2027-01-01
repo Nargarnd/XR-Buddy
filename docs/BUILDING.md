@@ -537,6 +537,13 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
     Diag `input` (the state, the path, the devices and what was forwarded, with no key names) and
     `input:on`, `input:off`, `input:toggle`. The device report lists the path and the number of
     external mice and keyboards.
+12. While nobody wears the glasses, the screen protection (`ScreenProtection`) holds a black window over
+    the picture, and `Unseen` tells the views that draw for the glasses to rest. The 3D desktop and HUD
+    take a frame of their virtual display every 500 ms, XR Space draws every 500 ms, and AI 3D runs no
+    model, also in a film. A film takes all its frames, because its decoder waits for the view. Apps,
+    films and streams go on. When the glasses are put on, the views draw first; the black window goes
+    when each has a new picture (with AI 3D, one with a new depth map), or after 300 ms. A dimmed or dark
+    screen stops nothing: the look for a moving picture needs the frames.
 
 The SBS player's decoders (`media/SbsRenderers`) are the phone's own first, then FFmpeg's from
 [NextLib](https://github.com/anilbeesetti/nextlib) (`nextlib-media3ext`: GPL-3.0, FFmpeg built as
