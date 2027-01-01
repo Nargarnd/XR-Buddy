@@ -461,7 +461,7 @@ class GlassesController(
     @Volatile var probing: Boolean = false
         private set
 
-    private val pendingActions = ArrayDeque<() -> Unit>()
+    private val waiting = WaitingCommands(COMMAND_WAIT_MS) { SystemClock.elapsedRealtime() } // counts the phone's sleep too
     /** IMU stream currently open on the worker (-1 none), so teardown can close it first. */
     private var imuOpenMode = -1
 
@@ -482,14 +482,19 @@ class GlassesController(
         }
     }
 
-    /** Runs [action] on the worker with an open link, connecting first if needed. */
-    fun runWhenConnected(action: () -> Unit) {
+    /**
+     * Runs [action] on the worker with an open link, connecting first if needed. [dropped] is called
+     * instead when it will not run: the link did not open in time ([waitMs], or [COMMAND_WAIT_MS]),
+     * the glasses were unplugged or let go, or the user refused the USB permission ([WaitingCommands]).
+     */
+    fun runWhenConnected(dropped: () -> Unit = {}, waitMs: Long? = null, action: () -> Unit) {
         worker.removeCallbacks(idleRelease)
         when (_state.value.phase) {
             Phase.Connected -> worker.post { action(); scheduleIdleRelease() }
             else -> {
-                synchronized(pendingActions) { pendingActions.addLast(action) }
-                connect()
+                waiting.add(dropped, waitMs, action)
+                // The link may have opened, and run what waited, just before this one was added.
+                if (_state.value.phase == Phase.Connected) worker.post { drainPending() } else connect()
             }
         }
     }
@@ -504,7 +509,7 @@ class GlassesController(
      * command was among them, and [currentCanvas] must not give it until [CANVAS_ASKED_MS] runs out.
      */
     private fun dropPending() {
-        synchronized(pendingActions) { pendingActions.clear() }
+        waiting.clear()
         asked = null
         hostImuLinkFailed()
     }
@@ -520,9 +525,10 @@ class GlassesController(
         runCatching { want.onStopped?.invoke(UiText(R.string.link_not_open)) }
     }
 
+    private fun logDropped(n: Int, why: String) { if (n > 0) log("connect: $n waiting command(s) for the glasses dropped: $why") }
+
     private fun drainPending() {
-        val actions = synchronized(pendingActions) { val l = pendingActions.toList(); pendingActions.clear(); l }
-        actions.forEach { it() }
+        waiting.take().forEach { it() }
         scheduleIdleRelease()
     }
 
@@ -538,6 +544,9 @@ class GlassesController(
                     permissionDenied = !granted
                     pendingPermissionFor = null
                     if (granted) open(device) else {
+                        // The user may allow it much later: a session sends its mode again then, and a
+                        // canvas waits as long as it is trusted (a film waits for it).
+                        logDropped(waiting.refused(), "the USB permission was refused")
                         hostImuLinkFailed()
                         log("USB permission denied for ${device.productName}")
                         _state.update { it.copy(phase = Phase.Disconnected, lastError = UiText(R.string.link_denied)) }
@@ -629,6 +638,9 @@ class GlassesController(
         refusedLogged = false
         if (cur.phase == Phase.Connecting) return
         if (pendingPermissionFor == device.deviceName) { log("connect: still waiting for USB permission"); return }
+        // Left from a try that failed, or from when no glasses were on USB. Not later than here: the
+        // user may take their time for the permission, and what they asked for still counts then.
+        logDropped(waiting.dropOld(), "asked for too long ago")
 
         if (usb.hasPermission(device)) {
             open(device)
@@ -729,7 +741,8 @@ class GlassesController(
                 return@post
             }
             try {
-                connection?.close()
+                // Still open to the device before this one: its reader must end too.
+                if (connection != null) teardownLocked()
                 val conn = usb.openDevice(device) ?: throw IllegalStateException("openDevice returned null")
                 connection = conn
                 val pid = device.productId
@@ -751,7 +764,9 @@ class GlassesController(
                 log("Glasses connected (${link.kind}): $name pid=0x${pid.toString(16)} fw=$fw sdk=${link.sdkVersion} type=$type nativeDof=$supportsNative sn=${if (sn.isEmpty()) "n/a" else "read"}")
                 _state.update {
                     it.copy(
-                        phase = Phase.Connected, marketName = name, firmware = fw,
+                        // The device again: a disconnect that ran between connect() and here has cleared it,
+                        // and an unplug is told by it.
+                        phase = Phase.Connected, device = device, marketName = name, firmware = fw,
                         sdkVersion = link.sdkVersion, deviceType = type, snHash = sn,
                         supportsNativeDof = supportsNative, wearStatus = -1,
                     )
@@ -775,6 +790,7 @@ class GlassesController(
 
     fun disconnect() {
         pendingPermissionFor = null
+        logDropped(waiting.clear(), "the glasses are gone")
         asked = null
         worker.post {
             teardownLocked()
@@ -959,7 +975,7 @@ class GlassesController(
         // From now on this is the canvas to count on; the command may wait for a switch in flight.
         val request = Asked(canvas, SystemClock.uptimeMillis() + CANVAS_ASKED_MS)
         val turn = synchronized(askedLock) { asked = request; ++canvasTurn }
-        runWhenConnected {
+        runWhenConnected(dropped = { canvasDropped(canvas, turn) }, waitMs = CANVAS_ASKED_MS) {
             if (_state.value.phase != Phase.Connected) { forgetAsked(canvas); return@runWhenConnected }
             awaitModeSettled()
             // Several calls can queue up behind a switch (a film opened and closed again at once):
@@ -1029,6 +1045,22 @@ class GlassesController(
             }
             refreshAll()
         }
+    }
+
+    /**
+     * The command of [setCanvas] call [turn] will not run. If it is still the newest one and was to
+     * leave 3D SBS (a film that ended), its canvas stays what the glasses should be in: the next session
+     * start applies it. Without that the glasses would be kept in the 3D SBS of a film long over.
+     */
+    private fun canvasDropped(canvas: Canvas, turn: Int) {
+        synchronized(askedLock) {
+            if (turn != canvasTurn) return
+            if (asked?.canvas == canvas) asked = null
+        }
+        if (canvas == Canvas.Sbs3D || Canvas.of(preferredDisplayMode) == canvas) return
+        preferredDisplayMode = canvas.code(prefer120Hz)
+        onPreferredDisplayModeChanged?.invoke(preferredDisplayMode)
+        log("Glasses canvas -> ${canvas.label} not sent; the next session start does it")
     }
 
     /** [canvas] was not sent or not taken: the glasses' own report counts again. */
@@ -1779,6 +1811,11 @@ class GlassesController(
          * back, and the queued switch left the glasses in SBS.
          */
         private const val CANVAS_ASKED_MS = 60_000L
+        /**
+         * How long a command waits for the link ([WaitingCommands]): over [ABSENT_MS], for one asked
+         * for while a switch of the display mode enumerates the glasses again, and over some tries to connect.
+         */
+        private const val COMMAND_WAIT_MS = 10_000L
         /** Gap between commands of a batch. */
         private const val PACE_MS = 150L
         private const val KEY_DOF_BEFORE = "dofBefore"
