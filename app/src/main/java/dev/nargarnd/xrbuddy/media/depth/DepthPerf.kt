@@ -33,9 +33,10 @@ object DepthPerf {
 
     /**
      * The path to start on, [why] the one before it failed. [forced]: caused by the diag
-     * `depth:badmap` switch, so kept in memory only.
+     * `depth:badmap` switch. [stored]: for this phone build; false when it holds until the app
+     * restarts, after the diag or after runs that failed with an error (#249).
      */
-    data class Fallback(val step: Step, val why: String, val forced: Boolean)
+    data class Fallback(val step: Step, val why: String, val forced: Boolean, val stored: Boolean)
 
     private var prefs: SharedPreferences? = null
     private var context: Context? = null
@@ -66,7 +67,7 @@ object DepthPerf {
         val p = prefs ?: return null
         if (p.getString("fallback.build", null) != build) return null
         val step = Step.entries.firstOrNull { it.name == p.getString("fallback.step", null) } ?: return null
-        return Fallback(step, p.getString("fallback.why", null).orEmpty(), forced = false)
+        return Fallback(step, p.getString("fallback.why", null).orEmpty(), forced = false, stored = true)
     }
 
     fun record(profile: DepthEngine.Profile, accelerator: String, ms: Long) {
@@ -77,13 +78,17 @@ object DepthPerf {
         prefs?.edit()?.putString("${profile.name}.acc", accelerator)?.putLong("${profile.name}.ms", ms)?.apply()
     }
 
-    /** [DepthEngine]: the path before [step] gave unusable maps; start on [step] from now on. */
-    fun recordFallback(step: Step, why: String, forced: Boolean) {
+    /**
+     * [DepthEngine]: the path before [step] failed; start on [step] from now on, or, without [store],
+     * until the app restarts. After a step that is not stored none is: the paths it skipped may work.
+     */
+    fun recordFallback(step: Step, why: String, forced: Boolean, store: Boolean) {
         // A later step only: two engines (the film's and the desktop's) may report the same failure.
         val now = _fallback.value
         if (now != null && now.step >= step) return
-        _fallback.value = Fallback(step, why, forced)
-        if (!forced) prefs?.edit()?.putString("fallback.build", build)?.putString("fallback.step", step.name)?.putString("fallback.why", why)?.apply()
+        val stored = store && now?.stored != false
+        _fallback.value = Fallback(step, why, forced, stored)
+        if (stored) prefs?.edit()?.putString("fallback.build", build)?.putString("fallback.step", step.name)?.putString("fallback.why", why)?.apply()
     }
 
     /** Diag `depth:badmap:off`: forgets a fallback the forcing caused; a real one stays. */
@@ -113,10 +118,10 @@ object DepthPerf {
 
     /**
      * For the device report and diag `depth` (#196): the path the last engine ran on with its last
-     * raw map and unusable maps, the fallback stored for this phone build, and the GPU.
+     * raw map and unusable maps, the path the next one starts on and why, and the GPU.
      */
     fun report(): String = "AI 3D: last run " + (DepthHealth.last?.toString() ?: "none since the app started") +
-        "; starts on " + (_fallback.value?.let { "${it.step.label} (${it.why}${if (it.forced) ", diag depth:badmap" else ""})" } ?: "the GPU") +
+        "; starts on " + (_fallback.value?.let { "${it.step.label} (${it.why}${if (it.forced) ", diag depth:badmap" else if (!it.stored) ", until the app restarts" else ""})" } ?: "the GPU") +
         "; GL: " + (glRenderer ?: "not read yet")
 
     /** Why live 3D with [profile] is off on this phone; null when it runs (or hasn't been measured yet). */

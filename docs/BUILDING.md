@@ -169,14 +169,23 @@ engine falls back, one log line per step:
 `DepthPerf` keeps the step for this phone build and app build, so the next start begins on the
 path that worked. A system update or an app update tries the GPU again. Diag `depthperf:reset`
 forgets the step and the speed measures. A model that is not the bundled planar one (a debug
-override) always passes the test picture, so it never falls back.
+override) always passes the test picture, so unusable maps never make it fall back; failed runs
+(below) do.
 
 The device report (and diag `depth`) shows the path of the last AI 3D run, the GPU precision, the
 last raw map's min and max, the count of sampled values that are not numbers, the unusable maps,
 the fallbacks taken, the stored step and the GL renderer and version.
 
-Diag `depth:badmap:<nan|inf|const>[:<gpu|gpu32|cpu>]` makes the model give unusable maps on a phone
-where it works: `nan` all values, `inf` every 50th value, `const` one value. It applies to the NPU
+A run that fails with an error instead of giving a map (#249) counts apart (`FailedRuns`). On the NPU
+the GPU takes over at the first one. Elsewhere five in a row start one step: first a model that still
+runs on the test picture goes on; at the next five the model is compiled anew; at the next five the
+next path takes over, with the same test. Only 300 good runs in a row start this again from the first
+step, so a model that breaks again after each compile does move on. The next path holds until the app
+restarts and is not stored, as an error may come from something that passes (no memory). The log has
+the 1st, 2nd, 4th, 8th… failed run, and the report their number.
+
+Diag `depth:badmap:<nan|inf|const|fail>[:<gpu|gpu32|cpu>]` makes the model give unusable maps on a phone
+where it works: `nan` all values, `inf` every 50th value, `const` one value; with `fail` the runs fail. It applies to the NPU
 and to each path up to the one given (`gpu32` when not given), also to the test picture. `gpu`
 shows the fp32 recovery, `gpu32` the CPU fallback, `cpu` the 3D greyed out. A fallback is kept in
 memory only when any map of its run was corrupted or the switch is on, and the engine does not
@@ -212,7 +221,8 @@ are in [SDK-VERIFICATION.md](SDK-VERIFICATION.md).
 The cells marked "Not measured" are in the manual test of #78. A head that lies still lets the head tracker learn
 the gyroscope's bias, so the drift of glasses lying still is the best case.
 
-Windows outside the view cost the renderer nothing. On the POCO with four or six windows, most of
+Windows outside the view cost the renderer almost nothing: their new frames are taken, but nothing is
+copied or shaded. On the POCO with four or six windows, most of
 the whole GPU's load is Android composing each window's display. A window whose app redraws all the
 time (a video, a compass) costs most. On the Tab S8 with still pages, the renderer is most of it.
 The controls of mockup 2A add 0.06 ms per frame (POCO).
@@ -378,7 +388,7 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
     - A window is a flat rectangle facing the wearer at its direction, sized so that at scale 1 one
       pixel of the app is one pixel of the glasses at its centre (`SpaceCamera`, the field of view
       from the model table). Below scale 0.8 it is drawn through a mipmapped copy, or minified text
-      shimmers; at 1 and above with a light sharpen. A dead zone holds the picture while the head only
+      shimmers; at 1 and above with a light sharpen. The copy is made only while the window is in the picture. A dead zone holds the picture while the head only
       trembles (within 6 px) and pulls it along beyond; while the head is still, the focused window
       at scale 1 is shifted onto whole pixels. The shader (`SpaceShaders`) adds rounded corners, the
       focus border and 80 % for windows without focus, and leaves the app's colours as they are.

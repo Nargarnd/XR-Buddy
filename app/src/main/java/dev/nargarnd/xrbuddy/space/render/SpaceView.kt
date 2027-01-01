@@ -230,9 +230,13 @@ class SpaceView(
             val latched = surfaces.glUpdate(this)
             // The copies of windows drawn small, before this frame's drawing starts: a switch of
             // render target in the middle of it would store and reload the whole picture.
+            // Only of those in the picture (#260): the others stay stale until they come into view,
+            // and are copied in that same frame.
+            var copied = 0
             for (w in windows) {
                 val e = surfaces.mine(w.id, this) ?: continue
-                if (w.scale < SpaceScene.MIPMAP_BELOW) updateMipmaps(e) else if (e.mipTexture != 0) freeMipmaps(e)
+                if (w.scale >= SpaceScene.MIPMAP_BELOW) { if (e.mipTexture != 0) freeMipmaps(e) }
+                else if (inPicture(w) && updateMipmaps(e)) copied++
             }
             GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
             if (windows.isEmpty() || scene.fovOverrideDeg != null) drawGrid()
@@ -265,7 +269,7 @@ class SpaceView(
             frames++
             val interval = if (lastFrameNs == 0L) 0L else now - lastFrameNs
             lastFrameNs = now
-            perf.frame(System.nanoTime() - t0, interval, latched, windows.size, holding, snapped)
+            perf.frame(System.nanoTime() - t0, interval, latched, windows.size, holding, snapped, copied)
             perf.leadNs = leadNs
             // For motion to photon (diag space:mtp): the sample this frame's pose came from.
             val age = t?.poseAgeNs(now) ?: -1L
@@ -430,8 +434,7 @@ class SpaceView(
             offView.clear()
             for (w in windows) {
                 if (w.id !in slots) continue
-                camera.windowMatrix(w.yawDeg, w.pitchDeg, w.width * w.scale, w.height * w.scale, box)
-                if (onPicture(box, 0f, 0f, viewW.toFloat(), viewH.toFloat())) continue
+                if (inPicture(w)) continue
                 offView += SpaceMarkers.off(w.id, box, viewW, viewH)
             }
             if (offView.isEmpty()) return emptyList()
@@ -440,6 +443,12 @@ class SpaceView(
             if (offView == lastOff && last.size == offView.size) return last
             lastOff.clear(); lastOff.addAll(offView)
             return SpaceMarkers.place(offView, viewW, viewH)
+        }
+
+        /** Whether part of the window [w] is in the picture; its matrix is in [box] afterwards. */
+        private fun inPicture(w: SpaceScene.Window): Boolean {
+            camera.windowMatrix(w.yawDeg, w.pitchDeg, w.width * w.scale, w.height * w.scale, box)
+            return onPicture(box, 0f, 0f, viewW.toFloat(), viewH.toFloat())
         }
 
         /** A window's marker: its app's icon in a circle, and the arrow beside it toward the window. */
@@ -513,8 +522,8 @@ class SpaceView(
             GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
         }
 
-        /** A window drawn small: its frame copied into a 2D texture with mipmaps, when it changed. */
-        private fun updateMipmaps(e: SpaceSurfaces.Entry) {
+        /** A window drawn small: its frame copied into a 2D texture with mipmaps, when it changed (true then). */
+        private fun updateMipmaps(e: SpaceSurfaces.Entry): Boolean {
             // Turned (Rotate): a copy of the old size goes.
             if (e.mipTexture != 0 && (e.mipWidth != e.width || e.mipHeight != e.height)) freeMipmaps(e)
             if (e.mipTexture == 0) {
@@ -535,7 +544,7 @@ class SpaceView(
                 GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, e.mipTexture, 0)
                 e.mipStale = true
             }
-            if (!e.mipStale) return
+            if (!e.mipStale) return false
             e.mipStale = false
             GLES30.glDisable(GLES30.GL_BLEND)
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, e.mipFramebuffer)
@@ -553,6 +562,7 @@ class SpaceView(
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
             GLES30.glViewport(0, 0, viewW, viewH)
             GLES30.glEnable(GLES30.GL_BLEND)
+            return true
         }
 
         private fun freeMipmaps(e: SpaceSurfaces.Entry) {

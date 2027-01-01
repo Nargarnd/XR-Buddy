@@ -74,17 +74,31 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
     @Volatile private var binder: ComputerManagerService.ComputerManagerBinder? = null
     private var poller: ComputerManagerService.ApplistPoller? = null
     private var pollerFor: String? = null
+    /** The app list poller that is being made ([ensureAppPoller]); null once it runs or is not wanted. */
+    private var pollerAsked: Any? = null
     private var lastRawAppList: String? = null
     private var bound = false
+
+    /**
+     * Held while the PC polling starts or stops, so that one that is late can't come after [stop].
+     * Taken before the service's locks and this object's, never inside one of them. The service holds
+     * a lock of its own (the PC's, or its list's) when it calls [listener]: nothing there may ask the
+     * service for something that takes another.
+     */
+    private val pollLock = Any()
+    /** Counts [start] and [stop]: work begun in an earlier turn starts no polling (#255). Changed under [pollLock]. */
+    @Volatile private var turn = 0
+    /** The PC polling runs: only then the app list is polled too. */
+    @Volatile private var polling = false
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, service: IBinder) {
             val b = service as ComputerManagerService.ComputerManagerBinder
+            val mine = turn
             thread(name = "moonlight-bind", isDaemon = true) {
                 b.waitForReady()
-                binder = b
-                startUpdates()
-                _state.update { it.copy(ready = true) }
+                // The library may have closed meanwhile.
+                if (startUpdates(b, mine)) _state.update { it.copy(ready = true) }
             }
         }
 
@@ -97,24 +111,35 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
 
     fun start() {
         if (bound) return
+        synchronized(pollLock) { turn++ }
         bound = context.bindService(Intent(context, ComputerManagerService::class.java), connection, Context.BIND_AUTO_CREATE)
     }
 
     fun stop() {
-        stopUpdates()
+        synchronized(pollLock) {
+            stopUpdates(turn)
+            turn++
+            binder = null
+        }
         if (bound) runCatching { context.unbindService(connection) }
         bound = false
-        binder = null
     }
 
-    private fun startUpdates() {
-        binder?.startPolling(listener)
+    /** Starts the polling through [b] for the turn [mine]; false when that is over. */
+    private fun startUpdates(b: ComputerManagerService.ComputerManagerBinder, mine: Int): Boolean = synchronized(pollLock) {
+        if (mine != turn) return false
+        binder = b
+        polling = true
+        b.startPolling(listener)
+        true
     }
 
-    private fun stopUpdates(wait: Boolean = false) {
-        stopAppPoller()
+    private fun stopUpdates(mine: Int) = synchronized(pollLock) {
+        if (mine != turn) return
+        // The PCs first: an update after the app list's end would start that one again.
+        polling = false
         binder?.stopPolling()
-        if (wait) binder?.waitForPollingStopped()
+        stopAppPoller()
     }
 
     @Synchronized
@@ -134,7 +159,7 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
         val selected = s.pc ?: return
         if (selected.uuid != uuid) return
         if (selected.online && selected.paired) {
-            ensureAppPoller(selected)
+            ensureAppPoller(uuid)
             val raw = details.rawAppList
             if (raw != null && raw != lastRawAppList) {
                 lastRawAppList = raw
@@ -146,19 +171,37 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
         }
     }
 
+    /**
+     * Polls the app list of the PC [uuid], when that does not run yet. On a thread of its own: it needs
+     * the service's live object for the PC (its polling keeps that one up to date), and the lock for
+     * that must not be waited for in an update from the service, which holds the PC's own lock then.
+     */
     @Synchronized
-    private fun ensureAppPoller(pc: Pc) {
-        if (pollerFor == pc.uuid) return
+    private fun ensureAppPoller(uuid: String) {
+        if (pollerFor == uuid) return
         stopAppPoller()
-        val live = binder?.getComputer(pc.uuid) ?: return
-        poller = binder?.createAppListPoller(live)?.also { it.start() }
-        pollerFor = pc.uuid
+        val b = binder ?: return
+        if (!polling) return
+        val asked = Any()
+        pollerAsked = asked
+        pollerFor = uuid
+        thread(name = "moonlight-applist", isDaemon = true) {
+            val live = b.getComputer(uuid)
+            synchronized(this) {
+                // Stopped, or another PC selected, meanwhile.
+                if (pollerAsked !== asked) return@synchronized
+                pollerAsked = null
+                // Found just now and not in the service's list yet: its next update asks again.
+                if (live == null) pollerFor = null else poller = b.createAppListPoller(live).also { it.start() }
+            }
+        }
     }
 
     @Synchronized
     private fun stopAppPoller() {
         poller?.stop()
         poller = null
+        pollerAsked = null
         pollerFor = null
         lastRawAppList = null
     }
@@ -182,10 +225,12 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
         val b = binder ?: return
         if (!pc.online) { _state.update { it.copy(message = UiText(R.string.moonlight_offline_pc, pc.name)) }; return }
         val pin = PairingManager.generatePinString()
+        val mine = turn
         _state.update { it.copy(pairing = Pairing(pc.name, pin, waiting = true), message = null) }
         thread(name = "moonlight-pair", isDaemon = true) {
             val message = try {
-                stopUpdates(wait = true)
+                stopUpdates(mine)
+                b.waitForPollingStopped()
                 val http = http(pc.details)
                 if (http.pairState == PairingManager.PairState.PAIRED) null else {
                     val pm = http.pairingManager
@@ -206,7 +251,7 @@ class MoonlightModel(private val context: Context, private val scope: CoroutineS
             }
             log("Moonlight: pairing with ${pc.name}: ${message ?: "paired"}")
             _state.update { it.copy(pairing = null, message = message) }
-            startUpdates()
+            startUpdates(b, mine)
         }
     }
 

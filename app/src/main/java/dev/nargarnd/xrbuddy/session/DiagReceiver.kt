@@ -38,7 +38,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *         oled[:worn:<0|1|auto> | :idle:<seconds|auto> | :shift:<step|auto> | :nosession:<0|1> | :pause[:<minutes>]] |
  *         depthmodels[:reset] | sibling | audio | input[:<on|off|toggle>] | crash[:test|forget] |
  *         npu[:<on | off | download | install:<path> | failtest:<0|1> | recompile | remove>] | power[:<seconds>] |
- *         depthperf[:reset] | depth[:badmap:<nan|inf|const>[:<gpu|gpu32|cpu>] | :badmap:off]
+ *         depthperf[:reset] | depth[:badmap:<nan|inf|const|fail>[:<gpu|gpu32|cpu>] | :badmap:off]
  */
 class DiagReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -723,7 +723,7 @@ class DiagReceiver : BroadcastReceiver() {
             "depthperf" -> if (arg == "reset") dev.nargarnd.xrbuddy.media.depth.DepthPerf.reset()
                 else app.log.log("depth perf: ${dev.nargarnd.xrbuddy.media.depth.DepthPerf.measures.value}")
             // AI 3D's depth path (#196): the status (the device report's line), or
-            // badmap:<nan|inf|const>[:<gpu|gpu32|cpu>] to make the model give unusable maps on the NPU
+            // badmap:<nan|inf|const|fail>[:<gpu|gpu32|cpu>] to make the model give unusable maps (fail: its runs fail, #249) on the NPU
             // and every path up to that one (gpu32 without it), from the next map; badmap:off ends it.
             "depth" -> {
                 val a = arg.orEmpty().split(':')
@@ -741,7 +741,7 @@ class DiagReceiver : BroadcastReceiver() {
                             dev.nargarnd.xrbuddy.media.depth.DepthPerf.clearForced()
                         }
                         kind != null && upTo != null -> dev.nargarnd.xrbuddy.media.depth.DepthDebug.badMap = dev.nargarnd.xrbuddy.media.depth.DepthDebug.BadMap(kind, upTo)
-                        else -> app.log.log("diag: depth:badmap takes nan, inf or const, then gpu, gpu32 or cpu; or off")
+                        else -> app.log.log("diag: depth:badmap takes nan, inf, const or fail, then gpu, gpu32 or cpu; or off")
                     }
                     app.log.log("depth: badmap ${dev.nargarnd.xrbuddy.media.depth.DepthDebug.badMap ?: "off"}")
                 }
@@ -830,6 +830,12 @@ class DiagReceiver : BroadcastReceiver() {
             // The app's garbage so far, from ART's own counters: diff two reports for a rate.
             "gc" -> app.log.log("gc: " + listOf("gc-count", "gc-time", "bytes-allocated", "bytes-freed")
                 .joinToString(", ") { "$it=${android.os.Debug.getRuntimeStat("art.gc.$it")}" })
+            // The 3D views' shader programs: the last build of each set; fail:<plain|depth|hud|off> breaks one from the next view on.
+            "shaders" -> {
+                val sets = dev.nargarnd.xrbuddy.media.ShaderSets
+                if (arg != null && arg.startsWith("fail:")) sets.failing = dev.nargarnd.xrbuddy.media.ShaderSet.entries.firstOrNull { it.name.equals(arg.substringAfter(':'), ignoreCase = true) }
+                app.log.log("shaders: ${sets.report()}; made to fail: ${sets.failing?.label ?: "none"}")
+            }
             // As the Stop button: it drops this build's hold on the glasses too.
             "stop" -> app.session.requestStop()
             // Glasses sound: their outputs, Android's preferred one for media, what plays where.

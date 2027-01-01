@@ -355,23 +355,53 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
         private var prepH = 0
         private val lag = LagStats()
 
+        /** The sets built in this context, and whether they can be used. GL thread. */
+        private val shaders = java.util.EnumMap<ShaderSet, Boolean>(ShaderSet::class.java)
+
+        /** Whether the programs of [set] can be used; builds them the first time. GL thread. */
+        private fun ready(set: ShaderSet): Boolean = shaders[set] ?: build(set).also { shaders[set] = it }
+
+        private fun build(set: ShaderSet): Boolean {
+            val t = System.nanoTime()
+            var programs = 0
+            fun program(vs: String, fs: String): Program { programs++; return Program(vs, if (ShaderSets.failing == set) FRAGMENT_BROKEN else fs) }
+            val log = (context.applicationContext as? dev.nargarnd.xrbuddy.XrBuddyApp)?.log
+            return try {
+                when (set) {
+                    ShaderSet.Plain -> plain = program(VERTEX, FRAGMENT_PLAIN)
+                    ShaderSet.Depth -> {
+                        immersive = program(VERTEX_PICTURE, FRAGMENT_IMMERSIVE)
+                        depthGuide = program(VERTEX_PICTURE, FRAGMENT_DEPTH_GUIDE)
+                        motionPass = program(VERTEX_SCREEN, FRAGMENT_MOTION)
+                        pinMaskPass = program(VERTEX_SCREEN, FRAGMENT_PIN_MASK)
+                        flowPass = program(VERTEX_SCREEN, FRAGMENT_FLOW)
+                    }
+                    ShaderSet.Hud -> {
+                        hudInk = program(VERTEX_PICTURE, FRAGMENT_HUD_INK)
+                        hudComposite = program(VERTEX_SCREEN, FRAGMENT_HUD_COMPOSITE)
+                        hudPolarity = program(VERTEX_SCREEN, FRAGMENT_HUD_POLARITY)
+                        hudSmall = program(VERTEX, FRAGMENT_HUD_SMALL)
+                        hudLocal = program(VERTEX_SCREEN, FRAGMENT_HUD_LOCAL)
+                        hudCopy = program(VERTEX_PICTURE, FRAGMENT_HUD_COPY)
+                    }
+                }
+                log?.log("shaders: " + ShaderSets.built(set, programs, System.nanoTime() - t))
+                true
+            } catch (e: IllegalStateException) { // compile or link failed (linkProgram's checks)
+                log?.log("shaders: " + ShaderSets.failed(set, programs, e.message) + if (set == ShaderSet.Plain) "; the picture stays black" else "; the plain picture shows instead")
+                false
+            }
+        }
+
         override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
             // For the device report (#196): the GPU and its driver, which the depth model runs on too.
             if (dev.nargarnd.xrbuddy.media.depth.DepthPerf.glRenderer == null) {
                 dev.nargarnd.xrbuddy.media.depth.DepthPerf.glRenderer = "${GLES20.glGetString(GLES20.GL_RENDERER)}, ${GLES20.glGetString(GLES20.GL_VERSION)}"
             }
-            plain = Program(VERTEX, FRAGMENT_PLAIN)
-            immersive = Program(VERTEX_PICTURE, FRAGMENT_IMMERSIVE)
-            depthGuide = Program(VERTEX_PICTURE, FRAGMENT_DEPTH_GUIDE)
-            motionPass = Program(VERTEX_SCREEN, FRAGMENT_MOTION)
-            pinMaskPass = Program(VERTEX_SCREEN, FRAGMENT_PIN_MASK)
-            flowPass = Program(VERTEX_SCREEN, FRAGMENT_FLOW)
-            hudInk = Program(VERTEX_PICTURE, FRAGMENT_HUD_INK)
-            hudComposite = Program(VERTEX_SCREEN, FRAGMENT_HUD_COMPOSITE)
-            hudPolarity = Program(VERTEX_SCREEN, FRAGMENT_HUD_POLARITY)
-            hudSmall = Program(VERTEX, FRAGMENT_HUD_SMALL)
-            hudLocal = Program(VERTEX_SCREEN, FRAGMENT_HUD_LOCAL)
-            hudCopy = Program(VERTEX_PICTURE, FRAGMENT_HUD_COPY)
+            // Only what this view shows: a mode chosen later builds its programs at its first frame (#262).
+            shaders.clear()
+            ready(ShaderSet.Plain)
+            frame?.let { if (it.hud != null) ready(ShaderSet.Hud) else if (it.immersive > 0f) ready(ShaderSet.Depth) }
 
             val ids = IntArray(1)
             GLES20.glGenTextures(1, ids, 0)
@@ -437,7 +467,7 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
             if (EGL14.eglGetCurrentContext() == EGL14.EGL_NO_CONTEXT) return false
             val st = texture ?: return false
             val f = frame ?: return false
-            val engine = depth.takeIf { f.immersive > 0f } ?: return false
+            val engine = depth?.takeIf { f.immersive > 0f && shaders[ShaderSet.Depth] == true } ?: return false
             if (engine !== lastEngine) return false
             feedDepth(engine, f, st.timestamp, offer = !pictureWaiting)
             return true
@@ -479,7 +509,8 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
                 lastPictureTime = st.timestamp
             }
             val f = frame
-            val engine = depth.takeIf { f != null && f.immersive > 0f }
+            // Without its programs the model has nothing to work for: the picture stays flat.
+            val engine = depth?.takeIf { f != null && f.hud == null && f.immersive > 0f && ready(ShaderSet.Plain) && ready(ShaderSet.Depth) }
             if (engine !== lastEngine) { lastEngine = engine; hasDepth = false; lastOfferedFrame = -1L; dropPending(); motion.keyCur = -1 }
             if (engine != null && f != null) feedDepth(engine, f, st.timestamp)
             if (f != null) lag.frame(st.timestamp, depthOn = engine != null && hasDepth)?.let { android.util.Log.i(AppLog.TAG, it) }
@@ -489,10 +520,13 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
             GLES20.glClearColor(0f, 0f, 0f, 1f)
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
             if (f == null || width <= 1 || height <= 0 || f.eyeAspect <= 0f) return
-            f.hud?.let { drawHud(f, it); return }
+            if (!ready(ShaderSet.Plain)) return
+            f.hud?.let { if (ready(ShaderSet.Hud)) drawHud(f, it) else drawWhole(f); return }
 
-            val p = if (engine != null && hasDepth) immersive else plain
-            if (p === immersive) {
+            // Not told by comparing programs: a view without AI 3D never builds that one.
+            val deep = engine != null && hasDepth
+            val p = if (deep) immersive else plain
+            if (deep) {
                 val pin = f.pinStatic || StereoDebug.forcePin
                 val newFrame = st.timestamp != lastMotionFrame
                 if ((pin || warps(f)) && newFrame) { updateMotion(f, mask = pin); lastMotionFrame = st.timestamp }
@@ -504,7 +538,7 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
                 GLES20.glViewport(0, 0, width, height)
             }
             use(p, f)
-            if (p === immersive) {
+            if (deep) {
                 GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
                 GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, guideTex)
                 GLES20.glUniform1i(p.uDepth, 1)
@@ -527,7 +561,7 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
                     EyeLayout.Mono -> GLES20.glUniform4f(p.uCrop, 0f, 0f, 1f, 1f)
                 }
                 // Left eye: near points move right, right eye: left; crossed disparity puts them in front of the screen.
-                if (p === immersive) {
+                if (deep) {
                     GLES20.glUniform1f(p.uShift, if (eye == 0) f.immersive else -f.immersive)
                     // One tap per tapStep screen pixels across the ±shift window: the full 32 only
                     // at Strong; fewer taps at weaker settings cost the GPU (and the depth model) less.
@@ -538,6 +572,16 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
                 GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             }
             GLES20.glDisableVertexAttribArray(p.aPos)
+        }
+
+        /** The plain picture in one view over the whole surface, letterboxed to the panel: HUD without its programs. */
+        private fun drawWhole(f: StereoFrame) {
+            val viewAspect = panelAspect.takeIf { it > 0f } ?: (width.toFloat() / height)
+            use(plain, f)
+            GLES20.glUniform2f(plain.uScale, (if (f.eyeAspect > viewAspect) 1f else f.eyeAspect / viewAspect) * f.zoom, (if (f.eyeAspect > viewAspect) viewAspect / f.eyeAspect else 1f) * f.zoom)
+            GLES20.glUniform4f(plain.uCrop, 0f, 0f, 1f, 1f)
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+            GLES20.glDisableVertexAttribArray(plain.aPos)
         }
 
         private fun use(p: Program, f: StereoFrame) {
@@ -1208,13 +1252,17 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
         }
 
         fun linkProgram(vs: String, fs: String): Int {
+            val v = compile(GLES20.GL_VERTEX_SHADER, vs)
+            val f = try { compile(GLES20.GL_FRAGMENT_SHADER, fs) } catch (e: IllegalStateException) { GLES20.glDeleteShader(v); throw e }
             val p = GLES20.glCreateProgram()
-            GLES20.glAttachShader(p, compile(GLES20.GL_VERTEX_SHADER, vs))
-            GLES20.glAttachShader(p, compile(GLES20.GL_FRAGMENT_SHADER, fs))
+            GLES20.glAttachShader(p, v)
+            GLES20.glAttachShader(p, f)
             GLES20.glLinkProgram(p)
+            // The linked program needs them no more: they go now, not with the context.
+            for (s in intArrayOf(v, f)) { GLES20.glDetachShader(p, s); GLES20.glDeleteShader(s) }
             val ok = IntArray(1)
             GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, ok, 0)
-            check(ok[0] != 0) { "link failed: ${GLES20.glGetProgramInfoLog(p)}" }
+            if (ok[0] == 0) { val why = GLES20.glGetProgramInfoLog(p); GLES20.glDeleteProgram(p); error("link failed: $why") }
             return p
         }
 
@@ -1224,9 +1272,12 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
             GLES20.glCompileShader(s)
             val ok = IntArray(1)
             GLES20.glGetShaderiv(s, GLES20.GL_COMPILE_STATUS, ok, 0)
-            check(ok[0] != 0) { "compile failed: ${GLES20.glGetShaderInfoLog(s)}" }
+            if (ok[0] == 0) { val why = GLES20.glGetShaderInfoLog(s); GLES20.glDeleteShader(s); error("compile failed: $why") }
             return s
         }
+
+        /** Does not compile (diag `shaders:fail`). */
+        const val FRAGMENT_BROKEN = "precision mediump float;\nvoid main() { gl_FragColor = asked_for_by_diag; }\n"
 
         // The crop is applied before the SurfaceTexture matrix, which carries the decoder's own flip and padding crop.
         const val VERTEX = """
