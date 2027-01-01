@@ -24,6 +24,21 @@ At 9 m, size changes worked in both directions, including the 450-inch stop. In 
 the native Recenter control returned the screen to the front after a head turn.
 These checks did not cover all sizes, every firmware version, or the long-press hint.
 
+A later check used a local build with the same 1S controls and additional translations.
+The driver read 167 inches at 4 m and again after a change to 7 m. Selecting 100% at
+7 m gave 225 inches. The glasses kept that diagonal at 5 m and 4 m. At those distances
+the reported scale (140% and 175%) matched none of the five presets. These values came
+from device replies. The wearer did not check the highlighted preset in this run.
+
+### Intermittent external display prompt
+
+During normal use at 1920 × 1200 and 90 Hz, Android removed and re-added the physical
+1S display three times in about 86 seconds. The gaps were 478 ms, 1,424 ms and 344 ms.
+The wearer reported no cable movement or mode change. The USB host recorded no device
+removal during those gaps. After the last reconnect, ColorOS showed its connection
+dialog before XR Buddy recreated the virtual desktop. The cause is still unknown.
+If this recurs, compare the same setup in system mirroring with XR Buddy stopped.
+
 ## First run
 
 1. Use an Android 15+ arm64 phone with DisplayPort output. Complete XR Buddy setup with Shizuku.
