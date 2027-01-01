@@ -12,7 +12,7 @@ the matching [issue](https://github.com/Nargarnd/XR-Buddy/issues).
 | Host IMU raw stream | `open_imu(RAW)`, float[10] gyro/accel/mag/temp + timestamp + vsync | Works at 60 to 500 Hz, with the SDK and without it (`HidLink`, [VITURE-PROTOCOL.md](VITURE-PROTOCOL.md)); results below |
 | 3D SBS | `native_set_display_mode(0x3A)` | re-plugs the display like Wide canvas |
 | 120 Hz / 1080p native modes | codes 0x31..0x42 | firmware accepts a subset |
-| Display-mode callback | state callback id 2 | handled now (`refreshAll` on receipt) |
+| Display-mode callback | state callback id 2 | handled now (`refreshAll`: the values are read again once the switch has settled) |
 | Duty cycle | `get/set_duty_cycle` 0..100 | Beast support unknown |
 | Pass-through camera | `xr_camera_provider_*`, UVC 0C45:6368, 1080p30 MJPEG | device may not be exposed |
 | SDK log hook, sn hash, device type | `set_log_hook`, `get_sn_hash`, `get_device_type` | done (log + "Glasses info") |
@@ -57,10 +57,10 @@ doesn't pass; `recompile` forgets the compiled models, so the next AI 3D start r
 GPU-then-NPU path; `test` runs the setup's check on demand, the video model or the debug override in
 `files/models/depth.tflite` (`test:game` the game model) compiled for the NPU and one inference
 compared with the CPU's, logged as `NPU test: passed|failed, …`),
-`depth[:badmap:<nan|inf|const>[:<gpu|gpu32|cpu>]|:badmap:off]` (AI 3D's depth path, #196: the
+`depth[:badmap:<nan|inf|const|fail>[:<gpu|gpu32|cpu>]|:badmap:off]` (AI 3D's depth path, #196: the
 device report's line, `AI 3D: last run …`, with the path, the GPU precision, the last raw map's
 range and values that are not numbers, the unusable maps, the fallbacks, the stored step and the
-GL renderer; `badmap` makes the model give unusable maps from the next map, on the NPU and each path
+GL renderer; `badmap` makes the model give unusable maps (`fail`: makes its runs fail, #249) from the next map, on the NPU and each path
 up to the one given, `gpu32` when not given, to show the fallback chain; `off` stops it and forgets
 the fallback it caused; see BUILDING.md › AI 3D: unusable depth maps), `depthperf[:reset]` (the
 depth model's speed per profile; `reset` also forgets the stored fallback),
