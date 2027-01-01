@@ -12,7 +12,7 @@ the matching [issue](https://github.com/Nargarnd/XR-Buddy/issues).
 | Host IMU raw stream | `open_imu(RAW)`, float[10] gyro/accel/mag/temp + timestamp + vsync | Works at 60 to 500 Hz, with the SDK and without it (`HidLink`, [VITURE-PROTOCOL.md](VITURE-PROTOCOL.md)); results below |
 | 3D SBS | `native_set_display_mode(0x3A)` | re-plugs the display like Wide canvas |
 | 120 Hz / 1080p native modes | codes 0x31..0x42 | firmware accepts a subset |
-| Display-mode callback | state callback id 2 | handled now (`refreshAll` on receipt) |
+| Display-mode callback | state callback id 2 | handled now (`refreshAll`: the values are read again once the switch has settled) |
 | Duty cycle | `get/set_duty_cycle` 0..100 | Beast support unknown |
 | Pass-through camera | `xr_camera_provider_*`, UVC 0C45:6368, 1080p30 MJPEG | device may not be exposed |
 | SDK log hook, sn hash, device type | `set_log_hook`, `get_sn_hash`, `get_device_type` | done (log + "Glasses info") |
