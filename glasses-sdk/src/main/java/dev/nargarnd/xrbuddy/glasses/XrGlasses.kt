@@ -10,6 +10,24 @@ typealias GlassesState = GlassesController.State
 typealias GlassesPhase = GlassesController.Phase
 typealias GlassesBatch = GlassesController.Batch
 
+/** Slider positions use the lens hardware's levels. Presets and GlassesState.film stay on 0..8. */
+enum class TintScale(val maxIndex: Int) {
+    Standard(Viture.BEAST_FILM_STEPS),
+    ThreeLevels(XrealProtocol.DIMMER_MAX);
+
+    /** Unknown until the first reading or successful write. */
+    fun indexOf(step: Int): Int = when {
+        step < 0 -> -1
+        this == ThreeLevels -> XrealProtocol.dimmer(step)
+        else -> step.coerceAtMost(maxIndex)
+    }
+
+    fun stepAt(index: Int): Int = when (this) {
+        Standard -> index.coerceIn(0, maxIndex)
+        ThreeLevels -> XrealProtocol.tintStep(index.coerceIn(0, maxIndex))
+    }
+}
+
 /**
  * What a pair of glasses lets the app do beyond showing a picture. The UI greys out what is false;
  * anything that only needs the display (Glasses Home, trackpad, Moonlight, HUD) needs none of it.
@@ -48,6 +66,9 @@ data class GlassesCapabilities(
     val ownTrackingByHand: Boolean = false,
     /** The optical field of view across the diagonal, in degrees, for a renderer that keeps things still in the world; null while unknown. */
     val fovDiagonalDeg: Float? = null,
+    /** Biases measured in this driver's factory-aligned frame cannot be used for raw sensor axes. */
+    val factoryImuFrame: Boolean = false,
+    val tintScale: TintScale = TintScale.Standard,
 ) {
     companion object {
         /** Display-only glasses: nothing to control. */
@@ -197,8 +218,19 @@ interface XrGlasses {
     fun setCanvas(canvas: Canvas)
     fun applyStandardMode(dof: Int = Viture.DOF_3)
     fun setDof(dof: Int)
+    /** Explicit One S controls, separate from session defaults and saved VITURE presets. */
+    fun setOneSMode(mode: OneSMode) {}
+    fun setOneSStabilizer(enabled: Boolean) {}
+    fun setOneSScreenSize(percent: Int, atMetres: Int) {}
+    fun setOneSScreenDistance(metres: Int) {}
+    fun recenterOneS() {}
     fun recenter()
+    /** The common 0..8 scale used by older presets and diagnostics. */
     fun setBrightness(level: Int)
+    /** Read the current range and position on glasses that expose them. */
+    fun refreshBrightness() {}
+    /** Observe hardware changes while a brightness control is in the foreground. Call the result to stop. */
+    fun observeBrightness(): () -> Unit = {}
     fun setVolume(level: Int)
     fun setFilmSteps(steps: Int)
     fun setDisplaySize(size: Int)

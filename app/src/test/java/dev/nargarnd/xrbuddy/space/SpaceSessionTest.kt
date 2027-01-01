@@ -19,6 +19,16 @@ import kotlin.math.sqrt
 
 /** XR Space's session rules, and the camera that turns the empty scene with the head. */
 class SpaceSessionTest {
+    @Test fun rawAndFactoryAlignedTrackingNeverAdoptEachOthersBias() {
+        val model = "XREAL 1S"
+        for (id in listOf("", "pair")) {
+            assertEquals(GlassesKey.of(id, model), GlassesKey.bias(id, model, false))
+            assertFalse(GlassesKey.bias(id, model, true) == GlassesKey.bias(id, model, false))
+        }
+        assertFalse(GlassesKey.bias("", model, true) == GlassesKey.bias("pair", model, true))
+        assertEquals("pair", GlassesKey.of("pair", model))
+    }
+
     @Before fun english() = EnglishTexts.install()
 
     private val p = FloatArray(2)

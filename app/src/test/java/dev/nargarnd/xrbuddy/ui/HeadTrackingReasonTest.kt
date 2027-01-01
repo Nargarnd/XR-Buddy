@@ -1,6 +1,10 @@
 package dev.nargarnd.xrbuddy.ui
 
+import dev.nargarnd.xrbuddy.glasses.GlassesState
+import dev.nargarnd.xrbuddy.glasses.OneSBrightness
 import dev.nargarnd.xrbuddy.texts.EnglishTexts
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Before
@@ -55,6 +59,20 @@ class PresetNamesTest {
 
     @Test fun aListStoredBeforeKeepsItsPresets() {
         val old = """{"name":"Work","dof":1,"brightness":5,"film":0,"size":2}"""
-        assertEquals(false, kotlinx.serialization.json.Json.decodeFromString<GlassesPreset>(old).own)
+        val preset = Json.decodeFromString<GlassesPreset>(old)
+        assertEquals(false, preset.own)
+        assertEquals(-1, preset.brightness1s)
+        assertEquals(6, OneSBrightness.target(preset.brightness, preset.brightness1s))
+    }
+
+    @Test fun savedOneSBrightnessDistinguishesLevelsThatShareAnOldStep() {
+        val high = GlassesPreset("High", -1, 8, -1, -1, brightness1s = 13)
+        val saved = Json.decodeFromString<GlassesPreset>(Json.encodeToString(high))
+        assertEquals(13, saved.brightness1s)
+        val state = GlassesState(brightness = 8, oneSBrightness = OneSBrightness(level = 13))
+        assertEquals(true, matches(saved, state))
+        assertEquals(false, matches(saved.copy(brightness1s = 10), state))
+        assertEquals(false, matches(saved.copy(brightness1s = -1), state))
+        assertEquals(true, matches(saved, GlassesState(brightness = 8)))
     }
 }

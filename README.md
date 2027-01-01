@@ -18,7 +18,7 @@
 <p align="center">
   <img src="docs/images/xr-space.jpg" alt="XR Buddy: XR Space on the glasses and the trackpad on the phone"><br>
   <b>Don't limit yourself to using one app at a time. Unleash maximum productivity by creating a virtual space with multiple apps running at the same time.</b><br>
-  XR Space needs VITURE glasses (not the Luma Ultra) or XREAL One series glasses; only the VITURE Beast is verified.
+  XR Space supports VITURE models other than Luma Ultra and has experimental XREAL One series support, including the <a href="docs/XREAL-1S.md">1S</a>. Only the Beast has passed the full hardware checks.
 </p>
 
 ## Even More Features
@@ -150,8 +150,7 @@ vibe coded: AI helped, but I directed the implementation.
 <summary><b>Does it work with phone X and glasses Y?</b></summary>
 
 You tell me! I've tried to make it device-agnostic: it talks to VITURE glasses with its own
-implementation of their USB protocol, to XREAL One series glasses the same way (not verified on a
-real pair yet), and other USB-C glasses work as plain displays. But my
+implementation of their USB protocol, has an experimental [XREAL One series controller](docs/XREAL-PROTOCOL.md), and uses other USB-C glasses as plain displays. But my
 testing only goes as far as the devices I own. If something is off, the device report in
 Diagnostics helps me add support.
 </details>
@@ -182,8 +181,9 @@ Oh, thanks! That's really kind of you. Check the [last section](#support) to see
 
 XR Buddy is released under the [GPL-3.0](LICENSE). Its Moonlight module is built from
 [Artemis](https://github.com/ClassicOldSong/moonlight-android), also GPL-3.0. VITURE glasses are driven by XR Buddy's own implementation of their USB protocol;
-XREAL One series glasses by its own implementation of theirs, from the public descriptions in
-[one-xr](https://github.com/Skarian/one-xr) and [xr-tools](https://github.com/0xcaff/xr-tools) (both MIT);
+XR Buddy implements the XREAL One series protocol using public descriptions from
+[one-xr](https://github.com/Skarian/one-xr) and [xr-tools](https://github.com/0xcaff/xr-tools) (both MIT).
+The read-only 1S decoder adapts code from [one-xr](app/src/main/assets/licenses/one-xr.txt).
 VITURE's SDK (`libglasses.so`) is optional, belongs to VITURE and is not redistributed; camera peek
 uses XR Buddy's own UVC capture. The head tracker's attitude filter is the algorithm of
 [Fusion](https://github.com/xioTechnologies/Fusion) by x-io Technologies (MIT), written again in

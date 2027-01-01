@@ -31,7 +31,7 @@ object HeadCheck {
     private val AXIS = listOf("x", "y", "z")
 
     /** One line of a result: [ok], and what was measured. */
-    data class Line(val ok: Boolean, val text: UiText)
+    data class Line(val ok: Boolean, val text: UiText, val detail: UiText? = null)
 
     /** The still part: the samples of the glasses lying still. One thread adds; [lines] after the last sample. */
     class Still {
@@ -85,24 +85,110 @@ object HeadCheck {
         }
     }
 
-    /** One move: the gyroscope, less its rest value, summed over the move. One thread adds. */
+    /** A single phase. Compare the clocks and keep the largest excursion as well as the
+     * signed integral. A turn out and back can have a zero integral despite a working gyro. */
     class Turn(private val bias: FloatArray) {
         private val angle = DoubleArray(3)
+        private val peak = DoubleArray(3)
+        private var largest = 0.0
+        private var path = 0.0
+        private var maxRate = 0.0
+        private var firstNs = 0L
         private var lastNs = 0L
+        private var firstArrival = 0L
+        private var lastArrival = 0L
+        private var seconds = 0.0
+        private var clipped = 0
+        private var nonIncreasing = 0
+        private val gravity = DoubleArray(3)
+        private var steadySeconds = 0.0
+        private var steadyCount = 0
         var n = 0L
             private set
 
-        fun add(tNs: Long, gx: Float, gy: Float, gz: Float) {
-            if (n > 0) {
-                val dt = ((tNs - lastNs) / 1e9).coerceIn(0.0, MAX_DT_S)
-                angle[0] += (gx - bias[0]) * dt; angle[1] += (gy - bias[1]) * dt; angle[2] += (gz - bias[2]) * dt
+        @Synchronized
+        fun add(
+            tNs: Long, gx: Float, gy: Float, gz: Float,
+            ax: Float = 0f, ay: Float = 0f, az: Float = 0f, arrivedNs: Long = tNs,
+        ) {
+            val x = (gx - bias[0]).toDouble()
+            val y = (gy - bias[1]).toDouble()
+            val z = (gz - bias[2]).toDouble()
+            val rate = sqrt(x * x + y * y + z * z)
+            maxRate = maxOf(maxRate, rate)
+            if (n == 0L) {
+                firstNs = tNs
+                firstArrival = arrivedNs
+            }
+            val raw = if (n == 0L) 0.0 else (tNs - lastNs) / 1e9
+            if (raw > MAX_DT_S) clipped++
+            if (n > 0 && raw <= 0.0) nonIncreasing++
+            val dt = raw.coerceIn(0.0, MAX_DT_S)
+            seconds += dt
+            path += rate * dt
+            angle[0] += x * dt
+            angle[1] += y * dt
+            angle[2] += z * dt
+            val size = maxOf(abs(angle[0]), abs(angle[1]), abs(angle[2]))
+            if (size > largest) {
+                largest = size
+                angle.copyInto(peak)
+            }
+            // A quiet endpoint provides an independent tilt measurement. Never use it for
+            // yaw, to change the gain or to select axes. Ignore endpoints still in motion.
+            val norm = sqrt((ax * ax + ay * ay + az * az).toDouble()) / G
+            if (rate > 0.12 || norm !in 0.92..1.08 || raw !in 0.0..MAX_DT_S) {
+                steadySeconds = 0.0
+                steadyCount = 0
+                gravity.fill(0.0)
+            } else {
+                if (steadyCount > 0) steadySeconds += dt
+                steadyCount++
+                gravity[0] += ax.toDouble()
+                gravity[1] += ay.toDouble()
+                gravity[2] += az.toDouble()
             }
             lastNs = tNs
+            lastArrival = arrivedNs
             n++
         }
 
-        /** The turn about the app's x, y and z since the move began, in degrees. */
-        fun degrees(): FloatArray = FloatArray(3) { Math.toDegrees(angle[it]).toFloat() }
+        private fun asDegrees(rad: DoubleArray) = FloatArray(3) { Math.toDegrees(rad[it]).toFloat() }
+
+        @Synchronized fun degrees(): FloatArray = asDegrees(angle)
+
+        @Synchronized fun snapshot() = TurnStats(
+            n, (lastNs - firstNs) / 1e9, (lastArrival - firstArrival) / 1e9, seconds, clipped, nonIncreasing,
+            asDegrees(angle), asDegrees(peak), Math.toDegrees(path), maxRate,
+            if (steadySeconds >= 0.25 && steadyCount >= 10) DoubleArray(3) { gravity[it] / steadyCount } else null,
+        )
+    }
+
+    data class TurnStats(
+        val count: Long, val deviceSeconds: Double, val arrivalSeconds: Double, val integratedSeconds: Double,
+        val clipped: Int, val nonIncreasing: Int, val net: FloatArray, val peak: FloatArray,
+        val pathDegrees: Double, val maxRadPerSec: Double, val gravity: DoubleArray?,
+    ) {
+        val peakSize get() = peak.maxOf { abs(it) }
+        val netSize get() = net.maxOf { abs(it) }
+
+        fun tiltFrom(before: TurnStats, move: Move): Double? {
+            if (move == Move.TurnLeft) return null
+            val a = before.gravity ?: return null
+            val b = gravity ?: return null
+            val length = sqrt(a.sumOf { it * it } * b.sumOf { it * it })
+            if (length < 1.0) return null
+            val dot = a.indices.sumOf { a[it] * b[it] } / length
+            return Math.toDegrees(kotlin.math.acos(dot.coerceIn(-1.0, 1.0)))
+        }
+
+        /** Only aggregate motion statistics go into the diagnostic report. */
+        fun describe(phase: String): String = us(
+            "  %s n=%d device/phone/used=%.3f/%.3f/%.3fs clipped=%d reversedOrEqual=%d " +
+                "netDeg=(%+.1f,%+.1f,%+.1f) peakDeg=(%+.1f,%+.1f,%+.1f) pathDeg=%.1f maxRadPerSec=%.3f",
+            phase, count, deviceSeconds, arrivalSeconds, integratedSeconds, clipped, nonIncreasing,
+            net[0], net[1], net[2], peak[0], peak[1], peak[2], pathDegrees, maxRadPerSec,
+        )
     }
 
     /**

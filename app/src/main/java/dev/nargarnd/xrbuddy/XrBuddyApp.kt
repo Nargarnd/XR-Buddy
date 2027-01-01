@@ -98,8 +98,9 @@ class XrBuddyApp : Application() {
         }
         vitureGlasses.attach()
         val xrealGlasses = dev.nargarnd.xrbuddy.glasses.XrealGlasses(this, log::log)
-        xrealGlasses.linkAllowed = vitureGlasses.linkAllowed
-        xrealGlasses.attach()
+        xrealGlasses.linkAllowed = {
+            ::glasses.isInitialized && glasses.isXrealControl && !glassesStore.forceGeneric.value && vitureGlasses.linkAllowed()
+        }
         vendorTip = dev.nargarnd.xrbuddy.session.VendorTip(shell, appScope, log::log)
         appScope.launch { vitureGlasses.usbPresent.collect { if (it) vendorTip.watch() } }
         // A dialog asked for before the shell was ready: grant through the shell once it is.
@@ -121,7 +122,9 @@ class XrBuddyApp : Application() {
         vitureGlasses.displayShown = {
             displays.display.value?.takeIf { it.viture }?.let { GlassesController.Shown(it.width, it.refreshRate, it.height) }
         }
-        glasses = GlassesSelector(vitureGlasses, xrealGlasses, displays, glassesStore, appScope, log::log)
+        glasses = GlassesSelector(this, vitureGlasses, xrealGlasses, displays, glassesStore, appScope, log::log)
+        // USB detection can trigger a connection immediately, once the selector can arbitrate it.
+        xrealGlasses.attach()
         session = SessionManager(this, shell, displays, glasses, vitureGlasses, sibling, headTracking, log::log).also { it.start() }
         session.lockExplained = { tours.state.value.lockExplained }
         sbs = dev.nargarnd.xrbuddy.media.SbsSession(this)

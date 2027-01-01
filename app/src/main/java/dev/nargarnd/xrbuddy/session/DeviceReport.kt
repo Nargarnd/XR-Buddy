@@ -35,7 +35,7 @@ object DeviceReport {
         appendLine()
 
         val viture = app.viture
-        appendLine("Glasses layer: ${if (viture != null) "VITURE (${viture.link.kind}${if (dev.nargarnd.xrbuddy.glasses.GlassesBridge.available) ", SDK in this build" else ", no SDK in this build"})" else if (app.glasses.active.value === app.glasses.xreal) "XREAL One series (USB network)" else "display-only"}${if (app.glassesStore.forceGeneric.value) " (forced)" else ""}")
+        appendLine("Glasses layer: ${if (viture != null) "VITURE (${viture.link.kind}${if (dev.nargarnd.xrbuddy.glasses.GlassesBridge.available) ", SDK in this build" else ", no SDK in this build"})" else if (app.glasses.isXrealControl) "XREAL One series (USB network)" else if (app.glasses.isXreal1s) app.glasses.xrealReport() else "display-only"}${if (app.glassesStore.forceGeneric.value) " (forced)" else ""}")
         app.glasses.state.value.let { s ->
             appendLine("  name='${s.marketName}' firmware='${s.firmware}' sdk='${s.sdkVersion}' phase=${s.phase} nativeDof=${s.supportsNativeDof} displayMode=0x${Integer.toHexString(s.displayMode)}")
         }
@@ -59,8 +59,10 @@ object DeviceReport {
         // The axes in use, and whether the owner stored their own for this pair (#195).
         appendLine("  axes: ${app.glasses.hostImuAxes?.describe() ?: "not known (no glasses connected whose motion sensor XR Buddy reads)"}")
         viture?.hostImuReport()?.forEach { appendLine("  $it") }
-        // Everything XREAL One glasses answered: nobody here has a pair (#210).
-        app.glasses.xreal.report().takeIf { it.isNotEmpty() }?.let { lines -> appendLine("  XREAL One series:"); lines.forEach { appendLine("    $it") } }
+        app.glasses.xreal.report().takeIf { it.isNotEmpty() }?.let { lines ->
+            appendLine("  XREAL One series:")
+            lines.forEach { appendLine("    $it") }
+        }
         appendLine("  start check (XR Space): ${app.headTracking.lastCheck}")
         // Diagnostics › Check head tracking (#118): what the owner's glasses showed, move by move.
         app.headCheck.stored()?.forEach { appendLine("  $it") } ?: appendLine("  Check head tracking: not run yet (Diagnostics › Check head tracking)")

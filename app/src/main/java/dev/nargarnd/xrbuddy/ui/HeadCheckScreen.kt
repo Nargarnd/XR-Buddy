@@ -38,6 +38,8 @@ import dev.nargarnd.xrbuddy.ui.theme.SubScreenHeader
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
 import dev.nargarnd.xrbuddy.ui.theme.XrType
+import kotlin.math.ceil
+import kotlin.math.roundToLong
 
 /**
  * Diagnostics › Check head tracking (#118): four steps, each with its result. For the owner of a
@@ -75,7 +77,7 @@ internal fun HeadCheckScreen(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SubScreenHeader(stringResource(R.string.common_check_tracking), onBack)
         Text(
-            stringResource(R.string.head_check_text),
+            stringResource(R.string.head_check_text, (HeadCheck.LEAD_MS / 1000).toInt(), (HeadCheck.MOVE_MS / 1000).toInt()),
             color = Xr.TextMuted, fontSize = XrType.Body,
         )
         (state as? HeadCheckRunner.State.Stopped)?.let { Text(it.reason.text(), color = Xr.Warn, fontSize = XrType.Body) }
@@ -104,7 +106,7 @@ internal fun HeadCheckScreen(onBack: () -> Unit) {
             val line = moveLines.getOrNull(i)
             StepCard(i + 2, move.title.text(), move.ask.text(), done = line?.ok == true, current = ready != null || moving != null) {
                 when {
-                    moving != null && moving.leadIn -> Progress(moving.progress, HeadCheck.LEAD_MS, stringResource(R.string.head_check_ahead))
+                    moving != null && moving.leadIn -> Progress(moving.progress, HeadCheck.LEAD_MS, stringResource(R.string.head_check_ahead), preparing = true)
                     moving != null -> Progress(moving.progress, HeadCheck.MOVE_MS, stringResource(R.string.head_check_now))
                     ready != null -> PrimaryButton(stringResource(R.string.head_check_ready), modifier = Modifier.padding(top = 12.dp)) { check.go() }
                     line != null -> Lines(listOf(line))
@@ -175,10 +177,13 @@ private fun AxesCard(axes: HeadCheckRunner.Axes, onUse: () -> Unit, onStandard: 
 private const val STILL_LINES = 4
 
 @Composable
-private fun Progress(progress: Float, ms: Long, text: String) {
+private fun Progress(progress: Float, ms: Long, text: String, preparing: Boolean = false) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp), modifier = Modifier.padding(top = 12.dp)) {
-        val left = ((1f - progress) * ms / 1000).toInt() + 1
-        ProgressRing(progress, stringResource(R.string.common_seconds, left))
+        // Recover elapsed milliseconds first so float rounding cannot add a second at a boundary.
+        val remaining = (ms - (progress * ms).roundToLong()).coerceAtLeast(0L)
+        val time = stringResource(R.string.common_seconds, ceil(remaining / 1000.0).toInt())
+        if (preparing) Text(time, color = Xr.Accent, fontSize = XrType.BodyLarge)
+        else ProgressRing(progress, time)
         Text(text, color = Xr.TextMuted, fontSize = XrType.Body)
     }
 }
@@ -189,7 +194,10 @@ private fun Lines(lines: List<HeadCheck.Line>) {
         lines.forEach { l ->
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.padding(top = 5.dp)) { StatusDot(if (l.ok) Xr.Good else Xr.Bad) }
-                Text(l.text.text(), color = if (l.ok) Xr.TextMuted else Xr.Text, fontSize = XrType.Small)
+                Column(Modifier.weight(1f)) {
+                    Text(l.text.text(), color = if (l.ok) Xr.TextMuted else Xr.Text, fontSize = XrType.Small)
+                    l.detail?.let { Text(it.text(), color = Xr.TextDim, fontSize = XrType.Small) }
+                }
             }
         }
     }

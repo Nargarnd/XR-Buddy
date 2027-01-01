@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -39,12 +40,15 @@ import dev.nargarnd.xrbuddy.R
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.tour.tourAnchor
 import dev.nargarnd.xrbuddy.glasses.Viture
+import dev.nargarnd.xrbuddy.glasses.XrGlasses
 import dev.nargarnd.xrbuddy.session.UsbInventory
 import dev.nargarnd.xrbuddy.shell.IShellService
+import dev.nargarnd.xrbuddy.ui.theme.AvailableWhen
 import dev.nargarnd.xrbuddy.ui.theme.Pill
 import dev.nargarnd.xrbuddy.ui.theme.QuietButton
 import dev.nargarnd.xrbuddy.ui.theme.SectionLabel
 import dev.nargarnd.xrbuddy.ui.theme.SubScreenHeader
+import dev.nargarnd.xrbuddy.ui.theme.ToggleRow
 import dev.nargarnd.xrbuddy.ui.theme.ValueRow
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
@@ -61,6 +65,7 @@ internal fun DiagnosticsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     val app = XrBuddyApp.from(context)
     val scope = rememberCoroutineScope()
     val display by app.displays.display.collectAsStateWithLifecycle()
+    val driver by app.glasses.active.collectAsStateWithLifecycle()
     val logLines by app.log.lines.collectAsStateWithLifecycle()
     var command by remember { mutableStateOf("dumpsys display | grep -E 'Display Id|Display State'") }
 
@@ -106,6 +111,7 @@ internal fun DiagnosticsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
             XrCard {
                 SectionLabel(stringResource(R.string.glasses_tracking))
                 Spacer(Modifier.height(6.dp))
+                XrealTrackingControls(app, driver)
                 Text(stringResource(R.string.diagnostics_tracking_text), color = Xr.TextMuted, fontSize = XrType.Small)
                 Spacer(Modifier.height(10.dp))
                 Pill(stringResource(R.string.common_check_tracking), selected = true) { onOpen(Screen.HeadCheck) }
@@ -131,7 +137,12 @@ internal fun DiagnosticsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
                     Pill(stringResource(R.string.diagnostics_tool_backlight)) {
                         shellDo("brightness -1 for 5 s") { s -> val a = s.setInternalDisplayBrightness(-1f); delay(5_000); val b = s.setInternalDisplayBrightness(0.5f); "a=$a b=$b" }
                     }
-                    Pill(stringResource(R.string.diagnostics_tool_connect)) { app.session.connectGlasses() }
+                    val control = driver === app.glasses.xreal || driver === app.glasses.viture
+                    AvailableWhen(if (control) null else stringResource(R.string.diagnostics_control_unavailable)) {
+                        Pill(stringResource(if (driver === app.glasses.xreal) R.string.diagnostics_connect_xreal else R.string.diagnostics_tool_connect)) {
+                            app.session.connectGlasses()
+                        }
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -141,7 +152,7 @@ internal fun DiagnosticsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
                 }
             }
         }
-        item { GlassesChecksCard(app) }
+        item { GlassesChecksCard(app, driver === app.glasses.viture) }
         item {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 SectionLabel(stringResource(R.string.diagnostics_log), Modifier.weight(1f).padding(start = 4.dp))
@@ -159,19 +170,61 @@ internal fun DiagnosticsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
     }
 }
 
+@Composable
+private fun XrealTrackingControls(app: XrBuddyApp, driver: XrGlasses) {
+    val usb by app.glasses.xreal.usbPresent.collectAsStateWithLifecycle()
+    val display by app.displays.display.collectAsStateWithLifecycle()
+    val forcedGeneric by app.glassesStore.forceGeneric.collectAsStateWithLifecycle()
+    val readOnly = app.glasses.isXreal1s
+    val control = driver === app.glasses.xreal
+    // A known 1S can fall back to sensor-only. Never offer the generic override on another USB model.
+    if (display != null && !forcedGeneric && app.glasses.canChoose1sReadOnly) {
+        fun inUse() = app.glasses.xrealImuInUse || app.session.space.isOpen || app.headTracking.tracker != null ||
+            app.headTracking.heldBy != null || app.hostImuDiag.running
+        val busy by produceState(inUse(), driver) { while (true) { value = inUse(); delay(1_000) } }
+        AvailableWhen(if (busy) stringResource(R.string.xreal_switch_busy) else null) {
+            ToggleRow(
+                stringResource(if (usb) R.string.xreal_read_only else R.string.xreal_try),
+                readOnly,
+                stringResource(if (usb) R.string.xreal_read_only_hint else R.string.xreal_try_hint),
+            ) { enable ->
+                if (driver === app.glasses.active.value && !inUse()) app.glasses.tryXreal1s(enable)
+            }
+        }
+        Spacer(Modifier.height(10.dp))
+    }
+    if (readOnly || control) {
+        Text(stringResource(if (readOnly) R.string.xreal_controls else R.string.xreal_usb_controls), color = Xr.TextMuted, fontSize = XrType.Small)
+        Spacer(Modifier.height(6.dp))
+        Text(stringResource(R.string.xreal_follow), color = Xr.Warn, fontSize = XrType.Small)
+        Spacer(Modifier.height(6.dp))
+    }
+}
+
 /**
  * Firmware verification tools (see docs/SDK-VERIFICATION.md). Every result goes to the log.
  * The same checks can be driven over adb through [dev.nargarnd.xrbuddy.session.DiagReceiver].
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GlassesChecksCard(app: XrBuddyApp) {
-    val glasses by app.glasses.state.collectAsStateWithLifecycle()
-    val probed by app.session.probedModes.collectAsStateWithLifecycle()
-    var modeMenu by remember { mutableStateOf(false) }
+private fun GlassesChecksCard(app: XrBuddyApp, viture: Boolean) {
     XrCard {
         SectionLabel(stringResource(R.string.diagnostics_sdk))
         Spacer(Modifier.height(6.dp))
+        Pill(stringResource(R.string.diagnostics_sdk_usb)) { app.log.log(UsbInventory.describe(app)) }
+        Spacer(Modifier.height(10.dp))
+        AvailableWhen(if (viture) null else stringResource(R.string.diagnostics_viture_only)) {
+            VitureChecks(app)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun VitureChecks(app: XrBuddyApp) {
+    val glasses by app.glasses.viture.state.collectAsStateWithLifecycle()
+    val probed by app.session.probedModes.collectAsStateWithLifecycle()
+    var modeMenu by remember { mutableStateOf(false) }
+    Column {
         Text(
             stringResource(R.string.diagnostics_sdk_text),
             color = Xr.TextDim, fontSize = XrType.Caption,
@@ -184,7 +237,6 @@ private fun GlassesChecksCard(app: XrBuddyApp) {
             Pill(stringResource(R.string.diagnostics_sdk_bypass)) { app.viture?.imuTestInBypass() }
             Pill(stringResource(R.string.diagnostics_sdk_duty42)) { app.viture?.setDutyCycle(Viture.DUTY_CYCLE_M) }
             Pill(stringResource(R.string.diagnostics_sdk_duty98)) { app.viture?.setDutyCycle(Viture.DUTY_CYCLE_H) }
-            Pill(stringResource(R.string.diagnostics_sdk_usb)) { app.log.log(UsbInventory.describe(app)) }
         }
         Spacer(Modifier.height(10.dp))
         Box {
@@ -205,7 +257,7 @@ private fun GlassesChecksCard(app: XrBuddyApp) {
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Pill(stringResource(R.string.diagnostics_mode_keep)) { app.viture?.keepProbedMode() }
-            Pill(stringResource(R.string.diagnostics_mode_back)) { app.glasses.applyStandardMode() }
+            Pill(stringResource(R.string.diagnostics_mode_back)) { app.viture?.applyStandardMode() }
         }
     }
 }

@@ -4,6 +4,19 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class SnapToStepTest {
+    @Test fun `an unread tint accepts the first tap on clear without resending a known value`() {
+        assertEquals(0f, sliderRelease(null, 0f, unread = true))
+        assertEquals(null, sliderRelease(null, 0f, unread = false))
+        assertEquals(2f, sliderRelease(2f, 0f, unread = true))
+        assertEquals(1f, sliderRelease(1f, 2f, unread = false))
+    }
+
+    @Test fun `TalkBack can reach all three tint levels`() {
+        assertEquals(0f, snapToStep(0.1f, 0f..2f, 1), 1e-4f)
+        assertEquals(1f, snapToStep(0.9f, 0f..2f, 1), 1e-4f)
+        assertEquals(2f, snapToStep(1.9f, 0f..2f, 1), 1e-4f)
+    }
+
     @Test fun `a value from TalkBack lands on the nearest step of the slider`() {
         // Brightness: 0..8 with 7 steps between, so whole numbers.
         assertEquals(5f, snapToStep(5.4f, 0f..8f, 7), 1e-4f)

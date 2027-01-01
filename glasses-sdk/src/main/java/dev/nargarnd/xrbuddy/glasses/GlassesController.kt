@@ -52,6 +52,10 @@ class GlassesController(
         val wearStatus: Int = -1,
         val displayMode: Int = -1,
         val lastError: UiText? = null,
+        /** Present only on a 1S with a USB controller. [brightness] remains the common preset step. */
+        val oneSBrightness: OneSBrightness? = null,
+        val oneSSpatial: OneSSpatial = OneSSpatial(),
+        val oneSDisplay: OneSDisplay = OneSDisplay(),
     )
 
     enum class Phase { Disconnected, WaitingPermission, Connecting, Connected, Error }
@@ -1144,6 +1148,7 @@ class GlassesController(
     data class Batch(
         val dof: Int = -1, val sideMode: Int = -1, val brightness: Int = -1, val film: Int = -1,
         val size: Int = -1, val distance: Int = -1, val volume: Int = -1,
+        val brightness1s: Int = -1,
     )
 
     /**

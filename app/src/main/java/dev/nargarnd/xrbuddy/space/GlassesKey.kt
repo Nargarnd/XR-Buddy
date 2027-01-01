@@ -8,6 +8,10 @@ package dev.nargarnd.xrbuddy.space
 object GlassesKey {
     fun of(snHash: String, marketName: String): String = snHash.ifEmpty { legacy(marketName) }
 
+    /** Use a separate calibration namespace without changing the keys for window layouts. */
+    fun bias(snHash: String, marketName: String, factoryFrame: Boolean): String =
+        (if (factoryFrame) "factory/" else "") + of(snHash, marketName)
+
     /** The key before the serial was read without VITURE's SDK: the model's name. */
     fun legacy(marketName: String): String = marketName.ifEmpty { "glasses" }
 }

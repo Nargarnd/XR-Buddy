@@ -7,6 +7,7 @@ import dev.nargarnd.xrbuddy.glasses.GlassesController
 import dev.nargarnd.xrbuddy.glasses.HostImuAxes
 import dev.nargarnd.xrbuddy.glasses.ImuAxes
 import dev.nargarnd.xrbuddy.glasses.XrGlasses
+import dev.nargarnd.xrbuddy.session.GlassesSelector
 import dev.nargarnd.xrbuddy.text.UiText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +17,27 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/**
+ * On a 1S the control socket can be ready while the driver is still reading the stabilizer
+ * and opening the separate sensor socket. Allow that work and a retry before timing the check.
+ * A stopped stream or a cancelled run must never count as a first sample.
+ */
+internal suspend fun awaitFirst1sSample(
+    active: () -> Boolean,
+    sample: () -> Long,
+    after: Long = 0L,
+    timeoutMs: Long = FIRST_1S_SAMPLE_MS,
+): Boolean = withTimeoutOrNull(timeoutMs) {
+    while (active()) {
+        if (sample() > after) return@withTimeoutOrNull true
+        delay(40)
+    }
+    false
+} ?: false
+
+internal const val FIRST_1S_SAMPLE_MS = 12_000L
 
 /**
  * Runs "Check head tracking" ([HeadCheck], #118) on the glasses in use: opens their motion sensor
@@ -42,8 +64,8 @@ class HeadCheckRunner(
         /** The still part is done ([lines] so far): waiting for the user to be ready for [move]. */
         data class Ready(val move: HeadCheck.Move, val lines: List<HeadCheck.Line>) : State
         /**
-         * "Ready" was tapped for [move]. [leadIn]: the wearer looks ahead, nothing is measured yet;
-         * then the move is watched, [progress] 0..1 of [HeadCheck.MOVE_MS].
+         * The wearer looks ahead during [leadIn]. Record this phase for diagnostics only.
+         * [progress] runs from 0 to 1 separately for the countdown and the scored movement.
          */
         data class Moving(val move: HeadCheck.Move, val leadIn: Boolean, val progress: Float, val lines: List<HeadCheck.Line>) : State
         /**
@@ -83,12 +105,13 @@ class HeadCheckRunner(
     /** Uptime of the last sample: the watchdog ends a run whose stream went silent. */
     @Volatile private var lastSampleAt = 0L
     /** This run, for its stream's callbacks: one that comes after the run ended is not the next run's. */
-    private var run: Any? = null
+    @Volatile private var run: Any? = null
     private var bias = FloatArray(3)
     /** The accelerometer's mean in the still part, as read: [ImuAxesFit] checks the found axes against it. */
     private var stillGravity = FloatArray(3)
     private var lines: List<HeadCheck.Line> = emptyList()
     private var stillCount = 0
+    private val motionReport = mutableListOf<String>()
     /** Each move's turn as read, in degrees: what [ImuAxesFit] works from. */
     private val moveDegrees = HashMap<HeadCheck.Move, FloatArray>()
     /** The axes the moves were read with, taken while the stream is open. */
@@ -109,32 +132,45 @@ class HeadCheckRunner(
         if (running) return
         unavailable?.let { _state.value = State.Stopped(it); log("Check head tracking: not started ($it)"); return }
         val token = Any()
+        val controller = (glasses as? GlassesSelector)?.takeIf { it.isXrealControl && it.xreal.isOneS }?.xreal
+        val linkWait = controller?.takeUnless { it.state.value.phase == GlassesController.Phase.Connected }?.startupTimeoutMs ?: 0L
         still = null; turn = null; lines = emptyList()
-        moveDegrees.clear(); axesOfRun = null
+        moveDegrees.clear(); motionReport.clear(); axesOfRun = null
         // From here XR Space's tracker does not start: it would take the stream.
         tracking.heldBy = HELD
-        lastSampleAt = SystemClock.uptimeMillis()
+        run = token
+        lastSampleAt = 0L
         val opened = glasses.openImu(
             GlassesController.HOST_IMU_MAX_HZ,
             { tNs, gx, gy, gz, ax, ay, az, _, _, arrivedNs ->
-                lastSampleAt = SystemClock.uptimeMillis()
-                still?.add(arrivedNs, gx, gy, gz, ax, ay, az)
-                turn?.add(tNs, gx, gy, gz)
+                if (run === token) {
+                    lastSampleAt = SystemClock.uptimeMillis()
+                    still?.add(arrivedNs, gx, gy, gz, ax, ay, az)
+                    turn?.add(tNs, gx, gy, gz, ax, ay, az, arrivedNs)
+                }
             },
             onStopped = { reason -> scope.launch { if (run === token) stop(UiText(R.string.head_check_stopped, reason)) } },
         )
-        if (!opened) { tracking.heldBy = null; _state.value = State.Stopped(glasses.hostImuUnavailable ?: UiText(R.string.head_check_not_started)); return }
-        run = token
-        log("Check head tracking: started on ${model()}; the glasses lie still for ${HeadCheck.STILL_MS / 1000} s")
-        watchdog = scope.launch {
-            // Not before the still part is over: a start that never brings a sample is its finding, and is kept.
-            delay(HeadCheck.STILL_MS + 1_000)
-            while (true) {
-                if (SystemClock.uptimeMillis() - lastSampleAt > HeadCheck.SILENT_MS) { stop(UiText(R.string.head_check_silent)); return@launch }
-                delay(500)
-            }
-        }
+        if (!opened) { run = null; tracking.heldBy = null; _state.value = State.Stopped(glasses.hostImuUnavailable ?: UiText(R.string.head_check_not_started)); return }
+        _state.value = State.Still(0f)
         job = scope.launch {
+            if (controller != null && !awaitFirst1sSample(
+                    active = { run === token && controller.imuInUse && controller.isOneS },
+                    sample = { lastSampleAt },
+                    timeoutMs = linkWait + FIRST_1S_SAMPLE_MS,
+                )) {
+                stop(controller.hostImuUnavailable ?: UiText(R.string.xreal_stream))
+                return@launch
+            }
+            log("Check head tracking: started on ${model()}; the glasses lie still for ${HeadCheck.STILL_MS / 1000} s")
+            watchdog = scope.launch watch@{
+                // Not before the still part is over: a start that never brings a sample is its finding, and is kept.
+                delay(HeadCheck.STILL_MS + 1_000)
+                while (true) {
+                    if (SystemClock.uptimeMillis() - lastSampleAt > HeadCheck.SILENT_MS) { stop(UiText(R.string.head_check_silent)); return@watch }
+                    delay(500)
+                }
+            }
             val s = HeadCheck.Still()
             progress(HeadCheck.STILL_MS) { p ->
                 // Measured once the stream's rate is settled.
@@ -167,17 +203,27 @@ class HeadCheckRunner(
         val move = ready.move
         job?.cancel()
         job = scope.launch {
-            // The wearer looks up from the phone: that is not part of the move.
+            // Measure the countdown separately so an early turn is visible but cannot
+            // contaminate the axis calibration with a glance up from the phone.
+            val lead = HeadCheck.Turn(bias)
+            turn = lead
             progress(HeadCheck.LEAD_MS) { _state.value = State.Moving(move, leadIn = true, it, lines) }
             val t = HeadCheck.Turn(bias)
             turn = t
             progress(HeadCheck.MOVE_MS) { _state.value = State.Moving(move, leadIn = false, it, lines) }
             turn = null
-            val deg = t.degrees()
+            val before = lead.snapshot()
+            val motion = t.snapshot()
+            val deg = motion.net
+            val tilt = motion.tiltFrom(before, move)
+            motionReport += before.describe("$move prepare")
+            motionReport += motion.describe("$move measure") +
+                (tilt?.let { java.lang.String.format(java.util.Locale.US, " gravityDeltaDeg=%.1f", it) } ?: "")
             moveDegrees[move] = deg
             // The stream is open: these are the axes the move was read with.
             if (axesOfRun == null) axesOfRun = glasses.hostImuAxes
-            lines = lines + HeadCheck.judge(move, deg)
+            val detail = UiText(R.string.head_check_angles, before.peakSize, motion.peakSize, motion.netSize)
+            lines = lines + HeadCheck.judge(move, deg).copy(detail = detail)
             val next = HeadCheck.Move.entries.getOrNull(move.ordinal + 1)
             if (next == null) finish() else ready(next)
         }
@@ -203,7 +249,7 @@ class HeadCheckRunner(
         // What the moves say of the axes (#195): only when every move was made, with known axes.
         val read = axesOfRun
         val axes = if (read != null && moveDegrees.size == HeadCheck.Move.entries.size) Axes(read, ImuAxesFit.fit(read.read, moveDegrees, stillGravity)) else null
-        val summary = HeadCheck.summary(model(), lines.take(stillCount), lines.drop(stillCount)) + listOfNotNull(axes?.let { axesLine(it) })
+        val summary = HeadCheck.summary(model(), lines.take(stillCount), lines.drop(stillCount)) + listOfNotNull(axes?.let { axesLine(it) }) + motionReport
         summary.forEach(log)
         prefs.edit().putString(KEY_RESULT, summary.joinToString("\n")).putLong(KEY_AT, System.currentTimeMillis()).apply()
         _state.value = State.Done(lines, summary, axes)

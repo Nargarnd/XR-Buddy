@@ -409,6 +409,11 @@ fun ValueRow(label: String, value: String, modifier: Modifier = Modifier, mono: 
     }
 }
 
+// A tap on an unread slider's initial thumb can finish without a value-change callback.
+// Send that position once. Known values need no extra command for a stationary tap.
+internal fun sliderRelease(dragged: Float?, shown: Float, unread: Boolean): Float? =
+    dragged ?: shown.takeIf { unread }
+
 /**
  * Slider with a label and a mono value on the right; thin track, 20 dp round thumb.
  * Commits on release only (each glasses command is a USB round trip).
@@ -423,15 +428,17 @@ fun ValueSlider(
     valueText: (Float) -> String,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    unreadText: String? = null,
     onCommit: (Float) -> Unit,
 ) {
     var dragging by remember { mutableStateOf<Float?>(null) }
     val shown = dragging ?: value.coerceIn(range.start, range.endInclusive)
+    val readout = if (dragging == null && unreadText != null) unreadText else valueText(shown)
     Column(modifier.fillMaxWidth()) {
         // For TalkBack the slider says its name and its value itself (#171): the line above is for the eye.
         Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
             Text(label, Modifier.weight(1f), color = Xr.Text, fontSize = XrType.Body)
-            Text(valueText(shown), color = Xr.TextDim, fontSize = XrType.Small, fontFamily = XrType.Readout)
+            Text(readout, color = Xr.TextDim, fontSize = XrType.Small, fontFamily = XrType.Readout)
         }
         // One TalkBack item with the name, the value as the line above shows it, and its range: the
         // Slider's own semantics put the name on a node apart from the one that moves (#171). A change
@@ -439,13 +446,17 @@ fun ValueSlider(
         Slider(
             modifier = Modifier.clearAndSetSemantics {
                 contentDescription = label
-                stateDescription = valueText(shown)
+                stateDescription = readout
                 progressBarRangeInfo = ProgressBarRangeInfo(shown, range, steps)
                 if (enabled) setProgress { v -> onCommit(snapToStep(v, range, steps)); true } else disabled()
             },
             value = shown,
             onValueChange = { dragging = it },
-            onValueChangeFinished = { val v = dragging; dragging = null; if (v != null) onCommit(v) },
+            onValueChangeFinished = {
+                val v = sliderRelease(dragging, shown, unreadText != null)
+                dragging = null
+                if (v != null) onCommit(v)
+            },
             valueRange = range,
             steps = steps,
             enabled = enabled,

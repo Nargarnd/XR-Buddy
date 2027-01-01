@@ -19,7 +19,10 @@
     <string name="tracking_connect_first">Conecta antes las gafas</string>
     <string name="tracking_no_sensor">Estas gafas no tienen un sensor de movimiento que XR Buddy pueda leer</string>
     <string name="xreal_replug">Vuelve a conectar las gafas XREAL (no están en el USB)</string>
-    <string name="xreal_no_network">El teléfono no activó la red USB de las gafas XREAL. Vuelve a conectarlas; si sigue igual, usa los botones de las gafas</string>
+    <string name="xreal_no_network">Android detectó las gafas, pero no ofrece una red USB (U1). Conéctalas directamente al teléfono y pulsa Conectar.</string>
+    <string name="xreal_no_address">La red USB no tiene una dirección IPv4 de enlace local (U2). Espera unos segundos y pulsa Conectar.</string>
+    <string name="xreal_no_route">No hay una ruta directa a las gafas en la red USB (U3). Comprueba la red USB en el informe del dispositivo.</string>
+    <string name="xreal_multiple_links">Varias redes USB coinciden con las gafas (U4). Desconecta los demás adaptadores Ethernet y vuelve a intentarlo.</string>
     <string name="xreal_no_answer">Las gafas XREAL no respondieron (%1$s). Vuelve a conectarlas o desactiva la VPN</string>
     <string name="xreal_canvas_not_shown">Las gafas aceptaron el cambio, pero su imagen no cambió</string>
 </resources>
