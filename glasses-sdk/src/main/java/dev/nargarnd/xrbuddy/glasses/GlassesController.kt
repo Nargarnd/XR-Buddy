@@ -166,8 +166,11 @@ class GlassesController(
     override val currentCanvas: Canvas?
         get() = asked?.takeIf { SystemClock.uptimeMillis() < it.until }?.canvas ?: Canvas.of(_state.value.displayMode)
 
-    /** The canvas of the newest [setCanvas] call and until when (uptime ms) it is trusted. */
-    private class Asked(val canvas: Canvas, val until: Long)
+    /**
+     * The canvas of the newest [setCanvas] call and until when (uptime ms) it is trusted at most.
+     * [sent]: its command went out, and the read once that has settled ends it ([readState]).
+     */
+    private class Asked(val canvas: Canvas, val until: Long, val sent: Boolean = false)
     /** Counts the [setCanvas] calls (under [askedLock]): only the newest one is sent. */
     @Volatile private var canvasTurn = 0
     @Volatile private var asked: Asked? = null
@@ -362,7 +365,6 @@ class GlassesController(
         val r = if (again != null) sendDisplayModeAcross(to, stale = true) else sendDisplayMode(to)
         report("native_set_display_mode(${Viture.nativeDisplayModeName(to)})", r)
         if (r != Viture.SUCCESS) {
-            modeSentAt = 0L
             if (next != null) { wideTries.failed(next); sendInstead(canvas, turn) }
             else if (tries > 1) worker.postDelayed({ sendInstead(canvas, turn, tries = tries - 1) }, 1_500L)
             return@runWhenConnected
@@ -373,8 +375,8 @@ class GlassesController(
         preferredDisplayMode = to
         onPreferredDisplayModeChanged?.invoke(to)
         val on = Canvas.of(to) ?: canvas
-        synchronized(askedLock) { if (turn == canvasTurn) asked = Asked(on, SystemClock.uptimeMillis() + MODE_SETTLE_MS) }
-        worker.postDelayed({ refreshAll() }, MODE_SETTLE_MS)
+        synchronized(askedLock) { if (turn == canvasTurn) asked = Asked(on, SystemClock.uptimeMillis() + CANVAS_SENT_MS, sent = true) }
+        refreshAll() // once it has settled
         log("Glasses canvas -> ${on.label} (${Viture.nativeDisplayModeName(to)}) instead; expect a display re-plug")
         if (next != null) watchWide(canvas, to)
     }
@@ -397,8 +399,10 @@ class GlassesController(
         if (next == null) onPreferredDisplayModeChanged?.invoke(to)
     }
 
-    /** Uptime of the last display-mode command. Worker thread only. */
-    private var modeSentAt = 0L
+    /** Uptime of the last display-mode command, 0 for none or a refused one. Written on the worker thread only. */
+    @Volatile private var modeSentAt = 0L
+    /** A display mode was sent and not read back since. Worker thread only. */
+    private var modeUnread = false
 
     /**
      * Sends a display-mode command once the one before it has settled. The glasses re-plug the
@@ -410,7 +414,8 @@ class GlassesController(
     private fun sendDisplayMode(mode: Int): Int {
         awaitModeSettled()
         val r = link.nativeSetDisplayMode(mode)
-        modeSentAt = SystemClock.uptimeMillis()
+        modeSentAt = if (r == Viture.SUCCESS) SystemClock.uptimeMillis() else 0L // refused: nothing is switching
+        if (r == Viture.SUCCESS) modeUnread = true
         return r
     }
 
@@ -456,7 +461,7 @@ class GlassesController(
     @Volatile var probing: Boolean = false
         private set
 
-    private val pendingActions = ArrayDeque<() -> Unit>()
+    private val waiting = WaitingCommands(COMMAND_WAIT_MS) { SystemClock.elapsedRealtime() } // counts the phone's sleep too
     /** IMU stream currently open on the worker (-1 none), so teardown can close it first. */
     private var imuOpenMode = -1
 
@@ -477,14 +482,19 @@ class GlassesController(
         }
     }
 
-    /** Runs [action] on the worker with an open link, connecting first if needed. */
-    fun runWhenConnected(action: () -> Unit) {
+    /**
+     * Runs [action] on the worker with an open link, connecting first if needed. [dropped] is called
+     * instead when it will not run: the link did not open in time ([waitMs], or [COMMAND_WAIT_MS]),
+     * the glasses were unplugged or let go, or the user refused the USB permission ([WaitingCommands]).
+     */
+    fun runWhenConnected(dropped: () -> Unit = {}, waitMs: Long? = null, action: () -> Unit) {
         worker.removeCallbacks(idleRelease)
         when (_state.value.phase) {
             Phase.Connected -> worker.post { action(); scheduleIdleRelease() }
             else -> {
-                synchronized(pendingActions) { pendingActions.addLast(action) }
-                connect()
+                waiting.add(dropped, waitMs, action)
+                // The link may have opened, and run what waited, just before this one was added.
+                if (_state.value.phase == Phase.Connected) worker.post { drainPending() } else connect()
             }
         }
     }
@@ -499,7 +509,7 @@ class GlassesController(
      * command was among them, and [currentCanvas] must not give it until [CANVAS_ASKED_MS] runs out.
      */
     private fun dropPending() {
-        synchronized(pendingActions) { pendingActions.clear() }
+        waiting.clear()
         asked = null
         hostImuLinkFailed()
     }
@@ -515,9 +525,10 @@ class GlassesController(
         runCatching { want.onStopped?.invoke(UiText(R.string.link_not_open)) }
     }
 
+    private fun logDropped(n: Int, why: String) { if (n > 0) log("connect: $n waiting command(s) for the glasses dropped: $why") }
+
     private fun drainPending() {
-        val actions = synchronized(pendingActions) { val l = pendingActions.toList(); pendingActions.clear(); l }
-        actions.forEach { it() }
+        waiting.take().forEach { it() }
         scheduleIdleRelease()
     }
 
@@ -533,6 +544,9 @@ class GlassesController(
                     permissionDenied = !granted
                     pendingPermissionFor = null
                     if (granted) open(device) else {
+                        // The user may allow it much later: a session sends its mode again then, and a
+                        // canvas waits as long as it is trusted (a film waits for it).
+                        logDropped(waiting.refused(), "the USB permission was refused")
                         hostImuLinkFailed()
                         log("USB permission denied for ${device.productName}")
                         _state.update { it.copy(phase = Phase.Disconnected, lastError = UiText(R.string.link_denied)) }
@@ -624,6 +638,9 @@ class GlassesController(
         refusedLogged = false
         if (cur.phase == Phase.Connecting) return
         if (pendingPermissionFor == device.deviceName) { log("connect: still waiting for USB permission"); return }
+        // Left from a try that failed, or from when no glasses were on USB. Not later than here: the
+        // user may take their time for the permission, and what they asked for still counts then.
+        logDropped(waiting.dropOld(), "asked for too long ago")
 
         if (usb.hasPermission(device)) {
             open(device)
@@ -724,7 +741,8 @@ class GlassesController(
                 return@post
             }
             try {
-                connection?.close()
+                // Still open to the device before this one: its reader must end too.
+                if (connection != null) teardownLocked()
                 val conn = usb.openDevice(device) ?: throw IllegalStateException("openDevice returned null")
                 connection = conn
                 val pid = device.productId
@@ -732,6 +750,7 @@ class GlassesController(
                 link = chooseLink(pid)
                 link.stateListener = ::onDeviceState
                 link.open(device, conn)
+                plan.opened(pid)
                 _capabilities.value = VitureModel.of(pid)?.let { m ->
                     // The SDK bridge has no bypass display-mode setter: models without native mode can't switch canvas through it.
                     m.capabilities(camera = m.native, imuStream = Viture.imuRateCode(HOST_IMU_MAX_HZ) { link.supportsImuFrequency(pid, Viture.IMU_MODE_RAW, it) } >= 0).let { if (link is SdkLink && !m.native) it.copy(canvases = emptySet()) else it }
@@ -745,7 +764,9 @@ class GlassesController(
                 log("Glasses connected (${link.kind}): $name pid=0x${pid.toString(16)} fw=$fw sdk=${link.sdkVersion} type=$type nativeDof=$supportsNative sn=${if (sn.isEmpty()) "n/a" else "read"}")
                 _state.update {
                     it.copy(
-                        phase = Phase.Connected, marketName = name, firmware = fw,
+                        // The device again: a disconnect that ran between connect() and here has cleared it,
+                        // and an unplug is told by it.
+                        phase = Phase.Connected, device = device, marketName = name, firmware = fw,
                         sdkVersion = link.sdkVersion, deviceType = type, snHash = sn,
                         supportsNativeDof = supportsNative, wearStatus = -1,
                     )
@@ -753,7 +774,10 @@ class GlassesController(
                 // The app's head tracking comes back with the link; a DoF that a dead process left
                 // off is put back.
                 if (hostImu != null) openHostImuLocked() else restoreDofLocked()
-                refreshAll()
+                // At once, before the commands that waited: one of them may switch the display mode, and
+                // the next read then comes only when that has settled. It is the one the head tracking asked for.
+                worker.removeCallbacks(refresh)
+                readState()
                 drainPending()
             } catch (t: Throwable) {
                 log("Glasses connect failed: ${t.message}")
@@ -766,6 +790,7 @@ class GlassesController(
 
     fun disconnect() {
         pendingPermissionFor = null
+        logDropped(waiting.clear(), "the glasses are gone")
         asked = null
         worker.post {
             teardownLocked()
@@ -887,28 +912,58 @@ class GlassesController(
         if (code != Viture.SUCCESS) throw IllegalStateException("$what failed: ${Viture.describe(code)}")
     }
 
-    /** Re-reads every value we display. */
-    fun refreshAll() = worker.post {
-        if (_state.value.phase != Phase.Connected) return@post
-        _state.update { readAllLocked(it) }
+    /** Values the glasses reported since the read in progress began ([GlassesReading.into]). */
+    private val reported: MutableSet<Int> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    private val plan = ReadPlan(MODE_SETTLE_MS)
+
+    /** When the display mode sent last has settled; 0 for none. */
+    private val modeSettledAt: Long get() = modeSentAt.let { if (it == 0L) 0L else it + MODE_SETTLE_MS }
+
+    private val refresh: Runnable = object : Runnable {
+        override fun run() {
+            if (_state.value.phase != Phase.Connected) return
+            // A display mode sent since this was asked for: wait for that one too.
+            val due = plan.due(0L, modeSettledAt)
+            if (due > SystemClock.uptimeMillis()) { worker.removeCallbacks(this); worker.postAtTime(this, due) } else readState()
+        }
     }
 
-    /** Worker thread only. */
-    private fun readAllLocked(s: State): State {
-        val nativeMode = link.nativeGetMode()
-        return s.copy(
-            brightness = link.getBrightness(),
-            volume = link.getVolume(),
-            film = filmToSteps(link.getFilm()),
-            nativeMode = nativeMode,
-            dof = if (nativeMode == Viture.MODE_NATIVE) link.nativeGetDof() else -1,
-            displaySize = if (nativeMode == Viture.MODE_NATIVE) link.nativeGetDisplaySize() else -1,
-            displayDistance = if (nativeMode == Viture.MODE_NATIVE) link.nativeGetDisplayDistance() else -1,
-            sideMode = if (nativeMode == Viture.MODE_NATIVE) link.nativeGetSideMode() else -1,
-            // One getter without an answer keeps what this link said before (a new link starts at -1).
-            wearStatus = link.getWearStatus().let { if (it >= 0) it else s.wearStatus },
-            displayMode = if (nativeMode == Viture.MODE_NATIVE) readDisplayMode() else link.getDisplayModeSafe(),
-        )
+    /**
+     * Re-reads every value we display, soon: not before a display mode sent last has settled, as the
+     * glasses lose commands while they switch, nor before the second read of a try with no reply
+     * ([ReadPlan]). Any number of calls until then give one read (#253). Any thread.
+     */
+    fun refreshAll() {
+        worker.removeCallbacks(refresh)
+        worker.postAtTime(refresh, plan.due(SystemClock.uptimeMillis(), modeSettledAt))
+    }
+
+    /** Reads of every value since the app started, and the time the last one took ([logInfo]). Worker thread only. */
+    private var reads = 0
+    private var lastReadMs = 0L
+
+    /** Worker thread only: reads every value now, into the state. A second read follows when the glasses did not reply. */
+    private fun readState(): GlassesReading {
+        val t = SystemClock.uptimeMillis()
+        val second = plan.isSecond(t)
+        reported.clear()
+        val read = GlassesReading.of(link, _state.value.supportsNativeDof, stopAtSilence = !second, last = plan.last) { readDisplayMode() }
+        val now = SystemClock.uptimeMillis()
+        reads++; lastReadMs = now - t
+        // The mode from before a switch must not pass for the one the glasses are in.
+        var modeLost = false
+        if (t >= modeSettledAt) {
+            if ((read[GlassesValue.DisplayMode] ?: -1) >= 0) {
+                modeUnread = false
+                // Before the state, whose collectors look at [currentCanvas].
+                synchronized(askedLock) { if (asked?.sent == true) asked = null }
+            } else modeLost = modeUnread
+        }
+        _state.update { read.into(it, reported).let { s -> if (modeLost) s.copy(displayMode = -1) else s } }
+        // A read during a switch (a link that opened again in the middle of it) may still have the old mode.
+        if (plan.done(now, second, read.silent, read.answered) || t < modeSettledAt) refreshAll()
+        return read
     }
 
     /**
@@ -920,7 +975,7 @@ class GlassesController(
         // From now on this is the canvas to count on; the command may wait for a switch in flight.
         val request = Asked(canvas, SystemClock.uptimeMillis() + CANVAS_ASKED_MS)
         val turn = synchronized(askedLock) { asked = request; ++canvasTurn }
-        runWhenConnected {
+        runWhenConnected(dropped = { canvasDropped(canvas, turn) }, waitMs = CANVAS_ASKED_MS) {
             if (_state.value.phase != Phase.Connected) { forgetAsked(canvas); return@runWhenConnected }
             awaitModeSettled()
             // Several calls can queue up behind a switch (a film opened and closed again at once):
@@ -950,7 +1005,7 @@ class GlassesController(
             // The glasses pan UltraWide with head tracking: it only works in Anchor.
             if (canvas == Canvas.UltraWide && link.nativeGetDof() != Viture.DOF_3) {
                 log("UltraWide needs Anchor; switching head tracking to Anchor first")
-                report("native_set_dof", link.nativeSetDof(Viture.DOF_3))
+                if (report("native_set_dof", link.nativeSetDof(Viture.DOF_3))) _state.update { it.copy(dof = Viture.DOF_3) }
             }
             val picked = if (checkReadBack && canvas.wideCodes.isNotEmpty()) pickWide(canvas) else canvas.code(prefer120Hz)
             if (picked == null) {
@@ -974,25 +1029,38 @@ class GlassesController(
             val fallback = canvas.fallback
             if (r != Viture.SUCCESS && fallback != null) {
                 mode = fallback
-                modeSentAt = 0L // refused: nothing is switching
                 r = sendDisplayMode(mode)
             }
             report("native_set_display_mode(${canvas.label})", r)
             if (r == Viture.SUCCESS) {
                 preferredDisplayMode = mode
                 onPreferredDisplayModeChanged?.invoke(mode)
-                // The read-back catches up within the settle time; until then the asked canvas stands,
-                // and a read once it has settled makes currentCanvas true again without a callback.
-                synchronized(askedLock) { if (asked === request) asked = Asked(canvas, SystemClock.uptimeMillis() + MODE_SETTLE_MS) }
-                worker.postDelayed({ refreshAll() }, MODE_SETTLE_MS)
+                // The read-back catches up within the settle time; until the read after it (asked for
+                // below) the asked canvas stands.
+                synchronized(askedLock) { if (asked === request) asked = Asked(canvas, SystemClock.uptimeMillis() + CANVAS_SENT_MS, sent = true) }
                 log("Glasses canvas -> ${canvas.label} (${Viture.nativeDisplayModeName(mode)}); expect a display re-plug")
                 watchWide(canvas, mode)
             } else {
-                modeSentAt = 0L
                 forgetAsked(canvas)
             }
             refreshAll()
         }
+    }
+
+    /**
+     * The command of [setCanvas] call [turn] will not run. If it is still the newest one and was to
+     * leave 3D SBS (a film that ended), its canvas stays what the glasses should be in: the next session
+     * start applies it. Without that the glasses would be kept in the 3D SBS of a film long over.
+     */
+    private fun canvasDropped(canvas: Canvas, turn: Int) {
+        synchronized(askedLock) {
+            if (turn != canvasTurn) return
+            if (asked?.canvas == canvas) asked = null
+        }
+        if (canvas == Canvas.Sbs3D || Canvas.of(preferredDisplayMode) == canvas) return
+        preferredDisplayMode = canvas.code(prefer120Hz)
+        onPreferredDisplayModeChanged?.invoke(preferredDisplayMode)
+        log("Glasses canvas -> ${canvas.label} not sent; the next session start does it")
     }
 
     /** [canvas] was not sent or not taken: the glasses' own report counts again. */
@@ -1044,7 +1112,7 @@ class GlassesController(
             }
         } else if (next == ModeTries.Next.Send) {
             var r = sendDisplayModeAcross(target, stale)
-            if (r != Viture.SUCCESS) { Thread.sleep(1500); modeSentAt = 0L; r = sendDisplayMode(target) }
+            if (r != Viture.SUCCESS) { Thread.sleep(1500); r = sendDisplayMode(target) }
             if (r == Viture.SUCCESS) { modeTries.sent(target); if (wide != null) watchWide(wide, target) }
             report("native_set_display_mode(0x${target.toString(16)}) from 0x${currentMode.toString(16)}", r)
             log("standard mode: display mode 0x${currentMode.toString(16)} -> 0x${target.toString(16)}: ${Viture.describe(r)}")
@@ -1056,7 +1124,7 @@ class GlassesController(
         // yet has not recorded the DoF it replaces.) Not in UltraWide, which is Anchor-only: there
         // the glasses keep theirs until the canvas is another one again.
         val wanted = if (hostImuOpen != null && Canvas.of(preferredDisplayMode) != Canvas.UltraWide) Viture.DOF_OFF else dof
-        if (link.nativeGetDof() != wanted) report("native_set_dof", link.nativeSetDof(wanted))
+        if (link.nativeGetDof() != wanted && report("native_set_dof", link.nativeSetDof(wanted))) _state.update { it.copy(dof = wanted) }
         if (hostImu == null) forgetDofRecord() // the session start's DoF replaces whatever was to be put back
         report("native_recenter", link.nativeRecenter())
         refreshAll()
@@ -1086,10 +1154,10 @@ class GlassesController(
         }
         if (dof == Viture.DOF_3 && link.nativeGetSideMode() == 1) {
             log("Anchor has no side mode; turning side mode off")
-            report("native_set_side_mode", link.nativeSetSideMode(0))
+            if (report("native_set_side_mode", link.nativeSetSideMode(0))) _state.update { it.copy(sideMode = 0) }
             Thread.sleep(PACE_MS)
         }
-        report("native_set_dof", link.nativeSetDof(dof))
+        if (report("native_set_dof", link.nativeSetDof(dof))) _state.update { it.copy(dof = dof) }
         return true
     }
 
@@ -1097,10 +1165,11 @@ class GlassesController(
     private fun setSideModeLocked(on: Boolean) {
         if (on && link.nativeGetDof() == Viture.DOF_3) {
             log("Side mode needs Follow or Off; switching head tracking to Follow")
-            report("native_set_dof", link.nativeSetDof(Viture.DOF_SMOOTH_FOLLOW))
+            if (report("native_set_dof", link.nativeSetDof(Viture.DOF_SMOOTH_FOLLOW))) _state.update { it.copy(dof = Viture.DOF_SMOOTH_FOLLOW) }
             Thread.sleep(PACE_MS)
         }
-        report("native_set_side_mode", link.nativeSetSideMode(if (on) 1 else 0))
+        val side = if (on) 1 else 0
+        if (report("native_set_side_mode", link.nativeSetSideMode(side))) _state.update { it.copy(sideMode = side) }
     }
 
     /** Several values applied in one go (presets). -1 leaves a value alone. */
@@ -1116,19 +1185,21 @@ class GlassesController(
      * read-back are insurance against the firmware swallowing part of a burst.
      */
     override fun applyBatch(b: Batch) = runWhenConnected {
-        var s = readAllLocked(_state.value)
+        // What could not be read counts as different, so it is sent.
+        fun read() = readState().into(_state.value, reported, unread = Viture.ERROR_NO_DATA)
+        var s = read()
         // A preset's head tracking is not applied while the app tracks the head itself.
         if (b.dof >= 0 && b.dof != s.dof && (hostImu == null || b.dof == Viture.DOF_OFF)) {
             if (setDofLocked(b.dof)) {
                 if (hostImu == null) forgetDofRecord() // the preset's DoF replaces whatever was to be put back
                 Thread.sleep(DOF_SETTLE_MS)
-                s = readAllLocked(s)
+                s = read()
             }
         }
         if (b.sideMode >= 0 && b.sideMode != s.sideMode) {
             setSideModeLocked(b.sideMode == 1)
             Thread.sleep(PACE_MS)
-            s = readAllLocked(s)
+            s = read()
         }
         for (pass in 0 until 2) {
             var sent = 0
@@ -1140,19 +1211,26 @@ class GlassesController(
             if (b.volume >= 0 && b.volume != s.volume) { pace(); report("set_volume", link.setVolume(b.volume)) }
             if (sent == 0) break
             Thread.sleep(VERIFY_MS)
-            s = readAllLocked(s)
+            s = read()
             if (pass == 1) log("preset: values still differed after the retry pass (brightness=${s.brightness} size=${s.displaySize} distance=${s.displayDistance})")
         }
-        _state.value = s
     }
     override fun recenter() = runWhenConnected { report("native_recenter", link.nativeRecenter()) }
-    override fun setBrightness(level: Int) = runWhenConnected { report("set_brightness", link.setBrightness(level)); refreshAll() }
-    override fun setVolume(level: Int) = runWhenConnected { report("set_volume", link.setVolume(level)); refreshAll() }
-    override fun setFilmSteps(steps: Int) = runWhenConnected {
-        report("set_film", link.setFilm(steps.coerceIn(0, Viture.BEAST_FILM_STEPS) / Viture.BEAST_FILM_STEPS.toFloat())); refreshAll()
+    override fun setBrightness(level: Int) = setValue("set_brightness", { link.setBrightness(level) }) { it.copy(brightness = level) }
+    override fun setVolume(level: Int) = setValue("set_volume", { link.setVolume(level) }) { it.copy(volume = level) }
+    override fun setFilmSteps(steps: Int) {
+        val n = steps.coerceIn(0, Viture.BEAST_FILM_STEPS)
+        setValue("set_film", { link.setFilm(n / Viture.BEAST_FILM_STEPS.toFloat()) }) { it.copy(film = n) }
     }
-    override fun setDisplaySize(size: Int) = runWhenConnected { report("native_set_display_size", link.nativeSetDisplaySize(size)); refreshAll() }
-    override fun setDisplayDistance(d: Int) = runWhenConnected { report("native_set_display_distance", link.nativeSetDisplayDistance(d)); refreshAll() }
+    override fun setDisplaySize(size: Int) = setValue("native_set_display_size", { link.nativeSetDisplaySize(size) }) { it.copy(displaySize = size) }
+    override fun setDisplayDistance(d: Int) = setValue("native_set_display_distance", { link.nativeSetDisplayDistance(d) }) { it.copy(displayDistance = d) }
+
+    /** Sends one value. Unless the glasses refuse it, it is in the state at once: the read that checks it may have to wait ([refreshAll]). */
+    private fun setValue(what: String, send: () -> Int, taken: (State) -> State) = runWhenConnected {
+        if (report(what, send())) _state.update(taken)
+        refreshAll()
+    }
+
     /** Side mode needs Follow or Off; turning it on in Anchor switches to Follow first. */
     override fun setSideMode(on: Boolean) = runWhenConnected { setSideModeLocked(on); refreshAll() }
 
@@ -1506,8 +1584,8 @@ class GlassesController(
 
     /** One log line with everything the firmware will tell us. */
     fun logInfo() = runWhenConnected {
-        val s = readAllLocked(_state.value)
-        _state.value = s
+        readState()
+        val s = _state.value
         val pid = s.device?.productId ?: -1
         val wear = link.getWearStatus()
         val duty = link.getDutyCycle()
@@ -1521,7 +1599,7 @@ class GlassesController(
                 "sn=${if (s.snHash.isEmpty()) "n/a" else "read"} nativeMode=${s.nativeMode} display=${Viture.nativeDisplayModeName(s.displayMode)} " +
                 "dof=${s.dof} size=${s.displaySize} distance=${s.displayDistance} side=${s.sideMode} brightness=${s.brightness} volume=${s.volume} " +
                 "film=${s.film} wear=${if (wear >= 0) wear else Viture.describe(wear)} duty=${describeDuty(duty)} imuSupport[Hz:raw/pose]=$imu " +
-                "hostImu=${_capabilities.value.hostImu}"
+                "hostImu=${_capabilities.value.hostImu} reads=$reads (last $lastReadMs ms)"
         )
     }
 
@@ -1537,7 +1615,6 @@ class GlassesController(
         awaitModeSettled()
         val before = link.nativeGetDisplayMode()
         val rc = sendDisplayMode(code)
-        if (rc != Viture.SUCCESS) modeSentAt = 0L // refused: nothing is switching
         // The firmware applies the mode asynchronously (DisplayPort retrain): poll the read-back.
         var back = before
         var waitedMs = 0L
@@ -1641,18 +1718,17 @@ class GlassesController(
         applyStandardModeLocked(Viture.DOF_3)
     }
 
-    private fun report(what: String, code: Int) {
-        if (code != Viture.SUCCESS) {
-            log("$what: ${Viture.describe(code)}")
-            _state.update { it.copy(lastError = UiText(R.string.link_refused, "$what: ${Viture.describe(code)}")) }
-        }
+    /** Logs and shows a command that failed; true when it did not. */
+    private fun report(what: String, code: Int): Boolean {
+        if (code == Viture.SUCCESS) return true
+        log("$what: ${Viture.describe(code)}")
+        _state.update { it.copy(lastError = UiText(R.string.link_refused, "$what: ${Viture.describe(code)}")) }
+        return false
     }
-
-    private fun filmToSteps(voltage: Float): Int =
-        if (voltage < 0f) -1 else (voltage * Viture.BEAST_FILM_STEPS + 0.5f).toInt()
 
     private fun onDeviceState(id: Int, value: Int) {
         log("glasses callback id=$id value=$value")
+        reported += id // before the state: a read that ends now must see one of the two
         _state.update {
             when (id) {
                 Viture.CB_BRIGHTNESS -> it.copy(brightness = value)
@@ -1721,6 +1797,8 @@ class GlassesController(
          * mode read back is true (the display-mode callback arrives 2.6-2.8 s after the command).
          */
         private const val MODE_SETTLE_MS = 3_000L
+        /** How long a canvas is trusted after its command went out: the settle time, a second read and some time for each. */
+        private const val CANVAS_SENT_MS = 10_000L
         /** How often [checkWide] looks at the display again while it waits. */
         private const val WIDE_CHECK_MS = 1_000L
         /** Glasses away from USB this long were unplugged (the session's UNPLUG_MS). */
@@ -1733,6 +1811,11 @@ class GlassesController(
          * back, and the queued switch left the glasses in SBS.
          */
         private const val CANVAS_ASKED_MS = 60_000L
+        /**
+         * How long a command waits for the link ([WaitingCommands]): over [ABSENT_MS], for one asked
+         * for while a switch of the display mode enumerates the glasses again, and over some tries to connect.
+         */
+        private const val COMMAND_WAIT_MS = 10_000L
         /** Gap between commands of a batch. */
         private const val PACE_MS = 150L
         private const val KEY_DOF_BEFORE = "dofBefore"
