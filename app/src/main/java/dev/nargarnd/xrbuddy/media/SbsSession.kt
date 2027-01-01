@@ -78,6 +78,8 @@ class SbsSession(private val app: XrBuddyApp) {
         const val FILM_PREFS = "sbs"
         const val FILM_STRENGTH = "strength"
         const val MAX_RECENT = 12
+        /** How often the position of a film that plays is stored. */
+        const val SAVE_EVERY_MS = 30_000L
         /** How long [start] waits for the film to be read before the glasses switch. */
         const val GATE_MS = 8_000L
         /**
@@ -462,8 +464,9 @@ class SbsSession(private val app: XrBuddyApp) {
      * gone) and fills in missing durations. Slow (opens each file); call off the main thread's hot path.
      */
     suspend fun refreshRecent() {
+        val before = _recent.value
         val checked = withContext(Dispatchers.IO) {
-            _recent.value.mapNotNull { r ->
+            before.mapNotNull { r ->
                 val ok = runCatching { app.contentResolver.openFileDescriptor(r.uri, "r")?.use { true } ?: false }.getOrDefault(false)
                 when {
                     !ok -> null
@@ -472,10 +475,12 @@ class SbsSession(private val app: XrBuddyApp) {
                 }
             }
         }
-        val gone = _recent.value.filter { r -> checked.none { it.uri == r.uri } }
+        // Of the films looked at: one opened meanwhile was not.
+        val gone = before.filter { r -> checked.none { it.uri == r.uri } }
         if (gone.isNotEmpty()) log("SBS: ${gone.size} recent video(s) no longer readable; dropped")
         gone.forEach { forget(it.uri) }
-        saveRecent(_recent.value.map { r -> checked.firstOrNull { it.uri == r.uri } ?: r })
+        // Only a duration that is missing: a position and a duration saved meanwhile stay.
+        saveRecent(_recent.value.map { r -> if (r.durationMs > 0) r else r.copy(durationMs = checked.firstOrNull { it.uri == r.uri }?.durationMs ?: 0L) })
     }
 
     /** A small frame of [uri] for the player card and the sheet (memory, then disk cache, then the file). */
@@ -915,7 +920,18 @@ class SbsSession(private val app: XrBuddyApp) {
         acquireWakeLock()
         publishPlaying()
         tickerJob?.cancel()
-        tickerJob = scope.launch { while (isActive) { publishPlaying(); delay(500) } }
+        tickerJob = scope.launch {
+            var savedAt = SystemClock.elapsedRealtime()
+            while (isActive) {
+                publishPlaying()
+                // Now and then, for a process that ends with no stop (a crash, an update of the app, #250).
+                if (player?.isPlaying == true && SystemClock.elapsedRealtime() - savedAt >= SAVE_EVERY_MS) {
+                    savedAt = SystemClock.elapsedRealtime()
+                    savePosition()
+                }
+                delay(500)
+            }
+        }
         // The phone becomes the film remote (the trackpad shows it while a film plays), also when no
         // session restart opened the trackpad for the switch to 3D SBS.
         if (!remoteOpened && app.session.state.value is SessionManager.State.Active) {
@@ -954,12 +970,15 @@ class SbsSession(private val app: XrBuddyApp) {
     fun play() { player?.let { if (!it.playWhenReady) { it.play(); publishPlaying() } } }
 
     fun togglePause() { player?.let { if (it.isPlaying) it.pause() else it.play(); publishPlaying() } }
-    fun seekTo(ms: Long) {
-        player?.let { it.seekTo(ms.coerceIn(0L, it.duration.coerceAtLeast(0L))); publishPlaying() }
-        _depth.value?.reset()
-    }
-    fun seekBy(ms: Long) {
-        player?.let { it.seekTo((it.currentPosition + ms).coerceIn(0L, it.duration.coerceAtLeast(0L))); publishPlaying() }
+    fun seekTo(ms: Long) = jump { ms }
+    fun seekBy(ms: Long) = jump { it.currentPosition + ms }
+
+    private fun jump(to: (Player) -> Long) {
+        player?.let {
+            it.seekTo(to(it).coerceIn(0L, it.duration.coerceAtLeast(0L)))
+            publishPlaying()
+            if (!it.playWhenReady) savePosition() // the pause saved the place before the jump
+        }
         _depth.value?.reset() // a jump is a scene cut as far as depth smoothing goes
     }
 
@@ -1195,6 +1214,11 @@ class SbsSession(private val app: XrBuddyApp) {
             }
         }
         override fun onCues(cueGroup: CueGroup) { _cues.value = cueGroup.cues }
+        /**
+         * Every pause, whoever asked for it (the remote, a tour, another app that took the audio). Not
+         * a phone call's: the player still wants to play, and the last save is 30 s old at most.
+         */
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) { if (!playWhenReady) savePosition() }
         override fun onPlaybackStateChanged(playbackState: Int) {
             // Ready with no word from the track list (it always comes first): the glasses may switch.
             if (playbackState == Player.STATE_READY) gate?.complete(null)
