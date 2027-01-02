@@ -919,4 +919,18 @@ class XrealTest {
         assertFalse(told)
         server.close()
     }
+
+    @Test fun theModeIsReadAgainInAnchorAndAFewTimesWithNoAnswer() {
+        val watch = OneSModeWatch()
+        assertFalse(watch.again(null)) // nothing read yet
+        fun read(mode: OneSMode?): Boolean { watch.onRead(mode); return watch.again(mode) }
+        repeat(5) { assertTrue(read(OneSMode.Anchor)) }
+        assertFalse(read(OneSMode.Follow))
+        assertFalse(read(OneSMode.SideView))
+        assertEquals(listOf(true, true, true, false, false), List(5) { read(null) })
+        assertTrue(read(OneSMode.Anchor)) // an answer, and the count starts again
+        assertTrue(read(null))
+        watch.reset()
+        assertFalse(watch.again(null))
+    }
 }

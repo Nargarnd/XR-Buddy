@@ -629,6 +629,15 @@ class SessionManager(
                 closeSpaceLocked(v.reason.toString(), report = false, keepWindows = true)
                 return
             }
+            // The glasses refused the stream, or it ended (an XREAL 1S in Anchor, #289): no wait for
+            // samples that can't come, and no window opens into a space that closes at once.
+            is dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Stopped -> {
+                log("XR Space: not opened (head tracking stopped: ${v.reason})")
+                // A reason that lasts greys the entry by itself, and goes with its cause.
+                spaceRefused = if (spaceUnavailable() == null) UiText(R.string.home_space_refused, v.reason) else null
+                closeSpaceLocked(v.reason.toString(), report = false, keepWindows = true)
+                return
+            }
             is dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Passed -> log("XR Space: head tracking check passed (${v.figures})")
             else -> {
                 log("XR Space: head tracking check had no verdict within ${START_CHECK_MS / 1000} s; the space opens")

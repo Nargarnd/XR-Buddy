@@ -65,3 +65,21 @@ sealed class OneSChange {
         }
     }
 }
+
+/**
+ * Whether the mode is read again soon while the 1S panel is closed. In Anchor yes: XR Space is greyed
+ * out then, and a switch to another mode can come without a key. After a read with no answer too, a
+ * few times. In another mode no: a stream reads the mode itself before it starts.
+ */
+class OneSModeWatch {
+    private var missed = 0
+
+    fun onRead(mode: OneSMode?) { missed = if (mode == null) missed + 1 else 0 }
+
+    fun again(mode: OneSMode?): Boolean = mode == OneSMode.Anchor || (mode == null && missed in 1..MISSED_MAX)
+
+    /** The next read gets all its tries again. */
+    fun reset() { missed = 0 }
+
+    private companion object { const val MISSED_MAX = 3 }
+}

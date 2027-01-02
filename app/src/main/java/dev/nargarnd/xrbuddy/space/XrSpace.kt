@@ -217,7 +217,8 @@ class XrSpace(
 
     /**
      * The head tracker's start check (#101), waited for up to [ms]: Failed when XR Buddy reads these
-     * glasses' motion sensor wrong; Pending when it has no verdict in time (the space opens then).
+     * glasses' motion sensor wrong; Stopped, at once, when head tracking ended meanwhile; Pending
+     * when it has no verdict in time (the space opens then).
      */
     suspend fun awaitStartCheck(ms: Long): dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict {
         val v = withTimeoutOrNull(ms) {
@@ -227,6 +228,7 @@ class XrSpace(
         tracking.lastCheck = when (v) {
             is dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Passed -> "passed: ${v.figures}"
             is dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Failed -> "failed: ${v.reason} (${v.figures})"
+            is dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Stopped -> "no verdict: head tracking stopped (${v.reason})"
             else -> "no verdict within ${ms / 1000} s"
         }
         return v
