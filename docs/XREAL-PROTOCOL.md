@@ -132,7 +132,8 @@ the event. It carries no brightness level. Reading both values also catches mode
 without a button notification. Automatic refresh never writes a level. A range change
 cancels an old slider gesture. Before a write the driver checks
 the count again. It discards an out-of-range slider request. For a saved 1S preset
-above the current limit, it applies the maximum that the glasses just reported. It then reads the actual level. For the level
+above the current limit, it applies the maximum that the glasses just reported, or 9 if they
+do not report a valid range. It then reads the actual level. For the level
 getter, a successful empty reply means zero. Missing readback leaves the displayed value
 unconfirmed. A single read timeout does not tear down a working tracking connection.
 A new preset carries the exact 1S value separately from its common step.
