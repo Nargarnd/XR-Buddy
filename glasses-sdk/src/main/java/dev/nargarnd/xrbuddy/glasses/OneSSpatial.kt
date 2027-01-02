@@ -78,7 +78,7 @@ class OneSModeWatch {
 
     fun again(mode: OneSMode?): Boolean = mode == OneSMode.Anchor || (mode == null && missed in 1..MISSED_MAX)
 
-    /** The link closed: the next one starts from nothing. */
+    /** The next read gets all its tries again. */
     fun reset() { missed = 0 }
 
     private companion object { const val MISSED_MAX = 3 }

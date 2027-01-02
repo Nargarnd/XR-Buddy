@@ -316,7 +316,8 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
     private val modeWatch = OneSModeWatch()
     // With the panel closed nothing else reads the mode, and Anchor decides if XR Space can open.
     private val refreshMode = Runnable {
-        if (!brightnessMonitor.observed && !trackingBusy && linkAllowed()) link?.let {
+        if (trackingBusy) return@Runnable // afterStream reads it
+        if (!brightnessMonitor.observed && linkAllowed()) link?.let {
             syncSpatial(it, manual = true)
             modeWatch.onRead(_state.value.oneSSpatial.mode)
         }
@@ -327,6 +328,12 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         if (link != null && modeWatch.again(_state.value.oneSSpatial.mode)) refreshModeIn(MODE_RECHECK_MS)
     }
 
+    /** Something may have changed the mode: a new read, with its own tries. */
+    private fun readModeSoon() {
+        modeWatch.reset()
+        refreshModeIn(SPATIAL_SETTLE_MS)
+    }
+
     private fun refreshModeIn(delayMs: Long) {
         worker.removeCallbacks(refreshMode)
         worker.postDelayed(refreshMode, delayMs)
@@ -334,7 +341,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
 
     /** Nothing read the mode during the stream: a key may have changed it. And the link is not needed for it any more. */
     private fun afterStream() {
-        if (isOneS && link != null) refreshModeIn(SPATIAL_SETTLE_MS)
+        if (isOneS && link != null) readModeSoon()
         scheduleIdleRelease()
     }
     @Volatile private var config: XrealConfig? = null
@@ -462,7 +469,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
                 worker.post {
                     if (link === opened && workerSelection === selection) {
                         brightnessMonitor.onKey()
-                        if (!brightnessMonitor.observed && !trackingBusy) refreshModeIn(SPATIAL_SETTLE_MS)
+                        if (!brightnessMonitor.observed && !trackingBusy) readModeSoon()
                         if (held && brightnessMonitor.observed && !trackingBusy) {
                             note("screen key", "long press")
                             screenFeedback(Feedback.LongPress)
