@@ -1,8 +1,10 @@
 package dev.nargarnd.xrbuddy.glasses
 
 import dev.nargarnd.xrbuddy.glasses.XrealProtocol.Reply
+import dev.nargarnd.xrbuddy.text.UiText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -26,6 +28,14 @@ class OneSSpatialTest {
         }
         assertEquals(if (stabilization == null) listOf(0x28B5) else listOf(0x28B5, 0x28A6), queries)
         return state
+    }
+
+    @Test fun anchorRequiresFollowBeforeHostTracking() {
+        for (reply in listOf(Reply.Ok, Reply.Number(0))) {
+            assertEquals(UiText(R.string.xreal_tracking_follow), OneSSpatial.trackingUnavailable(OneSSpatial.modeOf(reply)))
+        }
+        assertNull(OneSSpatial.trackingUnavailable(OneSMode.Follow))
+        assertNull(OneSSpatial.trackingUnavailable(OneSSpatial.modeOf(Reply.None)))
     }
 
     @Test fun anchorAndSideViewDoNotQueryTheFollowSetting() {

@@ -1,7 +1,6 @@
 package dev.nargarnd.xrbuddy.space
 
 import dev.nargarnd.xrbuddy.R
-import dev.nargarnd.xrbuddy.session.GlassesDisplayMonitor
 import dev.nargarnd.xrbuddy.text.UiText
 
 /** The session's rules for XR Space (the plan, 3b.1 to 3b.3), apart from Android so that unit tests reach them. */
@@ -65,23 +64,10 @@ object SpaceRules {
     const val LEAD_FIXED_MS = 10f
 
     /**
-     * The 1S has no USB control interface here. Only keep its space through a restart on the same
-     * live 2D display. A reused Android display id after removal has a different plug number.
+     * On a session stop: true when XR Space closes with it (a stop asked for, or the glasses off
+     * USB); false when only its host goes and it comes back with the session (a restart, a re-plug).
      */
-    internal fun same1sDisplay(opened: GlassesDisplayMonitor.Info, now: GlassesDisplayMonitor.Info?): Boolean =
-        now != null && now.width in 1..1920 && now.height in 1..now.width && opened.samePlugAs(now)
-
-    /** [restart1s] is supplied only for an internal restart while the 1S is still selected. */
-    fun closesOnStop(
-        userRequested: Boolean,
-        usbPresent: Boolean,
-        opened1s: GlassesDisplayMonitor.Info? = null,
-        restart1s: GlassesDisplayMonitor.Info? = null,
-    ): Boolean = when {
-        userRequested -> true
-        opened1s != null -> !same1sDisplay(opened1s, restart1s)
-        else -> !usbPresent
-    }
+    fun closesOnStop(userRequested: Boolean, usbPresent: Boolean): Boolean = userRequested || !usbPresent
 
     /**
      * The status line of a Ready entry: the windows that come back ([lastWindows]), and on a model

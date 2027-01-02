@@ -60,15 +60,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nargarnd.xrbuddy.glasses.Canvas
 import dev.nargarnd.xrbuddy.glasses.GlassesBatch
 import dev.nargarnd.xrbuddy.glasses.GlassesController
+import dev.nargarnd.xrbuddy.glasses.XrealGlasses
+import dev.nargarnd.xrbuddy.session.GlassesSelector
 import dev.nargarnd.xrbuddy.glasses.OneSBrightness
-import dev.nargarnd.xrbuddy.glasses.OneSDisplay
-import dev.nargarnd.xrbuddy.glasses.OneSMode
 import dev.nargarnd.xrbuddy.glasses.Viture
 import dev.nargarnd.xrbuddy.text.UiText
 import dev.nargarnd.xrbuddy.ui.theme.Divider
 import dev.nargarnd.xrbuddy.ui.theme.IconSquare
 import dev.nargarnd.xrbuddy.ui.theme.Pill
-import dev.nargarnd.xrbuddy.ui.theme.PrimaryButton
 import dev.nargarnd.xrbuddy.ui.theme.QuietButton
 import dev.nargarnd.xrbuddy.ui.theme.SectionLabel
 import dev.nargarnd.xrbuddy.ui.theme.Segmented
@@ -163,7 +162,7 @@ internal fun matches(p: GlassesPreset, s: GlassesState): Boolean {
         return want == have
     }
     val brightnessMatches = s.oneSBrightness?.let {
-        same(OneSBrightness.target(p.brightness, p.brightness1s) ?: -1, it.level)
+        same(OneSBrightness.target(p.brightness, p.brightness1s, it.count) ?: -1, it.level)
     } ?: same(p.brightness, s.brightness)
     return same(p.dof, s.dof) && brightnessMatches && same(p.film, s.film) &&
         same(p.size, s.displaySize) && same(p.volume, s.volume) &&
@@ -257,11 +256,13 @@ fun HudControls(app: XrBuddyApp) {
 
 /** Both the home card and the full panel use the same brightness range and command. */
 @Composable
-internal fun BrightnessSlider(glasses: XrGlasses, state: GlassesState) {
+internal fun BrightnessSlider(glasses: GlassesSelector, state: GlassesState) {
+    val driver by glasses.active.collectAsStateWithLifecycle()
+    val xreal = driver as? XrealGlasses
     val native = state.oneSBrightness
-    if (native != null) {
-        LifecycleResumeEffect(glasses, state.device) {
-            val stop = glasses.observeBrightness()
+    if (native != null && xreal != null) {
+        LifecycleResumeEffect(xreal, state.device) {
+            val stop = xreal.observeBrightness()
             onPauseOrDispose { stop() }
         }
     }
@@ -274,161 +275,21 @@ internal fun BrightnessSlider(glasses: XrGlasses, state: GlassesState) {
             { v ->
                 val index = v.roundToInt()
                 when {
+                    native != null && level < 0 && index == 0 -> context.getString(R.string.glasses_brightness_range, max)
                     native == null && level < 0 -> "—"
                     native?.confirmed == false && index == level ->
                         context.getString(R.string.glasses_brightness_unconfirmed, index, max)
                     else -> "$index / $max"
                 }
             },
-            unreadText = if (native != null && level < 0) stringResource(R.string.glasses_brightness_range, max) else null,
         ) { value ->
             val index = value.roundToInt()
             val current = glasses.state.value
             // Ignore a gesture started on a different device or before the range changed.
             if (current.device == state.device && current.oneSBrightness?.maxIndex == native?.maxIndex) {
                 if (native == null) glasses.setBrightness(index)
-                else glasses.applyBatch(GlassesBatch(brightness1s = index))
+                else if (glasses.active.value === xreal) xreal.applyBatch(GlassesBatch(brightness1s = index))
             }
-        }
-    }
-}
-
-/** Device modes are independent of the VITURE DoF settings and presets. */
-@Composable
-private fun OneSSpatialControls(glasses: XrGlasses, state: GlassesState, connected: Boolean) {
-    val spatial = state.oneSSpatial
-    val busy = spatial.pending || state.oneSDisplay.pending
-    val mode = spatial.mode
-    val stabilized = spatial.stabilized
-    val unread = stringResource(R.string.glasses_1s_unread)
-    val disabled = when {
-        !connected -> stringResource(R.string.glasses_link_none)
-        spatial.tracking -> stringResource(R.string.glasses_1s_tracking)
-        busy -> stringResource(R.string.glasses_1s_pending)
-        mode == null -> unread
-        else -> null
-    }
-    val needsRead = mode == null || (mode == OneSMode.Follow && stabilized == null) || spatial.failed
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel(stringResource(R.string.glasses_1s_mode), Modifier.weight(1f))
-            if (mode == OneSMode.SideView) {
-                Text(stringResource(R.string.glasses_side), color = Xr.TextMuted, fontSize = XrType.Small)
-            }
-            if (connected && !busy && needsRead) {
-                QuietButton(stringResource(R.string.glasses_1s_refresh), color = Xr.Accent) { glasses.refreshBrightness() }
-            }
-        }
-        AvailableWhen(disabled, showReason = connected) {
-            val modes = listOf(OneSMode.Anchor, OneSMode.Follow)
-            Segmented(
-                options = listOf(0 to stringResource(R.string.glasses_1s_anchor), 1 to stringResource(R.string.glasses_dof_follow)),
-                selected = mode?.let(modes::indexOf) ?: -1, modifier = Modifier.fillMaxWidth(),
-            ) { index ->
-                val next = modes[index]
-                if (disabled == null && mode != next) glasses.setOneSMode(next)
-            }
-        }
-        val label = stringResource(R.string.glasses_1s_stabilizer)
-        if (mode == OneSMode.Anchor || mode == OneSMode.SideView) {
-            ValueRow(label, stringResource(R.string.glasses_1s_follow_only))
-        } else if (mode == null || stabilized == null) {
-            ValueRow(label, unread)
-        } else {
-            AvailableWhen(disabled, showReason = false) {
-                ToggleRow(label, stabilized) { enabled ->
-                    if (disabled == null && mode == OneSMode.Follow) glasses.setOneSStabilizer(enabled)
-                }
-            }
-        }
-        if (connected && !busy && spatial.failed) {
-            Text(stringResource(R.string.glasses_1s_failed), color = Xr.Warn, fontSize = XrType.Caption)
-        }
-    }
-}
-
-/** The 1S labels its five scale presets in inches at the current distance. */
-@Composable
-private fun OneSDisplayControls(glasses: XrGlasses, state: GlassesState, connected: Boolean) {
-    val display = state.oneSDisplay
-    val size = display.sizePercent
-    val distance = display.distanceMetres
-    val distances = OneSDisplay.Field.Distance.stops
-    val mode = state.oneSSpatial.mode
-    val context = LocalContext.current
-    val unread = stringResource(R.string.glasses_1s_unread)
-
-    fun canAdjust(current: GlassesState) = connected && current.phase == GlassesController.Phase.Connected &&
-        current.device == state.device && current.oneSSpatial.mode == mode &&
-        (mode == OneSMode.Anchor || mode == OneSMode.Follow) &&
-        !current.oneSSpatial.tracking && !current.oneSSpatial.pending && !current.oneSDisplay.pending
-
-    val ready = canAdjust(state)
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            SectionLabel(stringResource(R.string.glasses_1s_screen), Modifier.weight(1f))
-            if (ready && (size == null || distance == null || display.feedback == OneSDisplay.Feedback.Rejected)) {
-                QuietButton(stringResource(R.string.glasses_1s_refresh), color = Xr.Accent) { glasses.refreshBrightness() }
-            }
-        }
-        // Cancel a drag if the glasses, mode or availability changes before release.
-        key(state.device, mode, ready, distance) {
-            ValueSlider(
-                stringResource(R.string.glasses_distance), (distance ?: distances.first()).toFloat(),
-                distances.first().toFloat()..distances.last().toFloat(), distances.size - 2,
-                { context.getString(R.string.glasses_1s_distance_value, it.roundToInt()) },
-                enabled = ready && distance != null, unreadText = if (distance == null) unread else null,
-            ) { value ->
-                val current = glasses.state.value
-                if (distance != null && canAdjust(current) && current.oneSDisplay.distanceMetres == distance) {
-                    glasses.setOneSScreenDistance(value.roundToInt())
-                }
-            }
-        }
-        val actual = display.inches?.let { stringResource(R.string.glasses_1s_inches, it) }
-            ?: size?.let { stringResource(R.string.glasses_1s_size_value, it) } ?: unread
-        ValueRow(stringResource(R.string.glasses_size), actual)
-        if (distance != null && display.sizeOptions.isNotEmpty()) {
-            val disabled = when {
-                !connected -> stringResource(R.string.glasses_link_none)
-                state.oneSSpatial.tracking -> stringResource(R.string.glasses_1s_tracking)
-                mode == OneSMode.SideView -> stringResource(R.string.glasses_1s_screen_modes)
-                size == null || mode == null -> unread
-                !ready -> stringResource(R.string.glasses_1s_pending)
-                else -> null
-            }
-            key(state.device, mode, distance, display.menu) {
-                AvailableWhen(disabled, showReason = false) {
-                    Segmented(
-                        options = display.sizeOptions.map { (percent, inches) ->
-                            percent to stringResource(R.string.glasses_1s_inches_short, inches)
-                        },
-                        selected = display.selectedPercent ?: -1, modifier = Modifier.fillMaxWidth(),
-                    ) { percent ->
-                        val current = glasses.state.value
-                        if (disabled == null && canAdjust(current) && current.oneSDisplay.sizePercent != null &&
-                            current.oneSDisplay.distanceMetres == distance && current.oneSDisplay.menu == display.menu) {
-                            glasses.setOneSScreenSize(percent, distance)
-                        }
-                    }
-                }
-            }
-        }
-        PrimaryButton(stringResource(R.string.glasses_recenter), Icons.Filled.CenterFocusStrong, enabled = ready) {
-            if (canAdjust(glasses.state.value)) glasses.recenterOneS()
-        }
-        val note = when {
-            connected && mode == OneSMode.SideView -> R.string.glasses_1s_screen_modes
-            !ready -> null // The mode section already explains why these controls are disabled.
-            else -> when (display.feedback) {
-                OneSDisplay.Feedback.Accepted -> R.string.glasses_1s_recenter_accepted
-                OneSDisplay.Feedback.Rejected -> R.string.glasses_1s_failed
-                OneSDisplay.Feedback.LongPress -> R.string.glasses_1s_long_press
-                null -> null
-            }
-        }
-        if (note != null) {
-            Text(stringResource(note), color = if (note == R.string.glasses_1s_failed) Xr.Warn else Xr.TextDim, fontSize = XrType.Caption)
         }
     }
 }
@@ -438,13 +299,15 @@ private fun OneSDisplayControls(glasses: XrGlasses, state: GlassesState, connect
  * glasses show (Standard / Wide / 3D / HUD) is the trackpad's Mode button.
  */
 @Composable
-fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: UiText? = null, onConnect: () -> Unit = {}) {
+fun GlassesPanel(glasses: GlassesSelector, presets: PresetStore, noControl: UiText? = null, onConnect: () -> Unit = {}) {
     val s by glasses.state.collectAsStateWithLifecycle()
     val presetList by presets.presets.collectAsStateWithLifecycle()
     var saveDialog by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<GlassesPreset?>(null) }
     var editorOpen by remember { mutableStateOf(false) }
     var sizeMenu by remember { mutableStateOf(false) }
+    val driver by glasses.active.collectAsStateWithLifecycle()
+    val xreal = driver as? XrealGlasses
     val connected = s.phase == GlassesController.Phase.Connected
     // Controls these glasses don't have are greyed. Display-only glasses have none: one banner says
     // so and the controls are greyed without repeating it.
@@ -474,9 +337,7 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: UiText? = 
                 color = if (s.phase == GlassesController.Phase.Error) Xr.Bad else Xr.TextDim, fontSize = XrType.Small,
             )
         }
-        if (displayOnly && caps.hostImu) {
-            Text(stringResource(R.string.xreal_controls), color = Xr.TextMuted, fontSize = XrType.Small)
-        } else if (caps.ownTrackingByHand) {
+        if (caps.ownTrackingByHand) {
             Text(stringResource(R.string.xreal_usb_controls), color = Xr.TextMuted, fontSize = XrType.Small)
         } else if (displayOnly) {
             Text(if (name.isEmpty()) stringResource(R.string.glasses_display_only) else stringResource(R.string.glasses_display_only_of, name), color = Xr.TextMuted, fontSize = XrType.Small)
@@ -502,9 +363,9 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: UiText? = 
             }
         }
 
-        if (s.oneSBrightness != null) {
-            OneSSpatialControls(glasses, s, connected && noControl == null)
-            OneSDisplayControls(glasses, s, connected && noControl == null)
+        if (s.oneSBrightness != null && xreal != null) {
+            OneSSpatialControls(xreal, s, connected && noControl == null)
+            OneSDisplayControls(xreal, s, connected && noControl == null)
         } else if (!caps.dof || s.supportsNativeDof || !connected) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 SectionLabel(stringResource(R.string.glasses_tracking))
@@ -529,14 +390,14 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: UiText? = 
             AvailableWhen(missing(caps.brightness, R.string.common_brightness), showReason = !displayOnly) {
                 BrightnessSlider(glasses, s)
             }
-            if (caps.brightness && s.oneSBrightness != null) {
+            if (caps.brightness && s.oneSBrightness != null && xreal != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         stringResource(if (s.oneSBrightness?.count == null) R.string.glasses_brightness_fallback
                             else R.string.glasses_brightness_buttons),
                         modifier = Modifier.weight(1f), color = Xr.TextDim, fontSize = XrType.Caption,
                     )
-                    QuietButton(stringResource(R.string.glasses_brightness_refresh), color = Xr.Accent) { glasses.refreshBrightness() }
+                    QuietButton(stringResource(R.string.glasses_brightness_refresh), color = Xr.Accent) { xreal.refreshBrightness() }
                 }
             }
             AvailableWhen(missing(caps.dimming, R.string.glasses_tint), showReason = !displayOnly) {
@@ -547,6 +408,8 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: UiText? = 
                     { v ->
                         val index = v.roundToInt()
                         when {
+                            level < 0 && scale == TintScale.ThreeLevels && index == 0 ->
+                                context.getString(R.string.glasses_tint_unread, scale.maxIndex + 1)
                             scale == TintScale.ThreeLevels -> {
                                 val label = when (index) {
                                     0 -> R.string.glasses_tint_clear
@@ -559,8 +422,6 @@ fun GlassesPanel(glasses: XrGlasses, presets: PresetStore, noControl: UiText? = 
                             else -> "$index / ${scale.maxIndex}"
                         }
                     },
-                    unreadText = if (level < 0 && scale == TintScale.ThreeLevels)
-                        stringResource(R.string.glasses_tint_unread, scale.maxIndex + 1) else null,
                 ) { glasses.setFilmSteps(scale.stepAt(it.roundToInt())) }
             }
             AvailableWhen(missing(caps.volume, R.string.glasses_volume), showReason = !displayOnly) { ValueSlider(stringResource(R.string.glasses_volume), s.volume.toFloat(), 0f..caps.volumeMax.coerceAtLeast(1).toFloat(), caps.volumeMax.coerceAtLeast(1) - 1,

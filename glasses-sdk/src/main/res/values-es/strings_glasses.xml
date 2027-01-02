@@ -11,6 +11,7 @@
     <string name="link_wide_anchor">Wide solo funciona con Fijo</string>
     <string name="tracking_carina">En estas gafas, el seguimiento de la cabeza necesita la biblioteca Carina de VITURE</string>
     <string name="tracking_wide">No en Wide: ahí las gafas mantienen su propio seguimiento de la cabeza</string>
+    <string name="xreal_tracking_follow">Cambia las gafas XREAL de Fijo a Seguir antes de iniciar el seguimiento de la cabeza</string>
     <string name="tracking_not_said">Las gafas no dijeron cómo tienen puesto el seguimiento de la cabeza</string>
     <string name="tracking_kept">En este modo de pantalla, las gafas mantienen su propio seguimiento de la cabeza</string>
     <string name="tracking_not_off">Las gafas no desactivaron su propio seguimiento de la cabeza</string>

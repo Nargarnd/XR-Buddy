@@ -61,19 +61,6 @@
     <!-- The path of the page: its names are main_settings, common_diagnostics and common_check_tracking. -->
     <string name="space_check_tilt">Gravity reads %1$.0f° from up. Put the glasses on and try again. If you wear them, run Settings › Diagnostics &amp; logs › Check head tracking.</string>
     <string name="space_check_clock">The sensor\'s clock runs %1$.2f× the phone\'s. Send a device report.</string>
-    <!-- Follow is the name in the XREAL glasses menu. -->
     <string name="xreal_follow">Before opening XR Space, select Follow in the glasses menu and turn off stabilization.</string>
-    <string name="xreal_try">Use XREAL 1S tracking for this connection</string>
-    <string name="xreal_try_hint">Only for a 1S that the phone shows as a generic display. Unplugging clears this choice.</string>
-    <string name="xreal_controls">XREAL 1S · Motion data only. Use the buttons on the glasses for display settings.</string>
     <string name="xreal_usb_controls">XREAL One series · USB network control for brightness, tint and 2D/3D</string>
-    <string name="xreal_read_only">Read only motion data from the 1S</string>
-    <string name="xreal_read_only_hint">Try this if the controls fail to connect. Unplug the glasses to restore USB control.</string>
-    <string name="xreal_switch_busy">Close XR Space and stop tracking, calibration or sensor checks before switching.</string>
-    <string name="xreal_standard">Select standard 2D on the XREAL 1S, then try again.</string>
-    <string name="xreal_network">No XREAL USB Ethernet link. Reconnect the glasses and check USB Ethernet.</string>
-    <string name="xreal_tcp">USB Ethernet is available, but the 1S did not accept the connection. Close other glasses apps and reconnect.</string>
-    <string name="xreal_silent">Connected to the 1S but received no data. Close other glasses apps and try again.</string>
-    <string name="xreal_format">Data arrived without a usable 1S motion sample. Copy the device report to check the packet format.</string>
-    <string name="xreal_stream">No 1S motion data. Close other glasses apps, reconnect and check head tracking.</string>
 </resources>

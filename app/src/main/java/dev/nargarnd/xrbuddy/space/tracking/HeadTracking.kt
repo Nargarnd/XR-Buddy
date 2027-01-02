@@ -95,12 +95,10 @@ class HeadTracking(
         val t = HeadTracker(if (gyroOnly) GyroOnly() else FusionAhrs())
         t.startCheck.fault = checkFault
         // The glasses' own id where the link gives one, else their model: one bias for each pair.
-        val state = glasses.state.value
-        val factoryFrame = glasses.capabilities.value.factoryImuFrame
-        key = GlassesKey.bias(state.snHash, state.marketName, factoryFrame)
+        key = glasses.state.value.let { s -> GlassesKey.of(s.snHash, s.marketName) }
         // A bias kept under the model's name, from before the serial was read: it is this pair's now (#103).
-        state.takeIf { it.snHash.isNotEmpty() }?.let { s ->
-            if (store.adopt(GlassesKey.bias("", s.marketName, factoryFrame), key)) log("Head tracking: the bias kept under \"${s.marketName}\" now belongs to these glasses (by their serial)")
+        glasses.state.value.takeIf { it.snHash.isNotEmpty() }?.let { s ->
+            if (store.adopt(GlassesKey.legacy(s.marketName), key)) log("Head tracking: the bias kept under \"${s.marketName}\" now belongs to these glasses (by their serial)")
         }
         stored = store.load(key)
         stored?.let { t.bias.set(it.x, it.y, it.z) }
@@ -182,13 +180,11 @@ class HeadTracking(
     /** The samples the running tracker has had (0 while it does not run): the calibration screen measures the rate from it. */
     fun samplesNow(): Long = tracker?.samples ?: 0L
 
-    private fun glassesKey(): String = glasses.state.value.let { s ->
-        GlassesKey.bias(s.snHash, s.marketName, glasses.capabilities.value.factoryImuFrame)
-    }
+    private fun glassesKey(): String = glasses.state.value.let { s -> GlassesKey.of(s.snHash, s.marketName) }
 
     /** Diag: drops the stored bias of the glasses in use, so that the next start learns it from nothing. */
     @Synchronized fun forget() {
-        val k = glassesKey()
+        val k = glasses.state.value.let { s -> GlassesKey.of(s.snHash, s.marketName) }
         store.forget(k)
         stored = null
         log("Head tracking: stored bias forgotten")

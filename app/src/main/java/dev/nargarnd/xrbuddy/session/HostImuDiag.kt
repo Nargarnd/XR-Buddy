@@ -13,8 +13,7 @@ import kotlin.concurrent.thread
  * The link's own stream, as the glasses send it, is `imu_raw`.
  */
 class HostImuDiag(private val glasses: XrGlasses, private val log: (String) -> Unit) {
-    @Volatile private var stats: ImuStats? = null
-    val running get() = stats != null
+    private var stats: ImuStats? = null
     private var since = 0L
     /** The link's thread only: one sample in [ImuStats]' layout (gyro, accel, magnetometer unused, temperature). */
     private val sample = FloatArray(10)

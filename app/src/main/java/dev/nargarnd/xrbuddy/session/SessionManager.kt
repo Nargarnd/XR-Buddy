@@ -50,7 +50,6 @@ import dev.nargarnd.xrbuddy.space.SpaceState
 import dev.nargarnd.xrbuddy.space.XrSpace
 import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
 import dev.nargarnd.xrbuddy.space.tracking.HeadTracking
-import dev.nargarnd.xrbuddy.space.tracking.awaitFirst1sSample
 
 /**
  * The session state machine.
@@ -410,28 +409,6 @@ class SessionManager(
      */
     private var spaceWanted = false
 
-    /** The connection that owns the 1S space, including windows parked since an Exit. */
-    private var opened1s: GlassesDisplayMonitor.Info? = null
-    private var connecting1s: Job? = null
-
-    private fun oneSDriver() = (glasses as? GlassesSelector)?.takeIf {
-        it.isXreal1s || (it.isXrealControl && it.xreal.isOneS)
-    }
-
-    private fun live1s(): GlassesDisplayMonitor.Info? {
-        if (oneSDriver() == null || glasses.currentCanvas != Canvas.Standard) return null
-        // The monitor deliberately holds the old Info for a moment after a display is removed.
-        return displays.display.value?.takeIf { displayManager.getDisplay(it.displayId)?.isValid == true }
-    }
-
-    /** Both the requested display and the one present after waiting must still own these windows. */
-    private suspend fun check1sOwner(requested: GlassesDisplayMonitor.Info?): Boolean {
-        val previous = opened1s ?: return true
-        if (SpaceRules.same1sDisplay(previous, requested) && SpaceRules.same1sDisplay(previous, live1s())) return true
-        closeSpaceLocked("the XREAL 1S display changed")
-        return false
-    }
-
     /** Until when (uptime ms) a switch back to 2D for the space is on its way (#102); 0 when none. */
     private var twoDAskedUntil = 0L
 
@@ -516,7 +493,7 @@ class SessionManager(
         val unavailable = if (open) null else spaceUnavailable()
         return SpaceRules.entry(
             open = open, hostShown = space.hostShown, windows = space.windows.count,
-            starting = s is State.Starting || connecting1s?.isActive == true, unavailable = unavailable, restore = restore,
+            starting = s is State.Starting, unavailable = unavailable, restore = restore,
             kept = if (parked) space.windows.count else 0,
             refused = spaceRefused,
             viaStandard = unavailable != null && spaceViaStandard(),
@@ -548,61 +525,10 @@ class SessionManager(
     fun exitSpace() { scope.launch { sessionMutex.withLock { closeSpaceLocked("closed", keepWindows = true) } } }
 
     /**
-     * The control link and sensor socket can take several seconds to open. Wait outside the
-     * session lock for a fresh sample before creating the space. Its three-second check starts
-     * then, using the same tracker. Stop, Exit and a different display all cancel this open.
-     */
-    private fun await1sLink(one: GlassesSelector, display: GlassesDisplayMonitor.Info, fromRestart: Boolean, restoreAsked: Boolean) {
-        val x = one.xreal
-        val epoch = sessionEpoch
-        if (x.state.value.phase == GlassesController.Phase.Disconnected) x.connect()
-        connecting1s = scope.launch {
-            withTimeoutOrNull(x.startupTimeoutMs) {
-                combine(one.active, x.usbPresent, x.state) { driver, usb, state ->
-                    driver !== x || !usb || state.phase == GlassesController.Phase.Connected || state.phase == GlassesController.Phase.Error
-                }.first { it }
-            }
-            val linked = x.state.value.phase == GlassesController.Phase.Connected
-            val lease = if (linked && one.isXrealControl && x.isOneS && epoch == sessionEpoch &&
-                SpaceRules.same1sDisplay(display, live1s()) && spaceUnavailable() == null
-            ) headTracking.lease() else null
-            try {
-                val before = headTracking.tracker?.samples ?: 0L
-                val received = lease != null && awaitFirst1sSample(
-                    active = { lease.alive && one.isXrealControl && x.isOneS && x.imuInUse && epoch == sessionEpoch },
-                    sample = { headTracking.tracker?.samples ?: 0L },
-                    after = before,
-                )
-                sessionMutex.withLock {
-                    connecting1s = null
-                    if (epoch != sessionEpoch || _state.value !is State.Active) return@withLock
-                    if (!SpaceRules.same1sDisplay(display, live1s())) {
-                        closeSpaceLocked("the XREAL 1S display changed during startup")
-                    } else if (!one.isXrealControl || !x.isOneS) {
-                        closeSpaceLocked("the XREAL 1S driver changed during startup", keepWindows = true)
-                    } else if (received && lease.alive && x.state.value.phase == GlassesController.Phase.Connected) {
-                        openSpaceLocked(fromRestart, restoreAsked, first1sSample = true)
-                    } else {
-                        val reason = spaceUnavailable() ?: x.hostImuUnavailable ?: x.state.value.lastError ?: UiText(R.string.xreal_stream)
-                        spaceRefused = UiText(R.string.home_space_refused, reason)
-                        val stage = if (linked) "first motion sample" else "control link"
-                        log("XR Space: XREAL 1S $stage unavailable ($reason)")
-                        closeSpaceLocked(reason.toString(), report = false, keepWindows = true)
-                    }
-                }
-            } finally {
-                // XrSpace takes its own reference on success. A stale lease cannot stop a later tracker.
-                lease?.release()
-            }
-        }
-    }
-
-    /**
      * With [sessionMutex] held. [fromRestart]: a session start brings back the space a restart closed,
      * or opens the one that waited for a switch to 2D ([twoDRestore]). [restoreAsked]: see [openSpace].
      */
-    private suspend fun openSpaceLocked(fromRestart: Boolean, restoreAsked: Boolean = true, first1sSample: Boolean = false) {
-        if (connecting1s?.isActive == true) return
+    private suspend fun openSpaceLocked(fromRestart: Boolean, restoreAsked: Boolean = true) {
         val s = _state.value as? State.Active
         if (s?.space != null) { log("XR Space: already open"); return }
         // An open that waited for the switch to 2D (#102) goes on as it was asked: not a resume.
@@ -685,17 +611,6 @@ class SessionManager(
         }
         s ?: return
         val kind = SpaceRules.host(glassesHostApps = sessionHostApps)
-        val one = oneSDriver()
-        val controller = one?.takeIf { it.isXrealControl }?.xreal
-        val opening1s = if (one != null) live1s()?.takeIf { it.displayId == s.displayId } else null
-        if (one != null && opening1s == null) {
-            closeSpaceLocked("the XREAL 1S display is gone")
-            return
-        }
-        if (one != null && controller != null && opening1s != null && !first1sSample) {
-            await1sLink(one, opening1s, fromRestart, restoreAsked)
-            return
-        }
         val error = space.open(s.displayId, kind)
             ?: if (space.awaitHost(HOST_WAIT_MS)) null else "its ${kind.label} did not come up"
         if (error != null) {
@@ -715,15 +630,6 @@ class SessionManager(
             }
             is dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Passed -> log("XR Space: head tracking check passed (${v.figures})")
             else -> {
-                // A missing One-series network must not open a space with a frozen camera.
-                if (one != null) {
-                    val failure = if (controller != null) controller.hostImuUnavailable ?: controller.state.value.lastError else one.xrealFailure
-                    val reason = failure ?: UiText(R.string.xreal_stream)
-                    spaceRefused = UiText(R.string.home_space_refused, reason)
-                    log("XR Space: XREAL 1S start check timed out ($reason)")
-                    closeSpaceLocked(reason.toString(), report = false, keepWindows = true)
-                    return
-                }
                 log("XR Space: head tracking check had no verdict within ${START_CHECK_MS / 1000} s; the space opens")
                 // A model whose head tracking is not verified (#116): the check is the guard against
                 // wrong units or axes, and its stream can start late (a rate the glasses do not
@@ -734,16 +640,8 @@ class SessionManager(
                 }
             }
         }
-        // A re-plug can also happen during awaitHost or the IMU check. Never attach kept windows
-        // to a replacement display, even if Android assigned the old display id to it.
-        if (!check1sOwner(opening1s)) return
-        if (opening1s != null && !SpaceRules.same1sDisplay(opening1s, live1s())) {
-            closeSpaceLocked("the XREAL 1S display changed during startup")
-            return
-        }
         spaceRefused = null
         spaceWanted = true
-        opened1s = opening1s
         // The work display's mirror composes layers nobody sees while the space covers it. After a
         // restart the hold is still on: the work display started without the mirror.
         if (kind == XrSpace.Host.Overlay && !desktop.mirrorHeld) log("XR Space: work display mirror ${desktop.holdMirror(true)}")
@@ -786,7 +684,7 @@ class SessionManager(
      * glasses, an unplug.
      */
     private suspend fun closeKeptSpace(why: String) {
-        if (spaceWanted || space.isOpen || space.windows.count > 0 || connecting1s?.isActive == true) sessionMutex.withLock { closeSpaceLocked(why) }
+        if (spaceWanted || space.isOpen || space.windows.count > 0) sessionMutex.withLock { closeSpaceLocked(why) }
     }
 
     /**
@@ -795,8 +693,6 @@ class SessionManager(
      * next open ([SpaceWindows.park]); otherwise they are released and their apps move to the phone.
      */
     private suspend fun closeSpaceLocked(why: String, report: Boolean = true, keepWindows: Boolean = false) {
-        connecting1s?.cancel()
-        connecting1s = null
         val was = spaceWanted || space.isOpen
         spaceWanted = false
         twoDAskedUntil = 0L
@@ -805,7 +701,6 @@ class SessionManager(
         spaceNotice = null
         space.close()
         if (keepWindows) space.windows.park() else space.windows.closeAll()
-        if (space.windows.count == 0) opened1s = null
         val active = _state.value as? State.Active
         active?.takeIf { it.space != null }?.let { _state.value = it.copy(space = null) }
         if (active != null && playerDisplayId == null) runCatching { overlay?.show() }
@@ -2597,7 +2492,6 @@ class SessionManager(
             shell.refresh()
             shell.await(10_000)
         } catch (t: Throwable) {
-            if (opened1s != null) closeSpaceLocked("the shell was not ready for the restart")
             _state.value = State.Error(UiText(R.string.session_no_shizuku, shell.state.value::class.simpleName.orEmpty()))
             log("Session start aborted: shell not ready")
             return
@@ -2632,8 +2526,8 @@ class SessionManager(
                 _state.value = State.Starting(info.displayId, UiText(R.string.session_step_glasses))
                 glasses.autoConnect = true
                 connectGlassesWithRetry()
-            } else if ((_settings.value.protectScreen || oneSDriver()?.isXrealControl == true) && _settings.value.linkPolicy != LinkPolicy.OnDemand) {
-                // The wear sensor or the 1S control link: connect without changing the display mode.
+            } else if (_settings.value.protectScreen && _settings.value.linkPolicy != LinkPolicy.OnDemand) {
+                // The wear sensor needs the link too (#235); the glasses' own mode is left alone.
                 connectGlassesWithRetry(applyMode = false)
             }
             var work = info.displayId
@@ -2705,14 +2599,11 @@ class SessionManager(
                     if (work == info.displayId) space.bringToFront()
                 }
             }
-            // Check parked windows too, even though an Exit means the space will not reopen yet.
-            check1sOwner(info)
             // XR Space was open before a restart: back over the new session.
             if (spaceWanted) openSpaceLocked(fromRestart = true)
             if (_settings.value.openTrackpadOnStart && android.os.SystemClock.uptimeMillis() > trackpadHeldUntil) openTrackpadAfterPermissionDialog()
         } catch (t: Throwable) {
             log("Session start failed: $t")
-            if (opened1s != null) closeSpaceLocked("the session did not restart")
             desktop.stop()
             _state.value = State.Error(UiText(R.string.session_failed, t.message ?: t.toString()))
             withContext(Dispatchers.IO) { runCatching { displayConfig.restore(service) } }
@@ -2860,8 +2751,6 @@ class SessionManager(
     }
 
     private suspend fun stopSessionLocked(userRequested: Boolean, keepDisplayConfig: Boolean = false) {
-        connecting1s?.cancel()
-        connecting1s = null
         returning = SessionReturn.waits(
             was = returning, running = _state.value is State.Active || _state.value is State.Starting,
             userRequested = userRequested,
@@ -2885,9 +2774,8 @@ class SessionManager(
         teardownPointer()
         // Why the space did not open was about this session's glasses: the next may be others.
         spaceRefused = null
-        val restart1s = if (keepDisplayConfig && opened1s != null) live1s() else null
         if (spaceWanted || space.isOpen || space.windows.count > 0) {
-            if (SpaceRules.closesOnStop(userRequested, glasses.usbPresent.value, opened1s, restart1s)) closeSpaceLocked("the session stopped")
+            if (SpaceRules.closesOnStop(userRequested, glasses.usbPresent.value)) closeSpaceLocked("the session stopped")
             // Kept since an Exit: they wait on, displays already off, through the restart.
             else if (!spaceWanted && !space.isOpen) log("XR Space: ${space.windows.count} kept window(s) wait through the restart")
             else {
@@ -2913,7 +2801,7 @@ class SessionManager(
         if (!userRequested && !glasses.usbPresent.value && sessionLook is Desktop3D.Look.Stereo) {
             setSbsLeft(SbsLeft.Unplugged)
         }
-        if (userRequested || (!glasses.usbPresent.value && opened1s == null)) {
+        if (userRequested || !glasses.usbPresent.value) {
             // The session is over (not a restart, and not a display on its way back): the app's own
             // head tracking ends with it, and the glasses get theirs back.
             glasses.closeImu()
@@ -2923,8 +2811,7 @@ class SessionManager(
             // Keep the process foreground; the display is expected back (see the collector in start()).
             runCatching { context.startForegroundService(Intent(context, SessionService::class.java)) }
                 .onFailure { log("standby service failed: $it") }
-            log(if (opened1s != null) "Session restarting on the same XREAL 1S display"
-                else "Session stopped; glasses still on USB, waiting for the display")
+            log("Session stopped; glasses still on USB, waiting for the display")
         }
     }
 

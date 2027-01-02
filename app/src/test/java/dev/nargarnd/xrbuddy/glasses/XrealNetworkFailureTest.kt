@@ -23,8 +23,10 @@ class XrealNetworkFailureTest {
     private val main = XrealNetwork.Candidate(9, "eth0", ip("2.10"), 24, ip("2.1"))
     private val aux = XrealNetwork.Candidate(7, "eth1", ip("1.10"), 24, ip("1.1"))
 
-    @Test fun onePlusDualUsbPrefersTheProtocolPeerInEitherOrder() {
+    @Test fun onePlusDualUsbWaitsForThePrimaryLinkInEitherOrder() {
+        assertNull(XrealNetwork.select(model, setOf(aux)))
         assertEquals(main, XrealNetwork.select(model, setOf(aux, main)))
+        assertEquals(main, XrealNetwork.select(model, setOf(main)))
         assertEquals(main, XrealNetwork.select(model, setOf(main, aux)))
         val swapped = main.copy(iface = "eth1")
         assertEquals(swapped, XrealNetwork.select(model, setOf(aux.copy(iface = "eth0"), swapped)))
@@ -43,9 +45,7 @@ class XrealNetworkFailureTest {
     }
 
     @Test fun singleNetworkStillWorksAndLossOfAllLinksReturnsNothing() {
-        assertEquals(main, XrealNetwork.select(model, setOf(main)))
-        assertEquals(aux, XrealNetwork.select(model, setOf(aux)))
-        assertNull(XrealNetwork.select(model, setOf(aux), hasMainLink = true))
+        assertEquals(aux, XrealNetwork.select(model.copy(pid = 0x043D), setOf(aux)))
         assertEquals(main, XrealNetwork.select(XrealModel.ONE, setOf(main)))
         assertNull(XrealNetwork.select<Int>(model, emptySet()))
     }

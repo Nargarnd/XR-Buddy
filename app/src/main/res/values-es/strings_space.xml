@@ -39,17 +39,5 @@
     <string name="space_check_tilt">La gravedad está a %1$.0f° de la vertical. Ponte las gafas y prueba otra vez. Si ya las llevas, abre Ajustes › Diagnóstico y registro › Comprobar seguimiento de la cabeza.</string>
     <string name="space_check_clock">El reloj del sensor va a %1$.2f× el del teléfono. Envía un informe del dispositivo.</string>
     <string name="xreal_follow">Antes de abrir XR Space, selecciona Follow en el menú de las gafas y desactiva el estabilizador.</string>
-    <string name="xreal_try">Usar el seguimiento de las XREAL 1S en esta conexión</string>
-    <string name="xreal_try_hint">Solo si el teléfono detecta tus 1S como una pantalla genérica. La opción se desactiva al desconectarlas.</string>
-    <string name="xreal_controls">XREAL 1S · Solo datos de movimiento. Usa los botones de las gafas para ajustar la pantalla.</string>
     <string name="xreal_usb_controls">Serie XREAL One · Control de brillo, tinte y 2D/3D por red USB</string>
-    <string name="xreal_read_only">Leer solo los datos de movimiento de las 1S</string>
-    <string name="xreal_read_only_hint">Pruébalo si no se conectan los controles. Al desconectar las gafas se restablece el control por USB.</string>
-    <string name="xreal_switch_busy">Antes de cambiar, cierra XR Space y detén el seguimiento, la calibración o las pruebas del sensor.</string>
-    <string name="xreal_standard">Selecciona 2D estándar en las XREAL 1S e inténtalo de nuevo.</string>
-    <string name="xreal_network">No hay enlace Ethernet USB de XREAL. Vuelve a conectar las gafas y comprueba Ethernet USB.</string>
-    <string name="xreal_tcp">Hay Ethernet USB, pero las 1S no aceptaron la conexión. Cierra otras apps de gafas y vuelve a conectarlas.</string>
-    <string name="xreal_silent">Las 1S están conectadas, pero no envían datos. Cierra otras apps de gafas y vuelve a intentarlo.</string>
-    <string name="xreal_format">Han llegado datos sin muestras de movimiento válidas de las 1S. Copia el informe del dispositivo para comprobar el formato.</string>
-    <string name="xreal_stream">Sin datos de movimiento de las 1S. Cierra otras aplicaciones de gafas, vuelve a conectarlas y comprueba el seguimiento.</string>
 </resources>

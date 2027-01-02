@@ -128,17 +128,14 @@ XR Buddy treats the Air series as a display only.
 | [1S](XREAL-1S.md) | XREAL CDC network and product 0x043E (observed), 0x043D (provisional) or a matching 1S USB name on an unlisted product | factory value, otherwise 52° (provisional) |
 | One Pro+, R1 | listed USB IDs plus a CDC network interface | the pair's own figure |
 
-When the phone only reports a 1S display name, the app can read motion without sending control
-commands. To try this with a detected 1S, close XR Space and any sensor check, then use Settings ›
-Diagnostics & logs. A display name alone never enables the full controller.
-
 - The glasses talk to the phone over a network on the USB cable, so the phone must bring that network up.
   When it does not, the controls are greyed with that reason and the glasses stay a display. The phone keeps its own
   internet. A VPN can block the connection.
 - **Before XR Space, choose Follow** with the largest screen and stabilization off.
   Anchor would move the picture twice. With a 1S on the USB control link, the glasses
   panel can switch Anchor and Follow, and toggle stabilization in Follow. On other
-  models or the read-only path, use the glasses' own menu.
+  models, use the glasses' own menu. XR Buddy refuses to start tracking on a 1S
+  when the glasses report Anchor.
 - The 1S panel shows the current diagonal in inches when available. Five size choices
   adapt to the reported diagonal at each whole metre from 1 to 10. A size between
   presets leaves all five choices unselected. In Anchor or Follow, stop host tracking

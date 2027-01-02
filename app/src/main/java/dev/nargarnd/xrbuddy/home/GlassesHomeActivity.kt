@@ -581,7 +581,6 @@ private fun SpaceEntryRow(app: XrBuddyApp) {
     val caps by app.glasses.capabilities.collectAsStateWithLifecycle()
     val (status, color) = when (val e = entry) {
         is SpaceEntryState.Ready -> if (e.refused != null) e.refused.text() to Xr.Warn
-            else if (caps.ownTrackingByHand) stringResource(R.string.xreal_follow) to Xr.Warn
             else {
                 // A model whose head tracking follows VITURE's library but that nobody checked yet (#116).
                 val unverified = caps.hostImu && !caps.hostImuVerified

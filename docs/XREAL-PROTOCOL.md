@@ -8,9 +8,8 @@ the `XrGlasses` interface.
 
 **Experimental on 1S.** The packet formats follow upstream XR Buddy issue #210 and the public
 MIT-licensed projects [one-xr](https://github.com/Skarian/one-xr) (© 2026 Neil Skaria) and
-[xr-tools](https://github.com/0xcaff/xr-tools) (© 2025–2026 Martin Charles). The separate
-[read-only 1S path](XREAL-1S.md) adapts code from one-xr under its
-[MIT licence](../app/src/main/assets/licenses/one-xr.txt). Neither path uses the XREAL SDK.
+[xr-tools](https://github.com/0xcaff/xr-tools) (© 2025–2026 Martin Charles). See the [1S test notes](XREAL-1S.md).
+XR Buddy does not use the XREAL SDK.
 
 ## Transport
 
@@ -31,7 +30,7 @@ The USB interface class must be 2 and the subclass 6 (ECM) or 13 (NCM) where CDC
 The One and One Pro can also use `0x0437` and `0x0435` in recovery. The driver rejects
 HID-only variants of these products, any product explicitly labelled recovery or bootloader,
 Aura (`0x0439`, `0x043A`) and ambiguous sets of multiple eligible devices. Air models use HID.
-A display name alone can select the read-only 1S path but cannot enable control.
+A display name alone does not enable control or tracking.
 
 ### Network selection
 
@@ -46,14 +45,14 @@ default network unchanged. The control port is 52999. Opening port 52998 starts 
 - `XrealNetwork.peer` requires a wired USB or Ethernet transport with no VPN, a link-local
   IPv4 address with a /16 to /30 prefix and a direct unicast route to a peer in that prefix.
   A default route or a route through a gateway is insufficient.
-- The normal address is `169.254.2.1`. For an identified 1S with a local `169.254.1.x` address,
-  the driver uses the experimental peer `169.254.1.1`. It never scans other addresses.
+- The normal address is `169.254.2.1`. For PID `0x043E`, wait for that peer even if the
+  auxiliary link gets its address first. If only the auxiliary link is available at the
+  deadline, report U3. Other 1S IDs can still use `169.254.1.1` on the `169.254.1.x` link.
 - A OnePlus 13 (Android 17) with a single 3318:043E 1S exposed two direct Ethernet
   networks simultaneously. The old uniqueness check failed with U4 before opening TCP.
   For this identity and exactly two distinct networks and interfaces with 169.254.2.10/24
   and 169.254.1.10/24, select 169.254.2.1 for both sockets. Enumeration order and
-  interface names do not set priority. Never retry a failed primary route on the
-  auxiliary peer while both are present. Other multiple candidates remain ambiguous.
+  interface names do not set priority. Other multiple candidates remain ambiguous.
 - The initial wait is up to 15 seconds from
   plug-in, with at least 5 seconds from a later request. The criteria stay the same after the
   wait. Until the deadline the controller rechecks every 1.2 seconds in case a callback
@@ -61,8 +60,7 @@ default network unchanged. The control port is 52999. Opening port 52998 starts 
   U1 means no available wired Android network, U2 no link-local IPv4, U3 no eligible direct
   route, and U4 unresolved ambiguity. These codes precede the TCP handshake.
 - A successful nonblank text reply to either firmware query is required before a write or
-  motion stream. If the firmware or network is incompatible, use the 1S read-only option
-  where available. That option never writes to the control port.
+  motion stream. Without this link the glasses can still show a picture.
 
 The app targets Android 16 (API 36) and declares `INTERNET` and `ACCESS_NETWORK_STATE`.
 Check Android's local network permission requirements before raising the target to API 37.
@@ -133,7 +131,8 @@ A button notification (`0x272E`) can bring the next read forward to about 40 ms 
 the event. It carries no brightness level. Reading both values also catches mode changes
 without a button notification. Automatic refresh never writes a level. A range change
 cancels an old slider gesture. Before a write the driver checks
-the count again and skips requests outside it. It then reads the actual level. For the level
+the count again. It discards an out-of-range slider request. For a saved 1S preset
+above the current limit, it applies the maximum that the glasses just reported. It then reads the actual level. For the level
 getter, a successful empty reply means zero. Missing readback leaves the displayed value
 unconfirmed. A single read timeout does not tear down a working tracking connection.
 A new preset carries the exact 1S value separately from its common step.
@@ -255,7 +254,8 @@ starting estimate for projection. Check it against the physical display in Follo
   picture is sent again until the glasses answer. Ultrawide is chosen with the glasses' buttons.
 - **Tracking.** Choose Follow before XR Space. On the 1S with USB control, use either
   the panel or the glasses. Native placement controls are read-only during host tracking.
-  On 1S, only a fresh Follow reading permits a temporary stabilizer change or restoration.
+  The 1S driver refuses to start the motion stream if it detects Anchor and asks the user
+  to select Follow. Only a fresh Follow reading permits a temporary stabilizer change or restoration.
   A switch to Anchor or Side View cancels the pending restore to protect that selection.
   Anchor would move the picture a second time. When the driver reads an enabled picture
   stabilizer, it first saves a restore flag keyed by a hash of this pair's serial number.
@@ -281,9 +281,9 @@ The following checks cover the protocol and a recording.
   `tools/xreal-sim`, a program that stands in for the glasses, is there to try the whole app. Both
   follow this document, so they can't show that the document is right.
 
-The following checks still need physical glasses.
+For the next hardware check, use the [1S procedure](XREAL-1S.md).
 
-- Verify the 1S USB product ID, local address, direct route and phone internet access.
+- Verify the direct route and phone internet access during a reconnect.
 - Verify the firmware replies, motion stream and restoration of stabilization on that pair.
 - Check that the phone's display follows 2D/3D switches and recovers after a re-plug.
 - Check the direction and speed of the windows during a turn.

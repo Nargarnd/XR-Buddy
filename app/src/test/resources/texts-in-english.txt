@@ -47,7 +47,6 @@ session/CameraPeek.kt: Camera: CAMERA not granted
 session/CameraPeek.kt: XR Buddy camera
 session/GlassesDisplayMonitor.kt: Displays (presentation category: [{}]); monitor holds {}:\n{}
 session/GlassesDisplayMonitor.kt: XR Buddy
-session/GlassesSelector.kt: XREAL 1S not selected
 session/LockController.kt: XR Buddy lock
 session/PhoneProfile.kt: Xiaomi / HyperOS
 session/PhoneProfile.kt: Samsung
@@ -78,9 +77,6 @@ session/SessionManager.kt: Home opened on {}
 session/SessionManager.kt: Home tasks on displays {}; refusal: {}; simulated refusal armed: {}; picture in use: {}
 session/SessionManager.kt: Connect was tapped
 session/SiblingBuild.kt: Only {} may call this
-session/Xreal1sGlasses.kt: XREAL 1S
-session/Xreal1sGlasses.kt: XREAL 1S (experimental): {}; {}
-session/Xreal1sGlasses.kt: IMU startup expired
 space/SpaceChrome.kt: XR Space controls
 space/SpaceOverlay.kt: XR Buddy XR Space
 space/SpaceTextPage.kt: The quick brown fox jumps over the lazy dog 0123456789 ilI1| rn m

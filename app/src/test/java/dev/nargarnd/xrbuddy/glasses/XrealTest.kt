@@ -469,6 +469,23 @@ class XrealTest {
         assertEquals(13, limited.exchange(null, { Reply.Number(14) }) { error("read only") }.maxIndex)
     }
 
+    @Test fun savedBrightnessFitsTheCurrentModeWithoutChangingThePreset() {
+        for (saved in 10..13) {
+            val writes = mutableListOf<Int>()
+            fun apply(count: Reply) = OneSBrightness(count = 14).exchange(saved, {
+                if (it == XrealProtocol.GET_BRIGHTNESS_COUNT) count else Reply.None
+            }, preset = true) { writes.add(it) }
+            val limited = apply(Reply.Number(10))
+            assertEquals(9, limited.level)
+            assertFalse(limited.confirmed)
+            assertEquals(limited.level, OneSBrightness.target(8, saved, limited.count))
+            assertEquals(saved, apply(Reply.Number(14)).level)
+            apply(Reply.None)
+            apply(Reply.Number(99))
+            assertEquals(listOf(9, saved), writes)
+        }
+    }
+
     @Test fun readbackBeatsAnAcknowledgementAndMissingReadbackIsVisible() {
         val initial = OneSBrightness()
         val limited = initial.exchange(13, { if (it == 0x271A) Reply.Number(14) else Reply.Number(9) }) { true }

@@ -18,6 +18,8 @@
     <!-- Carina is a name. -->
     <string name="tracking_carina">Head tracking on these glasses needs VITURE\'s Carina library</string>
     <string name="tracking_wide">Not in Wide: the glasses keep their own head tracking there</string>
+    <!-- Follow is the name of a display mode in the XREAL glasses menu. -->
+    <string name="xreal_tracking_follow">Switch the XREAL glasses from Anchor to Follow before starting head tracking</string>
     <string name="tracking_not_said">The glasses did not say what their head tracking is set to</string>
     <string name="tracking_kept">The glasses keep their own head tracking in this display mode</string>
     <string name="tracking_not_off">The glasses did not turn their own head tracking off</string>

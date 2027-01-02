@@ -1,6 +1,7 @@
 package dev.nargarnd.xrbuddy.glasses
 
 import dev.nargarnd.xrbuddy.glasses.XrealProtocol.Reply
+import dev.nargarnd.xrbuddy.text.UiText
 
 /** Native screen placement. This is independent of XR Space and VITURE DoF preferences. */
 enum class OneSMode(val wire: Int) { Anchor(0), Follow(1), SideView(2) }
@@ -15,6 +16,10 @@ data class OneSSpatial(
     val complete: Boolean get() = mode != null && (mode != OneSMode.Follow || stabilized != null)
 
     companion object {
+        /** Anchor already corrects head movement. Do not apply a second correction in XR Space. */
+        fun trackingUnavailable(mode: OneSMode?): UiText? =
+            if (mode == OneSMode.Anchor) UiText(R.string.xreal_tracking_follow) else null
+
         private fun value(reply: Reply): Int? = when (reply) {
             Reply.Ok -> 0 // A successful protobuf reply can omit the default value.
             is Reply.Number -> reply.value

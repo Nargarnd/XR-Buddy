@@ -6,7 +6,7 @@ head that moves. For the debug build's diag `xreal:sim`, to try the app without 
                                      [--silent <s>] [--spike] [--keep-inches] [--panel-diagonal]
     adb reverse tcp:52999 tcp:52999
     adb reverse tcp:52998 tcp:52998
-    adb shell am broadcast ... --es check xreal:sim
+    adb shell am broadcast ... --es check xreal:sim      # or xreal:sim:1s
 
 Screen distance follows the 1S menu: 1 to 10 whole metres, encoded as float32.
 The simulated diagonal uses 32.2 inches per metre at a size factor of 1 by default.

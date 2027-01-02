@@ -142,7 +142,6 @@ class XrealNetwork(context: Context, private val log: (String) -> Unit, private 
         val watch = seen ?: return Check(null, Failure.NO_WIRED)
         var hasWired = false
         var hasAddress = false
-        var hasMainLink = false
         registrationError?.let { out?.add("network callback failed ($it), checking on demand") }
         val candidates = mutableSetOf<Candidate<Network>>()
         for ((network, s) in snapshot(watch, out)) {
@@ -161,7 +160,6 @@ class XrealNetwork(context: Context, private val log: (String) -> Unit, private 
                     for (local in link.linkAddresses) {
                         if (!local.address.isLocalV4()) continue
                         hasAddress = true
-                        if (local.address == mainLocal && local.prefixLength == 24) hasMainLink = true
                         var issue = "no peer in usable local prefix"
                         val host = peer(local.address, local.prefixLength, wired = true, oneS = oneS) { address ->
                             if (link.linkAddresses.any { it.address == address }) {
@@ -188,11 +186,11 @@ class XrealNetwork(context: Context, private val log: (String) -> Unit, private 
             }
         }
         if (seen !== watch) return Check(null, Failure.NO_WIRED)
-        val chosen = select(model, candidates, hasMainLink)
+        val chosen = select(model, candidates)
         val selected = chosen?.let { Endpoint(it.network, it.host) }
         val remaining = when {
             selected != null -> 1
-            candidates.size == 1 -> 0  // The alternate cannot replace a blocked primary.
+            candidates.size == 1 -> 0  // Only the auxiliary link is ready.
             else -> candidates.size
         }
         if (chosen != null && candidates.any { it.host != chosen.host }) {
@@ -245,14 +243,14 @@ class XrealNetwork(context: Context, private val log: (String) -> Unit, private 
          * observed pair qualifies. Use One's documented control/IMU endpoint regardless
          * of enumeration order. Never use interface numbering or try writes on both.
          */
-        fun <N> select(model: XrealModel?, links: Set<Candidate<N>>, hasMainLink: Boolean = false): Candidate<N>? {
+        fun <N> select(model: XrealModel?, links: Set<Candidate<N>>): Candidate<N>? {
             val first = links.firstOrNull() ?: return null
+            val dual = model?.isOneS == true && model.pid == 0x043E
             if (links.all { it.network == first.network && it.host == first.host }) {
-                // Do not switch to the auxiliary peer if the primary route was rejected.
-                if (model?.isOneS == true && model.pid == 0x043E && hasMainLink && first.host == alternate) return null
-                return first
+                // The auxiliary link can get its address first. Let the existing network wait run.
+                return first.takeIf { !dual || it.host == primary }
             }
-            if (model?.isOneS != true || model.pid != 0x043E || links.size != 2) return null
+            if (!dual || links.size != 2) return null
             val main = links.singleOrNull { it.host == primary && it.local == mainLocal && it.prefix == 24 } ?: return null
             val aux = links.singleOrNull { it.host == alternate && it.local == auxLocal && it.prefix == 24 } ?: return null
             return main.takeIf { it.network != aux.network && it.iface != aux.iface }

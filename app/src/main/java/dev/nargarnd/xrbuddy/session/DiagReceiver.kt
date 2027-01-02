@@ -8,6 +8,8 @@ import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.glasses.Canvas
 import dev.nargarnd.xrbuddy.glasses.GlassesController
 import dev.nargarnd.xrbuddy.glasses.OneSBrightness
+import dev.nargarnd.xrbuddy.glasses.OneSDisplay
+import dev.nargarnd.xrbuddy.glasses.OneSMode
 import dev.nargarnd.xrbuddy.glasses.Viture
 import dev.nargarnd.xrbuddy.media.SbsSession
 import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
@@ -22,9 +24,9 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *
  * The debug build's id has a `.debug` suffix and its classes don't, so the class name is written out.
  *
- * Checks: xreal[:try|reset|sim[:<host>|:off|:replug[:<ms>]]|bright:<0..8>|bright1s[:<0..13>]|tint:<0..8>|3d:<0|1>] |
- *         info | imu_pose | imu_raw[:<rate code 0..5>[:<seconds>]] | imu_bypass | imu_stream:<rate code|off> | imu_tap[:<reports>] | hostimu[:<seconds>|on|off|report] |
- *         axes[:set:<x>,<y>,<z> | clear] | duty:<0..100> | mode:<hex code> | keep |
+ * Checks: info | imu_pose | imu_raw[:<rate code 0..5>[:<seconds>]] | imu_bypass | imu_stream:<rate code|off> | imu_tap[:<reports>] | hostimu[:<seconds>|on|off] |
+ *         axes[:set:<x>,<y>,<z> | clear] | xreal[:sim[:<host>|:1s[:<host>]|:off|:replug[:<ms>]] | bright:<n> | tint:<n> | 3d:<0|1> |
+ *         bright1s[:<0..13>] | mode:<anchor|follow> | stabilizer:<0|1> | size:<percent> | distance:<metres> | recenter] | duty:<0..100> | mode:<hex code> | keep |
  *         standard | usb | sdklog:<0..3> | link:<ondemand|session|always> | connect | wear | hz120:<0|1> | lock[:<on|off>] |
  *         display | state | start | autostart:<on|off> | home[:where|simulate-refused|clear] | tasks | launch:<package/class> | stop | gc | recovery[:reset] |
  *         loop[:restart | reset | forget | unshown:<1200|both|gone|off>] |
@@ -53,7 +55,6 @@ class DiagReceiver : BroadcastReceiver() {
         app.log.log("diag: $check")
         when (name) {
             "info" -> app.viture?.logInfo()
-            "xreal" -> xreal(app, arg)
             "imu_pose" -> app.viture?.imuTest(Viture.IMU_MODE_POSE, arg?.toIntOrNull() ?: Viture.IMU_60HZ)
             // imu_raw[:<rate code 0..5>[:<seconds>]]
             "imu_raw" -> app.viture?.imuTest(
@@ -67,12 +68,11 @@ class DiagReceiver : BroadcastReceiver() {
             // Logs the next reports of the HID link byte for byte (16 without a count): what the glasses really send.
             "imu_tap" -> app.viture?.hidTap(arg?.toIntOrNull() ?: 16)
             // The app's head tracking stream (XrGlasses.openImu): for <seconds> (5), or left on until hostimu:off.
-            "hostimu" -> when {
-                arg == "off" -> app.hostImuDiag.stop()
-                arg == "report" -> if (app.glasses.isXrealTracking) xreal(app, null)
-                    else app.viture?.hostImuReport()?.forEach { app.log.log("  $it") } ?: app.log.log("diag: hostimu:report needs a supported motion sensor")
-                app.glasses.isXrealTracking && xrealBusy(app) -> app.log.log("diag: XREAL head tracking is in use")
-                arg == "on" -> app.hostImuDiag.start()
+            "hostimu" -> when (arg) {
+                "on" -> app.hostImuDiag.start()
+                "off" -> app.hostImuDiag.stop()
+                // The device report's "Head tracking" lines (#117).
+                "report" -> app.viture?.hostImuReport()?.forEach { app.log.log("  $it") } ?: app.log.log("diag: hostimu:report needs VITURE glasses (XREAL: xreal)")
                 else -> app.hostImuDiag.run(arg?.toLongOrNull() ?: 5)
             }
             // Diagnostics › Check head tracking (#118): the last result; start (the still part), go (the
@@ -752,8 +752,7 @@ class DiagReceiver : BroadcastReceiver() {
                 app.log.log(dev.nargarnd.xrbuddy.media.depth.DepthPerf.report())
             }
             "glasses" -> when (arg) {
-                "generic" -> if (app.glasses.isXrealTracking && xrealBusy(app)) app.log.log("diag: XREAL head tracking is in use")
-                    else app.glassesStore.setForceGeneric(true)
+                "generic" -> app.glassesStore.setForceGeneric(true)
                 "auto" -> app.glassesStore.setForceGeneric(false)
                 // Which link drives VITURE glasses at the next connect: VITURE's SDK or XR Buddy's own protocol.
                 "link:hid", "link:sdk", "link:auto" -> app.viture?.let { v ->
@@ -763,13 +762,55 @@ class DiagReceiver : BroadcastReceiver() {
                 }
                 else -> app.log.log("diag: glasses needs generic|auto|link:hid|link:sdk|link:auto")
             }
+            // XREAL One series (#210). With adb reverse, tools/xreal-sim is at 127.0.0.1.
+            "xreal" -> {
+                val x = app.glasses.xreal
+                val op = arg?.substringBefore(':')
+                val value = arg.orEmpty().substringAfter(':', "")
+                val n = value.toIntOrNull()
+                val state = x.state.value
+                val metres = state.oneSDisplay.distanceMetres
+                when {
+                    arg == null -> x.report().ifEmpty { listOf("none seen yet") }.forEach { app.log.log("xreal: $it") }
+                    arg == "sim:off" -> if (x.isSimulated) x.simulate(null)
+                    op == "sim" && value.substringBefore(':') == "replug" ->
+                        x.simulateReplug((value.substringAfter(':', "").toLongOrNull() ?: 2_000L).coerceIn(1L, 60_000L))
+                    op == "sim" && (app.glasses.viture.usbPresent.value || x.usbPresent.value && !x.isSimulated) ->
+                        app.log.log("diag: unplug the glasses before starting the simulator")
+                    (op == "sim" || op == "3d") && x.imuInUse -> app.log.log("diag: XREAL head tracking is in use")
+                    op == "sim" -> {
+                        val oneS = value.substringBefore(':') == "1s"
+                        val host = if (oneS) value.substringAfter(':', "") else value
+                        x.simulate(host.ifEmpty { "127.0.0.1" }, oneS = oneS)
+                    }
+                    app.glasses.active.value !== x -> app.log.log("diag: XREAL controls unavailable")
+                    op == "bright" && n != null && n in 0..8 -> x.setBrightness(n)
+                    op == "tint" && n != null && n in 0..8 -> x.setFilmSteps(n)
+                    op == "3d" && (n == 0 || n == 1) -> x.setCanvas(if (n == 1) Canvas.Sbs3D else Canvas.Standard)
+                    !x.isOneS -> app.log.log("diag: xreal takes sim, bright:<0..8>, tint:<0..8> or 3d:<0|1>")
+                    arg == "bright1s" -> x.refreshBrightness()
+                    op == "bright1s" && n != null && n in 0..OneSBrightness.MAX_INDEX ->
+                        x.applyBatch(GlassesController.Batch(brightness1s = n))
+                    x.imuInUse -> app.log.log("diag: stop head tracking before changing the 1S display")
+                    state.oneSSpatial.pending || state.oneSDisplay.pending -> app.log.log("diag: wait for the 1S readback")
+                    state.oneSSpatial.mode == null -> app.log.log("diag: read 1S settings with xreal:bright1s first")
+                    arg == "mode:anchor" -> x.setOneSMode(OneSMode.Anchor)
+                    arg == "mode:follow" -> x.setOneSMode(OneSMode.Follow)
+                    op == "stabilizer" && (n == 0 || n == 1) -> x.setOneSStabilizer(n == 1)
+                    op == "size" && n != null && n in OneSDisplay.Field.Size.stops && metres != null ->
+                        x.setOneSScreenSize(n, metres)
+                    op == "distance" && n != null && n in OneSDisplay.Field.Distance.stops -> x.setOneSScreenDistance(n)
+                    arg == "recenter" -> x.recenterOneS()
+                    else -> app.log.log("diag: check the 1S command and settings in SDK-VERIFICATION.md")
+                }
+            }
             "displays" -> when (arg) {
                 "accept" -> app.displays.unknown.value?.let { app.glassesStore.accept(it.key) } ?: app.log.log("diag: no unknown display")
                 "reject" -> app.displays.unknown.value?.let { app.glassesStore.reject(it.key) } ?: app.log.log("diag: no unknown display")
                 "forget" -> app.glassesStore.forgetAll()
                 else -> app.log.log("diag: displays needs accept|reject|forget")
             }
-            "state" -> app.log.log("session state = ${app.session.state.value}; display mode = ${app.session.displayMode().name}; glasses = ${if (app.viture != null) "viture" else if (app.glasses.isXrealControl) "xreal" else if (app.glasses.isXreal1s) "xreal-1s" else "display-only"}; glasses phase = ${app.glasses.state.value.phase}; control = ${app.glasses.controlUnavailable ?: "ok"}; link releaseWhenIdle = ${app.glasses.releaseWhenIdle}; 3D SBS left by an unplug = ${app.session.sbsLeft ?: "no"}")
+            "state" -> app.log.log("session state = ${app.session.state.value}; display mode = ${app.session.displayMode().name}; glasses = ${if (app.viture != null) "viture" else if (app.glasses.active.value === app.glasses.xreal) "xreal" else "display-only"}; glasses phase = ${app.glasses.state.value.phase}; control = ${app.glasses.controlUnavailable ?: "ok"}; link releaseWhenIdle = ${app.glasses.releaseWhenIdle}; 3D SBS left by an unplug = ${app.session.sbsLeft ?: "no"}")
             "start" -> app.session.requestStart()
             // The main screen's "On the glasses" line and its button (#145).
             "card" -> app.log.log("Card: " + (dev.nargarnd.xrbuddy.ui.onGlassesNow(app)?.let { "on the glasses: ${it.line}; button: ${it.button}" } ?: "no session"))
@@ -847,45 +888,6 @@ class DiagReceiver : BroadcastReceiver() {
             }
             "wear" -> app.log.log("wear status (cached) = ${app.glasses.state.value.wearStatus}")
             else -> app.log.log("diag: unknown check '$check'")
-        }
-    }
-
-    private fun xrealBusy(app: XrBuddyApp) =
-        app.glasses.xrealImuInUse || app.hostImuDiag.running || app.headTracking.tracker != null || app.headTracking.heldBy != null
-
-    /** Reports are passive. Only the selected control driver can change the glasses' settings. */
-    private fun xreal(app: XrBuddyApp, arg: String?) {
-        val glasses = app.glasses
-        val x = glasses.xreal
-        val op = arg?.substringBefore(':')
-        val value = arg?.substringAfter(':', "")?.takeIf { it.isNotEmpty() }
-        val n = value?.toIntOrNull()
-        when {
-            arg == null -> if (glasses.isXreal1s) app.log.log(glasses.xrealReport())
-                else x.report().ifEmpty { listOf("none seen yet") }.forEach { app.log.log("xreal: $it") }
-            // Re-plug and stop apply only to the simulator, even when testing tracking loss.
-            arg == "sim:off" && x.isSimulated -> x.simulate(null)
-            op == "sim" && value?.substringBefore(':') == "replug" && x.isSimulated ->
-                x.simulateReplug((value.substringAfter(':', "").toLongOrNull() ?: 2_000L).coerceIn(1L, 60_000L))
-            op == "sim" && (value == "off" || value?.substringBefore(':') == "replug") ->
-                app.log.log("diag: no simulated XREAL glasses")
-            (op == "sim" || op == "3d" || arg == "try" || arg == "reset") && xrealBusy(app) ->
-                app.log.log("diag: XREAL head tracking is in use")
-            arg == "try" || arg == "reset" -> {
-                val changed = glasses.tryXreal1s(arg == "try")
-                app.log.log("diag: XREAL 1S $arg " + if (changed) "requested" else "unavailable for this display")
-            }
-            op == "sim" && (glasses.viture.usbPresent.value || x.usbPresent.value && !x.isSimulated || glasses.isXreal1s) ->
-                app.log.log("diag: unplug the glasses before starting the simulator")
-            op == "sim" -> x.simulate(value ?: "127.0.0.1")
-            !glasses.isXrealControl -> app.log.log("diag: XREAL controls unavailable for this display")
-            arg == "bright1s" && x.isOneS -> x.refreshBrightness()
-            op == "bright1s" && x.isOneS && n != null && n in 0..OneSBrightness.MAX_INDEX ->
-                x.applyBatch(GlassesController.Batch(brightness1s = n))
-            op == "bright" && n != null && n in 0..8 -> x.setBrightness(n)
-            op == "tint" && n != null && n in 0..8 -> x.setFilmSteps(n)
-            op == "3d" && (n == 0 || n == 1) -> x.setCanvas(if (n == 1) Canvas.Sbs3D else Canvas.Standard)
-            else -> app.log.log("diag: xreal takes try, reset, sim[:<host>|:off|:replug[:<ms>]], bright:<0..8>, bright1s[:<0..13>], tint:<0..8> or 3d:<0|1>")
         }
     }
 

@@ -133,7 +133,7 @@ class HeadCheckTest {
     @Test fun `no move, and a move no head can make`() {
         val none = HeadCheck.judge(HeadCheck.Move.LookUp, turn(floatArrayOf(0.05f, 0f, 0f)))
         assertFalse(none.ok)
-        assertTrue(none.text.toString(), "net turn under 15° (x +3°, y +0°, z +0°)" in none.text.toString()) // whole degrees, and no "-0"
+        assertTrue(none.text.toString(), "no turn seen (x +3°, y +0°, z +0°)" in none.text.toString()) // whole degrees, and no "-0"
         // A gyroscope in deg/s read as rad/s: a 30° look up reads 57 times too large.
         val degrees = HeadCheck.judge(HeadCheck.Move.LookUp, turn(floatArrayOf(30f, 0f, 0f)))
         assertFalse(degrees.ok)

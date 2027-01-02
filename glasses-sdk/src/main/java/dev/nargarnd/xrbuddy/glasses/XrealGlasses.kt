@@ -47,12 +47,6 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
     override val capabilities: StateFlow<GlassesCapabilities> = _capabilities
     private val _usbPresent = MutableStateFlow(false)
     override val usbPresent: StateFlow<Boolean> = _usbPresent
-    private val _usbModel = MutableStateFlow<XrealModel?>(null)
-    /** A quick swap between models need not include a visible "absent" state. */
-    val usbModel: StateFlow<XrealModel?> = _usbModel
-
-    /** Budget for finding the network, connecting and reading both versions and the configuration once. */
-    val startupTimeoutMs: Long get() = NETWORK_MS + CONNECT_MS + 2 * XrealLink.REPLY_MS + CONFIG_MS
 
     private val usb = context.getSystemService(UsbManager::class.java)
     private val thread = HandlerThread("glasses-xreal").apply { start() }
@@ -141,8 +135,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
                 if (asked === unsent) asked = null
                 worker.removeCallbacks(forgetCanvas)
                 worker.postDelayed(forgetCanvas, REPLUG_MS)
-                // DisplayPort may stay up after the USB interface vanishes. Do not leave
-                // the tracker holding a dead stream or block the user's read-only fallback.
+                // DisplayPort may stay up after the USB interface vanishes. End a dead stream.
                 hostImu?.let { lost ->
                     worker.postDelayed({
                         if (selection === token && !_usbPresent.value) {
@@ -157,7 +150,6 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
                 pending.clear()
                 _state.value = GlassesState(displayMode = displayMode)
             }
-            _usbModel.value = null
             return
         }
         val otherModel = reported?.pid != m.pid
@@ -186,22 +178,27 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
             if (otherModel) forgetCanvas.run()
             // The display has its whole time again, from here.
             asked?.takeIf { it.sent }?.let { awaitCanvas(it.canvas) }
-            if ((hostImu != null || backTo2d) && linkAllowed()) connectLocked()
+            if (needsLinkAfterPlug() && linkAllowed()) connectLocked()
         }
-        _usbModel.value = m
     }
 
-    /** Diag `xreal:sim` (debug builds): takes the program at [host] for a One, until null. */
-    fun simulate(host: String?) {
+    /** The 1S simulator uses the same USB identity check as the tested pair. */
+    fun simulate(host: String?, oneS: Boolean = false) {
         simulated = host
-        if (host == null) { device = null; present(null, null); lookOnUsb() } else present(null, XrealModel.ONE)
+        if (host == null) { present(null, null); lookOnUsb(); return }
+        val pair = if (oneS) XrealModel.of(XrealProtocol.VENDOR_ID, 0x043E, null, listOf(2 to 6)) else XrealModel.ONE
+        present(null, pair)
     }
 
     /** Diag `xreal:sim:replug:<ms>`: the simulated pair leaves USB and is back after [ms]. */
     fun simulateReplug(ms: Long) {
         if (simulated == null) return
+        val pair = model ?: return
         present(null, null)
-        Handler(android.os.Looper.getMainLooper()).postDelayed({ if (simulated != null) present(null, XrealModel.ONE) }, ms)
+        val token = selection
+        Handler(android.os.Looper.getMainLooper()).postDelayed({
+            if (selection === token && simulated != null) present(null, pair)
+        }, ms)
     }
     val isSimulated: Boolean get() = simulated != null
 
@@ -316,6 +313,10 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         cancel = { worker.removeCallbacks(it) },
         read = { linkAllowed() && exchangeBrightness(null, automatic = true) },
     )
+    // The panel may be closed when a user follows the prompt to switch from Anchor.
+    private val refreshAnchor = Runnable {
+        if (!brightnessMonitor.observed && linkAllowed()) link?.let { syncSpatial(it, manual = true) }
+    }
     @Volatile private var config: XrealConfig? = null
     private var waitUntil = 0L
     /** The network the connection is on. */
@@ -352,11 +353,13 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         }
     }
 
+    private fun needsLinkAfterPlug() = hostImu != null || backTo2d || (isOneS && brightnessMonitor.observed)
+
     /** The selector can observe a re-plug after the USB worker. Resume only an outstanding request. */
     fun resumeAfterSelection() {
         val token = selection
         worker.post {
-            if (selection === token && linkAllowed() && (hostImu != null || backTo2d)) wantLink()
+            if (selection === token && linkAllowed() && needsLinkAfterPlug()) wantLink()
         }
     }
 
@@ -439,6 +442,10 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
                 worker.post {
                     if (link === opened && workerSelection === selection) {
                         brightnessMonitor.onKey()
+                        if (!brightnessMonitor.observed && _state.value.oneSSpatial.mode == OneSMode.Anchor) {
+                            worker.removeCallbacks(refreshAnchor)
+                            worker.postDelayed(refreshAnchor, SPATIAL_SETTLE_MS)
+                        }
                         if (held && brightnessMonitor.observed && !trackingBusy) {
                             note("screen key", "long press")
                             screenFeedback(Feedback.LongPress)
@@ -595,6 +602,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
 
     private fun teardownLocked(why: String, restore: Boolean = false) {
         brightnessMonitor.linkReady(false)
+        worker.removeCallbacks(refreshAnchor)
         spatialRetryAt = 0L
         screenRetryAt.clear()
         diagonalRetryAt = 0L
@@ -684,7 +692,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
     private fun UiText?.keptAfterSuccess(): UiText? = takeIf { it == NOT_SHOWN }
 
     override fun setBrightness(level: Int) = run { brightness(level) }
-    override fun observeBrightness(): () -> Unit {
+    fun observeBrightness(): () -> Unit {
         val owner = Any()
         val token = selection
         worker.post {
@@ -701,7 +709,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         }
     }
 
-    override fun refreshBrightness() {
+    fun refreshBrightness() {
         if (isOneS) run { exchangeBrightness(null) }
     }
     override fun setFilmSteps(steps: Int) = run { tint(steps) }
@@ -712,14 +720,15 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
 
     private fun brightness(step: Int, exact: Int = -1) {
         if (isOneS) {
-            OneSBrightness.target(step, exact)?.let { exchangeBrightness(it) }
+            // Presets carry both a common step and an exact level. A slider sends only the level.
+            OneSBrightness.target(step, exact)?.let { exchangeBrightness(it, preset = step >= 0 && exact >= 0) }
         } else if (step >= 0 && command("brightness", XrealProtocol.SET_BRIGHTNESS, XrealProtocol.brightness(step))) {
             _state.update { it.copy(brightness = step.coerceIn(0, Viture.BEAST_BRIGHTNESS_MAX)) }
         }
     }
 
     // Optional queries stay out of the tracking handshake. A missing getter alone is not a dead link.
-    private fun exchangeBrightness(requested: Int?, automatic: Boolean = false): Boolean {
+    private fun exchangeBrightness(requested: Int?, automatic: Boolean = false, preset: Boolean = false): Boolean {
         val previous = _state.value.oneSBrightness ?: return false
         val activeLink = link ?: return false
         if (!isOneS || workerSelection !== selection || silent) return false
@@ -734,7 +743,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
             if (!automatic) note(if (count) "brightness count" else "brightness read", reply.said)
             return reply
         }
-        val next = previous.exchange(requested, ::query) { command("brightness", XrealProtocol.SET_BRIGHTNESS, it) }
+        val next = previous.exchange(requested, ::query, preset) { command("brightness", XrealProtocol.SET_BRIGHTNESS, it) }
         if (workerSelection !== selection) return false
         // Avoid logging, writing preferences or emitting state on every unchanged sample.
         if (next != previous || !automatic) {
@@ -806,11 +815,11 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         _state.update { it.copy(oneSSpatial = next) }
     }
 
-    override fun setOneSMode(mode: OneSMode) {
+    fun setOneSMode(mode: OneSMode) {
         if (mode != OneSMode.SideView) changeSpatial(OneSChange.Mode(mode))
     }
 
-    override fun setOneSStabilizer(enabled: Boolean) = changeSpatial(OneSChange.Stabilizer(enabled))
+    fun setOneSStabilizer(enabled: Boolean) = changeSpatial(OneSChange.Stabilizer(enabled))
 
     private fun changeSpatial(change: OneSChange) {
         val token = selection
@@ -885,9 +894,9 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
             "diagonal ${next.measuredInches} in, menu ${next.menu}, factor ${next.scale}, selected ${next.selectedPercent}")
     }
 
-    override fun setOneSScreenSize(percent: Int, atMetres: Int) = changeDisplay(Field.Size, percent, atMetres)
-    override fun setOneSScreenDistance(metres: Int) = changeDisplay(Field.Distance, metres)
-    override fun recenterOneS() = changeDisplay(null)
+    fun setOneSScreenSize(percent: Int, atMetres: Int) = changeDisplay(Field.Size, percent, atMetres)
+    fun setOneSScreenDistance(metres: Int) = changeDisplay(Field.Distance, metres)
+    fun recenterOneS() = changeDisplay(null)
 
     /** Explicit actions only. A null field means one native recenter, never replayed or retried. */
     private fun changeDisplay(field: Field?, value: Int = 0, atMetres: Int? = null) {
@@ -994,7 +1003,11 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
 
     override val hostImuUnavailable: UiText?
         // In ultrawide the glasses move the picture themselves.
-        get() = if (currentCanvas == Canvas.UltraWide) UiText(R.string.tracking_wide) else controlUnavailable
+        get() = when {
+            currentCanvas == Canvas.UltraWide -> UiText(R.string.tracking_wide)
+            isOneS -> controlUnavailable ?: OneSSpatial.trackingUnavailable(_state.value.oneSSpatial.mode)
+            else -> controlUnavailable
+        }
 
     override fun openImu(hz: Int, sink: ImuSink, onStopped: ((reason: UiText) -> Unit)?): Boolean {
         hostImuUnavailable?.let { log("Host IMU not available: $it"); return false }
@@ -1023,7 +1036,14 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         if (link == null || stream?.want === want || workerSelection !== selection) return
         closeStream("a new request took its place")
         val c = config ?: return
-        val stabilizer = stopStabilizer(c)
+        // The glasses can change mode after the last panel read, or before the first one.
+        val mode = if (isOneS) currentOneSMode() else null
+        if (silent || hostImu !== want || workerSelection !== selection) return
+        OneSSpatial.trackingUnavailable(mode)?.let { reason ->
+            publishSpatial(OneSSpatial(mode))
+            return giveUpStream(want, reason)
+        }
+        val stabilizer = if (isOneS && mode != OneSMode.Follow) "unchanged (Follow not confirmed)" else stopStabilizer(c)
         if (silent || hostImu !== want || workerSelection !== selection) return
         val socket = try { open(linkNetwork, XrealProtocol.SENSOR_PORT).apply { soTimeout = SILENT_MS } }
             catch (e: IOException) { return streamEnded("no connection to port ${XrealProtocol.SENSOR_PORT}: ${e.said()}") }
@@ -1076,8 +1096,6 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
 
     /** Turns the glasses' picture stabilizer off, and keeps on record that it was on. Says what happened. */
     private fun stopStabilizer(c: XrealConfig): String {
-        // A stabilizer write can switch the native mode to Follow on some firmware.
-        if (isOneS && currentOneSMode() != OneSMode.Follow) return "unchanged (Follow not confirmed)"
         val was = ask { get(XrealProtocol.GET_STABILIZER) }
         note("stabilizer read", was.said)
         if (was !is Reply.Number || was.value != 1) return if (was == Reply.Ok || was is Reply.Number) "was off" else "not read (${was.said})"
@@ -1167,7 +1185,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
     private fun capabilities(m: XrealModel?, fov: Float? = null) = GlassesCapabilities(
         canvases = setOf(Canvas.Standard, Canvas.Sbs3D), brightness = true, dimming = true,
         tintScale = TintScale.ThreeLevels,
-        hostImu = true, hostImuVerified = false, ownTrackingByHand = true, factoryImuFrame = true,
+        hostImu = true, hostImuVerified = false, ownTrackingByHand = true,
         // The pair's own; before the connection the one read last from this model, or XREAL's figure.
         fovDiagonalDeg = fov ?: m?.let { prefs.getFloat(KEY_FOV + it.pid, 0f).takeIf { f -> f > 0f } ?: it.fovDiagonalDeg },
     )

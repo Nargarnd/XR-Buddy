@@ -16,9 +16,6 @@
     <string name="diagnostics_tool_panel">Panel off 5 s</string>
     <string name="diagnostics_tool_backlight">Backlight off 5 s</string>
     <string name="diagnostics_tool_connect">Connect glasses SDK</string>
-    <string name="diagnostics_connect_xreal">Connect XREAL controls</string>
-    <string name="diagnostics_control_unavailable">This connection does not support glasses controls.</string>
-    <string name="diagnostics_viture_only">These checks require VITURE glasses. To check the motion sensor, use Check head tracking above.</string>
     <!-- The label of a text field: a command for the phone's shell. -->
     <string name="diagnostics_command">shell command</string>
     <string name="diagnostics_log">Log</string>
@@ -39,14 +36,14 @@
     <string name="diagnostics_mode_probing">%1$s · probing</string>
     <string name="diagnostics_mode_keep">Keep current</string>
     <string name="diagnostics_mode_back">Back to standard</string>
-    <string name="head_check_text">This check takes about a minute and saves the result in the device report. After you tap Ready, keep still for %1$d s. The ring shows when the %2$d s measurement starts.</string>
+    <string name="head_check_text">Checks how XR Buddy reads the motion sensor of your glasses. It takes about a minute. The result goes into the device report.</string>
     <string name="head_check_still">Glasses lying still</string>
     <string name="head_check_still_text">Put the glasses on a table, the way you wear them, and do not touch them for %1$d s.</string>
     <string name="head_check_keep">Keep them still</string>
     <string name="head_check_again">Check again</string>
     <string name="head_check_start">Start</string>
-    <string name="head_check_ahead">Look straight ahead. Keep still until the ring appears.</string>
-    <string name="head_check_now">Move now. Hold until the ring fills. Do not turn back early.</string>
+    <string name="head_check_ahead">Look straight ahead</string>
+    <string name="head_check_now">Now: make the move and hold it</string>
     <string name="head_check_ready">Ready</string>
     <string name="head_check_last">Last result</string>
     <string name="head_check_result">Result</string>
@@ -68,13 +65,13 @@
 
     <!-- The next nine are the three moves of the head: the title of its card, what to do ("Ready" is head_check_ready), and its name inside a line of the result. -->
     <string name="head_check_left">Turn left</string>
-    <string name="head_check_left_ask">Put on the glasses and look straight ahead. Tap Ready. When the ring appears, turn your head left about a quarter turn, as far as is comfortable.</string>
+    <string name="head_check_left_ask">Put the glasses on and look straight ahead. Tap Ready, then turn your head to the left, about a quarter turn, and hold it there.</string>
     <string name="head_check_left_short">turn left</string>
     <string name="head_check_up">Look up</string>
-    <string name="head_check_up_ask">Look straight ahead and tap Ready. When the ring appears, look up as far as is comfortable.</string>
+    <string name="head_check_up_ask">Put the glasses on and look straight ahead. Tap Ready, then look up, as far as is comfortable, and hold it there.</string>
     <string name="head_check_up_short">look up</string>
     <string name="head_check_tilt">Tilt left</string>
-    <string name="head_check_tilt_ask">Look straight ahead and tap Ready. When the ring appears, tilt your head toward your left shoulder.</string>
+    <string name="head_check_tilt_ask">Put the glasses on and look straight ahead. Tap Ready, then tilt your head toward your left shoulder and hold it there.</string>
     <string name="head_check_tilt_short">tilt left</string>
     <!-- The lines of the result, from here to head_check_move_axis. They go into a bug report too, there in English. Samples: of the motion sensor. -->
     <plurals name="head_check_samples">
@@ -97,10 +94,8 @@
     <string name="head_check_g_bad">accelerometer %1$.3f g: not about 1 g (wrong units or a wrong report layout, unless the glasses moved)</string>
     <string name="head_check_rest_ok">gyroscope at rest %1$.4f %2$.4f %3$.4f rad/s</string>
     <string name="head_check_rest_bad">gyroscope at rest %1$.4f %2$.4f %3$.4f rad/s: not near zero (the glasses moved, or the gyroscope is in another unit)</string>
-    <!-- Peak and final angles in degrees, using the largest absolute component across all three axes. -->
-    <string name="head_check_angles">Peak during preparation %1$.1f° · Peak during movement %2$.1f° · Final net turn %3$.1f°</string>
     <!-- In the next five, %1$s is the move (head_check_left_short), %2$s the turn that was read: x +3°, y +80°, z -2°. The others are axes: +y. -->
-    <string name="head_check_move_none">%1$s · net turn under 15° (%2$s). Move when the ring appears and hold until it fills.</string>
+    <string name="head_check_move_none">%1$s: no turn seen (%2$s). Make the move while the ring fills, or the gyroscope reads nothing</string>
     <string name="head_check_move_large">%1$s: %2$s is more than a head can turn: the gyroscope is in another unit (deg/s would read 57 times too large)</string>
     <string name="head_check_move_ok">%1$s: %2$s, as expected (%3$s)</string>
     <string name="head_check_move_sign">%1$s: %2$s. The right axis, the wrong way: the sign of %3$s is wrong in the model table (expected %4$s)</string>

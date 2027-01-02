@@ -13,9 +13,10 @@ import kotlinx.coroutines.flow.StateFlow
  * Tracks the external display the glasses appear as. On the F8 Ultra the Beast shows up as a
  * presentation display named "HDMI Screen" whose DeviceProductInfo name is "VITURE Beast".
  *
- * Which display is the glasses: one named VITURE; while VITURE glasses are on USB, any external
- * display (as before: a re-plugging Beast can briefly show up without its product name); else a
- * matching One series display on XREAL USB, a display recognised by [KnownGlasses] or one the user said is XR glasses ([store]). Any other
+ * Which display is the glasses ([choose]): one named VITURE; while VITURE glasses are on USB, any external
+ * display (as before: a re-plugging Beast can briefly show up without its product name); while XREAL
+ * One glasses are, one named XREAL, else one without a known name that the user did not rule out; else a
+ * display recognised by [KnownGlasses] or one the user said is XR glasses ([store]). Any other
  * external display is left alone and offered as [unknown], so a monitor or TV is never taken over.
  *
  * A refresh-rate change on the glasses (0x34 -> 0x36) made DisplayManager report the display as
@@ -27,7 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 class GlassesDisplayMonitor(
     context: Context,
     private val store: GlassesDisplayStore,
-    /** Brand of the control interface on USB, if any. */
+    /** The brand ([KnownGlasses.Model.brand]) of the glasses whose controls are on USB, or null. */
     private val brandOnUsb: () -> String?,
     private val log: (String) -> Unit,
 ) {
@@ -54,29 +55,6 @@ class GlassesDisplayMonitor(
     ) {
         /** VITURE glasses, controlled through their SDK. */
         val viture get() = model?.vitureSdk == true
-
-        private fun generic(label: String) = KnownGlasses.match(label) == null || label.trim().equals("XREAL", true)
-
-        // Some phones expose the model as a display alias. A conflicting known model takes
-        // precedence over that alias, in either direction.
-        val xreal1s get() = if (OneXrStream.matches(productName, "")) {
-            generic(name) || OneXrStream.matches("", name)
-        } else {
-            generic(productName) && OneXrStream.matches("", name)
-        }
-
-        // Only a display the owner has already accepted, or a generic brand name. A named
-        // XREAL Air, One or One Pro and other known brands must never inherit the 1S driver.
-        val canTry1s get() = generic(productName) && generic(name)
-
-        // "XREAL" alone does not identify the model. Never treat an Air or a conflicting
-        // display alias as a One just because a different pair is on USB.
-        val xrealOne get() = (oneName.matches(productName.trim()) && (generic(name) || oneName.matches(name.trim()))) ||
-            (generic(productName) && oneName.matches(name.trim()))
-
-        fun samePlugAs(other: Info?): Boolean = other != null && displayId == other.displayId &&
-            plug == other.plug && key == other.key && uniqueId == other.uniqueId &&
-            name == other.name && productName == other.productName
     }
 
     private val dm = context.getSystemService(DisplayManager::class.java)
@@ -154,7 +132,7 @@ class GlassesDisplayMonitor(
             refreshRate = mode.refreshRate,
             uniqueId = uniqueId,
             key = product.ifEmpty { uniqueId ?: d.name },
-            model = KnownGlasses.match(product) ?: if (OneXrStream.matches("", d.name)) KnownGlasses.match(d.name) else null,
+            model = KnownGlasses.match(product),
             plug = plugs[d.displayId] ?: 0,
         )
     }
@@ -174,25 +152,14 @@ class GlassesDisplayMonitor(
         UNIQUE_ID.find(display.toString())?.groupValues?.get(1)
 
     companion object {
-        private val oneName = Regex("""(?:XREAL[ _-]*(?:One|1)(?:[ _-]*Pro[+]?)?|(?:ROG[ _-]*)?XREAL[ _-]*R1)""", RegexOption.IGNORE_CASE)
-
-        internal fun choose(
-            candidates: List<Info>, brandOnUsb: String?, accepted: Set<String>, rejected: Set<String>,
-        ): Info? {
-            candidates.firstOrNull { it.viture }?.let { return it }
-            if (brandOnUsb == KnownGlasses.VITURE) return candidates.firstOrNull()
-            if (brandOnUsb == KnownGlasses.XREAL) {
-                val possible = candidates.filter { it.key !in rejected }
-                possible.firstOrNull { it.xreal1s || it.xrealOne }?.let { return it }
-                possible.firstOrNull { it.canTry1s && (it.model != null || it.key in accepted) }?.let { return it }
-                // The phone may supply only "HDMI Screen". A named monitor or multiple unknown
-                // outputs still require the owner's choice, even with a One attached to USB.
-                possible.singleOrNull { it.canTry1s && it.productName.isBlank() &&
-                    (it.name.isBlank() || it.name.startsWith("HDMI", ignoreCase = true)) }?.let { return it }
-            }
-            return candidates.firstOrNull { it.model != null && it.key !in rejected }
-                ?: candidates.firstOrNull { it.key in accepted && it.key !in rejected }
-        }
+        /** The glasses among the external displays: see the class. */
+        internal fun choose(candidates: List<Info>, brandOnUsb: String?, accepted: Set<String>, rejected: Set<String>): Info? =
+            candidates.firstOrNull { it.viture }
+                ?: candidates.firstOrNull()?.takeIf { brandOnUsb == KnownGlasses.VITURE }
+                ?: candidates.firstOrNull { brandOnUsb != null && it.model?.brand == brandOnUsb }
+                ?: candidates.firstOrNull { brandOnUsb != null && it.model == null && it.key !in rejected }
+                ?: candidates.firstOrNull { it.model != null }
+                ?: candidates.firstOrNull { it.key in accepted }
 
         private const val GONE_CONFIRM_MS = 1_200L
         private val UNIQUE_ID = Regex("""uniqueId "([^"]+)"""")
