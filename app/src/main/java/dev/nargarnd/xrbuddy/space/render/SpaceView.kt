@@ -8,6 +8,7 @@ import android.opengl.GLSurfaceView
 import android.os.SystemClock
 import dev.nargarnd.xrbuddy.session.Unseen
 import dev.nargarnd.xrbuddy.space.SpaceRules
+import dev.nargarnd.xrbuddy.BuildConfig
 import dev.nargarnd.xrbuddy.space.tracking.HeadTracker
 import dev.nargarnd.xrbuddy.space.tracking.Quat
 import dev.nargarnd.xrbuddy.ui.theme.Xr
@@ -157,7 +158,8 @@ class SpaceView(
             if (now !== windowsSeen) { windowsSeen = now; windowsSorted = now.sortedWith(compareBy({ it.focused }, { it.order })) }
             return windowsSorted
         }
-        private val timer = GpuTimer()
+        /** Only diagnostics read what the frames cost ([perf]): a release build does not measure it. */
+        private val timer = if (BuildConfig.DEBUG) GpuTimer() else null
 
         /** The programs could not be built: nothing is drawn but black (a throw here would end the app). */
         private var broken = false
@@ -192,7 +194,7 @@ class SpaceView(
             quadVbo = buffer(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
             GLES30.glClearColor(0f, 0f, 0f, 1f)
             GLES30.glDisable(GLES30.GL_DEPTH_TEST)
-            timer.init(perf)
+            timer?.init(perf)
         }
 
         override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
@@ -210,8 +212,8 @@ class SpaceView(
 
         private fun draw() {
             if (broken) { GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT); return }
-            val t0 = System.nanoTime()
-            timer.begin()
+            val t0 = if (BuildConfig.DEBUG) System.nanoTime() else 0L
+            timer?.begin()
             val fov = scene.fovOverrideDeg ?: fovDiagonalDeg
             if (fov != fovNow) { camera.setLens(fov, viewW, viewH); fovNow = fov }
             val now = SystemClock.elapsedRealtimeNanos()
@@ -265,15 +267,17 @@ class SpaceView(
             scene.hintDrawn = hint; scene.statusFaded = faded
             scene.cursor?.let { drawCursor(it) }
             GLES30.glDisable(GLES30.GL_BLEND)
-            timer.end()
+            timer?.end()
             frames++
             val interval = if (lastFrameNs == 0L) 0L else now - lastFrameNs
             lastFrameNs = now
-            perf.frame(System.nanoTime() - t0, interval, latched, windows.size, holding, snapped, copied)
-            perf.leadNs = leadNs
-            // For motion to photon (diag space:mtp): the sample this frame's pose came from.
-            val age = t?.poseAgeNs(now) ?: -1L
-            if (age >= 0) perf.pose(now - age, SystemClock.elapsedRealtimeNanos())
+            if (BuildConfig.DEBUG) {
+                perf.frame(System.nanoTime() - t0, interval, latched, windows.size, holding, snapped, copied)
+                perf.leadNs = leadNs
+                // For motion to photon (diag space:mtp): the sample this frame's pose came from.
+                val age = t?.poseAgeNs(now) ?: -1L
+                if (age >= 0) perf.pose(now - age, SystemClock.elapsedRealtimeNanos())
+            }
         }
 
         /**
