@@ -1568,54 +1568,38 @@ class SessionManager(
                 // the middle of one matched no case below and was lost.
                 if (info != null) lastDisplayId = info.displayId
                 if (info == null || replaced(info)) lockToClose { } else sessionMutex.withLock { }
-                val current = _state.value
-                if (info == null && (current is State.Active || current is State.Starting)) {
-                    log("Glasses display removed while session active; restoring")
-                    stopSession()
-                    // With the glasses still on USB the display is expected back, and the session with it.
-                    if (glasses.usbPresent.value) mayRestart(RestartGuard.Cause.Removed)
-                } else if (info == null && current is State.Error) {
-                    // Nothing to recover from any more; a replug gets a clean auto-start. A start that
-                    // failed late may have left Glasses Home or the service behind: take it all down.
-                    stopSession()
-                    loopStopped() // still says why the guard stopped it
-                } else if (info != null && (current is State.Idle || current is State.Error)) {
-                    if (loopStopped()) Unit
-                    else if (SessionReturn.starts(_settings.value.autoStart, returning) && mayAutoStart()) withContext(NonCancellable) {
-                        // A start that failed is tried again on each display event: count it.
-                        if (current !is State.Error || mayRestart(RestartGuard.Cause.StartFailed)) startSession(info)
+                when (val action = DisplayEvents.action(info?.shown(), sessionForDisplay())) {
+                    DisplayEvents.Action.Nothing -> Unit
+                    DisplayEvents.Action.Stop -> {
+                        log("Glasses display removed while session active; restoring")
+                        stopSession()
+                        // With the glasses still on USB the display is expected back, and the session with it.
+                        if (glasses.usbPresent.value) mayRestart(RestartGuard.Cause.Removed)
                     }
-                    else leaveSbsWithoutSession()
-                } else if (info != null && current is State.Active && current.displayId != info.displayId) {
-                    // Samsung (One UI) replaces the display between two 3840-wide canvases (Wide -> 3D)
-                    // without ever reporting it gone: the session would stay on a display that no
-                    // longer exists. Same as a re-plug: start again on the new one, keeping the display
-                    // configuration when it is the same glasses (DisplayConfig.apply checks).
-                    log("Glasses display replaced ${current.displayId} -> ${info.displayId}; restarting the session")
-                    if (!sameMode(info) || mayRestart(RestartGuard.Cause.Replaced)) {
-                        stopSession(keepDisplayConfig = true) // apply() restores first if it isn't the same glasses
-                        withContext(NonCancellable) { startSession(info) }
+                    DisplayEvents.Action.CleanUp -> {
+                        stopSession()
+                        loopStopped() // still says why the guard stopped it
                     }
-                } else if (info != null && current is State.Active && current.displayId == info.displayId && sessionPlug != info.plug) {
-                    // A re-plug shorter than the monitor's confirmation: the display is back under the
-                    // same id and was never gone for us, but the renderer overlay and the cursor went
-                    // with the old one (HyperOS then mirrors the phone). On Android 17 every canvas
-                    // or refresh change on the Beast is such a re-plug, about 1.1 s long.
-                    log("Glasses display ${info.displayId} was re-plugged (${info.width}x${info.height} @${"%.0f".us(info.refreshRate)} Hz); restarting the session")
-                    if (!sameMode(info) || mayRestart(RestartGuard.Cause.Replugged)) {
-                        stopSession(keepDisplayConfig = true)
-                        withContext(NonCancellable) { startSession(info) }
+                    is DisplayEvents.Action.Start -> if (info != null) {
+                        if (loopStopped()) Unit
+                        else if (SessionReturn.starts(_settings.value.autoStart, returning) && mayAutoStart()) withContext(NonCancellable) {
+                            if (action.counted == null || mayRestart(action.counted)) startSession(info)
+                        }
+                        else leaveSbsWithoutSession()
                     }
-                } else if (info != null && current is State.Active && current.displayId == info.displayId &&
-                    sessionSize != null && sessionSize != info.width to info.height
-                ) {
-                    // A canvas switch usually re-plugs the display, but sometimes it only resizes it in
-                    // place. The session must still restart: Android moved Glasses Home off the display
-                    // (leaving HyperOS to mirror the phone) and the 3D desktop depends on the new size.
-                    log("Glasses display resized ${sessionSize?.let { "${it.first}x${it.second}" }} -> ${info.width}x${info.height}; restarting the session")
-                    // Another size is another mode (the glasses' own 2D/3D button, too): not counted.
-                    stopSession(keepDisplayConfig = true)
-                    withContext(NonCancellable) { startSession(info) }
+                    is DisplayEvents.Action.Restart -> if (info != null) {
+                        val size = "${info.width}x${info.height}"
+                        log(when (action.why) {
+                            DisplayEvents.Why.Replaced -> "Glasses display replaced ${sessionOn?.displayId} -> ${info.displayId}"
+                            DisplayEvents.Why.Replugged -> "Glasses display ${info.displayId} was re-plugged ($size @${"%.0f".us(info.refreshRate)} Hz)"
+                            DisplayEvents.Why.Resized -> "Glasses display resized ${sessionOn?.let { "${it.width}x${it.height}" }} -> $size"
+                        } + "; restarting the session")
+                        if (action.counted == null || mayRestart(action.counted)) {
+                            // The same glasses keep their display configuration; apply() restores it first if they are others.
+                            stopSession(keepDisplayConfig = true)
+                            withContext(NonCancellable) { startSession(info) }
+                        }
+                    }
                 }
                 if (info == null && lastDisplayId >= 0 && glasses.usbPresent.value && PhoneProfile.reenablesDisplay) reenableDisplay(lastDisplayId)
             }
@@ -1859,21 +1843,21 @@ class SessionManager(
     /** Set by the app: relaunches the SBS player on a display so it is in front of Glasses Home again. */
     var bringPlayerToFront: ((displayId: Int) -> Unit)? = null
 
-    /** Size of the glasses display when the current session started; null when no session runs. */
-    private var sessionSize: Pair<Int, Int>? = null
-    /** Refresh rate of the glasses display when the current session started. */
-    private var sessionHz = 0f
+    /** The glasses display as it was when the current session started on it; null while none runs. */
+    private var sessionOn: DisplayEvents.Shown? = null
 
-    /**
-     * Whether [info] shows the mode the session started in (size and refresh rate): a re-plug into
-     * the same mode is what a loop does (#193). A re-plug into another mode is a mode change, by the
-     * app or the glasses' own buttons, and is not counted ([RestartGuard]).
-     */
-    private fun sameMode(info: GlassesDisplayMonitor.Info): Boolean =
-        sessionSize == info.width to info.height && kotlin.math.abs(sessionHz - info.refreshRate) < 5f
+    private fun GlassesDisplayMonitor.Info.shown() = DisplayEvents.Shown(displayId, plug, width, height, refreshRate)
 
-    /** [GlassesDisplayMonitor.Info.plug] of the glasses display the current session started on. */
-    private var sessionPlug = 0
+    /** The session as [DisplayEvents] looks at it. */
+    private fun sessionForDisplay(): DisplayEvents.Session = when (_state.value) {
+        is State.Idle -> DisplayEvents.Session.Idle
+        is State.Starting -> DisplayEvents.Session.Starting
+        // The start sets the state a few lines before [sessionOn]: until then it is still starting.
+        is State.Active -> sessionOn?.let { DisplayEvents.Session.Active(it) } ?: DisplayEvents.Session.Starting
+        is State.Restoring -> DisplayEvents.Session.Restoring
+        is State.Error -> DisplayEvents.Session.Error
+    }
+
     private val powerManager = context.getSystemService(android.os.PowerManager::class.java)
     private var keyServiceRepairs = 0
 
@@ -2381,7 +2365,7 @@ class SessionManager(
                 val s = _state.value as? State.Active
                 val glasses = displays.display.value
                 val same = epoch == sessionEpoch && glasses != null && glasses.displayId == s?.displayId &&
-                    glasses.plug == plug && glasses.plug == sessionPlug
+                    glasses.plug == plug && glasses.plug == sessionOn?.plug
                 HomeRefusal.verdict(asked, landed, s?.displayId, s?.workDisplayId, askedValid, same, sessionHostApps)
             } finally {
                 // The restarted session's Glasses Home reports in its turn.
@@ -2479,10 +2463,8 @@ class SessionManager(
     private val closersWaiting = java.util.concurrent.atomic.AtomicInteger()
 
     /** The running session is on a display that [info] took the place of (another one, a short re-plug, another size): it restarts. */
-    private fun replaced(info: GlassesDisplayMonitor.Info): Boolean {
-        val s = _state.value as? State.Active ?: return false
-        return s.displayId != info.displayId || sessionPlug != info.plug || (sessionSize != null && sessionSize != info.width to info.height)
-    }
+    private fun replaced(info: GlassesDisplayMonitor.Info): Boolean =
+        DisplayEvents.action(info.shown(), sessionForDisplay()) is DisplayEvents.Action.Restart
 
     /**
      * A restore of the space's windows opens the next one: nobody waits to close the space, and the
@@ -2585,9 +2567,7 @@ class SessionManager(
             State.Active(info.displayId, work, plainWork = look == Desktop3D.Look.Plain && work != info.displayId).let { setupPointer(pointerTarget(it)); returning = false; _state.value = it }
             homeCheck = scope.launch { checkHome(work) }
             sbsAfterUnplug(look)
-            sessionSize = info.width to info.height
-            sessionHz = info.refreshRate
-            sessionPlug = info.plug
+            sessionOn = info.shown()
             log("Session active on display ${info.displayId}" + if (work != info.displayId) " (${look?.let(::lookName)} on display $work)" else "")
             // A canvas switch for SBS video can restart the session under the player; Home was just
             // launched on top of it, so put the player back in front.
@@ -2602,24 +2582,27 @@ class SessionManager(
             }
             // After a mode switch, bring the apps that were open back onto the new display where apps
             // run (oldest first, so the one in front stays in front). Only once the session runs in the
-            // mode that was asked for: a session that starts mid-switch is about to be torn down. For a
-            // Standard/UltraWide switch that includes the canvas: 3840 wide for UltraWide, 1920 for Standard.
-            val onAskedCanvas = carryOverCanvas?.let { (info.width >= 3840) == (it != Canvas.Standard) } ?: true
-            val inTargetMode = onAskedCanvas &&
-                (look is Desktop3D.Look.Stereo || look is Desktop3D.Look.Hud) == (_settings.value.desktop3d || _settings.value.hud)
-            val reopen = when {
-                // The switch they were remembered for never restarted the session: old news by now.
-                !switching -> emptyList<android.content.ComponentName>().also { carryOver = emptyList(); carryOverCanvas = null }
-                !inTargetMode -> emptyList()
-                else -> carryOver.also { carryOver = emptyList(); carryOverCanvas = null; switchingUntil = 0L }
-            }
+            // mode that was asked for: a session that starts mid-switch is about to be torn down.
+            val apps = AppsAfterSwitch.atStart(
+                switching = switching, askedCanvas = carryOverCanvas, width = info.width,
+                drawsMode = look is Desktop3D.Look.Stereo || look is Desktop3D.Look.Hud,
+                wantsMode = _settings.value.desktop3d || _settings.value.hud,
+            )
+            val reopen = if (apps == AppsAfterSwitch.AtStart.Reopen) carryOver else emptyList()
+            if (apps != AppsAfterSwitch.AtStart.Wait) { carryOver = emptyList(); carryOverCanvas = null }
+            if (apps == AppsAfterSwitch.AtStart.Reopen) switchingUntil = 0L
             if (reopen.isNotEmpty()) {
                 scope.launch {
                     delay(1_200)
-                    if ((_state.value as? State.Active)?.workDisplayId != work) {
-                        // This session is already gone (another re-plug): the next one reopens them.
-                        if (carryOver.isEmpty()) { carryOver = reopen; switchingUntil = android.os.SystemClock.uptimeMillis() + SWITCH_GRACE_MS }
-                        return@launch
+                    val there = (_state.value as? State.Active)?.workDisplayId == work
+                    when (AppsAfterSwitch.atLaunch(sessionThere = there, newer = carryOver.isNotEmpty())) {
+                        AppsAfterSwitch.AtLaunch.Launch -> Unit
+                        AppsAfterSwitch.AtLaunch.LeaveToNext -> {
+                            carryOver = reopen
+                            switchingUntil = android.os.SystemClock.uptimeMillis() + SWITCH_GRACE_MS
+                            return@launch
+                        }
+                        AppsAfterSwitch.AtLaunch.Drop -> return@launch
                     }
                     withContext(Dispatchers.IO) { reopen.asReversed().forEach { c -> runCatching { launcher.launch(service, c, work) } } }
                     log("Mode switch: reopened ${reopen.size} app(s) on display $work")
@@ -2789,7 +2772,7 @@ class SessionManager(
         if (_state.value is State.Idle || _state.value is State.Restoring) return
         sessionEpoch++
         _state.value = State.Restoring
-        sessionSize = null
+        sessionOn = null
         glasses.autoConnect = false
         glassesJob?.cancel()
         trackpadJob?.cancel()
