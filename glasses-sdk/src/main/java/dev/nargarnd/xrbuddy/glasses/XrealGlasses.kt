@@ -313,9 +313,36 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         cancel = { worker.removeCallbacks(it) },
         read = { linkAllowed() && exchangeBrightness(null, automatic = true) },
     )
-    // The panel may be closed when a user follows the prompt to switch from Anchor.
-    private val refreshAnchor = Runnable {
-        if (!brightnessMonitor.observed && linkAllowed()) link?.let { syncSpatial(it, manual = true) }
+    private val modeWatch = OneSModeWatch()
+    // With the panel closed nothing else reads the mode, and Anchor decides if XR Space can open.
+    private val refreshMode = Runnable {
+        if (trackingBusy) return@Runnable // afterStream reads it
+        if (!brightnessMonitor.observed && linkAllowed()) link?.let {
+            syncSpatial(it, manual = true)
+            modeWatch.onRead(_state.value.oneSSpatial.mode)
+        }
+        watchMode()
+    }
+
+    private fun watchMode() {
+        if (link != null && modeWatch.again(_state.value.oneSSpatial.mode)) refreshModeIn(MODE_RECHECK_MS)
+    }
+
+    /** Something may have changed the mode: a new read, with its own tries. */
+    private fun readModeSoon() {
+        modeWatch.reset()
+        refreshModeIn(SPATIAL_SETTLE_MS)
+    }
+
+    private fun refreshModeIn(delayMs: Long) {
+        worker.removeCallbacks(refreshMode)
+        worker.postDelayed(refreshMode, delayMs)
+    }
+
+    /** Nothing read the mode during the stream: a key may have changed it. And the link is not needed for it any more. */
+    private fun afterStream() {
+        if (isOneS && link != null) readModeSoon()
+        scheduleIdleRelease()
     }
     @Volatile private var config: XrealConfig? = null
     private var waitUntil = 0L
@@ -442,10 +469,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
                 worker.post {
                     if (link === opened && workerSelection === selection) {
                         brightnessMonitor.onKey()
-                        if (!brightnessMonitor.observed && _state.value.oneSSpatial.mode == OneSMode.Anchor) {
-                            worker.removeCallbacks(refreshAnchor)
-                            worker.postDelayed(refreshAnchor, SPATIAL_SETTLE_MS)
-                        }
+                        if (!brightnessMonitor.observed && !trackingBusy) readModeSoon()
                         if (held && brightnessMonitor.observed && !trackingBusy) {
                             note("screen key", "long press")
                             screenFeedback(Feedback.LongPress)
@@ -498,7 +522,11 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         pending.clear()
         actions.forEach { it() }
         startStream()
-        if (isOneS && workerSelection === selection && link === opened) brightnessMonitor.linkReady(true)
+        if (isOneS && workerSelection === selection && link === opened) {
+            brightnessMonitor.linkReady(true)
+            // Known before XR Space is asked for, so that Anchor greys it out first. A stream read it already.
+            if (!brightnessMonitor.observed && !trackingBusy) refreshMode.run()
+        }
     }
 
     /** Opens a socket to the glasses on their network only; the rest of the app stays on the phone's. */
@@ -602,7 +630,8 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
 
     private fun teardownLocked(why: String, restore: Boolean = false) {
         brightnessMonitor.linkReady(false)
-        worker.removeCallbacks(refreshAnchor)
+        worker.removeCallbacks(refreshMode)
+        modeWatch.reset()
         spatialRetryAt = 0L
         screenRetryAt.clear()
         diagonalRetryAt = 0L
@@ -813,6 +842,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
             note("spatial sync", "mode ${next.mode}, stabilizer ${next.stabilized}, tracking ${next.tracking}, failed ${next.failed}")
         }
         _state.update { it.copy(oneSSpatial = next) }
+        watchMode()
     }
 
     fun setOneSMode(mode: OneSMode) {
@@ -1027,7 +1057,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
             if (hostImu != null) return@post // asked for again meanwhile
             closeStream("asked to stop")
             if (link != null) restoreStabilizer()
-            scheduleIdleRelease()
+            afterStream()
         }
     }
 
@@ -1090,6 +1120,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         if (!wanted.compareAndSet(want, null)) return
         log("Host IMU: stopped ($reason)")
         if (link != null) restoreStabilizer()
+        afterStream()
         keepReport()
         runCatching { want.onStopped?.invoke(reason) }
     }
@@ -1198,6 +1229,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         const val TINT_RETRY_MS = 5_000L
         const val SPATIAL_RETRY_MS = 1_500L
         const val SPATIAL_SETTLE_MS = 180L
+        const val MODE_RECHECK_MS = 2_000L
         const val FEEDBACK_MS = 2_500L
         /** From the plug-in until the phone must have brought the network up, and the wait when asked later. */
         const val RECHECK_MS = 1_200L

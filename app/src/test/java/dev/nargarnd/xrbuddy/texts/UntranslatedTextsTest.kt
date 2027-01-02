@@ -19,7 +19,7 @@ class UntranslatedTextsTest {
 
     /** Files with nothing the user reads on a screen: their strings are for the log or the report. */
     private val skipped = setOf(
-        "DiagReceiver.kt", "DeviceReport.kt", "HeadTrackingDiag.kt", "SpaceDisplayDiag.kt", "HostImuDiag.kt",
+        "DeviceReport.kt", "HeadTrackingDiag.kt", "SpaceDisplayDiag.kt", "HostImuDiag.kt",
         "CrashRecord.kt", "UsbInventory.kt", "KnownGlasses.kt", "SpacePerf.kt", "ImuWatch.kt", "UvcInfo.kt",
     )
 

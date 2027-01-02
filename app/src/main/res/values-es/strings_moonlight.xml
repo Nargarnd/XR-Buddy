@@ -38,7 +38,6 @@
     <string name="moonlight_loading">Cargando los juegos…</string>
     <string name="moonlight_running">Abierto</string>
     <string name="moonlight_search">Buscar juegos</string>
-    <string name="moonlight_search_clear">Borrar</string>
     <string name="moonlight_pin_wrong">PIN incorrecto. Inténtalo de nuevo.</string>
     <string name="moonlight_pair_other">Otro dispositivo se está emparejando con %1$s.</string>
     <string name="moonlight_pair_busy">No se puede emparejar con un juego abierto en %1$s.</string>

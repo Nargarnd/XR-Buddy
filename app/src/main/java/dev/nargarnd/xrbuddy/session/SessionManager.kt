@@ -629,6 +629,15 @@ class SessionManager(
                 closeSpaceLocked(v.reason.toString(), report = false, keepWindows = true)
                 return
             }
+            // The glasses refused the stream, or it ended (an XREAL 1S in Anchor, #289): no wait for
+            // samples that can't come, and no window opens into a space that closes at once.
+            is dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Stopped -> {
+                log("XR Space: not opened (head tracking stopped: ${v.reason})")
+                // A reason that lasts greys the entry by itself, and goes with its cause.
+                spaceRefused = if (spaceUnavailable() == null) UiText(R.string.home_space_refused, v.reason) else null
+                closeSpaceLocked(v.reason.toString(), report = false, keepWindows = true)
+                return
+            }
             is dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Passed -> log("XR Space: head tracking check passed (${v.figures})")
             else -> {
                 log("XR Space: head tracking check had no verdict within ${START_CHECK_MS / 1000} s; the space opens")
@@ -1873,7 +1882,6 @@ class SessionManager(
         }
     }
 
-    /** Lock mode without the key filter means a dark phone that only three fingers can wake. */
     /**
      * Camera peek, on the physical glasses display (over the 3D desktop / HUD too): the next step
      * of off, small window, full view.
@@ -2896,7 +2904,6 @@ class SessionManager(
         const val MODE_CATCH_UP_MS = 3_000L
         /** How long after each request for 2D the space shows why at each return (#102): up to two re-plugs and the space's own start. */
         const val NOTICE_AFTER_2D_MS = 10_000L
-        /** A window's display (the plan, 4.2): 5/6 of the Beast's view wide at scale 1. */
 
         /** HUD colours offered in the UI, ARGB; mint first (the default, as in the agreed mock-up). */
         const val HUD_MINT = 0xFF5CF2B0.toInt()

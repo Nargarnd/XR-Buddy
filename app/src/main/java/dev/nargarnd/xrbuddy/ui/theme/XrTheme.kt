@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -51,6 +54,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -580,6 +584,31 @@ fun SecondaryButton(text: String, icon: ImageVector? = null, modifier: Modifier 
     ) {
         if (icon != null) Icon(icon, null, Modifier.size(20.dp), tint = Xr.Text)
         Text(text, color = Xr.Text, fontSize = XrType.Body, fontWeight = FontWeight.Medium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+/** A search field: [hint] while it is empty, a button that empties it otherwise. Its width is the caller's. */
+@Composable
+fun SearchField(value: String, hint: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.height(46.dp).clip(RoundedCornerShape(14.dp)).background(Xr.SurfaceHi).hudFrame(RoundedCornerShape(14.dp)).padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(Icons.Filled.Search, null, Modifier.size(20.dp), tint = Xr.TextDim)
+        Box(Modifier.weight(1f)) {
+            if (value.isEmpty()) Text(hint, color = Xr.TextDim, fontSize = XrType.BodyLarge)
+            BasicTextField(
+                value = value, onValueChange = onChange, singleLine = true,
+                textStyle = TextStyle(color = Xr.Text, fontSize = XrType.BodyLarge),
+                cursorBrush = SolidColor(Xr.Accent),
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (value.isNotEmpty()) {
+            Box(Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button) { onChange("") }, contentAlignment = Alignment.Center) {
+                Icon(Icons.Filled.Close, stringResource(R.string.common_clear), Modifier.size(16.dp), tint = Xr.TextDim)
+            }
+        }
     }
 }
 

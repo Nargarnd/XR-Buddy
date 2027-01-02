@@ -1,6 +1,6 @@
 # HUD shader simulator
 
-Runs the HUD shaders of `app/src/main/java/dev/nargarnd/xrbuddy/media/StereoView.kt` on a PC, to
+Runs the HUD shaders of `app/src/main/java/dev/nargarnd/xrbuddy/media/StereoShaders.kt` on a PC, to
 see what a shader change does without the glasses. Nothing here is part of the Android build.
 
 ```powershell
@@ -12,8 +12,9 @@ python tools\hud-sim\hud_sim.py page.png -o build\hud-sim\out.png --fill 0.06 --
 It needs a GPU with OpenGL 3.3; the output folder above is git-ignored.
 
 The GLSL is read from the Kotlin file itself, so there is no second copy to keep in step. To compare
-a change with what `main` does, render both: `--shaders` takes any copy of `StereoView.kt` (for
-instance `git show main:app/src/main/java/dev/nargarnd/xrbuddy/media/StereoView.kt > old.kt`).
+a change with what `main` does, render both: `--shaders` takes any copy of `StereoShaders.kt`
+(for instance `git show main:app/src/main/java/dev/nargarnd/xrbuddy/media/StereoShaders.kt > old.kt`),
+or of `StereoView.kt` from a commit where the shaders were still in it.
 
 Built-in pages (`--demo`), all synthetic:
 

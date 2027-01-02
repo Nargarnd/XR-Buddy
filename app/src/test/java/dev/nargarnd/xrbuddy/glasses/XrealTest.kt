@@ -480,9 +480,9 @@ class XrealTest {
             assertFalse(limited.confirmed)
             assertEquals(limited.level, OneSBrightness.target(8, saved, limited.count))
             assertEquals(saved, apply(Reply.Number(14)).level)
-            apply(Reply.None)
-            apply(Reply.Number(99))
-            assertEquals(listOf(9, saved), writes)
+            // Without a valid range only 0..9 is safe: the preset is fitted to it, not skipped (#288).
+            for (unread in listOf(Reply.None, Reply.Refused(1), Reply.Number(99))) assertEquals(9, apply(unread).level)
+            assertEquals(listOf(9, saved, 9, 9, 9), writes)
         }
     }
 
@@ -918,5 +918,19 @@ class XrealTest {
         Thread.sleep(100)
         assertFalse(told)
         server.close()
+    }
+
+    @Test fun theModeIsReadAgainInAnchorAndAFewTimesWithNoAnswer() {
+        val watch = OneSModeWatch()
+        assertFalse(watch.again(null)) // nothing read yet
+        fun read(mode: OneSMode?): Boolean { watch.onRead(mode); return watch.again(mode) }
+        repeat(5) { assertTrue(read(OneSMode.Anchor)) }
+        assertFalse(read(OneSMode.Follow))
+        assertFalse(read(OneSMode.SideView))
+        assertEquals(listOf(true, true, true, false, false), List(5) { read(null) })
+        assertTrue(read(OneSMode.Anchor)) // an answer, and the count starts again
+        assertTrue(read(null))
+        watch.reset()
+        assertFalse(watch.again(null))
     }
 }

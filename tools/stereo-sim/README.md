@@ -1,7 +1,7 @@
 # AI 3D simulator
 
 Runs AI 3D (Immersive 3D) on a PC: the bundled depth model, then the depth guide and view synthesis
-shaders of `app/src/main/java/dev/nargarnd/xrbuddy/media/StereoView.kt`, on one still frame. Use it
+shaders of `app/src/main/java/dev/nargarnd/xrbuddy/media/StereoShaders.kt`, on one still frame. Use it
 to compare a change to the depth refinement, a depth curve or the view synthesis against `main` on
 the same frames before it goes to the glasses (#2). Nothing here is part of the Android build.
 
@@ -33,9 +33,10 @@ The same steps as the phone, in order:
 5. `FRAGMENT_IMMERSIVE` draws both eyes into a 3D SBS panel, the picture letterboxed into each half
    (`--eye`, default 1920x1080 for the VITURE Beast), with the tap count of `StereoView`.
 
-The shaders come from `StereoView.kt`, the strengths from `SbsSession.Strength`, so there is no second
+The shaders come from `StereoShaders.kt`, the strengths from `SbsSession.Strength`, so there is no second
 copy to keep in step. To compare with `main`, render both: `--shaders` takes any copy of
-`StereoView.kt` (`git show main:app/src/main/java/dev/nargarnd/xrbuddy/media/StereoView.kt > old.kt`).
+`StereoShaders.kt` (`git show main:app/src/main/java/dev/nargarnd/xrbuddy/media/StereoShaders.kt > old.kt`),
+or of `StereoView.kt` from a commit where the shaders were still in it.
 `--model game` runs the game profile's model, and a path runs any other `.tflite` file.
 
 `--shaders` swaps only the GLSL. What the Kotlin around it does (the tap count, the guide map's

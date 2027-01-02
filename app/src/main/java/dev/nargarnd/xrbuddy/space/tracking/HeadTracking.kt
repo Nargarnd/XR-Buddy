@@ -36,6 +36,9 @@ class HeadTracking(
     /** Diag `space:filter:gyro`: the next start integrates the gyroscope alone, to show what fusion is for. */
     @Volatile var gyroOnly = false
 
+    /** Why the last tracker stopped by itself; null while one runs, and after [stop]. */
+    @Volatile private var stoppedWhy: UiText? = null
+
     private var key = ""
     private var stored: SpaceCalibrationStore.Bias? = null
 
@@ -92,6 +95,7 @@ class HeadTracking(
         if (tracker != null) return true
         heldBy?.let { log("Head tracking: not started ($it)"); return false }
         generation++
+        stoppedWhy = null
         val t = HeadTracker(if (gyroOnly) GyroOnly() else FusionAhrs())
         t.startCheck.fault = checkFault
         // The glasses' own id where the link gives one, else their model: one bias for each pair.
@@ -109,7 +113,7 @@ class HeadTracking(
         val opened = glasses.openImu(GlassesController.HOST_IMU_MAX_HZ, t) { reason ->
             log("Head tracking: stopped ($reason)")
             val mine = synchronized(this) {
-                (tracker === t).also { if (it) { tracker = null; users = 0; keepLearned(t) } }
+                (tracker === t).also { if (it) { stoppedWhy = reason; tracker = null; users = 0; keepLearned(t) } }
             }
             if (mine) runCatching { onStopped?.invoke(reason) }
         }
@@ -125,13 +129,15 @@ class HeadTracking(
     /** The running tracker's start check from the next sample, with [checkFault] (#101). */
     fun restartCheck() { tracker?.startCheck?.restart(checkFault) }
 
-    /** The running tracker's start check (#101); Pending while there is none. */
-    fun startVerdict(): StartCheck.Verdict = tracker?.startCheck?.verdict() ?: StartCheck.Verdict.Pending
+    /** The running tracker's start check (#101). Without one: Stopped if it ended by itself, else Pending. */
+    fun startVerdict(): StartCheck.Verdict =
+        tracker?.startCheck?.verdict() ?: stoppedWhy?.let { StartCheck.Verdict.Stopped(it) } ?: StartCheck.Verdict.Pending
 
     /** The last start check's result and figures, for the device report. */
     @Volatile var lastCheck: String = "not run yet"
 
     @Synchronized fun stop() {
+        stoppedWhy = null
         val t = tracker ?: return
         tracker = null
         users = 0
