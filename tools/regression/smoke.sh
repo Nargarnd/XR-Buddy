@@ -110,8 +110,9 @@ fi
   # Bare: without the stored windows Restore last space would reopen.
   step space:open:bare;         expect "XR Space"              15 "XR Space: open \("
   # An app that runs on the phone, in a window: the window asks, and the answer moves it in. Then a
-  # click at its centre through the space's pointer, and it closes again.
-  adb shell am start -W --display 0 -a android.settings.SETTINGS > /dev/null < /dev/null
+  # click at its centre through the space's pointer, and it closes again. Settings starts on its main
+  # page: am start alone brings back the page it had open, and the click would change a setting there.
+  adb shell am start -W --display 0 --activity-clear-task -a android.settings.SETTINGS > /dev/null < /dev/null
   step space:open:com.android.settings
                                 expect "  window asks"         25 "XR Space: window [0-9]+ asks how com.android.settings comes in"
   step space:answer:focused:move
