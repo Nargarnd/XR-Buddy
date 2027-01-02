@@ -981,6 +981,5 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
         // Depth warp: one motion vector per 8x8 thumbnail texels (FRAGMENT_FLOW).
         const val FLOW_W = 32
         const val FLOW_H = 18
-
     }
 }
