@@ -3,7 +3,6 @@ package dev.nargarnd.xrbuddy.session
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import dev.nargarnd.xrbuddy.BuildConfig
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.glasses.Canvas
 import dev.nargarnd.xrbuddy.glasses.GlassesController
@@ -18,7 +17,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
 
 /**
  * Debug-build hook so the verification session can be driven from a PC over adb, with results in
- * `adb logcat -s XrBuddy`. Ignored in release builds.
+ * `adb logcat -s XrBuddy`. It and its manifest entry are in `src/debug`: a release build has neither.
  *
  *   adb shell am broadcast -n dev.nargarnd.xrbuddy.debug/dev.nargarnd.xrbuddy.session.DiagReceiver -a dev.nargarnd.xrbuddy.DIAG --es check info
  *
@@ -46,7 +45,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  */
 class DiagReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (!BuildConfig.DEBUG || intent.action != ACTION) return
+        if (intent.action != ACTION) return
         val app = XrBuddyApp.from(context)
         val raw = intent.getStringExtra("check").orEmpty()
         val check = raw.lowercase()

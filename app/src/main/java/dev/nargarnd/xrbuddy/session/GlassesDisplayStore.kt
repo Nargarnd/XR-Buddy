@@ -40,10 +40,6 @@ class GlassesDisplayStore(context: Context) {
         save()
     }
 
-    /** Whether a 3840-wide output of the display [key] is side-by-side 3D; [default] until told. */
-    fun wideIsSbs(key: String, default: Boolean): Boolean = prefs.getBoolean("$WIDE_SBS.$key", default)
-    fun setWideIsSbs(key: String, sbs: Boolean) = prefs.edit().putBoolean("$WIDE_SBS.$key", sbs).apply()
-
     fun setForceGeneric(on: Boolean) {
         _forceGeneric.value = on
         prefs.edit().putBoolean(FORCE_GENERIC, on).apply()
@@ -54,7 +50,6 @@ class GlassesDisplayStore(context: Context) {
     private companion object {
         const val ACCEPTED = "accepted"
         const val REJECTED = "rejected"
-        const val WIDE_SBS = "wideSbs"
         const val FORCE_GENERIC = "forceGeneric"
     }
 }

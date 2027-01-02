@@ -24,6 +24,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 
 /**
@@ -764,15 +765,11 @@ class SpaceWindows(
         _chips.value = wins.values.map { w ->
             Chip(w.state.id, label(w.content), (w.content as? Content.App)?.component?.packageName, w.state.focused, w.content == Content.Moonlight)
         }
-        summary = summarize()
         onChange?.invoke(wins.size)
     }
 
-    /** For diag `space:state`; any thread. */
-    fun describe(): String = summary
-
-    /** Written on the main thread whenever the windows change; any thread reads it. */
-    @Volatile private var summary = "no windows"
+    /** For diag `space:state`. Any thread: it waits for the main thread, where the windows change. */
+    fun describe(): String = runBlocking(Dispatchers.Main.immediate) { summarize() }
 
     private fun summarize(): String = if (wins.isEmpty()) "no windows" else wins.values.joinToString { w ->
         "${w.state.id}: ${what(w.content)} ${w.state.width}x${w.state.height} at %.0f° x%.2f%s%s%s".us(

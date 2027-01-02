@@ -132,6 +132,7 @@ private fun Modifier.blockTaps(): Modifier = pointerInput(Unit) {
 internal fun FilmRemote(app: XrBuddyApp) {
     val sbs = app.sbs
     val state by sbs.state.collectAsStateWithLifecycle()
+    val lastTitle by sbs.lastTitle.collectAsStateWithLifecycle()
     val format by sbs.format.collectAsStateWithLifecycle()
     val strength by sbs.strength.collectAsStateWithLifecycle()
     val tracks by sbs.tracks.collectAsStateWithLifecycle()
@@ -242,7 +243,7 @@ internal fun FilmRemote(app: XrBuddyApp) {
                     Column(Modifier.fillMaxWidth().tapToClose(panel != null) { panel = null }, verticalArrangement = Arrangement.spacedBy(if (wide) 12.dp else 18.dp)) {
                         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                playing?.title ?: sbs.lastTitle.value, color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.Bold,
+                                playing?.title ?: lastTitle, color = Xr.Text, fontSize = XrType.TitleSmall, fontWeight = FontWeight.Bold,
                                 maxLines = if (wide) 1 else 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, letterSpacing = (-0.01).em,
                             )
                             Text(

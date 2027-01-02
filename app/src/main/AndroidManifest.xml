@@ -188,15 +188,6 @@
             </intent-filter>
         </service>
 
-        <!-- adb-driven verification checks; the receiver ignores everything in release builds. -->
-        <receiver
-            android:name=".session.DiagReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="dev.nargarnd.xrbuddy.DIAG" />
-            </intent-filter>
-        </receiver>
-
         <!-- Asked by the other build (release or debug) whether this one holds the glasses; answers
              no one else (SiblingBuild). -->
         <provider

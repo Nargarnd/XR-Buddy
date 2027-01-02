@@ -48,7 +48,6 @@
     <!-- A small label on the picture of the game that runs. -->
     <string name="moonlight_running">Running</string>
     <string name="moonlight_search">Search games</string>
-    <string name="moonlight_search_clear">Clear</string>
     <string name="moonlight_pin_wrong">Wrong PIN. Try again.</string>
     <string name="moonlight_pair_other">Another device is pairing with %1$s.</string>
     <string name="moonlight_pair_busy">Can\'t pair while a game is running on %1$s.</string>

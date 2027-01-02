@@ -1,5 +1,6 @@
 package dev.nargarnd.xrbuddy.shell
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.ContextWrapper
 import android.hardware.display.DisplayManager
@@ -31,6 +32,8 @@ import kotlin.system.exitProcess
  * Shizuku requires a public no-arg constructor or a (Context) constructor.
  */
 @Keep
+// Hidden APIs work in this class: it runs in its own process, where init() lifts Android's limits.
+@SuppressLint("PrivateApi", "BlockedPrivateApi", "SoonBlockedPrivateApi")
 class ShellService : IShellService.Stub {
 
     /** Context from Shizuku, when it passed one; needed for DisplayManager. */
@@ -48,10 +51,8 @@ class ShellService : IShellService.Stub {
     }
 
     private fun init() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            // Exempt every hidden API for this process; reflection below relies on it.
-            HiddenApiBypass.addHiddenApiExemptions("")
-        }
+        // Exempt every hidden API for this process; reflection below relies on it.
+        HiddenApiBypass.addHiddenApiExemptions("")
         Log.i(TAG, "ShellService started, uid=${Process.myUid()} pid=${Process.myPid()}")
     }
 

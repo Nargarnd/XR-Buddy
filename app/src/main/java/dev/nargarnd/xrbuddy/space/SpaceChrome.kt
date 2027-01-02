@@ -320,11 +320,11 @@ class SpaceChrome(
             Modifier.fillMaxSize().clip(RoundedCornerShape(px(32))).background(Xr.SurfaceHi)
                 .border(px(1), Xr.Border, RoundedCornerShape(px(32))),
         ) {
-            Row(Modifier.fillMaxSize().padding(horizontal = px(8)), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxSize().padding(horizontal = px(SpaceChromeAtlas.BAR_PAD_PX)), verticalAlignment = Alignment.CenterVertically) {
                 Handle(Icons.AutoMirrored.Filled.KeyboardArrowLeft, words(R.string.common_back), Xr.TextMuted)
                 Spacer(Modifier.weight(1f))
                 Handle(Icons.Filled.ScreenRotation, words(R.string.space_rotate), Xr.TextMuted)
-                Spacer(Modifier.width(px(10)))
+                Spacer(Modifier.width(px(SpaceChromeAtlas.HANDLE_GAP_PX)))
                 Handle(Icons.Filled.Close, words(R.string.common_close), Xr.Bad)
             }
             if (note != null) Text(note, Modifier.align(Alignment.Center), color = Xr.Warn, fontSize = textPx(22), maxLines = 1)
@@ -359,7 +359,7 @@ class SpaceChrome(
 
     @Composable
     private fun Handle(icon: ImageVector, description: String, tint: Color) {
-        Box(Modifier.size(px(48)).clip(CircleShape).background(Xr.Bg), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(px(SpaceChromeAtlas.HANDLE_PX)).clip(CircleShape).background(Xr.Bg), contentAlignment = Alignment.Center) {
             Icon(icon, description, Modifier.size(px(26)), tint = tint)
         }
     }
@@ -369,17 +369,18 @@ class SpaceChrome(
     private fun Dock() {
         val shape = RoundedCornerShape(px(30))
         Row(
-            Modifier.clip(shape).background(Xr.Surface).border(px(1), Xr.Line, shape).padding(horizontal = px(24), vertical = px(18)),
-            horizontalArrangement = Arrangement.spacedBy(px(18)), verticalAlignment = Alignment.CenterVertically,
+            Modifier.clip(shape).background(Xr.Surface).border(px(1), Xr.Line, shape)
+                .padding(horizontal = px(SpaceChromeAtlas.DOCK_PAD_PX), vertical = px(SpaceChromeAtlas.DOCK_PAD_Y_PX)),
+            horizontalArrangement = Arrangement.spacedBy(px(SpaceChromeAtlas.DOCK_GAP_PX)), verticalAlignment = Alignment.CenterVertically,
         ) {
             dock.forEach { app ->
-                Image(app.icon, app.label, Modifier.size(px(72)).clip(RoundedCornerShape(px(20))))
+                Image(app.icon, app.label, Modifier.size(px(SpaceChromeAtlas.DOCK_BUTTON_PX)).clip(RoundedCornerShape(px(20))))
             }
             // Moonlight, as Glasses Home's row shows it: the accent, with the game controller.
-            Box(Modifier.size(px(72)).clip(RoundedCornerShape(px(20))).background(Xr.Accent), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(px(SpaceChromeAtlas.DOCK_BUTTON_PX)).clip(RoundedCornerShape(px(20))).background(Xr.Accent), contentAlignment = Alignment.Center) {
                 Icon(Icons.Filled.SportsEsports, words(R.string.moonlight_name), Modifier.size(px(40)), tint = Xr.OnAccent)
             }
-            Box(Modifier.size(px(1), px(56)).background(Xr.Border))
+            Box(Modifier.size(px(SpaceChromeAtlas.DOCK_SEPARATOR_PX), px(56)).background(Xr.Border))
             // In the atlas' order: the pointer finds each button by its place there.
             SpaceChromeAtlas.DOCK_BUTTONS.forEach { item ->
                 when (item) {
@@ -395,7 +396,7 @@ class SpaceChrome(
     private fun DockButton(icon: ImageVector, description: String, tint: Color) {
         val shape = RoundedCornerShape(px(20))
         Box(
-            Modifier.size(px(72)).clip(shape).background(Xr.Bg).border(px(2), Xr.Border, shape),
+            Modifier.size(px(SpaceChromeAtlas.DOCK_BUTTON_PX)).clip(shape).background(Xr.Bg).border(px(2), Xr.Border, shape),
             contentAlignment = Alignment.Center,
         ) { Icon(icon, description, Modifier.size(px(32)), tint = tint) }
     }

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Runs XR Buddy's HUD shaders on a PC, to see what a shader change does without the glasses.
 
-The GLSL is read straight out of StereoView.kt (the const strings of its companion object), turned
-from GLSL ES 1.00 into desktop GLSL 3.30, and run through the same passes as StereoView.drawHud:
+The GLSL is read straight out of StereoShaders.kt (its const strings), turned from GLSL ES 1.00
+into desktop GLSL 3.30, and run through the same passes as HudPasses.draw:
 picture at 1/8 size, labels on filled shapes, polarity vote, the picture copied with its luma
 for the ink pass, ink, composite. The input is any
 picture of a screen (PNG), or one of the built-in synthetic pages.
@@ -25,7 +25,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 REPO = Path(__file__).resolve().parents[2]
-STEREO_VIEW = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/StereoView.kt"
+STEREO_SHADERS = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/StereoShaders.kt"
 
 # Glasses Home's colours (ui/theme/XrTheme.kt), for the synthetic pages.
 BG, SURFACE_HI, TEXT, TEXT_DIM, TEXT_FAINT, ACCENT, ON_ACCENT = (
@@ -60,21 +60,21 @@ def to_desktop(glsl: str, fragment: bool) -> str:
 
 
 class HudSim:
-    def __init__(self, shader_source: Path = STEREO_VIEW):
+    def __init__(self, shader_source: Path = STEREO_SHADERS):
         self.ctx = moderngl.create_standalone_context()
         s = kotlin_shaders(shader_source)
 
         def program(vs, fs):
             return self.ctx.program(vertex_shader=to_desktop(s[vs], False), fragment_shader=to_desktop(s[fs], True))
 
-        # Older copies of StereoView.kt (--shaders) draw the small picture with the plain shader and
+        # Older copies of the shaders (--shaders) draw the small picture with the plain shader and
         # have no pass that looks for labels.
         self.small = program("VERTEX", "FRAGMENT_HUD_SMALL" if "FRAGMENT_HUD_SMALL" in s else "FRAGMENT_PLAIN")
         self.local = program("VERTEX_SCREEN", "FRAGMENT_HUD_LOCAL") if "FRAGMENT_HUD_LOCAL" in s else None
         self.polarity = program("VERTEX_SCREEN", "FRAGMENT_HUD_POLARITY")
         self.ink = program("VERTEX_PICTURE", "FRAGMENT_HUD_INK")
         # Since 0.4.0 the ink pass reads a 2D copy of the picture with its luma in A; older copies of
-        # StereoView.kt (--shaders) read the picture itself.
+        # the shaders (--shaders) read the picture itself.
         self.copy = program("VERTEX_PICTURE", "FRAGMENT_HUD_COPY") if "FRAGMENT_HUD_COPY" in s else None
         self.composite = program("VERTEX_SCREEN", "FRAGMENT_HUD_COMPOSITE")
         self.quad = self.ctx.buffer(np.array([-1, -1, 1, -1, -1, 1, 1, 1], dtype="f4").tobytes())
@@ -365,7 +365,7 @@ def main():
     p.add_argument("input", nargs="?", help="a picture of a screen (PNG), shown 1:1")
     p.add_argument("--demo", choices=[*DEMOS, "all"], help="a built-in synthetic page instead of a file")
     p.add_argument("-o", "--output", required=True, help="output PNG, or a directory with --demo all")
-    p.add_argument("--shaders", type=Path, default=STEREO_VIEW, help="the StereoView.kt to take the shaders from")
+    p.add_argument("--shaders", type=Path, default=STEREO_SHADERS, help="the StereoShaders.kt (or a StereoView.kt from before it) to take the shaders from")
     p.add_argument("--color", default="#5CF2B0")
     p.add_argument("--fill", type=float, default=0.06)
     p.add_argument("--glow", type=float, default=0.40)

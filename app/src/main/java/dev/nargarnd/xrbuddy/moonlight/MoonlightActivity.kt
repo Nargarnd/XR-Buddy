@@ -33,15 +33,12 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -56,12 +53,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -79,6 +74,7 @@ import dev.nargarnd.xrbuddy.XrBuddyApp
 import androidx.compose.ui.platform.LocalContext
 import dev.nargarnd.xrbuddy.glasses.Canvas
 import dev.nargarnd.xrbuddy.ui.theme.PrimaryButton
+import dev.nargarnd.xrbuddy.ui.theme.SearchField
 import dev.nargarnd.xrbuddy.ui.theme.SectionLabel
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.hudFrame
@@ -430,7 +426,7 @@ private fun Library(state: MoonlightModel.State, pc: MoonlightModel.Pc, model: M
         SectionLabel(if (state.appsLoaded) pluralStringResource(R.plurals.moonlight_library_apps, state.apps.size, state.apps.size) else stringResource(R.string.moonlight_library))
         Spacer(Modifier.width(16.dp))
         Spacer(Modifier.weight(1f))
-        SearchField(query, { query = it }, Modifier.width(if (compact) 220.dp else 360.dp))
+        SearchField(query, stringResource(R.string.moonlight_search), { query = it }, Modifier.width(if (compact) 220.dp else 360.dp))
     }
     if (!state.appsLoaded) {
         Text(stringResource(R.string.moonlight_loading), color = Xr.TextDim, fontSize = XrType.BodyLarge)
@@ -478,27 +474,3 @@ private fun GameTile(pc: MoonlightModel.Pc, game: NvApp, running: Boolean, model
 }
 
 private fun initials(name: String) = name.split(' ', ':', '-').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
-
-@Composable
-private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.height(46.dp).clip(RoundedCornerShape(14.dp)).background(Xr.SurfaceHi).hudFrame(RoundedCornerShape(14.dp)).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(Icons.Filled.Search, null, Modifier.size(20.dp), tint = Xr.TextDim)
-        Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text(stringResource(R.string.moonlight_search), color = Xr.TextDim, fontSize = XrType.BodyLarge)
-            BasicTextField(
-                value = value, onValueChange = onChange, singleLine = true,
-                textStyle = TextStyle(color = Xr.Text, fontSize = XrType.BodyLarge),
-                cursorBrush = SolidColor(Xr.Accent),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (value.isNotEmpty()) {
-            Box(Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button) { onChange("") }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Close, stringResource(R.string.moonlight_search_clear), Modifier.size(16.dp), tint = Xr.TextDim)
-            }
-        }
-    }
-}
