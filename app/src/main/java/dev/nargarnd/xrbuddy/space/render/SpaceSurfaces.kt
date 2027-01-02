@@ -66,6 +66,7 @@ class SpaceSurfaces(private val log: (String) -> Unit = {}) {
 
         internal var released = false
         internal var attachLogged = false
+        internal var updateLogged = false
     }
 
     private val entries = ConcurrentHashMap<Int, Entry>()
@@ -123,7 +124,10 @@ class SpaceSurfaces(private val log: (String) -> Unit = {}) {
             // Every frame queued since the last draw, so that the newest is the one shown.
             val n = e.pending.getAndSet(0).coerceAtMost(MAX_LATCH)
             if (n > 0) {
-                runCatching { repeat(n) { e.texture.updateTexImage() }; e.texture.getTransformMatrix(e.transform) }
+                runCatching { repeat(n) { e.texture.updateTexImage() }; e.texture.getTransformMatrix(e.transform) }.onFailure { error ->
+                    // Once for each window: it can fail on every frame.
+                    if (!e.updateLogged) { e.updateLogged = true; log("XR Space: texture ${e.id} could not be updated ($error)") }
+                }
                 e.mipStale = true
                 latched++
             }

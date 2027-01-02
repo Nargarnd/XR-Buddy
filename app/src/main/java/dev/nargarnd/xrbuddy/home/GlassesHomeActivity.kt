@@ -43,7 +43,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -96,6 +95,7 @@ import dev.nargarnd.xrbuddy.session.SessionManager
 import dev.nargarnd.xrbuddy.session.TaskLister
 import dev.nargarnd.xrbuddy.ui.dofName
 import dev.nargarnd.xrbuddy.ui.theme.PrimaryButton
+import dev.nargarnd.xrbuddy.ui.theme.SearchField
 import dev.nargarnd.xrbuddy.ui.theme.SectionLabel
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.hudFrame
@@ -376,7 +376,7 @@ private fun HomeContent(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     Text(stringResource(R.string.home_picker_hint), Modifier.weight(1f), color = Xr.TextDim, fontSize = XrType.TitleSmall)
                     // Up to Glasses Home's width; narrower when the window is (fill = false lets the cap hold).
-                    SearchField(query, onChange = { query = it }, modifier = Modifier.weight(1f, fill = false).widthIn(max = 373.dp))
+                    SearchField(query, stringResource(R.string.home_search), onChange = { query = it }, modifier = Modifier.weight(1f, fill = false).widthIn(max = 373.dp))
                 }
                 if (apps.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.home_loading), color = Xr.TextDim) }
@@ -454,7 +454,7 @@ private fun HomeContent(
             // ---- right column: search + grid
             Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(28.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    SearchField(query, onChange = { query = it }, modifier = Modifier.width(373.dp))
+                    SearchField(query, stringResource(R.string.home_search), onChange = { query = it }, modifier = Modifier.width(373.dp))
                 }
                 if (apps.isEmpty()) {
                     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(stringResource(R.string.home_loading), color = Xr.TextDim) }
@@ -617,30 +617,6 @@ private sealed interface GridItem {
 private sealed interface NameRequest {
     data class NewFolder(val app: AppEntry) : NameRequest
     data class Rename(val folder: AppFolder) : NameRequest
-}
-
-@Composable
-private fun SearchField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier) {
-    Row(
-        modifier.height(46.dp).clip(RoundedCornerShape(14.dp)).background(Xr.SurfaceHi).hudFrame(RoundedCornerShape(14.dp)).padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(Icons.Filled.Search, null, Modifier.size(20.dp), tint = Xr.TextDim)
-        Box(Modifier.weight(1f)) {
-            if (value.isEmpty()) Text(stringResource(R.string.home_search), color = Xr.TextDim, fontSize = XrType.BodyLarge)
-            BasicTextField(
-                value = value, onValueChange = onChange, singleLine = true,
-                textStyle = TextStyle(color = Xr.Text, fontSize = XrType.BodyLarge),
-                cursorBrush = SolidColor(Xr.Accent),
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-        if (value.isNotEmpty()) {
-            Box(Modifier.size(32.dp).clip(CircleShape).clickable(role = Role.Button) { onChange("") }, contentAlignment = Alignment.Center) {
-                Icon(Icons.Filled.Close, stringResource(R.string.home_search_clear), Modifier.size(16.dp), tint = Xr.TextDim)
-            }
-        }
-    }
 }
 
 @Composable

@@ -43,7 +43,7 @@ class GlassesSelector(
         // them is on USB) get VITURE control; other VITURE glasses are display-only (controls greyed).
         val isViture = d == null || usb || (d.viture && dev.nargarnd.xrbuddy.glasses.GlassesBridge.available)
         if (d != null) {
-            val wideIsSbs = store.wideIsSbs(d.key, d.model?.wideIsSbs ?: true)
+            val wideIsSbs = d.model?.wideIsSbs ?: true
             generic.update(d.productName.ifEmpty { d.name }, d.width, wideIsSbs)
             xreal.showDisplay(d.width, wideIsSbs)
         } else xreal.showDisplay(0, wideIsSbs = true)
@@ -107,7 +107,7 @@ class GlassesSelector(
     override val controlUnavailable: UiText?
         get() = if (displays.display.value == null && !usbPresent.value) null else current.controlUnavailable
     override val wideCanvas: Canvas
-        get() = displays.display.value?.let { d -> if (store.wideIsSbs(d.key, d.model?.wideIsSbs ?: true)) Canvas.Sbs3D else Canvas.UltraWide }
+        get() = displays.display.value?.let { d -> if (d.model?.wideIsSbs ?: true) Canvas.Sbs3D else Canvas.UltraWide }
             ?: Canvas.Sbs3D
     override val hostImuUnavailable: UiText? get() = current.hostImuUnavailable
     override fun openImu(hz: Int, sink: dev.nargarnd.xrbuddy.glasses.ImuSink, onStopped: ((reason: UiText) -> Unit)?): Boolean =

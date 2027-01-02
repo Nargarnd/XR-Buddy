@@ -112,13 +112,11 @@ object Viture {
     // libglasses log levels
     const val LOG_NONE = 0
     const val LOG_ERROR = 1
-    const val LOG_INFO = 2
     const val LOG_DEBUG = 3
 
     // Duty cycle (pixel on-time %) presets from the header
     const val DUTY_CYCLE_H = 98
     const val DUTY_CYCLE_M = 42
-    const val DUTY_CYCLE_L = 30
 
     // Beast ranges
     const val BEAST_BRIGHTNESS_MAX = 8

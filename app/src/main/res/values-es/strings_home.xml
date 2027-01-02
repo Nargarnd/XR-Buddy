@@ -32,7 +32,6 @@
     <string name="home_space_desktop3d">Quita antes el escritorio 3D</string>
     <string name="home_space_film">Detén antes la película</string>
     <string name="home_search">Buscar apps</string>
-    <string name="home_search_clear">Borrar</string>
     <string name="home_close_app">Cerrar %1$s</string>
     <string name="home_favourite_remove">Quitar de favoritos</string>
     <string name="home_favourites_full">Favoritos llenos (%1$d)</string>
