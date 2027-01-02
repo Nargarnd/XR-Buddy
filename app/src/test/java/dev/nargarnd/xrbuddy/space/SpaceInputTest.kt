@@ -113,7 +113,7 @@ class SpaceInputTest {
         val s = SpaceChromeAtlas.PAUSED_DOCK_SCALE
         val y = SpaceChromeAtlas.pausedDockY(h)
         // The dock's pill (the buttons and their padding) is under the bar and inside the picture.
-        val pillHalf = (SpaceChromeAtlas.DOCK_BUTTON_PX / 2f + 18f) * s
+        val pillHalf = (SpaceChromeAtlas.DOCK_BUTTON_PX / 2f + SpaceChromeAtlas.DOCK_PAD_Y_PX) * s
         assertTrue("pill top ${y - pillHalf} over the bar's bottom $barBottom", y - pillHalf >= barBottom)
         assertTrue(y + SpaceChromeAtlas.DOCK.height * s / 2f <= h)
         // Each button is found at its own place, and the gap between two buttons hits nothing.
