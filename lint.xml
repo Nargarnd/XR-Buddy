@@ -18,6 +18,12 @@
     <issue id="GradleDependency" severity="ignore" />
     <issue id="NewerVersionAvailable" severity="ignore" />
 
+    <!-- Google's list of library versions with a problem on Google Play: lint downloads it, so these
+         could fail CI with no change here. -->
+    <issue id="PlaySdkIndexGenericIssues" severity="ignore" />
+    <issue id="PlaySdkIndexNonCompliant" severity="ignore" />
+    <issue id="PlaySdkIndexVulnerability" severity="ignore" />
+
     <!-- For apps on Google Play or ChromeOS: this one is an APK for arm64 phones. -->
     <issue id="AppBundleLocaleChanges" severity="ignore" />
     <issue id="BatteryLife" severity="ignore" />
