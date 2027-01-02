@@ -26,7 +26,6 @@ class UvcCapture(private val log: (String) -> Unit) {
 
     private var handle = 0L
     private var connection: UsbDeviceConnection? = null
-    private var streaming: UsbInterface? = null
     private var zeroBandwidth: UsbInterface? = null
     private var width = 0
     private var height = 0
@@ -98,7 +97,6 @@ class UvcCapture(private val log: (String) -> Unit) {
         val (alt, endpoint) = candidates.firstOrNull { effective(it.second.maxPacketSize) >= payload }
             ?: candidates.lastOrNull() ?: run { log("uvc: no isochronous endpoint"); stop(); return -6 }
         if (!conn.setInterface(alt)) { log("uvc: setInterface(alt ${alt.alternateSetting}) failed"); stop(); return -6 }
-        streaming = alt
         width = frame.width; height = frame.height
         val packet = effective(endpoint.maxPacketSize)
 
@@ -117,7 +115,7 @@ class UvcCapture(private val log: (String) -> Unit) {
         }
         val conn = connection ?: return
         zeroBandwidth?.let { conn.setInterface(it); conn.releaseInterface(it) }
-        connection = null; streaming = null; zeroBandwidth = null
+        connection = null; zeroBandwidth = null
     }
 
     /**

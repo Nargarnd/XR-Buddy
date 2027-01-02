@@ -161,7 +161,7 @@ internal fun DiagnosticsScreen(onBack: () -> Unit, onOpen: (Screen) -> Unit) {
 
 /**
  * Firmware verification tools (see docs/SDK-VERIFICATION.md). Every result goes to the log.
- * The same checks can be driven over adb through [dev.nargarnd.xrbuddy.session.DiagReceiver].
+ * The same checks can be driven over adb through `DiagReceiver` (`src/debug`).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

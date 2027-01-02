@@ -102,7 +102,7 @@ same `### ` headings (`--body-file`). A check (`.github/workflows/issue-check.ym
   run the smoke test after changes to the glasses, display or session layers, or say it was not run.
 - `shell` AIDL changed: bump `ShellClient.SERVICE_VERSION`.
 - Log lines matched by `smoke.sh` are part of its contract: change both together.
-- New features get a diag check in `DiagReceiver` (debug builds only) so they can be tested over adb.
+- New features get a diag check in `DiagReceiver` (`app/src/debug`, debug builds only) so they can be tested over adb.
 - UI uses the `XrTheme.kt` components and tokens; no new colours or one-off controls.
 - The glasses have OLED panels: a test never leaves a session running on them when it ends, and pauses the
   screen protection only with a limit (diag `oled:pause`). Ask the user to unplug glasses that are not in use.

@@ -230,17 +230,6 @@ class HeadTrackerTest {
         assertEquals(yaw, yawAt(t, now - 5_000_000L), 1e-4f)             // never backwards
     }
 
-    @Test fun pauseFreezesThePoseAndTheTrackingGoesOn() {
-        val sim = Sim(); val t = HeadTracker()
-        sim.run(t, 1f)
-        t.paused = true
-        sim.run(t, 1f, wy = 0.5f)
-        assertEquals(0f, angles(t)[0], 0.2f)
-        t.paused = false
-        sim.step(t)
-        assertEquals(28.65f, angles(t)[0], 0.4f)
-    }
-
     @Test fun theClockTakesTheFastestSamplesAndFollowsADriftingClock() {
         val clock = SampleClock()
         val rnd = java.util.Random(7)

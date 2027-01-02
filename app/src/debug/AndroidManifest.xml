@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- adb-driven verification checks (docs/SDK-VERIFICATION.md): debug builds only. -->
+        <receiver
+            android:name=".session.DiagReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="dev.nargarnd.xrbuddy.DIAG" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

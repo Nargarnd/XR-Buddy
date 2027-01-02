@@ -28,6 +28,8 @@ class StartCheck(private val windowNs: Long = WINDOW_NS, private val minSamples:
         data class Passed(val figures: String) : Verdict
         /** [reason] in the user's words; [figures] for the log and the device report. */
         data class Failed(val reason: UiText, val figures: String) : Verdict
+        /** Head tracking stopped by itself before a verdict, with its [reason]: no more samples come (#289). */
+        data class Stopped(val reason: UiText) : Verdict
     }
 
     private var n = 0

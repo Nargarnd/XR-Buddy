@@ -593,9 +593,10 @@ adb shell am broadcast -n dev.nargarnd.xrbuddy.debug/dev.nargarnd.xrbuddy.sessio
 adb logcat --pid=$(adb shell pidof dev.nargarnd.xrbuddy.debug) -s XrBuddy
 ```
 
-The class name is written out: the debug build's id has the `.debug` suffix, its classes don't. Both
-builds log under the tag `XrBuddy`, so `--pid` keeps the debug build's lines only; the release's
-are `adb logcat --pid=$(adb shell pidof dev.nargarnd.xrbuddy) -s XrBuddy`. Test clips go in the debug
+`DiagReceiver` is in `app/src/debug`: a release build does not have it. The class name is written out:
+the debug build's id has the `.debug` suffix, its classes don't. Both builds log under the tag
+`XrBuddy`, so `--pid` keeps the debug build's lines only; the release's are
+`adb logcat --pid=$(adb shell pidof dev.nargarnd.xrbuddy) -s XrBuddy`. Test clips go in the debug
 build's own storage, `/data/user/0/dev.nargarnd.xrbuddy.debug/files/test/`.
 
 The list of checks (display-mode probes, IMU tests, canvas, presets, SBS playback) is in
