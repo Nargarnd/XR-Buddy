@@ -22,6 +22,7 @@ class GlassesDiagnosticsTest {
     private var due: Pair<Long, Int>? = null
     private var now = 0L
     private var rawListener: RawImuListener? = null
+    private var openCode = Viture.SUCCESS
 
     private val link = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(VitureLink::class.java)) { _, method, args ->
         when (method.name) {
@@ -30,7 +31,7 @@ class GlassesDiagnosticsTest {
             "nativeGetDisplayMode" -> { due?.let { (at, mode) -> if (now >= at) { displayMode = mode; due = null } }; displayMode }
             "supportsImuFrequency" -> true
             "setRawListener" -> { rawListener = args!![0] as RawImuListener?; null }
-            "openRawStream" -> Viture.SUCCESS
+            "openRawStream" -> openCode
             else -> throw UnsupportedOperationException(method.name)
         }
     } as VitureLink
@@ -110,7 +111,7 @@ class GlassesDiagnosticsTest {
         assertFalse(diagnostics.probing)
     }
 
-    @Test fun aModeThatTheGlassesTakeTooLateIsPutBack() {
+    @Test fun aModeThatTheGlassesIgnorePutsThePreferredOneBack() {
         // The firmware says yes, and the read-back stays on another mode for all of the 4 s.
         displayMode = Viture.NATIVE_DISPLAY_1920_1200_120
         applyAfterMs = null
@@ -154,5 +155,26 @@ class GlassesDiagnosticsTest {
 
         assertEquals(emptyList<String>(), done)
         assertEquals("IMU stream: none open", lines.last())
+    }
+
+    @Test fun aRefusedStreamLeavesNoListener() {
+        openCode = Viture.ERROR_UNKNOWN
+
+        diagnostics.imuStreamStart(Viture.IMU_500HZ)
+
+        assertEquals(listOf("take"), done)
+        assertEquals(null, rawListener)
+    }
+
+    @Test fun anImuTestHoldsTheWorkerAndGivesTheSensorBack() {
+        diagnostics.imuTest(Viture.IMU_MODE_RAW, Viture.IMU_500HZ, durationMs = 3_000)
+        assertEquals(3_000L, now)
+        assertEquals(listOf("take", "opened", "close", "resume"), done)
+
+        done.clear()
+        openCode = Viture.ERROR_UNKNOWN
+        diagnostics.imuTest(Viture.IMU_MODE_RAW, Viture.IMU_500HZ, durationMs = 3_000)
+        assertEquals("a refused stream is not waited for", 3_000L, now)
+        assertEquals(listOf("take", "opened", "close", "resume"), done)
     }
 }

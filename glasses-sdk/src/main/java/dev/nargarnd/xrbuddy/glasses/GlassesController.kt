@@ -926,7 +926,7 @@ class GlassesController(
         worker.postAtTime(refresh, plan.due(SystemClock.uptimeMillis(), modeSettledAt))
     }
 
-    /** Reads of every value since the app started, and the time the last one took ([logInfo]). Worker thread only. */
+    /** Reads of every value since the app started, and the time the last one took ([GlassesDiagnostics.logInfo]). Worker thread only. */
     private var reads = 0
     private var lastReadMs = 0L
 
