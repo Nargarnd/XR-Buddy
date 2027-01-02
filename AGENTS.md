@@ -66,6 +66,7 @@ with English as the base and never a literal in the code: [docs/TRANSLATING.md](
 .\gradlew.bat :app:assembleDebug                                   # build
 .\gradlew.bat :app:testDebugUnitTest                               # unit tests
 .\gradlew.bat :app:testDebugUnitTest --tests "*VitureProtocolTest" # one test class
+.\gradlew.bat :app:lintDebug :glasses-sdk:lintDebug :shell:lintDebug # lint, as CI runs it
 adb install -r -t app\build\outputs\apk\debug\app-debug.apk
 adb shell am broadcast -n dev.nargarnd.xrbuddy.debug/dev.nargarnd.xrbuddy.session.DiagReceiver -a dev.nargarnd.xrbuddy.DIAG --es check info
 adb logcat --pid=$(adb shell pidof dev.nargarnd.xrbuddy.debug) -s XrBuddy   # the debug build's log

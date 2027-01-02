@@ -27,11 +27,9 @@ android {
         }
     }
 
-    // Only what the translations need (docs/TRANSLATING.md); CI runs it on the debug build. Not
-    // MissingQuantity: Spanish has one for millions, and no count here gets there.
+    // Which checks run is in lint.xml.
     lint {
-        checkOnly += listOf("MissingTranslation", "ExtraTranslation", "StringFormatInvalid", "StringFormatMatches")
-        error += listOf("MissingTranslation", "ExtraTranslation", "StringFormatInvalid", "StringFormatMatches")
+        lintConfig = rootProject.file("lint.xml")
     }
 
     compileOptions {

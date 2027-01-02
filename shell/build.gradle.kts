@@ -18,6 +18,11 @@ android {
         aidl = true
     }
 
+    // Which checks run is in lint.xml.
+    lint {
+        lintConfig = rootProject.file("lint.xml")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
