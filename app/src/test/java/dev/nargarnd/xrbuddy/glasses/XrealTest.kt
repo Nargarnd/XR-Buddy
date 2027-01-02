@@ -480,9 +480,9 @@ class XrealTest {
             assertFalse(limited.confirmed)
             assertEquals(limited.level, OneSBrightness.target(8, saved, limited.count))
             assertEquals(saved, apply(Reply.Number(14)).level)
-            apply(Reply.None)
-            apply(Reply.Number(99))
-            assertEquals(listOf(9, saved), writes)
+            // Without a valid range only 0..9 is safe: the preset is fitted to it, not skipped (#288).
+            for (unread in listOf(Reply.None, Reply.Refused(1), Reply.Number(99))) assertEquals(9, apply(unread).level)
+            assertEquals(listOf(9, saved, 9, 9, 9), writes)
         }
     }
 

@@ -1899,7 +1899,6 @@ class SessionManager(
         }
     }
 
-    /** Lock mode without the key filter means a dark phone that only three fingers can wake. */
     /**
      * Camera peek, on the physical glasses display (over the 3D desktop / HUD too): the next step
      * of off, small window, full view.
@@ -2923,7 +2922,6 @@ class SessionManager(
         const val MODE_CATCH_UP_MS = 3_000L
         /** How long after each request for 2D the space shows why at each return (#102): up to two re-plugs and the space's own start. */
         const val NOTICE_AFTER_2D_MS = 10_000L
-        /** A window's display (the plan, 4.2): 5/6 of the Beast's view wide at scale 1. */
 
         /** HUD colours offered in the UI, ARGB; mint first (the default, as in the agreed mock-up). */
         const val HUD_MINT = 0xFF5CF2B0.toInt()

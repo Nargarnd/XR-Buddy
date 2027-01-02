@@ -34,6 +34,14 @@ object TaskLister {
     val calls = AtomicInteger()
     val totalMs = AtomicLong()
 
+    /** Runs `am stack list`, counted and timed. */
+    private fun stackList(shell: IShellService): String {
+        val t = SystemClock.elapsedRealtime()
+        return shell.exec("am stack list").also {
+            calls.incrementAndGet(); totalMs.addAndGet(SystemClock.elapsedRealtime() - t)
+        }
+    }
+
     private val rootTask = Regex("""RootTask id=(\d+) .*?displayId=(\d+)""")
     private val task = Regex("""^\s+taskId=(\d+): (\S+)/(\S+) bounds=\S+ userId=\d+ visible=(true|false)""")
 
@@ -42,9 +50,7 @@ object TaskLister {
      * [excludePackages] (our own launcher, system recents, "unknown" placeholders).
      */
     fun runningOnDisplay(shell: IShellService, displayId: Int, excludePackages: Set<String>): List<RunningTask> {
-        val t = SystemClock.elapsedRealtime()
-        val out = shell.exec("am stack list")
-        calls.incrementAndGet(); totalMs.addAndGet(SystemClock.elapsedRealtime() - t)
+        val out = stackList(shell)
         val result = mutableListOf<RunningTask>()
         var currentDisplay = -1
         var sawTaskInRoot = false
@@ -74,10 +80,7 @@ object TaskLister {
 
     /** The displays that have a task of [pkg], at any place in their root tasks. */
     fun displaysOf(shell: IShellService, pkg: String): Set<Int> {
-        val t = SystemClock.elapsedRealtime()
-        val out = shell.exec("am stack list")
-        calls.incrementAndGet(); totalMs.addAndGet(SystemClock.elapsedRealtime() - t)
-        return displaysOf(out, pkg)
+        return displaysOf(stackList(shell), pkg)
     }
 
     /**
@@ -110,10 +113,7 @@ object TaskLister {
 
     /** Every task of [pkg], top first on each display. */
     fun tasksOf(shell: IShellService, pkg: String): List<AppTask> {
-        val t = SystemClock.elapsedRealtime()
-        val out = shell.exec("am stack list")
-        calls.incrementAndGet(); totalMs.addAndGet(SystemClock.elapsedRealtime() - t)
-        return tasksOf(out, pkg)
+        return tasksOf(stackList(shell), pkg)
     }
 
     private val windowingMode = Regex("""mWindowingMode=([\w-]+)""")
@@ -140,10 +140,7 @@ object TaskLister {
 
     /** The displays that have a task whose activity is [cls] of [pkg] (Glasses Home, diag `home`). */
     fun displaysOfActivity(shell: IShellService, pkg: String, cls: String): Set<Int> {
-        val t = SystemClock.elapsedRealtime()
-        val out = shell.exec("am stack list")
-        calls.incrementAndGet(); totalMs.addAndGet(SystemClock.elapsedRealtime() - t)
-        return displaysOfActivity(out, pkg, cls)
+        return displaysOfActivity(stackList(shell), pkg, cls)
     }
 
     /** [displaysOfActivity] from the output of `am stack list`; a class may be written short (`.home.X`). */

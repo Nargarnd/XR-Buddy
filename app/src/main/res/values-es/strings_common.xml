@@ -17,6 +17,7 @@
     <string name="common_setup">Configuración y permisos</string>
     <string name="common_back">Atrás</string>
     <string name="common_close">Cerrar</string>
+    <string name="common_clear">Borrar</string>
     <string name="common_copy">Copiar</string>
     <string name="common_advanced">Avanzado</string>
     <string name="common_check_tracking">Comprobar seguimiento de la cabeza</string>

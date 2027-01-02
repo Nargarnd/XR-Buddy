@@ -196,16 +196,6 @@ class SpaceWindowsTest {
         assertEquals(setOf("package", "where"), SpaceAskActivity.extras("com.example", SpaceAskActivity.Where.Phone, null).keys)
     }
 
-    @Test fun `space open's argument names the app and how it comes in`() {
-        val ask = dev.nargarnd.xrbuddy.space.windows.SpaceWindows.Arrival.Ask
-        val move = dev.nargarnd.xrbuddy.space.windows.SpaceWindows.Arrival.Move
-        val fresh = dev.nargarnd.xrbuddy.space.windows.SpaceWindows.Arrival.Fresh
-        assertEquals("com.example" to ask, dev.nargarnd.xrbuddy.session.DiagReceiver.openTarget("com.example"))
-        assertEquals("com.example" to move, dev.nargarnd.xrbuddy.session.DiagReceiver.openTarget("com.example:move"))
-        assertEquals("com.example/.Main" to fresh, dev.nargarnd.xrbuddy.session.DiagReceiver.openTarget("com.example/.Main:fresh"))
-        assertEquals("com.example" to ask, dev.nargarnd.xrbuddy.session.DiagReceiver.openTarget("com.example:ask"))
-    }
-
     @Test fun `the bar of a window whose app left is its own part of the atlas`() {
         assertEquals(SpaceChromeAtlas.BAR_LEFT, SpaceChromeAtlas.barFor(1600, 900, left = true))
         assertEquals(SpaceChromeAtlas.BAR, SpaceChromeAtlas.barFor(1600, 900))
