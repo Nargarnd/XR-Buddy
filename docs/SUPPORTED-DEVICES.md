@@ -59,14 +59,14 @@ install on it, and the control was not yet tried on a console.
 
 ## Glasses
 
-| | VITURE Beast | Other VITURE | XREAL One series (not verified, below) | Other USB-C glasses (XREAL Air, RayNeo, Rokid, INMO…) |
+| | VITURE Beast | Other VITURE | XREAL One series (1S tested, see below) | Other USB-C glasses (XREAL Air, RayNeo, Rokid, INMO…) |
 |---|---|---|---|---|
 | Recognised on plug-in | Yes | Yes | Implemented | By product name (unverified names) or after "Use as XR glasses" |
 | Session, Home, trackpad, Moonlight, HUD | Yes | Expected | Expected | Expected |
 | Switch Standard / Wide / 3D from the app | Yes | Standard and 3D (untested); Wide greyed | Standard and 3D implemented; Wide: use the glasses' buttons | No: use the glasses' buttons; the app follows |
 | SBS video, 3D desktop, 3D Game | Yes | Expected | Expected | When the glasses output 3840-wide side-by-side |
 | 120 Hz | Yes | Greyed: set on the glasses | Greyed: set on the glasses | Set on the glasses |
-| Head tracking, recenter, size, distance, side mode | Yes | Greyed | Greyed: use the glasses' menu | Greyed |
+| Head tracking, recenter, size, distance, side mode | Yes | Greyed | 1S USB control offers Anchor, Follow, Follow stabilization, native recenter, five screen sizes and 1–10 m distance. Side View is read-only. | Greyed |
 | XR Space (head tracking by the app, over the glasses' motion sensor) | Yes | Implemented, not verified (below); the Luma Ultra: greyed | Implemented | Greyed with the reason |
 | Brightness, volume, lens tint | Yes | Brightness and volume; tint on or off, none on the Pro 2 (untested) | Brightness and tint (3 levels) implemented; volume greyed | Greyed (glasses' buttons) |
 | Unlock when the glasses come off | Yes | If they have a wear sensor | Greyed | Greyed |
@@ -117,23 +117,29 @@ A model is marked verified when a report confirms it
 ### XREAL One series
 
 XR Buddy controls the One and the One Pro, and other XREAL glasses with a USB network such as the 1S, without XREAL's
-SDK ([XREAL-PROTOCOL.md](XREAL-PROTOCOL.md)). **Nobody on the project has a pair: all of it is
-implemented from public descriptions and is not verified.** The Air series is not included: XR Buddy uses it
-as a display only.
+SDK ([XREAL-PROTOCOL.md](XREAL-PROTOCOL.md)). See the [1S test notes](XREAL-1S.md)
+for results from the OnePlus 13. Other models still need hardware checks.
+XR Buddy treats the Air series as a display only.
 
 | Model | Recognised by | Field of view used |
 |---|---|---|
 | One | USB product `0x0438` | the pair's own figure; 50° (XREAL's) when it is not read |
 | One Pro | USB product `0x0436` | the pair's own figure; 57° (XREAL's) when it is not read |
-| 1S, One Pro+, R1 and other One models | XREAL glasses with a USB network; the ids known for them are not confirmed | the pair's own figure |
+| [1S](XREAL-1S.md) | XREAL CDC network and product 0x043E (observed), 0x043D (provisional) or a matching 1S USB name on an unlisted product | factory value, otherwise 52° (provisional) |
+| One Pro+, R1 | listed USB IDs plus a CDC network interface | the pair's own figure |
 
 - The glasses talk to the phone over a network on the USB cable, so the phone must bring that network up.
   When it does not, the controls are greyed with that reason and the glasses stay a display. The phone keeps its own
   internet. A VPN can block the connection.
-- **Before XR Space, set the glasses to Follow in their own menu**, with the largest screen and the
-  stabilizer off. XR Buddy can't turn off their own head tracking: with Anchor, the windows move twice.
-- The controls of the glasses' chip (Anchor, screen size, distance, 120 Hz, ultrawide) stay on the glasses'
-  buttons and menu.
+- **Before XR Space, choose Follow** with the largest screen and stabilization off.
+  Anchor would move the picture twice. With a 1S on the USB control link, the glasses
+  panel can switch Anchor and Follow, and toggle stabilization in Follow. On other
+  models, use the glasses' own menu. XR Buddy refuses to start tracking on a 1S
+  when the glasses report Anchor.
+- The 1S panel shows the current diagonal in inches when available. Five size choices
+  adapt to the reported diagonal at each whole metre from 1 to 10. A size between
+  presets leaves all five choices unselected. In Anchor or Follow, stop host tracking
+  to adjust size or distance or recenter the glasses. Use the glasses for 120 Hz and ultrawide.
 
 To report how your pair does:
 1. Plug the glasses in, start a session, and try the brightness, the lens tint and 3D in the app's glasses panel.

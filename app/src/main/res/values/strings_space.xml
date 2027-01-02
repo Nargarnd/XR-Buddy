@@ -61,4 +61,6 @@
     <!-- The path of the page: its names are main_settings, common_diagnostics and common_check_tracking. -->
     <string name="space_check_tilt">Gravity reads %1$.0f° from up. Put the glasses on and try again. If you wear them, run Settings › Diagnostics &amp; logs › Check head tracking.</string>
     <string name="space_check_clock">The sensor\'s clock runs %1$.2f× the phone\'s. Send a device report.</string>
+    <string name="xreal_follow">Before opening XR Space, select Follow in the glasses menu and turn off stabilization.</string>
+    <string name="xreal_usb_controls">XREAL One series · USB network control for brightness, tint and 2D/3D</string>
 </resources>

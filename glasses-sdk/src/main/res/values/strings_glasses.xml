@@ -18,6 +18,8 @@
     <!-- Carina is a name. -->
     <string name="tracking_carina">Head tracking on these glasses needs VITURE\'s Carina library</string>
     <string name="tracking_wide">Not in Wide: the glasses keep their own head tracking there</string>
+    <!-- Follow is the name of a display mode in the XREAL glasses menu. -->
+    <string name="xreal_tracking_follow">Switch the XREAL glasses from Anchor to Follow before starting head tracking</string>
     <string name="tracking_not_said">The glasses did not say what their head tracking is set to</string>
     <string name="tracking_kept">The glasses keep their own head tracking in this display mode</string>
     <string name="tracking_not_off">The glasses did not turn their own head tracking off</string>
@@ -29,7 +31,10 @@
     <string name="tracking_no_sensor">These glasses have no motion sensor XR Buddy can read</string>
     <!-- XREAL is a brand. The glasses talk to the phone over a network on the USB cable. No full stop in this one and the next two. -->
     <string name="xreal_replug">Plug the XREAL glasses in again (they are not on USB)</string>
-    <string name="xreal_no_network">The phone did not bring up the network of the XREAL glasses on USB. Plug them in again; if it stays, use the buttons on the glasses</string>
+    <string name="xreal_no_network">Android detected the glasses but did not expose a USB network (U1). Reconnect them directly to the phone and tap Connect.</string>
+    <string name="xreal_no_address">The USB network has no link-local IPv4 address (U2). Wait a few seconds and tap Connect.</string>
+    <string name="xreal_no_route">No direct route to the glasses on the USB network (U3). Check the USB network in the device report.</string>
+    <string name="xreal_multiple_links">More than one USB network matches the glasses (U4). Disconnect other Ethernet adapters and try again.</string>
     <!-- %1$s: the error, for a bug report, in English. -->
     <string name="xreal_no_answer">The XREAL glasses did not answer (%1$s). Plug them in again, or turn a VPN off</string>
     <string name="xreal_canvas_not_shown">The glasses took the switch, but their picture did not change</string>

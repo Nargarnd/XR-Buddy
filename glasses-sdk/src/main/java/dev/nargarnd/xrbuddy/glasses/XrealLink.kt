@@ -11,12 +11,18 @@ import kotlin.concurrent.thread
 
 /**
  * The control connection to XREAL One glasses ([XrealProtocol]) over a connected [socket]: one
- * request at a time, from one thread, with its answer. What the glasses send unasked (button
- * presses, their state) is only counted.
+ * request at a time, from one thread, with its answer. Count unsolicited messages by ID.
  *
+ * @param onKey a hint on the reader thread. Post work elsewhere so this thread can receive replies.
  * @param onClosed the connection ended without [close]: why, on the link's reader thread
  */
-class XrealLink(private val socket: Socket, private val onClosed: (String) -> Unit) {
+class XrealLink(
+    private val socket: Socket,
+    private val onKey: (ByteArray) -> Unit,
+    private val onClosed: (String) -> Unit,
+) {
+    constructor(socket: Socket, onClosed: (String) -> Unit) : this(socket, {}, onClosed)
+
     private class Waiting(val id: Int, val transaction: Int) {
         val done = CountDownLatch(1)
         @Volatile var body: ByteArray? = null
@@ -51,7 +57,10 @@ class XrealLink(private val socket: Socket, private val onClosed: (String) -> Un
                 w.body = body.copyOfRange(4, length)
                 waiting = null
                 w.done.countDown()
-            } else synchronized(unasked) { unasked.merge(id, 1, Int::plus) }
+            } else {
+                synchronized(unasked) { unasked.merge(id, 1, Int::plus) }
+                if (id == XrealProtocol.KEY_STATE_CHANGE && length > 0) onKey(body)
+            }
         }
     }
 

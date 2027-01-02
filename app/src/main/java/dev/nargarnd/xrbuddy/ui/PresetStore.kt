@@ -31,6 +31,8 @@ data class GlassesPreset(
      * language ([PresetStore.BUILT_IN]). Lists stored before have no value: their "Work" is the built-in one.
      */
     val own: Boolean = false,
+    /** Exact position on the 1S, absent from older presets. */
+    val brightness1s: Int = -1,
 ) {
     /** What tells it from the others: an own preset can have the stored name of a built-in one. */
     val id: String get() = if (own) "own:$name" else name
@@ -67,7 +69,7 @@ class PresetStore(context: Context) {
     /** Snapshot of the current glasses state as a preset. */
     fun fromCurrent(name: String, s: GlassesState, own: Boolean) = GlassesPreset(
         name = name, own = own, dof = s.dof, brightness = s.brightness, film = s.film, size = s.displaySize, volume = s.volume,
-        distance = s.displayDistance, sideMode = s.sideMode,
+        distance = s.displayDistance, sideMode = s.sideMode, brightness1s = s.oneSBrightness?.level ?: -1,
     )
 
     companion object {
@@ -96,6 +98,6 @@ class PresetStore(context: Context) {
 fun XrGlasses.applyPreset(p: GlassesPreset) = applyBatch(
     GlassesBatch(
         dof = p.dof, sideMode = p.sideMode, brightness = p.brightness, film = p.film,
-        size = p.size, distance = p.distance, volume = p.volume,
+        size = p.size, distance = p.distance, volume = p.volume, brightness1s = p.brightness1s,
     ),
 )

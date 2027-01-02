@@ -10,6 +10,24 @@ typealias GlassesState = GlassesController.State
 typealias GlassesPhase = GlassesController.Phase
 typealias GlassesBatch = GlassesController.Batch
 
+/** Slider positions use the lens hardware's levels. Presets and GlassesState.film stay on 0..8. */
+enum class TintScale(val maxIndex: Int) {
+    Standard(Viture.BEAST_FILM_STEPS),
+    ThreeLevels(XrealProtocol.DIMMER_MAX);
+
+    /** Unknown until the first reading or successful write. */
+    fun indexOf(step: Int): Int = when {
+        step < 0 -> -1
+        this == ThreeLevels -> XrealProtocol.dimmer(step)
+        else -> step.coerceAtMost(maxIndex)
+    }
+
+    fun stepAt(index: Int): Int = when (this) {
+        Standard -> index.coerceIn(0, maxIndex)
+        ThreeLevels -> XrealProtocol.tintStep(index.coerceIn(0, maxIndex))
+    }
+}
+
 /**
  * What a pair of glasses lets the app do beyond showing a picture. The UI greys out what is false;
  * anything that only needs the display (Glasses Home, trackpad, Moonlight, HUD) needs none of it.
@@ -48,6 +66,7 @@ data class GlassesCapabilities(
     val ownTrackingByHand: Boolean = false,
     /** The optical field of view across the diagonal, in degrees, for a renderer that keeps things still in the world; null while unknown. */
     val fovDiagonalDeg: Float? = null,
+    val tintScale: TintScale = TintScale.Standard,
 ) {
     companion object {
         /** Display-only glasses: nothing to control. */
@@ -116,6 +135,9 @@ interface XrGlasses {
 
     /** The canvas the glasses are in or are switching to, when the app can tell. */
     val currentCanvas: Canvas?
+
+    /** A canvas asked for with [setCanvas] is still on its way: the display and the mode read back can be the old ones. */
+    val canvasPending: Boolean get() = false
 
     /** Open the control link as soon as the glasses appear on USB (set by the session). */
     var autoConnect: Boolean

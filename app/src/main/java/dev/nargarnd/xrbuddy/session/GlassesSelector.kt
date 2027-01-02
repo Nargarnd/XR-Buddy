@@ -59,7 +59,15 @@ class GlassesSelector(
         scope.launch {
             var last: XrGlasses = viture
             active.collect { g ->
-                if (g !== last) log(when { g === viture -> "Glasses: VITURE (${viture.link.kind} control)"; g === xreal -> "Glasses: XREAL One series (USB network control)"; else -> "Glasses: display-only" })
+                if (g !== last) {
+                    // A display drop alone leaves the USB controller selected. Drop pending
+                    // writes only if another driver takes over while XREAL is still on USB.
+                    if (last === xreal && xreal.usbPresent.value) xreal.deselect()
+                    if (g === xreal) {
+                        if (xreal.autoConnect) xreal.connect() else xreal.resumeAfterSelection()
+                    }
+                    log(when { g === viture -> "Glasses: VITURE (${viture.link.kind} control)"; g === xreal -> "Glasses: XREAL One series (USB network control)"; else -> "Glasses: display-only" })
+                }
                 last = g
             }
         }
@@ -73,6 +81,7 @@ class GlassesSelector(
     override val usbPresent: StateFlow<Boolean> = active.flatMapLatest { it.usbPresent }.stateIn(scope, SharingStarted.Eagerly, viture.usbPresent.value)
 
     override val currentCanvas: Canvas? get() = current.currentCanvas
+    override val canvasPending: Boolean get() = current.canvasPending
 
     // Session preferences belong to the VITURE controller (they persist across plugs); display-only
     // glasses ignore them anyway.

@@ -7,6 +7,9 @@ import dev.nargarnd.xrbuddy.BuildConfig
 import dev.nargarnd.xrbuddy.XrBuddyApp
 import dev.nargarnd.xrbuddy.glasses.Canvas
 import dev.nargarnd.xrbuddy.glasses.GlassesController
+import dev.nargarnd.xrbuddy.glasses.OneSBrightness
+import dev.nargarnd.xrbuddy.glasses.OneSDisplay
+import dev.nargarnd.xrbuddy.glasses.OneSMode
 import dev.nargarnd.xrbuddy.glasses.Viture
 import dev.nargarnd.xrbuddy.media.SbsSession
 import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
@@ -22,7 +25,8 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  * The debug build's id has a `.debug` suffix and its classes don't, so the class name is written out.
  *
  * Checks: info | imu_pose | imu_raw[:<rate code 0..5>[:<seconds>]] | imu_bypass | imu_stream:<rate code|off> | imu_tap[:<reports>] | hostimu[:<seconds>|on|off] |
- *         axes[:set:<x>,<y>,<z> | clear] | xreal[:sim[:<host>|:off|:replug[:<ms>]] | bright:<n> | tint:<n> | 3d:<0|1>] | duty:<0..100> | mode:<hex code> | keep |
+ *         axes[:set:<x>,<y>,<z> | clear] | xreal[:sim[:<host>|:1s[:<host>]|:off|:replug[:<ms>]] | bright:<n> | tint:<n> | 3d:<0|1> |
+ *         bright1s[:<0..13>] | mode:<anchor|follow> | stabilizer:<0|1> | size:<percent> | distance:<metres> | recenter] | duty:<0..100> | mode:<hex code> | keep |
  *         standard | usb | sdklog:<0..3> | link:<ondemand|session|always> | connect | wear | hz120:<0|1> | lock[:<on|off>] |
  *         display | state | start | autostart:<on|off> | home[:where|simulate-refused|clear] | tasks | launch:<package/class> | stop | gc | recovery[:reset] |
  *         loop[:restart | reset | forget | unshown:<1200|both|gone|off>] |
@@ -38,7 +42,7 @@ import dev.nargarnd.xrbuddy.ui.applyPreset
  *         oled[:worn:<0|1|auto> | :idle:<seconds|auto> | :shift:<step|auto> | :nosession:<0|1> | :pause[:<minutes>]] |
  *         depthmodels[:reset] | sibling | audio | input[:<on|off|toggle>] | crash[:test|forget] |
  *         npu[:<on | off | download | install:<path> | failtest:<0|1> | recompile | remove>] | power[:<seconds>] |
- *         depthperf[:reset] | depth[:badmap:<nan|inf|const>[:<gpu|gpu32|cpu>] | :badmap:off]
+ *         depthperf[:reset] | depth[:badmap:<nan|inf|const|fail>[:<gpu|gpu32|cpu>] | :badmap:off]
  */
 class DiagReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -723,7 +727,7 @@ class DiagReceiver : BroadcastReceiver() {
             "depthperf" -> if (arg == "reset") dev.nargarnd.xrbuddy.media.depth.DepthPerf.reset()
                 else app.log.log("depth perf: ${dev.nargarnd.xrbuddy.media.depth.DepthPerf.measures.value}")
             // AI 3D's depth path (#196): the status (the device report's line), or
-            // badmap:<nan|inf|const>[:<gpu|gpu32|cpu>] to make the model give unusable maps on the NPU
+            // badmap:<nan|inf|const|fail>[:<gpu|gpu32|cpu>] to make the model give unusable maps (fail: its runs fail, #249) on the NPU
             // and every path up to that one (gpu32 without it), from the next map; badmap:off ends it.
             "depth" -> {
                 val a = arg.orEmpty().split(':')
@@ -741,7 +745,7 @@ class DiagReceiver : BroadcastReceiver() {
                             dev.nargarnd.xrbuddy.media.depth.DepthPerf.clearForced()
                         }
                         kind != null && upTo != null -> dev.nargarnd.xrbuddy.media.depth.DepthDebug.badMap = dev.nargarnd.xrbuddy.media.depth.DepthDebug.BadMap(kind, upTo)
-                        else -> app.log.log("diag: depth:badmap takes nan, inf or const, then gpu, gpu32 or cpu; or off")
+                        else -> app.log.log("diag: depth:badmap takes nan, inf, const or fail, then gpu, gpu32 or cpu; or off")
                     }
                     app.log.log("depth: badmap ${dev.nargarnd.xrbuddy.media.depth.DepthDebug.badMap ?: "off"}")
                 }
@@ -758,21 +762,46 @@ class DiagReceiver : BroadcastReceiver() {
                 }
                 else -> app.log.log("diag: glasses needs generic|auto|link:hid|link:sdk|link:auto")
             }
-            // XREAL One glasses (#210): the device report's lines; sim[:<host>] takes tools/xreal-sim for a pair
-            // (127.0.0.1 with `adb reverse`), sim:off ends it, sim:replug[:<ms>] takes it off USB for that time; bright:<0..8>, tint:<0..8>, 3d:<0|1> as the app sends them.
+            // XREAL One series (#210). With adb reverse, tools/xreal-sim is at 127.0.0.1.
             "xreal" -> {
                 val x = app.glasses.xreal
-                val a = arg.orEmpty().split(':', limit = 2)
-                val n = a.getOrNull(1)?.toIntOrNull()
+                val op = arg?.substringBefore(':')
+                val value = arg.orEmpty().substringAfter(':', "")
+                val n = value.toIntOrNull()
+                val state = x.state.value
+                val metres = state.oneSDisplay.distanceMetres
                 when {
                     arg == null -> x.report().ifEmpty { listOf("none seen yet") }.forEach { app.log.log("xreal: $it") }
-                    arg == "sim:off" -> x.simulate(null)
-                    a.getOrNull(1)?.startsWith("replug") == true -> x.simulateReplug(a[1].substringAfter(':', "2000").toLongOrNull() ?: 2000L)
-                    a[0] == "sim" -> x.simulate(a.getOrNull(1) ?: "127.0.0.1")
-                    a[0] == "bright" && n != null -> x.setBrightness(n)
-                    a[0] == "tint" && n != null -> x.setFilmSteps(n)
-                    a[0] == "3d" && n != null -> x.setCanvas(if (n == 1) dev.nargarnd.xrbuddy.glasses.Canvas.Sbs3D else dev.nargarnd.xrbuddy.glasses.Canvas.Standard)
-                    else -> app.log.log("diag: xreal takes sim[:<host>|:off|:replug[:<ms>]], bright:<0..8>, tint:<0..8> or 3d:<0|1>")
+                    arg == "sim:off" -> if (x.isSimulated) x.simulate(null)
+                    op == "sim" && value.substringBefore(':') == "replug" ->
+                        x.simulateReplug((value.substringAfter(':', "").toLongOrNull() ?: 2_000L).coerceIn(1L, 60_000L))
+                    op == "sim" && (app.glasses.viture.usbPresent.value || x.usbPresent.value && !x.isSimulated) ->
+                        app.log.log("diag: unplug the glasses before starting the simulator")
+                    (op == "sim" || op == "3d") && x.imuInUse -> app.log.log("diag: XREAL head tracking is in use")
+                    op == "sim" -> {
+                        val oneS = value.substringBefore(':') == "1s"
+                        val host = if (oneS) value.substringAfter(':', "") else value
+                        x.simulate(host.ifEmpty { "127.0.0.1" }, oneS = oneS)
+                    }
+                    app.glasses.active.value !== x -> app.log.log("diag: XREAL controls unavailable")
+                    op == "bright" && n != null && n in 0..8 -> x.setBrightness(n)
+                    op == "tint" && n != null && n in 0..8 -> x.setFilmSteps(n)
+                    op == "3d" && (n == 0 || n == 1) -> x.setCanvas(if (n == 1) Canvas.Sbs3D else Canvas.Standard)
+                    !x.isOneS -> app.log.log("diag: xreal takes sim, bright:<0..8>, tint:<0..8> or 3d:<0|1>")
+                    arg == "bright1s" -> x.refreshBrightness()
+                    op == "bright1s" && n != null && n in 0..OneSBrightness.MAX_INDEX ->
+                        x.applyBatch(GlassesController.Batch(brightness1s = n))
+                    x.imuInUse -> app.log.log("diag: stop head tracking before changing the 1S display")
+                    state.oneSSpatial.pending || state.oneSDisplay.pending -> app.log.log("diag: wait for the 1S readback")
+                    state.oneSSpatial.mode == null -> app.log.log("diag: read 1S settings with xreal:bright1s first")
+                    arg == "mode:anchor" -> x.setOneSMode(OneSMode.Anchor)
+                    arg == "mode:follow" -> x.setOneSMode(OneSMode.Follow)
+                    op == "stabilizer" && (n == 0 || n == 1) -> x.setOneSStabilizer(n == 1)
+                    op == "size" && n != null && n in OneSDisplay.Field.Size.stops && metres != null ->
+                        x.setOneSScreenSize(n, metres)
+                    op == "distance" && n != null && n in OneSDisplay.Field.Distance.stops -> x.setOneSScreenDistance(n)
+                    arg == "recenter" -> x.recenterOneS()
+                    else -> app.log.log("diag: check the 1S command and settings in SDK-VERIFICATION.md")
                 }
             }
             "displays" -> when (arg) {
@@ -830,6 +859,12 @@ class DiagReceiver : BroadcastReceiver() {
             // The app's garbage so far, from ART's own counters: diff two reports for a rate.
             "gc" -> app.log.log("gc: " + listOf("gc-count", "gc-time", "bytes-allocated", "bytes-freed")
                 .joinToString(", ") { "$it=${android.os.Debug.getRuntimeStat("art.gc.$it")}" })
+            // The 3D views' shader programs: the last build of each set; fail:<plain|depth|hud|off> breaks one from the next view on.
+            "shaders" -> {
+                val sets = dev.nargarnd.xrbuddy.media.ShaderSets
+                if (arg != null && arg.startsWith("fail:")) sets.failing = dev.nargarnd.xrbuddy.media.ShaderSet.entries.firstOrNull { it.name.equals(arg.substringAfter(':'), ignoreCase = true) }
+                app.log.log("shaders: ${sets.report()}; made to fail: ${sets.failing?.label ?: "none"}")
+            }
             // As the Stop button: it drops this build's hold on the glasses too.
             "stop" -> app.session.requestStop()
             // Glasses sound: their outputs, Android's preferred one for media, what plays where.
