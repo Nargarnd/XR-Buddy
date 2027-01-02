@@ -1573,8 +1573,7 @@ class SessionManager(
                     DisplayEvents.Action.Stop -> {
                         log("Glasses display removed while session active; restoring")
                         stopSession()
-                        // With the glasses still on USB the display is expected back, and the session with it.
-                        if (glasses.usbPresent.value) mayRestart(RestartGuard.Cause.Removed)
+                        DisplayEvents.countedAfterStop(onUsb = glasses.usbPresent.value)?.let { mayRestart(it) }
                     }
                     DisplayEvents.Action.CleanUp -> {
                         stopSession()
@@ -1843,7 +1842,7 @@ class SessionManager(
     /** Set by the app: relaunches the SBS player on a display so it is in front of Glasses Home again. */
     var bringPlayerToFront: ((displayId: Int) -> Unit)? = null
 
-    /** The glasses display as it was when the current session started on it; null while none runs. */
+    /** The glasses display as it was when the running session started on it; only meaningful while it is Active. */
     private var sessionOn: DisplayEvents.Shown? = null
 
     private fun GlassesDisplayMonitor.Info.shown() = DisplayEvents.Shown(displayId, plug, width, height, refreshRate)
@@ -1852,7 +1851,7 @@ class SessionManager(
     private fun sessionForDisplay(): DisplayEvents.Session = when (_state.value) {
         is State.Idle -> DisplayEvents.Session.Idle
         is State.Starting -> DisplayEvents.Session.Starting
-        // The start sets the state a few lines before [sessionOn]: until then it is still starting.
+        // Never null here: the start sets both with [sessionMutex] held, and the events wait for it.
         is State.Active -> sessionOn?.let { DisplayEvents.Session.Active(it) } ?: DisplayEvents.Session.Starting
         is State.Restoring -> DisplayEvents.Session.Restoring
         is State.Error -> DisplayEvents.Session.Error

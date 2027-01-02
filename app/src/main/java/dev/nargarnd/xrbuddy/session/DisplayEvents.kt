@@ -98,6 +98,13 @@ object DisplayEvents {
         }
     }
 
+    /**
+     * A session stopped because its display went away ([Action.Stop]). With the glasses still on USB
+     * the display is expected back, and the session with it: that is a restart, which can loop.
+     * Without them it is an unplug.
+     */
+    fun countedAfterStop(onUsb: Boolean): RestartGuard.Cause? = RestartGuard.Cause.Removed.takeIf { onUsb }
+
     private fun restart(shown: Shown, on: Shown): Action = when {
         shown.displayId != on.displayId -> Action.Restart(Why.Replaced, RestartGuard.Cause.Replaced.takeIf { shown.sameMode(on) })
         shown.plug != on.plug -> Action.Restart(Why.Replugged, RestartGuard.Cause.Replugged.takeIf { shown.sameMode(on) })

@@ -22,6 +22,11 @@ class DisplayEventsTest {
         assertEquals(Action.Stop, DisplayEvents.action(null, Session.Starting))
     }
 
+    @Test fun aDisplayThatGoesIsCountedOnlyWithTheGlassesStillOnUsb() {
+        assertEquals(RestartGuard.Cause.Removed, DisplayEvents.countedAfterStop(onUsb = true))
+        assertEquals(null, DisplayEvents.countedAfterStop(onUsb = false))
+    }
+
     @Test fun anErrorIsCleanedUpWhenTheDisplayGoes() {
         assertEquals(Action.CleanUp, DisplayEvents.action(null, Session.Error))
     }
