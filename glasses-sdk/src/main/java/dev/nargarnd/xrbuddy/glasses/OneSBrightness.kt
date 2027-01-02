@@ -30,8 +30,8 @@ data class OneSBrightness(
         val limit = range?.minus(1) ?: MAX_INDEX
         // A cached range may predate a stabilizer toggle. Only a fresh count authorizes 10..13.
         val writable = if (reported != null) limit else limit.coerceAtMost(XrealProtocol.BRIGHTNESS_MAX)
-        // Fit a saved setting to today's range, but discard a stale slider gesture.
-        val levelToSet = if (preset && requested != null) target(-1, requested, reported) else requested
+        // Fit a saved setting to what can be written now, but discard a stale slider gesture.
+        val levelToSet = if (preset && requested != null) target(-1, requested, writable + 1) else requested
         val sent = levelToSet?.takeIf { it in 0..writable && set(it) }
         val measured = when (val r = get(XrealProtocol.GET_BRIGHTNESS)) {
             Reply.Ok -> 0 // An omitted protobuf value is zero for this getter.
