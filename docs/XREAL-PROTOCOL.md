@@ -157,7 +157,9 @@ Invalid or missing replies leave the last value intact and delay further tint re
 five seconds. A key event can advance the next read, but never selects a level itself.
 
 The 1S panel reads the mode directly on the foreground loop. In Follow it also reads
-stabilization. It never infers placement from brightness. The IDs and values follow
+stabilization. With the panel closed, the driver reads both when the link opens and after a
+button notification, because XR Space does not open in Anchor.
+It never infers placement from brightness. The IDs and values follow
 [One Pro traces](https://github.com/btolfa/xreal-deck/blob/1efb294a500a4e53d16d54d3f0b6fe8fe35d6a10/tests/fixtures/one_pro_fw_1.9.1.json#L42-L67).
 An empty successful reply encodes zero. Unknown modes and failed queries leave the
 affected control unavailable with a retry. The timer retries after 1.5 seconds.

@@ -313,8 +313,8 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         cancel = { worker.removeCallbacks(it) },
         read = { linkAllowed() && exchangeBrightness(null, automatic = true) },
     )
-    // The panel may be closed when a user follows the prompt to switch from Anchor.
-    private val refreshAnchor = Runnable {
+    // With the panel closed nothing else reads the mode, and Anchor decides if XR Space can open.
+    private val refreshMode = Runnable {
         if (!brightnessMonitor.observed && linkAllowed()) link?.let { syncSpatial(it, manual = true) }
     }
     @Volatile private var config: XrealConfig? = null
@@ -442,9 +442,9 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
                 worker.post {
                     if (link === opened && workerSelection === selection) {
                         brightnessMonitor.onKey()
-                        if (!brightnessMonitor.observed && _state.value.oneSSpatial.mode == OneSMode.Anchor) {
-                            worker.removeCallbacks(refreshAnchor)
-                            worker.postDelayed(refreshAnchor, SPATIAL_SETTLE_MS)
+                        if (!brightnessMonitor.observed && !trackingBusy) {
+                            worker.removeCallbacks(refreshMode)
+                            worker.postDelayed(refreshMode, SPATIAL_SETTLE_MS)
                         }
                         if (held && brightnessMonitor.observed && !trackingBusy) {
                             note("screen key", "long press")
@@ -498,7 +498,11 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         pending.clear()
         actions.forEach { it() }
         startStream()
-        if (isOneS && workerSelection === selection && link === opened) brightnessMonitor.linkReady(true)
+        if (isOneS && workerSelection === selection && link === opened) {
+            brightnessMonitor.linkReady(true)
+            // Known before XR Space is asked for, so that Anchor greys it out first. A stream read it already.
+            if (!brightnessMonitor.observed && !trackingBusy) syncSpatial(opened, manual = true)
+        }
     }
 
     /** Opens a socket to the glasses on their network only; the rest of the app stays on the phone's. */
@@ -602,7 +606,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
 
     private fun teardownLocked(why: String, restore: Boolean = false) {
         brightnessMonitor.linkReady(false)
-        worker.removeCallbacks(refreshAnchor)
+        worker.removeCallbacks(refreshMode)
         spatialRetryAt = 0L
         screenRetryAt.clear()
         diagonalRetryAt = 0L
