@@ -228,10 +228,12 @@ class SbsSession(private val app: XrBuddyApp) {
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private val decoderListener = object : androidx.media3.exoplayer.analytics.AnalyticsListener {
+        @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
         override fun onVideoDecoderInitialized(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
             videoDecoder = decoderName
             log("SBS: decoder for the video: $decoderName")
         }
+        @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
         override fun onAudioDecoderInitialized(eventTime: androidx.media3.exoplayer.analytics.AnalyticsListener.EventTime, decoderName: String, initializedTimestampMs: Long, initializationDurationMs: Long) {
             audioDecoder = decoderName
             log("SBS: decoder for the audio: $decoderName")
@@ -1247,6 +1249,7 @@ class SbsSession(private val app: XrBuddyApp) {
             ?.takeIf { it.type == androidx.media3.exoplayer.ExoPlaybackException.TYPE_RENDERER }?.rendererFormat
 
     /** Transfer and peak luminance of the current video track, for the tone mapper. */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
     private fun readHdr() {
         val info = player?.videoFormat?.colorInfo
         hdr = when (info?.colorTransfer) {

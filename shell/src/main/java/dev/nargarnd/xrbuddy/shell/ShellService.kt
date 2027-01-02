@@ -48,10 +48,8 @@ class ShellService : IShellService.Stub {
     }
 
     private fun init() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            // Exempt every hidden API for this process; reflection below relies on it.
-            HiddenApiBypass.addHiddenApiExemptions("")
-        }
+        // Exempt every hidden API for this process; reflection below relies on it.
+        HiddenApiBypass.addHiddenApiExemptions("")
         Log.i(TAG, "ShellService started, uid=${Process.myUid()} pid=${Process.myPid()}")
     }
 

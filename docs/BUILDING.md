@@ -58,6 +58,20 @@ The glasses occupy the only USB-C port, so adb runs over Wireless debugging (`ad
 Developer options → "Install via USB", or push the APK to `/sdcard/Download` and install it from the
 file manager.
 
+## Lint
+
+```powershell
+.\gradlew.bat :app:lintDebug :glasses-sdk:lintDebug :shell:lintDebug
+```
+
+CI runs these three tasks, and an error fails them. Every check that Android's lint has on by default runs, but the ones
+that `lint.xml` turns off, with the reason next to each; `shell` also turns off the ones on hidden
+APIs in its `build.gradle.kts`. `app/lint-baseline.xml` holds the entries from before the checks were
+turned on: they are not reported. Do not add a new entry to it. Correct the code, or suppress that one
+place with `@SuppressLint` and the reason. After you correct an old entry, write the baseline again with
+`.\gradlew.bat :app:updateLintBaselineDebug`, and check that the diff only removes entries.
+`moonlight` is not checked: its code comes from the Artemis fork.
+
 ## Release builds
 
 `:app:assembleRelease` signs with the key named in `keystore.properties` at the repository root

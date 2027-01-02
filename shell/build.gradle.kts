@@ -18,6 +18,13 @@ android {
         aidl = true
     }
 
+    // Which checks run is in lint.xml. Here also without the ones on hidden APIs: this code runs in
+    // Shizuku's process as the shell user, which lifts Android's limits on them (ShellService.init).
+    lint {
+        lintConfig = rootProject.file("lint.xml")
+        disable += listOf("PrivateApi", "BlockedPrivateApi", "SoonBlockedPrivateApi")
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

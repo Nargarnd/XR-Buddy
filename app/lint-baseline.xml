@@ -1,0 +1,744 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<issues format="6" by="lint 9.1.1" type="baseline" client="gradle" dependencies="false" name="AGP (9.1.1)" variant="all" version="9.1.1">
+
+    <issue
+        id="MissingPermission"
+        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
+        errorLine1="            runCatching { @Suppress(&quot;DEPRECATION&quot;) telecom.acceptRingingCall() }"
+        errorLine2="                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/session/CallMonitor.kt"
+            line="67"
+            column="52"/>
+    </issue>
+
+    <issue
+        id="MissingPermission"
+        message="Call requires permission which may be rejected by user: code should explicitly check to see if permission is available (with `checkPermission`) or explicitly handle a potential `SecurityException`"
+        errorLine1="            runCatching { @Suppress(&quot;DEPRECATION&quot;) telecom.endCall() }"
+        errorLine2="                                                   ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/session/CallMonitor.kt"
+            line="76"
+            column="52"/>
+    </issue>
+
+    <issue
+        id="ApplySharedPref"
+        message="Consider using `apply()` instead; `commit` writes its data to persistent storage immediately, whereas `apply` will handle it in the background"
+        errorLine1="        override fun record(previous: String?) { prefs.edit().putString(KEY_PREVIOUS, previous).putBoolean(KEY_RECORDED, true).commit() }"
+        errorLine2="                                                                                                                               ~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/session/AyaneoScreenFix.kt"
+            line="153"
+            column="128"/>
+    </issue>
+
+    <issue
+        id="ApplySharedPref"
+        message="Consider using `apply()` instead; `commit` writes its data to persistent storage immediately, whereas `apply` will handle it in the background"
+        errorLine1="        override fun clear() { prefs.edit().clear().commit() }"
+        errorLine2="                                                    ~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/session/AyaneoScreenFix.kt"
+            line="154"
+            column="53"/>
+    </issue>
+
+    <issue
+        id="ApplySharedPref"
+        message="Consider using `apply()` instead; `commit` writes its data to persistent storage immediately, whereas `apply` will handle it in the background"
+        errorLine1="        prefs.edit().putString(KEY_VERSION, release.version).putBoolean(KEY_ENABLED, true).remove(KEY_LAST_FAILURE).commit()"
+        errorLine2="                                                                                                                    ~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/media/depth/NpuRuntime.kt"
+            line="261"
+            column="117"/>
+    </issue>
+
+    <issue
+        id="ApplySharedPref"
+        message="Consider using `apply()` instead; `commit` writes its data to persistent storage immediately, whereas `apply` will handle it in the background"
+        errorLine1="            prefs.edit().clear().commit()"
+        errorLine2="                                 ~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/media/depth/NpuRuntime.kt"
+            line="307"
+            column="34"/>
+    </issue>
+
+    <issue
+        id="ApplySharedPref"
+        message="Consider using `apply()` instead; `commit` writes its data to persistent storage immediately, whereas `apply` will handle it in the background"
+        errorLine1="        prefs.edit().putString(compiledKey(profile), compiledRecord(modelKey) + &quot;|&quot; + file).commit()"
+        errorLine2="                                                                                            ~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/media/depth/NpuRuntime.kt"
+            line="379"
+            column="93"/>
+    </issue>
+
+    <issue
+        id="ApplySharedPref"
+        message="Consider using `apply()` instead; `commit` writes its data to persistent storage immediately, whereas `apply` will handle it in the background"
+        errorLine1="            journal.edit().putString(pkg, mode).commit()"
+        errorLine2="                                                ~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/space/windows/PipGuard.kt"
+            line="30"
+            column="49"/>
+    </issue>
+
+    <issue
+        id="ApplySharedPref"
+        message="Consider using `apply()` instead; `commit` writes its data to persistent storage immediately, whereas `apply` will handle it in the background"
+        errorLine1="        else journal.edit().remove(pkg).commit()"
+        errorLine2="                                        ~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/space/windows/PipGuard.kt"
+            line="45"
+            column="41"/>
+    </issue>
+
+    <issue
+        id="ApplySharedPref"
+        message="Consider using `apply()` instead; `commit` writes its data to persistent storage immediately, whereas `apply` will handle it in the background"
+        errorLine1="        prefs.edit().clear().commit()"
+        errorLine2="                             ~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/session/SessionManager.kt"
+            line="1383"
+            column="30"/>
+    </issue>
+
+    <issue
+        id="ApplySharedPref"
+        message="Consider using `apply()` instead; `commit` writes its data to persistent storage immediately, whereas `apply` will handle it in the background"
+        errorLine1="        prefs.edit().putString(KEY + to, prefs.getString(KEY + from, null)).remove(KEY + from).commit()"
+        errorLine2="                                                                                               ~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/space/tracking/SpaceCalibrationStore.kt"
+            line="38"
+            column="96"/>
+    </issue>
+
+    <issue
+        id="ApplySharedPref"
+        message="Consider using `apply()` instead; `commit` writes its data to persistent storage immediately, whereas `apply` will handle it in the background"
+        errorLine1="            Adoption.Moved -> prefs.edit().putString(KEY_PREFIX + to, old).remove(KEY_PREFIX + from).commit()"
+        errorLine2="                                                                                                     ~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/space/windows/SpaceStore.kt"
+            line="26"
+            column="102"/>
+    </issue>
+
+    <issue
+        id="ApplySharedPref"
+        message="Consider using `apply()` instead; `commit` writes its data to persistent storage immediately, whereas `apply` will handle it in the background"
+        errorLine1="            Adoption.Dropped -> prefs.edit().remove(KEY_PREFIX + from).commit()"
+        errorLine2="                                                                       ~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/space/windows/SpaceStore.kt"
+            line="27"
+            column="72"/>
+    </issue>
+
+    <issue
+        id="RestrictedApi"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`XR-Buddy`)"
+        errorLine1="    override fun dispatchKeyEvent(event: KeyEvent): Boolean {"
+        errorLine2="                 ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/media/SbsPlayerActivity.kt"
+            line="106"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="RestrictedApi"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`XR-Buddy`)"
+        errorLine1="        return super.dispatchKeyEvent(event)"
+        errorLine2="                     ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/media/SbsPlayerActivity.kt"
+            line="117"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="RestrictedApi"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`XR-Buddy`)"
+        errorLine1="        return super.dispatchKeyEvent(event)"
+        errorLine2="                                      ~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/media/SbsPlayerActivity.kt"
+            line="117"
+            column="39"/>
+    </issue>
+
+    <issue
+        id="RestrictedApi"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`XR-Buddy`)"
+        errorLine1="    override fun dispatchKeyEvent(event: KeyEvent): Boolean ="
+        errorLine2="                 ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/trackpad/TrackpadActivity.kt"
+            line="245"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="RestrictedApi"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`XR-Buddy`)"
+        errorLine1="            super.dispatchKeyEvent(event)"
+        errorLine2="                  ~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/trackpad/TrackpadActivity.kt"
+            line="249"
+            column="19"/>
+    </issue>
+
+    <issue
+        id="RestrictedApi"
+        message="ComponentActivity.dispatchKeyEvent can only be called from within the same library group prefix (referenced groupId=`androidx.core` with prefix androidx from groupId=`XR-Buddy`)"
+        errorLine1="            super.dispatchKeyEvent(event)"
+        errorLine2="                                   ~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/trackpad/TrackpadActivity.kt"
+            line="249"
+            column="36"/>
+    </issue>
+
+    <issue
+        id="ContextCastToActivity"
+        message="LocalContext should not be cast to Activity, use LocalActivity instead"
+        errorLine1="    val activity = LocalContext.current as? android.app.Activity"
+        errorLine2="                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/HeadCheckScreen.kt"
+            line="54"
+            column="20"/>
+    </issue>
+
+    <issue
+        id="LocalContextConfigurationRead"
+        message="Reading Configuration using LocalContext.current.resources.configuration"
+        errorLine1="                    if (language) SETTINGS_SECTIONS + null else SETTINGS_SECTIONS, context.resources.configuration.locales[0],"
+        errorLine2="                                                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/SettingsScreen.kt"
+            line="87"
+            column="84"/>
+    </issue>
+
+    <issue
+        id="LocalContextConfigurationRead"
+        message="Reading Configuration using LocalContext.current.resources.configuration"
+        errorLine1="    val tablet = context.resources.configuration.smallestScreenWidthDp >= 600"
+        errorLine2="                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/setup/SetupWizard.kt"
+            line="229"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="LocalContextGetResourceValueCall"
+        message="Querying resource values using LocalContext.current"
+        errorLine1="                    native != null &amp;&amp; level &lt; 0 &amp;&amp; index == 0 -> context.getString(R.string.glasses_brightness_range, max)"
+        errorLine2="                                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/GlassesPanel.kt"
+            line="278"
+            column="66"/>
+    </issue>
+
+    <issue
+        id="LocalContextGetResourceValueCall"
+        message="Querying resource values using LocalContext.current"
+        errorLine1="                        context.getString(R.string.glasses_brightness_unconfirmed, index, max)"
+        errorLine2="                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/GlassesPanel.kt"
+            line="281"
+            column="25"/>
+    </issue>
+
+    <issue
+        id="LocalContextGetResourceValueCall"
+        message="Querying resource values using LocalContext.current"
+        errorLine1="        context.getString(R.string.glasses_control_unavailable, context.getString(feature))"
+        errorLine2="        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/GlassesPanel.kt"
+            line="320"
+            column="9"/>
+    </issue>
+
+    <issue
+        id="LocalContextGetResourceValueCall"
+        message="Querying resource values using LocalContext.current"
+        errorLine1="        context.getString(R.string.glasses_control_unavailable, context.getString(feature))"
+        errorLine2="                                                                ~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/GlassesPanel.kt"
+            line="320"
+            column="65"/>
+    </issue>
+
+    <issue
+        id="LocalContextGetResourceValueCall"
+        message="Querying resource values using LocalContext.current"
+        errorLine1="                                context.getString(R.string.glasses_tint_unread, scale.maxIndex + 1)"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/GlassesPanel.kt"
+            line="412"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="LocalContextGetResourceValueCall"
+        message="Querying resource values using LocalContext.current"
+        errorLine1="                                context.getString(R.string.glasses_tint_level, context.getString(label), index + 1, scale.maxIndex + 1)"
+        errorLine2="                                ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/GlassesPanel.kt"
+            line="419"
+            column="33"/>
+    </issue>
+
+    <issue
+        id="LocalContextGetResourceValueCall"
+        message="Querying resource values using LocalContext.current"
+        errorLine1="                                context.getString(R.string.glasses_tint_level, context.getString(label), index + 1, scale.maxIndex + 1)"
+        errorLine2="                                                                               ~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/GlassesPanel.kt"
+            line="419"
+            column="80"/>
+    </issue>
+
+    <issue
+        id="LocalContextGetResourceValueCall"
+        message="Querying resource values using LocalContext.current"
+        errorLine1="                        ValueSlider(stringResource(R.string.glasses_distance), s.displayDistance.toFloat(), 1f..Viture.BEAST_DISTANCE_MAX.toFloat(), Viture.BEAST_DISTANCE_MAX - 2, { v -> context.getString(R.string.glasses_distance_value, v.toInt(), 1.0 + (v.toInt() - 1) * 0.5) }) { glasses.setDisplayDistance(it.toInt()) }"
+        errorLine2="                                                                                                                                                                                           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/GlassesPanel.kt"
+            line="445"
+            column="188"/>
+    </issue>
+
+    <issue
+        id="LocalContextGetResourceValueCall"
+        message="Querying resource values using LocalContext.current"
+        errorLine1="            val res = if (p.width > 0 &amp;&amp; p.height > 0) &quot;${p.width} × ${p.height}&quot; else context.getString(R.string.moonlight_native)"
+        errorLine2="                                                                                       ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/moonlight/MoonlightActivity.kt"
+            line="349"
+            column="88"/>
+    </issue>
+
+    <issue
+        id="LocalContextGetResourceValueCall"
+        message="Querying resource values using LocalContext.current"
+        errorLine1="                { if (distance == null) unread else context.getString(R.string.glasses_1s_distance_value, it.roundToInt()) },"
+        errorLine2="                                                    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/OneSControls.kt"
+            line="118"
+            column="53"/>
+    </issue>
+
+    <issue
+        id="LocalContextGetResourceValueCall"
+        message="Querying resource values using LocalContext.current"
+        errorLine1="                    last = { it?.screen == Screen.Advanced }, title = { context.getString(it?.title ?: R.string.settings_language_title) },"
+        errorLine2="                                                                        ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/SettingsScreen.kt"
+            line="88"
+            column="73"/>
+    </issue>
+
+    <issue
+        id="LocalContextGetResourceValueCall"
+        message="Querying resource values using LocalContext.current"
+        errorLine1="    val times = { v: Float -> context.getString(R.string.common_times, v) }"
+        errorLine2="                              ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/SettingsScreen.kt"
+            line="428"
+            column="31"/>
+    </issue>
+
+    <issue
+        id="LocalContextGetResourceValueCall"
+        message="Querying resource values using LocalContext.current"
+        errorLine1="                { context.getString(R.string.common_dpi, it.toInt()) },"
+        errorLine2="                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/SpaceSettingsScreen.kt"
+            line="119"
+            column="19"/>
+    </issue>
+
+    <issue
+        id="LocalContextGetResourceValueCall"
+        message="Querying resource values using LocalContext.current"
+        errorLine1="            ValueSlider(stringResource(R.string.space_settings_height), 0f - s.pitchOffsetDeg, -p..p, (2 * p).toInt() / 5 - 1, { context.getString(R.string.space_settings_degrees, it + 0f) }) { v ->"
+        errorLine2="                                                                                                                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/SpaceSettingsScreen.kt"
+            line="131"
+            column="130"/>
+    </issue>
+
+    <issue
+        id="LocalContextGetResourceValueCall"
+        message="Querying resource values using LocalContext.current"
+        errorLine1="            ValueSlider(stringResource(R.string.space_settings_tilt), s.rollOffsetDeg, -r..r, (2 * r).toInt() - 1, { context.getString(R.string.space_settings_degrees, it) }) { v ->"
+        errorLine2="                                                                                                                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/SpaceSettingsScreen.kt"
+            line="138"
+            column="118"/>
+    </issue>
+
+    <issue
+        id="LocalContextGetResourceValueCall"
+        message="Querying resource values using LocalContext.current"
+        errorLine1="            ValueSlider(stringResource(R.string.space_settings_pointer), s.pointerSpeed, sp, 14, { context.getString(R.string.common_times, it) }) { v ->"
+        errorLine2="                                                                                                   ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/SpaceSettingsScreen.kt"
+            line="145"
+            column="100"/>
+    </issue>
+
+    <issue
+        id="LocalContextResourcesRead"
+        message="Reading Resources using LocalContext.current.resources"
+        errorLine1="            val locale = HomeClock.locale(ResourceTexts(context.resources).locale, HomeClock.phoneLocales(context)[0])"
+        errorLine2="                                                        ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/home/GlassesHomeActivity.kt"
+            line="282"
+            column="57"/>
+    </issue>
+
+    <issue
+        id="LocalContextResourcesRead"
+        message="Reading Resources using LocalContext.current.resources"
+        errorLine1="                    val size = if (virtual) context.resources.displayMetrics.let { &quot;${it.widthPixels} × ${it.heightPixels}&quot; }"
+        errorLine2="                                            ~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/home/GlassesHomeActivity.kt"
+            line="421"
+            column="45"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be named modifier"
+        errorLine1="    lockModifier: Modifier,"
+        errorLine2="    ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/theme/RemoteScaffold.kt"
+            line="114"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be the first optional parameter"
+        errorLine1="    modifier: Modifier = Modifier,"
+        errorLine2="    ~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/theme/XrTheme.kt"
+            line="251"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be the first optional parameter"
+        errorLine1="fun PrimaryButton(text: String, icon: ImageVector? = null, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {"
+        errorLine2="                                                                                    ~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/theme/XrTheme.kt"
+            line="277"
+            column="85"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be the first optional parameter"
+        errorLine1="fun SecondaryButton(text: String, icon: ImageVector? = null, modifier: Modifier = Modifier, onClick: () -> Unit) {"
+        errorLine2="                                                             ~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/theme/XrTheme.kt"
+            line="576"
+            column="62"/>
+    </issue>
+
+    <issue
+        id="ModifierParameter"
+        message="Modifier parameter should be the first optional parameter"
+        errorLine1="fun ProgressRing(fraction: Float, text: String, size: Dp = 76.dp, modifier: Modifier = Modifier) {"
+        errorLine2="                                                                  ~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/theme/XrTheme.kt"
+            line="614"
+            column="67"/>
+    </issue>
+
+    <issue
+        id="SwitchIntDef"
+        message="Switch statement on an `int` with known associated constant missing case `C.FORMAT_UNSUPPORTED_DRM`, `C.FORMAT_UNSUPPORTED_SUBTYPE`, `C.FORMAT_UNSUPPORTED_TYPE`"
+        errorLine1="                when (g.getTrackSupport(i)) {"
+        errorLine2="                ~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/media/SbsSession.kt"
+            line="695"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="PluralsCandidate"
+        message="Formatting %d followed by words (&quot;dpi&quot;): This should probably be a plural rather than a string"
+        errorLine1="    &lt;string name=&quot;common_dpi&quot;>%1$d dpi&lt;/string>"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings_common.xml"
+            line="40"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="PluralsCandidate"
+        message="Formatting %d followed by words (&quot;checks&quot;): This should probably be a plural rather than a string"
+        errorLine1="    &lt;string name=&quot;head_check_failed&quot;>Failed: %1$d of %2$d checks. The lines above say what is wrong.&lt;/string>"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings_diagnostics.xml"
+            line="51"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="PluralsCandidate"
+        message="Formatting %d followed by words (&quot;levels&quot;): This should probably be a plural rather than a string"
+        errorLine1="    &lt;string name=&quot;glasses_tint_unread&quot;>%1$d levels&lt;/string>"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings_glasses.xml"
+            line="82"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="PluralsCandidate"
+        message="Formatting %d followed by words (&quot;times&quot;): This should probably be a plural rather than a string"
+        errorLine1="    &lt;string name=&quot;loop_reason&quot;>The session restarted %1$d times in %2$d s (%3$s), so XR Buddy stopped it. %4$s&lt;/string>"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings_session.xml"
+            line="4"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="PluralsCandidate"
+        message="Formatting %d followed by words (&quot;popups&quot;): This should probably be a plural rather than a string"
+        errorLine1="    &lt;string name=&quot;settings_tour_seen&quot;>%1$d of %2$d popups seen.&lt;/string>"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/res/values/strings_settings.xml"
+            line="115"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="TrustAllX509TrustManager"
+        message="`checkServerTrusted` is empty, which could cause insecure network traffic due to trusting arbitrary TLS/SSL certificates presented by peers">
+        <location
+            file="$GRADLE_USER_HOME/caches/modules-2/files-2.1/org.bouncycastle/bcpkix-jdk18on/1.81/819fd6f5d170c8b8bf8c5acc73816e9c36574042/bcpkix-jdk18on-1.81.jar"/>
+    </issue>
+
+    <issue
+        id="ExportedContentProvider"
+        message="Exported content providers can provide access to potentially sensitive data"
+        errorLine1="        &lt;provider"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="202"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="ExportedReceiver"
+        message="Exported receiver does not require permission"
+        errorLine1="        &lt;receiver"
+        errorLine2="         ~~~~~~~~">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="192"
+            column="10"/>
+    </issue>
+
+    <issue
+        id="DataExtractionRules"
+        message="The attribute `android:allowBackup` is deprecated from Android 12 and may be removed in future versions. Consider adding the attribute `android:dataExtractionRules` specifying an `@xml` resource which configures backups and device transfers on Android 12 and higher."
+        errorLine1="    &lt;application"
+        errorLine2="    ^">
+        <location
+            file="src/main/AndroidManifest.xml"
+            line="37"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            val text = DateFormat.getTimeFormat(context).format(Date())"
+        errorLine2="                                                                ~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/session/ScreenProtection.kt"
+            line="302"
+            column="65"/>
+    </issue>
+
+    <issue
+        id="DrawAllocation"
+        message="Avoid object allocations during draw/layout operations (preallocate and reuse instead)"
+        errorLine1="            val at = java.util.Random(System.currentTimeMillis() / 60_000 * 7919)"
+        errorLine2="                     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/session/ScreenProtection.kt"
+            line="305"
+            column="22"/>
+    </issue>
+
+    <issue
+        id="ObsoleteSdkInt"
+        message="This folder configuration (`v26`) is unnecessary; `minSdkVersion` is 35. Merge all the resources in this folder into `mipmap-anydpi`.">
+        <location
+            file="src/main/res/mipmap-anydpi-v26"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="Do not place Android context classes in static fields (static reference to `DepthPerf` which has field `context` pointing to `Context`); this is a memory leak"
+        errorLine1="/**"
+        errorLine2="^">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/media/depth/DepthPerf.kt"
+            line="12"
+            column="1"/>
+    </issue>
+
+    <issue
+        id="StaticFieldLeak"
+        message="Do not place Android context classes in static fields; this is a memory leak"
+        errorLine1="    private var context: Context? = null"
+        errorLine2="    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/media/depth/DepthPerf.kt"
+            line="42"
+            column="5"/>
+    </issue>
+
+    <issue
+        id="AutoboxingStateCreation"
+        message="Prefer `mutableIntStateOf` instead of `mutableStateOf`"
+        errorLine1="    var tick by remember { mutableStateOf(0) }"
+        errorLine2="                           ~~~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/ui/MainActivity.kt"
+            line="282"
+            column="28"/>
+    </issue>
+
+    <issue
+        id="UsableSpace"
+        message="Consider also using `StorageManager#getAllocatableBytes` and `allocateBytes` which will consider clearable cached data"
+        errorLine1="        if (dir.usableSpace &lt; header.targetSize + FREE_MARGIN) {"
+        errorLine2="                ~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/media/depth/ModelDelta.kt"
+            line="107"
+            column="17"/>
+    </issue>
+
+    <issue
+        id="UsableSpace"
+        message="Consider also using `StorageManager#getAllocatableBytes` and `allocateBytes` which will consider clearable cached data"
+        errorLine1="            throw IOException(&quot;not enough free space (${dir.usableSpace shr 20} MiB free, ${(header.targetSize + FREE_MARGIN) shr 20} MiB needed)&quot;)"
+        errorLine2="                                                            ~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/media/depth/ModelDelta.kt"
+            line="108"
+            column="61"/>
+    </issue>
+
+    <issue
+        id="UsableSpace"
+        message="Consider also using `StorageManager#getAllocatableBytes` and `allocateBytes` which will consider clearable cached data"
+        errorLine1="        val free = context.noBackupFilesDir.usableSpace"
+        errorLine2="                                            ~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/media/depth/NpuRuntime.kt"
+            line="191"
+            column="45"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view anonymous class overrides `onTouchEvent` but not `performClick`"
+        errorLine1="            override fun onTouchEvent(event: MotionEvent): Boolean {"
+        errorLine2="                         ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/session/LockController.kt"
+            line="98"
+            column="26"/>
+    </issue>
+
+    <issue
+        id="ClickableViewAccessibility"
+        message="Custom view `TrackpadView` overrides `onTouchEvent` but not `performClick`"
+        errorLine1="    override fun onTouchEvent(ev: MotionEvent): Boolean {"
+        errorLine2="                 ~~~~~~~~~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/trackpad/TrackpadView.kt"
+            line="107"
+            column="18"/>
+    </issue>
+
+    <issue
+        id="RtlHardcoded"
+        message="Use &quot;`Gravity.START`&quot; instead of &quot;`Gravity.LEFT`&quot; to ensure correct behavior in right-to-left locales"
+        errorLine1="                if (box != null) { gravity = Gravity.TOP or Gravity.LEFT; x = box.left; y = box.top }"
+        errorLine2="                                                                    ~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/session/CameraPeek.kt"
+            line="631"
+            column="69"/>
+    </issue>
+
+    <issue
+        id="RtlHardcoded"
+        message="Use &quot;`Gravity.START`&quot; instead of &quot;`Gravity.LEFT`&quot; to ensure correct behavior in right-to-left locales"
+        errorLine1="        addView(view, FrameLayout.LayoutParams(CursorView.BOX, CursorView.BOX, Gravity.TOP or Gravity.LEFT))"
+        errorLine2="                                                                                                      ~~~~">
+        <location
+            file="src/main/java/dev/nargarnd/xrbuddy/trackpad/CursorOverlay.kt"
+            line="56"
+            column="103"/>
+    </issue>
+
+</issues>

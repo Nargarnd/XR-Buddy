@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Android lint for app, glasses-sdk and shell. The checks that are on by default run, but the ones turned off here.
+     What was there when the checks were turned on is in app/lint-baseline.xml; a new error fails
+     the lint tasks and CI (docs/BUILDING.md). -->
+<lint>
+    <!-- The translations (docs/TRANSLATING.md). -->
+    <issue id="MissingTranslation" severity="error" />
+    <issue id="ExtraTranslation" severity="error" />
+    <issue id="StringFormatInvalid" severity="error" />
+    <issue id="StringFormatMatches" severity="error" />
+    <!-- Spanish has a quantity for millions, and no count here gets there. -->
+    <issue id="MissingQuantity" severity="ignore" />
+    <!-- Names the language of the file it is in, so each language has its own. -->
+    <issue id="Untranslatable"><ignore regexp="texts_language" /></issue>
+
+    <!-- Newer versions: they change without a change here, and a version is a choice. -->
+    <issue id="AndroidGradlePluginVersion" severity="ignore" />
+    <issue id="GradleDependency" severity="ignore" />
+    <issue id="NewerVersionAvailable" severity="ignore" />
+
+    <!-- For apps on Google Play or ChromeOS: this one is an APK for arm64 phones. -->
+    <issue id="AppBundleLocaleChanges" severity="ignore" />
+    <issue id="BatteryLife" severity="ignore" />
+    <issue id="ChromeOsAbiSupport" severity="ignore" />
+
+    <!-- Style only. -->
+    <issue id="UseKtx" severity="ignore" />
+
+    <!-- local.properties, which Android Studio writes on each PC. -->
+    <issue id="PropertyEscape" severity="ignore" />
+</lint>
