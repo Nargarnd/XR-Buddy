@@ -315,7 +315,15 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
     )
     // With the panel closed nothing else reads the mode, and Anchor decides if XR Space can open.
     private val refreshMode = Runnable {
-        if (!brightnessMonitor.observed && linkAllowed()) link?.let { syncSpatial(it, manual = true) }
+        if (!brightnessMonitor.observed && !trackingBusy && linkAllowed()) link?.let { syncSpatial(it, manual = true) }
+        watchAnchor()
+    }
+
+    /** A switch out of Anchor can come without a key: reads the mode again until it is another one. */
+    private fun watchAnchor() {
+        if (link == null || _state.value.oneSSpatial.mode != OneSMode.Anchor) return
+        worker.removeCallbacks(refreshMode)
+        worker.postDelayed(refreshMode, ANCHOR_RECHECK_MS)
     }
     @Volatile private var config: XrealConfig? = null
     private var waitUntil = 0L
@@ -817,6 +825,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
             note("spatial sync", "mode ${next.mode}, stabilizer ${next.stabilized}, tracking ${next.tracking}, failed ${next.failed}")
         }
         _state.update { it.copy(oneSSpatial = next) }
+        watchAnchor()
     }
 
     fun setOneSMode(mode: OneSMode) {
@@ -1031,6 +1040,11 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
             if (hostImu != null) return@post // asked for again meanwhile
             closeStream("asked to stop")
             if (link != null) restoreStabilizer()
+            // Nothing read the mode during the stream: a key may have changed it.
+            if (isOneS && link != null) {
+                worker.removeCallbacks(refreshMode)
+                worker.postDelayed(refreshMode, SPATIAL_SETTLE_MS)
+            }
             scheduleIdleRelease()
         }
     }
@@ -1202,6 +1216,7 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         const val TINT_RETRY_MS = 5_000L
         const val SPATIAL_RETRY_MS = 1_500L
         const val SPATIAL_SETTLE_MS = 180L
+        const val ANCHOR_RECHECK_MS = 2_000L
         const val FEEDBACK_MS = 2_500L
         /** From the plug-in until the phone must have brought the network up, and the wait when asked later. */
         const val RECHECK_MS = 1_200L

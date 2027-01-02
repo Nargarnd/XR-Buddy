@@ -1,14 +1,15 @@
 package dev.nargarnd.xrbuddy.space.tracking
 
 import android.content.Context
+import android.content.SharedPreferences
 
 /**
  * The gyroscope's bias of each pair of glasses, kept between runs: the tracker starts from it, so
  * the picture holds its heading from the first second, not only once the background estimate has
  * had still time to learn.
  */
-class SpaceCalibrationStore(context: Context) {
-    private val prefs = context.getSharedPreferences("space_calibration", Context.MODE_PRIVATE)
+class SpaceCalibrationStore(private val prefs: SharedPreferences) {
+    constructor(context: Context) : this(context.getSharedPreferences("space_calibration", Context.MODE_PRIVATE))
 
     /**
      * @param tempC the sensor's temperature when it was stored (the bias moves with it)

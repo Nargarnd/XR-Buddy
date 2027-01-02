@@ -634,7 +634,7 @@ class SessionManager(
             is dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Stopped -> {
                 log("XR Space: not opened (head tracking stopped: ${v.reason})")
                 // A reason that lasts greys the entry by itself, and goes with its cause.
-                if (spaceUnavailable() == null) spaceRefused = UiText(R.string.home_space_refused, v.reason)
+                spaceRefused = if (spaceUnavailable() == null) UiText(R.string.home_space_refused, v.reason) else null
                 closeSpaceLocked(v.reason.toString(), report = false, keepWindows = true)
                 return
             }
