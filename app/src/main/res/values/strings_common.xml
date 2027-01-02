@@ -31,6 +31,8 @@
     <!-- What Android's Back does. Read by TalkBack at the arrow at the top of a page, and the label of a round button of the remotes: one short word. Other texts name it. -->
     <string name="common_back">Back</string>
     <string name="common_close">Close</string>
+    <!-- TalkBack: empties the search field. -->
+    <string name="common_clear">Clear</string>
     <string name="common_copy">Copy</string>
     <string name="common_advanced">Advanced</string>
     <!-- A page of Diagnostics, and the button that opens it. Other texts name it. -->
