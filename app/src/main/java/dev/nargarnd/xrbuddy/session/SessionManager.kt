@@ -1515,7 +1515,7 @@ class SessionManager(
         // The glasses' model is known once their link opens: the rate asked of them follows what this phone shows.
         scope.launch { glasses.state.map { it.marketName }.distinctUntilChanged().collect { glasses.setPrefer120Hz(prefer120()) } }
         (glasses as? GlassesSelector)?.onModeAsked = { restartGuard.excuse(android.os.SystemClock.uptimeMillis()) }
-        viture.onProbeResult = { code, accepted ->
+        viture.diagnostics.onProbeResult = { code, accepted ->
             _probedModes.value = (_probedModes.value + (code to accepted)).also(::saveProbedModes)
         }
         calls.start()

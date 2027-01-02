@@ -54,19 +54,19 @@ class DiagReceiver : BroadcastReceiver() {
         val rawArg = raw.split(':', limit = 2).getOrNull(1) // case kept, for file paths
         app.log.log("diag: $check")
         when (name) {
-            "info" -> app.viture?.logInfo()
-            "imu_pose" -> app.viture?.imuTest(Viture.IMU_MODE_POSE, arg?.toIntOrNull() ?: Viture.IMU_60HZ)
+            "info" -> app.viture?.diagnostics?.logInfo()
+            "imu_pose" -> app.viture?.diagnostics?.imuTest(Viture.IMU_MODE_POSE, arg?.toIntOrNull() ?: Viture.IMU_60HZ)
             // imu_raw[:<rate code 0..5>[:<seconds>]]
-            "imu_raw" -> app.viture?.imuTest(
+            "imu_raw" -> app.viture?.diagnostics?.imuTest(
                 Viture.IMU_MODE_RAW,
                 arg?.substringBefore(':')?.toIntOrNull() ?: Viture.IMU_60HZ,
                 (arg?.substringAfter(':', "")?.toLongOrNull() ?: 5L) * 1_000,
             )
-            "imu_bypass" -> app.viture?.imuTestInBypass()
+            "imu_bypass" -> app.viture?.diagnostics?.imuTestInBypass()
             // The raw stream left open beside other commands; imu_stream:off closes it and logs what arrived.
-            "imu_stream" -> if (arg == "off") app.viture?.imuStreamStop() else app.viture?.imuStreamStart(arg?.toIntOrNull() ?: Viture.IMU_500HZ)
+            "imu_stream" -> if (arg == "off") app.viture?.diagnostics?.imuStreamStop() else app.viture?.diagnostics?.imuStreamStart(arg?.toIntOrNull() ?: Viture.IMU_500HZ)
             // Logs the next reports of the HID link byte for byte (16 without a count): what the glasses really send.
-            "imu_tap" -> app.viture?.hidTap(arg?.toIntOrNull() ?: 16)
+            "imu_tap" -> app.viture?.diagnostics?.hidTap(arg?.toIntOrNull() ?: 16)
             // The app's head tracking stream (XrGlasses.openImu): for <seconds> (5), or left on until hostimu:off.
             "hostimu" -> when (arg) {
                 "on" -> app.hostImuDiag.start()
@@ -116,9 +116,9 @@ class DiagReceiver : BroadcastReceiver() {
                 l.garble = arg?.toIntOrNull()?.coerceAtLeast(0) ?: 0
                 app.log.log("imu_garble: ${if (l.garble > 0) "every ${l.garble}th IMU report damaged" else "off"}")
             } ?: app.log.log("diag: imu_garble needs the HID link (glasses:link:hid)")
-            "duty" -> arg?.toIntOrNull()?.let { app.viture?.setDutyCycle(it) } ?: app.log.log("diag: duty needs a value")
-            "mode" -> arg?.toIntOrNull(16)?.let { app.viture?.tryDisplayMode(it) } ?: app.log.log("diag: mode needs a hex code, e.g. mode:36")
-            "keep" -> app.viture?.keepProbedMode()
+            "duty" -> arg?.toIntOrNull()?.let { app.viture?.diagnostics?.setDutyCycle(it) } ?: app.log.log("diag: duty needs a value")
+            "mode" -> arg?.toIntOrNull(16)?.let { app.viture?.diagnostics?.tryDisplayMode(it) } ?: app.log.log("diag: mode needs a hex code, e.g. mode:36")
+            "keep" -> app.viture?.diagnostics?.keepProbedMode()
             "standard" -> app.glasses.applyStandardMode()
             "usb" -> if (arg == null) app.log.log(UsbInventory.describe(context)) else arg.split(':').let { a ->
                 app.log.log(UsbInventory.endpoints(context, a[0].toInt(16), a.getOrNull(1)?.toInt(16) ?: 0))
