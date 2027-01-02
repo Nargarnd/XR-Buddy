@@ -15,6 +15,7 @@ media/SbsSession.kt: SBS decoders: video {} ({} {}),
 media/SbsSession.kt: SBS hold: {}
 media/SbsSession.kt: SBS hold: none
 media/SbsSession.kt: Opening the player on display {}…
+media/ShaderSets.kt: AI 3D
 media/StereoView.kt: Depth: GPU preprocessing unavailable (float target incomplete); preparing on the CPU
 media/StereoView.kt: Depth: a readback in flight was dropped ({})
 media/StereoView.kt: Depth: GPU preprocessing shader failed: {}

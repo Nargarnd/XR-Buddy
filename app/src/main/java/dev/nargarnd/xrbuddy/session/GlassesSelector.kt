@@ -126,6 +126,7 @@ class GlassesSelector(
     override val usbPresent: StateFlow<Boolean> = active.flatMapLatest { it.usbPresent }.stateIn(scope, SharingStarted.Eagerly, viture.usbPresent.value)
 
     override val currentCanvas: Canvas? get() = current.currentCanvas
+    override val canvasPending: Boolean get() = current.canvasPending
 
     // Session preferences belong to the VITURE controller (they persist across plugs); display-only
     // glasses ignore them anyway.

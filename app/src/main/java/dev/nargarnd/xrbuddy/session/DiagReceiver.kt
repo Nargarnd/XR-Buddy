@@ -818,6 +818,12 @@ class DiagReceiver : BroadcastReceiver() {
             // The app's garbage so far, from ART's own counters: diff two reports for a rate.
             "gc" -> app.log.log("gc: " + listOf("gc-count", "gc-time", "bytes-allocated", "bytes-freed")
                 .joinToString(", ") { "$it=${android.os.Debug.getRuntimeStat("art.gc.$it")}" })
+            // The 3D views' shader programs: the last build of each set; fail:<plain|depth|hud|off> breaks one from the next view on.
+            "shaders" -> {
+                val sets = dev.nargarnd.xrbuddy.media.ShaderSets
+                if (arg != null && arg.startsWith("fail:")) sets.failing = dev.nargarnd.xrbuddy.media.ShaderSet.entries.firstOrNull { it.name.equals(arg.substringAfter(':'), ignoreCase = true) }
+                app.log.log("shaders: ${sets.report()}; made to fail: ${sets.failing?.label ?: "none"}")
+            }
             // As the Stop button: it drops this build's hold on the glasses too.
             "stop" -> app.session.requestStop()
             // Glasses sound: their outputs, Android's preferred one for media, what plays where.

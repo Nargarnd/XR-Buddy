@@ -75,6 +75,7 @@ object DeviceReport {
         appendLine("Depth model: ${DepthPerf.measures.value.entries.joinToString { (p, m) -> "${p.name} ${m.ms} ms on ${m.accelerator}" }.ifEmpty { "not run yet" }}")
         // Which path the model runs on and what its maps looked like (#196).
         appendLine("  ${DepthPerf.report()}")
+        appendLine("  Shaders: ${dev.nargarnd.xrbuddy.media.ShaderSets.report()}")
         appendLine(app.npu.report())
         appendLine()
         // The last time an error closed the app (#194).

@@ -240,6 +240,14 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
     override val currentCanvas: Canvas?
         get() = asked?.takeIf { SystemClock.uptimeMillis() < it.until }?.canvas ?: Canvas.of(displayMode)
 
+    /** Sent and shown is over after [CANVAS_SETTLE_MS]; [Asked.until] is how long the display may take. */
+    override val canvasPending: Boolean
+        get() {
+            val a = asked ?: return false
+            val now = SystemClock.uptimeMillis()
+            return now < a.until && (!a.sent || Canvas.of(displayMode) != a.canvas || now < a.until - CANVAS_MS + CANVAS_SETTLE_MS)
+        }
+
     override fun setCanvas(canvas: Canvas) {
         if (canvas == Canvas.UltraWide) { log("XREAL: ultrawide is chosen with the glasses' buttons"); return }
         val sbs = canvas == Canvas.Sbs3D
@@ -1193,6 +1201,8 @@ class XrealGlasses(private val context: Context, private val log: (String) -> Un
         /** How long a canvas asked for counts while its command waits, and the display's time to follow. */
         const val ASKED_MS = 30_000L
         const val CANVAS_MS = 10_000L
+        /** A display that shows what was asked for may still show it from before the switch, for this long. */
+        private const val CANVAS_SETTLE_MS = 3_000L
         const val NO_REPLY = "no reply"
         val NOT_SHOWN = UiText(R.string.xreal_canvas_not_shown)
         /** The hash of the pair whose stabilizer the app turned off. */

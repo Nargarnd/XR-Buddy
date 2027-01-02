@@ -221,7 +221,8 @@ are in [SDK-VERIFICATION.md](SDK-VERIFICATION.md).
 The cells marked "Not measured" are in the manual test of #78. A head that lies still lets the head tracker learn
 the gyroscope's bias, so the drift of glasses lying still is the best case.
 
-Windows outside the view cost the renderer nothing. On the POCO with four or six windows, most of
+Windows outside the view cost the renderer almost nothing: their new frames are taken, but nothing is
+copied or shaded. On the POCO with four or six windows, most of
 the whole GPU's load is Android composing each window's display. A window whose app redraws all the
 time (a video, a compass) costs most. On the Tab S8 with still pages, the renderer is most of it.
 The controls of mockup 2A add 0.06 ms per frame (POCO).
@@ -387,7 +388,7 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
     - A window is a flat rectangle facing the wearer at its direction, sized so that at scale 1 one
       pixel of the app is one pixel of the glasses at its centre (`SpaceCamera`, the field of view
       from the model table). Below scale 0.8 it is drawn through a mipmapped copy, or minified text
-      shimmers; at 1 and above with a light sharpen. A dead zone holds the picture while the head only
+      shimmers; at 1 and above with a light sharpen. The copy is made only while the window is in the picture. A dead zone holds the picture while the head only
       trembles (within 6 px) and pulls it along beyond; while the head is still, the focused window
       at scale 1 is shifted onto whole pixels. The shader (`SpaceShaders`) adds rounded corners, the
       focus border and 80 % for windows without focus, and leaves the app's colours as they are.
@@ -536,6 +537,13 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
     Diag `input` (the state, the path, the devices and what was forwarded, with no key names) and
     `input:on`, `input:off`, `input:toggle`. The device report lists the path and the number of
     external mice and keyboards.
+12. While nobody wears the glasses, the screen protection (`ScreenProtection`) holds a black window over
+    the picture, and `Unseen` tells the views that draw for the glasses to rest. The 3D desktop and HUD
+    take a frame of their virtual display every 500 ms, XR Space draws every 500 ms, and AI 3D runs no
+    model, also in a film. A film takes all its frames, because its decoder waits for the view. Apps,
+    films and streams go on. When the glasses are put on, the views draw first; the black window goes
+    when each has a new picture (with AI 3D, one with a new depth map), or after 300 ms. A dimmed or dark
+    screen stops nothing: the look for a moving picture needs the frames.
 
 The SBS player's decoders (`media/SbsRenderers`) are the phone's own first, then FFmpeg's from
 [NextLib](https://github.com/anilbeesetti/nextlib) (`nextlib-media3ext`: GPL-3.0, FFmpeg built as

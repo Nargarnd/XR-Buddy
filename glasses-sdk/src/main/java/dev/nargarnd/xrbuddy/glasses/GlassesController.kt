@@ -159,6 +159,8 @@ class GlassesController(
     @Volatile var prefer120Hz: Boolean = false
         private set
 
+    override val canvasPending: Boolean get() = asked?.let { SystemClock.uptimeMillis() < it.until } == true
+
     /** The standard (non-wide) canvas code for the current refresh preference. */
     fun standardDisplayMode(): Int = Canvas.Standard.code(prefer120Hz)
 

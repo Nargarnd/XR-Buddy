@@ -138,6 +138,9 @@ interface XrGlasses {
     /** The canvas the glasses are in or are switching to, when the app can tell. */
     val currentCanvas: Canvas?
 
+    /** A canvas asked for with [setCanvas] is still on its way: the display and the mode read back can be the old ones. */
+    val canvasPending: Boolean get() = false
+
     /** Open the control link as soon as the glasses appear on USB (set by the session). */
     var autoConnect: Boolean
 

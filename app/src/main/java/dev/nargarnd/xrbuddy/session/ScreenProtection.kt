@@ -22,6 +22,7 @@ import dev.nargarnd.xrbuddy.session.RestRules.Level
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,13 +31,14 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Date
 
 /**
  * Burn-in protection of the glasses' OLED panels (#235): a window over everything on the glasses
  * display that dims the picture, shows a dark screen with a small moving clock, or is black, as
  * [RestRules] say. A black pixel gives no light, so the panel rests. The session, its apps and a film go
- * on under it. During a session the picture also moves by a pixel now and then ([PixelShift]).
+ * on under it, but for black glasses the views draw seldom and run no depth model ([Unseen]). During a session the picture also moves by a pixel now and then ([PixelShift]).
  * Settings › Display › Screen protection.
  *
  * [wear]: the wear sensor's value now, Unknown while the USB link is closed or on glasses without one.
@@ -111,9 +113,17 @@ class ScreenProtection(
                 }
                 current = t
                 if (new) applyShift()
-                if (t == null) { hide(null); return@collectLatest }
+                if (t == null) { Unseen.end(); hide(null); return@collectLatest }
                 while (true) {
                     val level = rules.level(now())
+                    // To its end, whatever comes in: a finger that moves on the trackpad asks again all the time.
+                    if (level != Level.Black && Unseen.now) withContext(NonCancellable) {
+                        val asked = now()
+                        Unseen.end()
+                        val fresh = Unseen.awaitFresh(FRESH_MS)
+                        log("Screen protection: " + if (fresh) "a new picture after ${now() - asked} ms" else "no new picture within $FRESH_MS ms")
+                        delay(SWAP_MS)
+                    }
                     if (level == Level.Picture) hide(if (rules.wear == RestRules.Wear.On) "worn" else "input, a moving picture or a setting")
                     else show(t, level)
                     val next = rules.nextIn(now())
@@ -217,6 +227,7 @@ class ScreenProtection(
             else -> "idle; dimmed"
         })
         _level.value = level
+        if (level == Level.Black) Unseen.begin()
     }
 
     /** Why the last try failed, logged once. */
@@ -244,7 +255,7 @@ class ScreenProtection(
     fun pause(ms: Long) { rules.pause(ms, now()); again() }
     fun summary(): String = rules.summary(now()) + (simulatedWear.value?.let { " (wear simulated)" } ?: "") +
         (if (lastShare >= 0) "; last change of the picture ${(lastShare * 1000).toInt() / 10f} %" else "") +
-        "; shift ${shifted.first},${shifted.second}" +
+        "; shift ${shifted.first},${shifted.second}" + (if (Unseen.now) "; the views rest" else "") +
         when { window != null -> "; window on display ${window?.displayId}"; failure != null -> "; can't cover: $failure"; else -> "" }
 
     /**
@@ -306,6 +317,9 @@ class ScreenProtection(
         private const val RESTART_MS = 60_000L
         /** How often the picture is looked at while nobody touches anything. */
         private const val LOOK_MS = 5_000L
+        /** The black window stays up to this long for a new picture under it, and then until that one is on the display. */
+        private const val FRESH_MS = 300L
+        private const val SWAP_MS = 25L
         /** The dimming: this much black (of 255) over the picture. */
         private const val DIM_ALPHA = 165
         private const val CLOCK_GREY = 0xFF606060.toInt()
