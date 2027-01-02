@@ -118,6 +118,7 @@ class SpaceView(
         private val m = FloatArray(16)
         // A window's or the dock's matrix for a test on the picture, not for drawing (#151).
         private val box = FloatArray(16)
+        private val layout = SpaceWindowLayout()
         // The windows out of view this frame and the last one whose markers were placed (#151):
         // while they stay the same, the markers are not placed again.
         private val offView = ArrayList<SpaceMarkers.Off>(SpaceChromeAtlas.MARKERS.size)
@@ -356,35 +357,30 @@ class SpaceView(
             drawQuad()
             if (chrome == null) return
             // The handle bar, in the window's plane, under it; scaled with it (the plan, 4.2).
-            val bar = SpaceChromeAtlas.barFor(w.width, w.height, w.left)
-            val below = (w.height / 2f + SpaceChromeAtlas.BAR_GAP_PX + bar.height / 2f) * w.scale
-            camera.windowMatrix(w.yawDeg, w.pitchDeg, bar.width * w.scale, bar.height * w.scale, m, offsetYPx = -below)
-            drawPart(chrome, bar, m, opacity)
+            val places = layout.set(w)
+            val bar = places.bar
+            camera.windowMatrix(w.yawDeg, w.pitchDeg, bar.width, bar.height, m, offsetXPx = bar.x, offsetYPx = bar.y)
+            drawPart(chrome, places.barPart, m, opacity)
             val hover = scene.hover?.takeIf { it.windowId == w.id }
             // The handle under the cursor, larger (the plan, 6.2).
             hover?.handle?.let { h ->
-                val part = SpaceChromeAtlas.handlePart(bar, h)
-                val x = (SpaceChromeAtlas.handleX(h, bar.width) - bar.width / 2f) * w.scale
-                val size = SpaceChromeAtlas.HANDLE_PX * HOVER_GROW * w.scale
-                camera.windowMatrix(w.yawDeg, w.pitchDeg, size, size, m, offsetXPx = x, offsetYPx = -below)
+                val r = places.handle(h)
+                camera.windowMatrix(w.yawDeg, w.pitchDeg, r.width * HOVER_GROW, r.height * HOVER_GROW, m, offsetXPx = r.x, offsetYPx = r.y)
                 // Round: the circle without the bar around it.
-                drawPart(chrome, part, m, 1f, radiusPx = SpaceChromeAtlas.HANDLE_PX / 2f)
+                drawPart(chrome, SpaceChromeAtlas.handlePart(places.barPart, h), m, 1f, radiusPx = SpaceChromeAtlas.HANDLE_PX / 2f)
             }
             // The resize marker on the corner under the cursor, mirrored to fit it.
             hover?.corner?.let { c ->
-                val sx = if (c % 2 == 1) 1f else -1f; val sy = if (c >= 2) -1f else 1f
-                val r = SpaceChromeAtlas.RESIZE
-                val x = sx * (w.width * w.scale / 2f - r.width / 2f); val y = sy * (w.height * w.scale / 2f - r.height / 2f)
-                camera.windowMatrix(w.yawDeg, w.pitchDeg, sx * r.width, -sy * r.height, m, offsetXPx = x, offsetYPx = y)
-                drawPart(chrome, r, m, 1f)
+                val r = places.corner(c)
+                val sx = if (SpaceWindowLayout.isRight(c)) 1f else -1f; val sy = if (SpaceWindowLayout.isBottom(c)) 1f else -1f
+                camera.windowMatrix(w.yawDeg, w.pitchDeg, sx * r.width, sy * r.height, m, offsetXPx = r.x, offsetYPx = r.y)
+                drawPart(chrome, SpaceChromeAtlas.RESIZE, m, 1f)
             }
             // The close menu, under the bar's right end.
             if (scene.closeMenu == w.id) {
-                val menu = SpaceChromeAtlas.CLOSE_MENU
-                val x = (bar.width - menu.width) / 2f * w.scale
-                val y = below + (bar.height / 2f + SpaceChromeAtlas.CLOSE_MENU_GAP_PX + menu.height / 2f) * w.scale
-                camera.windowMatrix(w.yawDeg, w.pitchDeg, menu.width * w.scale, menu.height * w.scale, m, offsetXPx = x, offsetYPx = -y)
-                drawPart(chrome, menu, m, 1f)
+                val r = places.menu
+                camera.windowMatrix(w.yawDeg, w.pitchDeg, r.width, r.height, m, offsetXPx = r.x, offsetYPx = r.y)
+                drawPart(chrome, SpaceChromeAtlas.CLOSE_MENU, m, 1f)
             }
         }
 

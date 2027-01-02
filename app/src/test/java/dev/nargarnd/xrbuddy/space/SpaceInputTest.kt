@@ -2,6 +2,8 @@ package dev.nargarnd.xrbuddy.space
 
 import dev.nargarnd.xrbuddy.space.render.SpaceCamera
 import dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas
+import dev.nargarnd.xrbuddy.space.render.SpaceScene
+import dev.nargarnd.xrbuddy.space.render.SpaceWindowLayout
 import dev.nargarnd.xrbuddy.space.tracking.Quat
 import dev.nargarnd.xrbuddy.space.windows.SpaceStore
 import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
@@ -109,11 +111,12 @@ class SpaceInputTest {
     @Test fun `while paused the dock is at the bottom of the picture, under a window's handle bar`() {
         // The Beast's picture; a window at scale 1 in its middle: its handle bar ends this low.
         val w = 1920; val h = 1200
-        val barBottom = h / 2f + SpaceWindows.HEIGHT / 2f + SpaceChromeAtlas.BAR_GAP_PX + SpaceChromeAtlas.BAR.height
+        val bar = SpaceWindowLayout().set(SpaceScene.Window(1, 1600, SpaceWindows.HEIGHT, 0f, 0f, 1f)).bar
+        val barBottom = h / 2f - bar.y + bar.height / 2f
         val s = SpaceChromeAtlas.PAUSED_DOCK_SCALE
         val y = SpaceChromeAtlas.pausedDockY(h)
         // The dock's pill (the buttons and their padding) is under the bar and inside the picture.
-        val pillHalf = (SpaceChromeAtlas.DOCK_BUTTON_PX / 2f + 18f) * s
+        val pillHalf = (SpaceChromeAtlas.DOCK_BUTTON_PX / 2f + SpaceChromeAtlas.DOCK_PAD_Y_PX) * s
         assertTrue("pill top ${y - pillHalf} over the bar's bottom $barBottom", y - pillHalf >= barBottom)
         assertTrue(y + SpaceChromeAtlas.DOCK.height * s / 2f <= h)
         // Each button is found at its own place, and the gap between two buttons hits nothing.
