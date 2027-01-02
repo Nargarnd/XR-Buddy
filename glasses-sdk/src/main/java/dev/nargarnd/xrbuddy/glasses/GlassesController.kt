@@ -16,7 +16,6 @@ import dev.nargarnd.xrbuddy.text.us
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Owns the USB permission flow and the single libglasses provider handle.
@@ -319,7 +318,7 @@ class GlassesController(
     private fun checkWide() {
         val w = wideWatch ?: return
         // Another canvas, or this one again, was asked for since; or a probe holds a mode.
-        if (w.turn != canvasTurn || preferredDisplayMode != w.mode || probing) { wideWatch = null; return }
+        if (w.turn != canvasTurn || preferredDisplayMode != w.mode || diagnostics.probing) { wideWatch = null; return }
         val now = SystemClock.uptimeMillis()
         if (findGlasses() == null) {
             // Unplugged, or enumerated again for the switch: says nothing about the phone. Back within
@@ -394,7 +393,7 @@ class GlassesController(
      */
     private fun settleWidePreference(current: Int, shown: Shown?) {
         val canvas = Canvas.of(preferredDisplayMode) ?: return
-        if (!checkReadBack || preferredDisplayMode !in canvas.wideCodes || wideWatch != null || probing) return
+        if (!checkReadBack || preferredDisplayMode !in canvas.wideCodes || wideWatch != null || diagnostics.probing) return
         if (current in canvas.wideCodes && fitsDisplay(current, shown) && !betterWide(canvas, current)) { preferredDisplayMode = current; return }
         val next = pickWide(canvas)
         if (next == null) onWideGivenUp?.invoke(canvas)
@@ -460,12 +459,33 @@ class GlassesController(
         }
     }
 
-    /** Result of a Diagnostics display-mode probe: (code, accepted by the firmware). */
-    var onProbeResult: ((Int, Boolean) -> Unit)? = null
+    /** The diagnostics and the display-mode probe; they use the glasses through [GlassesDiagnostics.Host] only. */
+    val diagnostics = GlassesDiagnostics(DiagnosticsHost(), log)
 
-    /** True while a probed display mode is held; [applyStandardMode] leaves the display mode alone. */
-    @Volatile var probing: Boolean = false
-        private set
+    private inner class DiagnosticsHost : GlassesDiagnostics.Host {
+        override val link get() = this@GlassesController.link
+        override val state get() = _state.value
+        override val preferredDisplayMode get() = this@GlassesController.preferredDisplayMode
+        override val readsInfo get() = "hostImu=${_capabilities.value.hostImu} reads=$reads (last $lastReadMs ms)"
+        override fun whenConnected(action: () -> Unit) = runWhenConnected(action = action)
+        override fun later(delayMs: Long, task: Runnable) { worker.postDelayed(task, delayMs) }
+        override fun cancel(task: Runnable) = worker.removeCallbacks(task)
+        override fun readState() { this@GlassesController.readState() }
+        override fun refreshAll() = this@GlassesController.refreshAll()
+        override fun scheduleIdleRelease() = this@GlassesController.scheduleIdleRelease()
+        override fun awaitModeSettled() = this@GlassesController.awaitModeSettled()
+        override fun sendDisplayMode(mode: Int) = this@GlassesController.sendDisplayMode(mode)
+        override fun keepDisplayMode(mode: Int) {
+            this@GlassesController.preferredDisplayMode = mode
+            onPreferredDisplayModeChanged?.invoke(mode)
+        }
+        override fun applyStandardMode(dof: Int) = applyStandardModeLocked(dof)
+        override fun report(what: String, code: Int) = this@GlassesController.report(what, code)
+        override fun takeStream() { if (imuOpenMode >= 0) closeImuLocked("a diag took the stream") }
+        override fun streamOpened(mode: Int) { imuOpenMode = mode }
+        override fun closeStream() = closeImuLocked()
+        override fun resumeHeadTracking() { if (hostImu != null) openHostImuLocked() }
+    }
 
     private val waiting = WaitingCommands(COMMAND_WAIT_MS) { SystemClock.elapsedRealtime() } // counts the phone's sleep too
     /** IMU stream currently open on the worker (-1 none), so teardown can close it first. */
@@ -481,7 +501,7 @@ class GlassesController(
     private val hostImuPrefs by lazy { context.getSharedPreferences("glasses_host_imu", Context.MODE_PRIVATE) }
 
     private val idleRelease = Runnable {
-        if (releaseWhenIdle && _state.value.phase == Phase.Connected && !probing && imuOpenMode < 0) {
+        if (releaseWhenIdle && _state.value.phase == Phase.Connected && !diagnostics.probing && imuOpenMode < 0) {
             log("Glasses link idle; releasing USB")
             teardownLocked()
             _state.update { it.copy(phase = Phase.Disconnected, lastError = null, nativeMode = -1) }
@@ -850,49 +870,10 @@ class GlassesController(
         connection = null
     }
 
-    /**
-     * Diag: opens the raw stream and leaves it open, so that other commands can run beside it.
-     * [imuStreamStop] closes it and logs what arrived. Unlike [imuTest] it does not hold the worker.
-     */
-    fun imuStreamStart(freq: Int) = runWhenConnected {
-        if (imuOpenMode >= 0) closeImuLocked("a diag took the stream")
-        val stats = ImuStats(Viture.imuHz(freq))
-        link.rawListener = RawImuListener { d, ts, _ -> stats.add(d, ts) }
-        val open = link.openRawStream(freq)
-        if (open == Viture.SUCCESS) {
-            imuOpenMode = Viture.IMU_MODE_RAW
-            streamStats = stats
-            streamSince = SystemClock.uptimeMillis()
-        } else link.rawListener = null
-        log("IMU stream @${Viture.imuHz(freq)} Hz on ${link.kind}: open=${Viture.describe(open)}")
-    }
-
-    /** Diag: logs the HID link's next [reports] reports byte for byte ([HidLink.tapLeft]). */
-    fun hidTap(reports: Int) = runWhenConnected {
-        (link as? HidLink)?.let { it.tapLeft = reports } ?: log("HID tap: needs the HID link (diag glasses:link:hid)")
-    }
-
-    fun imuStreamStop() = runWhenConnected {
-        val stats = streamStats ?: run { log("IMU stream: none open"); return@runWhenConnected }
-        val ms = SystemClock.uptimeMillis() - streamSince
-        val close = closeImuLocked()
-        log("IMU stream on ${link.kind}: close=${Viture.describe(close)} samples=${stats.count} in $ms ms")
-        stats.summary().forEach(log)
-        if (hostImu != null) openHostImuLocked() // the diag took the stream from the app's head tracking
-    }
-
-    private var streamStats: ImuStats? = null
-    private var streamSince = 0L
-
-    /** The newest raw sample of [imuTestLocked], kept as it came so that no text is built per sample. */
-    @Volatile private var lastRaw: FloatArray? = null
-    @Volatile private var lastRawTs = 0L
-    @Volatile private var lastRawVsync = 0L
-
     /** [why]: what ended the app's head tracking stream, if it is the one open, for its log and report (#117). */
     private fun closeImuLocked(why: String = "asked to stop"): Int {
         val mode = imuOpenMode
-        streamStats = null // whoever closes the stream ends the diag's run with it
+        diagnostics.streamClosed()
         hostImuOpen = null
         streamAxes = null
         val watch = hostImuWatch
@@ -945,7 +926,7 @@ class GlassesController(
         worker.postAtTime(refresh, plan.due(SystemClock.uptimeMillis(), modeSettledAt))
     }
 
-    /** Reads of every value since the app started, and the time the last one took ([logInfo]). Worker thread only. */
+    /** Reads of every value since the app started, and the time the last one took ([GlassesDiagnostics.logInfo]). Worker thread only. */
     private var reads = 0
     private var lastReadMs = 0L
 
@@ -1102,7 +1083,7 @@ class GlassesController(
         val wide = Canvas.of(target)?.takeIf { checkReadBack && target in it.wideCodes }
         val next = modeTries.next(target, currentMode, stale)
         if (next == ModeTries.Next.Keep && shown != null) onModeShown?.invoke(_state.value.marketName, target)
-        if (probing) {
+        if (diagnostics.probing) {
             log("standard mode: display-mode probe in progress, leaving ${Viture.nativeDisplayModeName(currentMode)} alone")
         } else if (wide != null && stale) {
             // Not sent again from here: [checkWide] decides, once the display had its time.
@@ -1240,15 +1221,6 @@ class GlassesController(
 
     /** Side mode needs Follow or Off; turning it on in Anchor switches to Follow first. */
     override fun setSideMode(on: Boolean) = runWhenConnected { setSideModeLocked(on); refreshAll() }
-
-    /** Pixel on-time percentage (0..100). Device support unverified on the Beast; result goes to the log. */
-    fun setDutyCycle(duty: Int) = runWhenConnected {
-        val r = link.setDutyCycle(duty.coerceIn(0, 100))
-        log("set_duty_cycle($duty): ${Viture.describe(r)}; read back ${describeDuty(link.getDutyCycle())}")
-        report("set_duty_cycle", r)
-    }
-
-    private fun describeDuty(v: Int) = if (v >= 0) "$v%" else Viture.describe(v)
 
     // ---- head tracking by the app ----------------------------------------------
 
@@ -1587,144 +1559,6 @@ class GlassesController(
 
     private fun dofLabel(dof: Int) = when (dof) { Viture.DOF_3 -> "Anchor"; Viture.DOF_SMOOTH_FOLLOW -> "Follow"; Viture.DOF_OFF -> "Off"; else -> "unknown" }
 
-    // ---- diagnostics -----------------------------------------------------------
-
-    /** One log line with everything the firmware will tell us. */
-    fun logInfo() = runWhenConnected {
-        readState()
-        val s = _state.value
-        val pid = s.device?.productId ?: -1
-        val wear = link.getWearStatus()
-        val duty = link.getDutyCycle()
-        val imu = (Viture.IMU_60HZ..Viture.IMU_1000HZ).joinToString("/") { f ->
-            val raw = link.supportsImuFrequency(pid, Viture.IMU_MODE_RAW, f)
-            val pose = link.supportsImuFrequency(pid, Viture.IMU_MODE_POSE, f)
-            "${Viture.imuHz(f)}:${if (raw) "r" else "-"}${if (pose) "p" else "-"}"
-        }
-        log(
-            "Glasses info: ${s.marketName} pid=0x${pid.toString(16)} fw=${s.firmware} sdk=${s.sdkVersion} type=${Viture.deviceTypeName(s.deviceType)} " +
-                "sn=${if (s.snHash.isEmpty()) "n/a" else "read"} nativeMode=${s.nativeMode} display=${Viture.nativeDisplayModeName(s.displayMode)} " +
-                "dof=${s.dof} size=${s.displaySize} distance=${s.displayDistance} side=${s.sideMode} brightness=${s.brightness} volume=${s.volume} " +
-                "film=${s.film} wear=${if (wear >= 0) wear else Viture.describe(wear)} duty=${describeDuty(duty)} imuSupport[Hz:raw/pose]=$imu " +
-                "hostImu=${_capabilities.value.hostImu} reads=$reads (last $lastReadMs ms)"
-        )
-    }
-
-    /**
-     * Tries one native display mode and logs whether the firmware took it. An accepted mode
-     * re-plugs the display (the session restarts); it is reverted after [holdMs] unless
-     * [keepProbedMode] is called. A rejected mode returns immediately with no re-plug.
-     */
-    fun tryDisplayMode(code: Int, holdMs: Long = 10_000) = runWhenConnected {
-        if (link.nativeGetMode() != Viture.MODE_NATIVE) { log("probe: glasses not in native mode"); return@runWhenConnected }
-        worker.removeCallbacks(probeRevert)
-        probing = true
-        awaitModeSettled()
-        val before = link.nativeGetDisplayMode()
-        val rc = sendDisplayMode(code)
-        // The firmware applies the mode asynchronously (DisplayPort retrain): poll the read-back.
-        var back = before
-        var waitedMs = 0L
-        if (rc == Viture.SUCCESS) {
-            while (waitedMs < PROBE_READBACK_MS) {
-                Thread.sleep(500); waitedMs += 500
-                back = link.nativeGetDisplayMode()
-                if (back == code) break
-            }
-        }
-        val accepted = rc == Viture.SUCCESS && back == code
-        log("probe ${Viture.nativeDisplayModeName(code)} (0x${code.toString(16)}): set=${Viture.describe(rc)} readback=${Viture.nativeDisplayModeName(back)} after ${waitedMs} ms, was=${Viture.nativeDisplayModeName(before)} -> ${if (accepted) "ACCEPTED" else "rejected"}")
-        onProbeResult?.invoke(code, accepted)
-        refreshAll()
-        if (accepted && code != preferredDisplayMode) {
-            log("probe: reverting to ${Viture.nativeDisplayModeName(preferredDisplayMode)} in ${holdMs / 1000}s; 'Keep current' cancels")
-            worker.postDelayed(probeRevert, holdMs)
-        } else {
-            // A late apply would otherwise leave the glasses in the probed mode: put the preferred one back.
-            if (rc == Viture.SUCCESS && back != preferredDisplayMode) sendDisplayMode(preferredDisplayMode)
-            probing = false
-        }
-    }
-
-    private val probeRevert = Runnable {
-        if (_state.value.phase == Phase.Connected) {
-            val r = sendDisplayMode(preferredDisplayMode)
-            log("probe: reverted to ${Viture.nativeDisplayModeName(preferredDisplayMode)}: ${Viture.describe(r)}")
-        }
-        probing = false
-        refreshAll()
-        scheduleIdleRelease()
-    }
-
-    /** Keeps the probed mode for the rest of this process; the persisted setting is not changed. */
-    fun keepProbedMode() = runWhenConnected {
-        worker.removeCallbacks(probeRevert)
-        if (!probing) { log("probe: nothing to keep"); return@runWhenConnected }
-        val current = link.nativeGetDisplayMode()
-        preferredDisplayMode = current
-        probing = false
-        log("probe: keeping ${Viture.nativeDisplayModeName(current)} until the app restarts")
-        onPreferredDisplayModeChanged?.invoke(current)
-    }
-
-    /**
-     * Opens an IMU stream for [durationMs], counts samples, closes it, and logs the result.
-     * Blocks the worker for the duration; other glasses commands queue behind it.
-     */
-    fun imuTest(mode: Int, freq: Int = Viture.IMU_60HZ, durationMs: Long = 5_000) =
-        runWhenConnected { imuTestLocked(mode, freq, durationMs.coerceIn(0, 600_000)) }
-
-    /** Worker thread only. */
-    private fun imuTestLocked(mode: Int, freq: Int, durationMs: Long) {
-        val pose = mode == Viture.IMU_MODE_POSE
-        val label = "IMU ${if (pose) "pose" else "raw"} @${Viture.imuHz(freq)} Hz (nativeMode=${link.nativeGetMode()})"
-        if (imuOpenMode >= 0) closeImuLocked("a diag took the stream")
-        val pid = _state.value.device?.productId ?: -1
-        val supported = link.supportsImuFrequency(pid, mode, freq)
-        val count = AtomicInteger(0)
-        var first = ""
-        var last = ""
-        // The raw stream's figures: one listener thread adds, and they are read after the close.
-        val stats = ImuStats(Viture.imuHz(freq))
-        fun fmt(d: FloatArray) = d.joinToString(" ") { "%.2f".us(it) }
-        if (pose) link.poseListener = { d, ts ->
-            val n = count.incrementAndGet()
-            val line = "[${fmt(d)}] ts=$ts"
-            if (n == 1) first = line
-            last = line
-        } else link.rawListener = RawImuListener { d, ts, vs ->
-            val n = count.incrementAndGet()
-            stats.add(d, ts)
-            if (n == 1) first = "[${fmt(d)}] ts=$ts vsync=$vs"
-            lastRaw = d; lastRawTs = ts; lastRawVsync = vs
-        }
-        val open = if (pose) link.openPoseStream(freq) else link.openRawStream(freq)
-        imuOpenMode = mode
-        if (open == Viture.SUCCESS) Thread.sleep(durationMs)
-        val close = closeImuLocked()
-        if (!pose) lastRaw?.let { last = "[${fmt(it)}] ts=$lastRawTs vsync=$lastRawVsync" }
-        log("$label on ${link.kind}: supported=$supported open=${Viture.describe(open)} close=${Viture.describe(close)} samples=${count.get()} in ${durationMs} ms")
-        if (count.get() > 0) { log("  first $first"); log("  last  $last") }
-        if (!pose) stats.summary().forEach(log)
-        if (hostImu != null) openHostImuLocked() // the diag took the stream from the app's head tracking
-    }
-
-    /**
-     * The official demo streams host pose only in bypass mode. This drops to bypass, runs a raw and
-     * a pose test, then restores the standard mode. Leaving native mode may re-plug the display.
-     */
-    fun imuTestInBypass(freq: Int = Viture.IMU_60HZ, durationMs: Long = 5_000) = runWhenConnected {
-        val r = link.nativeSetMode(Viture.MODE_BYPASS)
-        log("bypass test: native_set_mode(bypass): ${Viture.describe(r)}")
-        if (r == Viture.SUCCESS) {
-            Thread.sleep(2_000)
-            imuTestLocked(Viture.IMU_MODE_RAW, freq, durationMs)
-            imuTestLocked(Viture.IMU_MODE_POSE, freq, durationMs)
-        }
-        log("bypass test: restoring standard mode")
-        applyStandardModeLocked(Viture.DOF_3)
-    }
-
     /** Logs and shows a command that failed; true when it did not. */
     private fun report(what: String, code: Int): Boolean {
         if (code == Viture.SUCCESS) return true
@@ -1798,7 +1632,6 @@ class GlassesController(
         /** How long the USB permission dialog waits for a shell service that is coming ([shellComing]). */
         private const val SHELL_WAIT_MS = 2_000L
         private const val SHELL_POLL_MS = 250L
-        private const val PROBE_READBACK_MS = 4_000L
         /**
          * How long the glasses need for a display-mode switch before the next command is safe and the
          * mode read back is true (the display-mode callback arrives 2.6-2.8 s after the command).

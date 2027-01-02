@@ -178,19 +178,19 @@ private fun GlassesChecksCard(app: XrBuddyApp) {
         )
         Spacer(Modifier.height(10.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(stringResource(R.string.diagnostics_sdk_info)) { app.viture?.logInfo() }
-            Pill(stringResource(R.string.diagnostics_sdk_pose)) { app.viture?.imuTest(Viture.IMU_MODE_POSE) }
-            Pill(stringResource(R.string.diagnostics_sdk_raw)) { app.viture?.imuTest(Viture.IMU_MODE_RAW) }
-            Pill(stringResource(R.string.diagnostics_sdk_bypass)) { app.viture?.imuTestInBypass() }
-            Pill(stringResource(R.string.diagnostics_sdk_duty42)) { app.viture?.setDutyCycle(Viture.DUTY_CYCLE_M) }
-            Pill(stringResource(R.string.diagnostics_sdk_duty98)) { app.viture?.setDutyCycle(Viture.DUTY_CYCLE_H) }
+            Pill(stringResource(R.string.diagnostics_sdk_info)) { app.viture?.diagnostics?.logInfo() }
+            Pill(stringResource(R.string.diagnostics_sdk_pose)) { app.viture?.diagnostics?.imuTest(Viture.IMU_MODE_POSE) }
+            Pill(stringResource(R.string.diagnostics_sdk_raw)) { app.viture?.diagnostics?.imuTest(Viture.IMU_MODE_RAW) }
+            Pill(stringResource(R.string.diagnostics_sdk_bypass)) { app.viture?.diagnostics?.imuTestInBypass() }
+            Pill(stringResource(R.string.diagnostics_sdk_duty42)) { app.viture?.diagnostics?.setDutyCycle(Viture.DUTY_CYCLE_M) }
+            Pill(stringResource(R.string.diagnostics_sdk_duty98)) { app.viture?.diagnostics?.setDutyCycle(Viture.DUTY_CYCLE_H) }
             Pill(stringResource(R.string.diagnostics_sdk_usb)) { app.log.log(UsbInventory.describe(app)) }
         }
         Spacer(Modifier.height(10.dp))
         Box {
             ValueRow(
                 stringResource(R.string.diagnostics_mode),
-                Viture.nativeDisplayModeName(glasses.displayMode).let { if (app.viture?.probing == true) stringResource(R.string.diagnostics_mode_probing, it) else it },
+                Viture.nativeDisplayModeName(glasses.displayMode).let { if (app.viture?.diagnostics?.probing == true) stringResource(R.string.diagnostics_mode_probing, it) else it },
                 onClick = { modeMenu = true },
             )
             DropdownMenu(expanded = modeMenu, onDismissRequest = { modeMenu = false }) {
@@ -198,13 +198,13 @@ private fun GlassesChecksCard(app: XrBuddyApp) {
                     val mark = when (probed[code]) { true -> " ✓"; false -> " ✗"; null -> "" }
                     DropdownMenuItem(
                         text = { Text(Viture.nativeDisplayModeName(code) + mark) },
-                        onClick = { modeMenu = false; app.viture?.tryDisplayMode(code) },
+                        onClick = { modeMenu = false; app.viture?.diagnostics?.tryDisplayMode(code) },
                     )
                 }
             }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Pill(stringResource(R.string.diagnostics_mode_keep)) { app.viture?.keepProbedMode() }
+            Pill(stringResource(R.string.diagnostics_mode_keep)) { app.viture?.diagnostics?.keepProbedMode() }
             Pill(stringResource(R.string.diagnostics_mode_back)) { app.glasses.applyStandardMode() }
         }
     }
