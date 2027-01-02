@@ -54,7 +54,7 @@ hud_sim = _load_hud_sim()
 def strengths(path: Path = SBS_SESSION) -> dict:
     """The Immersive 3D strengths of SbsSession.Strength: name -> shift (fraction of the picture width)."""
     enum = re.search(r"enum class Strength\b[^{]*\{([^}]*)\}", path.read_text(encoding="utf-8"))
-    found = re.findall(r'(\w+)\("[^"]*", ([\d.]+)f\)', enum.group(1)) if enum else []
+    found = re.findall(r'(\w+)\((?:"[^"]*"|[\w.]+), ([\d.]+)f\)', enum.group(1)) if enum else []
     if not found:
         raise SystemExit(f"no Strength entries found in {path}")
     return {name.lower(): float(shift) for name, shift in found}
