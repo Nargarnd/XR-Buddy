@@ -288,7 +288,7 @@ class SpaceWindows(
             return if (why == null) Outcome.There("moved from display ${movable.displayId} as it was, root task ${movable.rootTaskId}")
             else Outcome.Failed("it did not move from display ${movable.displayId}: $why")
         }
-        val why = runCatching { SpaceLaunch.start(service, component, displayId, context.packageName, log) }.getOrElse { "the shell service is gone ($it)" }
+        val why = runCatching { SpaceLaunch.start(service, component, displayId, there.mapTo(mutableSetOf()) { it.displayId }, log) }.getOrElse { "the shell service is gone ($it)" }
         return if (why != null) Outcome.Failed(why) else Outcome.There(if (there.isNotEmpty()) "started fresh" else null)
     }
 
@@ -421,6 +421,7 @@ class SpaceWindows(
     suspend fun closeAll() {
         val all = wins.values.toList()
         wins.clear()
+        restoreCut = false
         parked = false
         suspended = false
         watch?.cancel(); watch = null
@@ -438,9 +439,11 @@ class SpaceWindows(
 
     /**
      * Opens again the app windows the store kept for these glasses, at their places; apps that are
-     * gone are left out. Windows open already stay. Returns how many opened.
+     * gone are left out. Windows open already stay. Returns how many opened. Stops between two windows
+     * when [goOn] says no (the space must close): the rest stays in the store, see [restoreCut].
      */
-    suspend fun resumeStored(): Int {
+    suspend fun resumeStored(goOn: () -> Boolean = { true }): Int {
+        restoreCut = false
         val records = store.load(glassesKey()).sortedBy { it.order }
         if (records.isEmpty()) { log("XR Space: nothing to resume"); return 0 }
         var opened = 0
@@ -449,12 +452,21 @@ class SpaceWindows(
             val component = ComponentName.unflattenFromString(r.component) ?: continue
             if (!installed(component.packageName)) { gone++; continue }
             if (idOfPackage(component.packageName) != null) continue
+            if (!goOn()) {
+                restoreCut = true
+                log("XR Space: stopped opening the last space's windows ($opened of ${records.size} opened)")
+                return opened
+            }
             // Not asked: the user did not pick these apps one by one, and keeping their state is safer.
             if (open(Content.App(component), freePlace(Place(r.yawDeg, r.pitchDeg, r.scale, r.portrait)), arrival = Arrival.Move) != null) opened++
         }
         log("XR Space: resumed $opened of ${records.size} window(s)" + if (gone > 0) " ($gone app(s) no longer installed)" else "")
         return opened
     }
+
+    /** The space closed before [resumeStored] had opened all its windows: the next open goes on with it. */
+    var restoreCut = false
+        private set
 
     /**
      * [p], or if a window opened since is there, the next free place beside it: a window opened

@@ -399,8 +399,8 @@ class SessionManager(
         windows.locked = { block -> sessionMutex.withLock { block() } }
         act = { what, block -> spaceWindows(what, action = block) }
         // The session goes on: the windows are kept for the next open (the plan, 3b.2).
-        onTrackingLost = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked("head tracking stopped: $why", keepWindows = true) } } }
-        onRendererFailed = { why -> scope.launch { sessionMutex.withLock { closeSpaceLocked(why, keepWindows = true) } } }
+        onTrackingLost = { why -> scope.launch { lockToClose { closeSpaceLocked("head tracking stopped: $why", keepWindows = true) } } }
+        onRendererFailed = { why -> scope.launch { lockToClose { closeSpaceLocked(why, keepWindows = true) } } }
     }
 
     /**
@@ -494,7 +494,8 @@ class SessionManager(
         return SpaceRules.entry(
             open = open, hostShown = space.hostShown, windows = space.windows.count,
             starting = s is State.Starting, unavailable = unavailable, restore = restore,
-            kept = if (parked) space.windows.count else 0,
+            // A restore that was cut short goes on at the open: the windows it still has to open count too.
+            kept = if (!parked) 0 else if (restore && space.windows.restoreCut) maxOf(space.windows.count, space.windows.storedCount()) else space.windows.count,
             refused = spaceRefused,
             viaStandard = unavailable != null && spaceViaStandard(),
             // Only read when it shows: the store and the installed apps.
@@ -522,7 +523,7 @@ class SessionManager(
      * Closes XR Space: the session's own picture is back at once. Its windows stay with their apps,
      * displays off, until it opens again or the session stops (the plan, 3b.2).
      */
-    fun exitSpace() { scope.launch { sessionMutex.withLock { closeSpaceLocked("closed", keepWindows = true) } } }
+    fun exitSpace() { scope.launch { lockToClose { closeSpaceLocked("closed", keepWindows = true) } } }
 
     /**
      * With [sessionMutex] held. [fromRestart]: a session start brings back the space a restart closed,
@@ -660,9 +661,13 @@ class SessionManager(
         // A restart that brought the space back on the overlay host lets it go.
         if (kind == XrSpace.Host.Activity) holdPeakRefresh() else releasePeakRefresh()
         // Back from a restart, or windows kept since the last Exit: their displays get their surfaces back.
-        if (resume || space.windows.parked) space.windows.resume()
+        if (resume || space.windows.parked) {
+            space.windows.resume()
+            // The last space was still opening its windows when it closed: the rest.
+            if (restore && space.settings.value.restoreLastSpace && space.windows.restoreCut) space.windows.resumeStored { restoreGoesOn() }
+        }
         // Settings › XR Space › Restore last space: the windows these glasses had last time.
-        else if (restore && space.settings.value.restoreLastSpace && space.windows.count == 0) space.windows.resumeStored()
+        else if (restore && space.settings.value.restoreLastSpace && space.windows.count == 0) space.windows.resumeStored { restoreGoesOn() }
     }
 
     private var lateCheckJob: kotlinx.coroutines.Job? = null
@@ -670,8 +675,8 @@ class SessionManager(
     /** The start check's verdict came after the space opened ([LATE_CHECK_MS] at most): a failed one closes it, with the reason. */
     private suspend fun lateStartCheck() {
         val v = space.awaitStartCheck(LATE_CHECK_MS) as? dev.nargarnd.xrbuddy.space.tracking.StartCheck.Verdict.Failed ?: return
-        sessionMutex.withLock {
-            if ((_state.value as? State.Active)?.space == null) return
+        lockToClose {
+            if ((_state.value as? State.Active)?.space == null) return@lockToClose
             log("XR Space: closed (head tracking check: ${v.reason} ${v.figures})")
             spaceRefused = UiText(R.string.home_space_closed, v.reason)
             closeSpaceLocked(v.reason.toString(), report = false, keepWindows = true)
@@ -684,7 +689,7 @@ class SessionManager(
      * glasses, an unplug.
      */
     private suspend fun closeKeptSpace(why: String) {
-        if (spaceWanted || space.isOpen || space.windows.count > 0) sessionMutex.withLock { closeSpaceLocked(why) }
+        if (spaceWanted || space.isOpen || space.windows.count > 0) lockToClose { closeSpaceLocked(why) }
     }
 
     /**
@@ -751,7 +756,7 @@ class SessionManager(
     }
 
     /** Opens again the windows the space of these glasses had ("Resume"). */
-    fun spaceResume() = spaceWindows("resume") { it.resumeStored() }
+    fun spaceResume() = spaceWindows("resume") { it.resumeStored { restoreGoesOn() } }
 
     /** Turns window [id] between landscape and portrait (its handle bar's Rotate). */
     fun spaceRotate(id: Int) = spaceWindows("rotate") { if (!it.rotate(id)) log("XR Space: window $id not turned") }
@@ -1562,7 +1567,7 @@ class SessionManager(
                 // Judge the session as a start or stop under way leaves it: an event that arrived in
                 // the middle of one matched no case below and was lost.
                 if (info != null) lastDisplayId = info.displayId
-                sessionMutex.withLock { }
+                if (info == null || replaced(info)) lockToClose { } else sessionMutex.withLock { }
                 val current = _state.value
                 if (info == null && (current is State.Active || current is State.Starting)) {
                     log("Glasses display removed while session active; restoring")
@@ -2470,6 +2475,29 @@ class SessionManager(
      */
     private val sessionMutex = Mutex()
 
+    /** Those who wait for [sessionMutex] to stop the session or close the space ([lockToClose]). */
+    private val closersWaiting = java.util.concurrent.atomic.AtomicInteger()
+
+    /** The running session is on a display that [info] took the place of (another one, a short re-plug, another size): it restarts. */
+    private fun replaced(info: GlassesDisplayMonitor.Info): Boolean {
+        val s = _state.value as? State.Active ?: return false
+        return s.displayId != info.displayId || sessionPlug != info.plug || (sessionSize != null && sessionSize != info.width to info.height)
+    }
+
+    /**
+     * A restore of the space's windows opens the next one: nobody waits to close the space, and the
+     * session's display is still there. Looked at here too, because a start after a re-plug runs in the
+     * display collector's own block: the next event waits for that before it can ask for the lock.
+     */
+    private fun restoreGoesOn(): Boolean = closersWaiting.get() == 0 && displays.display.value?.let { !replaced(it) } == true
+
+    /** [block] with [sessionMutex] held, for what takes the space away: a restore of its windows under way stops for it. */
+    private suspend fun lockToClose(block: suspend () -> Unit) {
+        closersWaiting.incrementAndGet()
+        try { sessionMutex.lock() } finally { closersWaiting.decrementAndGet() }
+        try { block() } finally { sessionMutex.unlock() }
+    }
+
     /** The shell service (its binder) the running session started with; a session on a dead one is restarted. */
     @Volatile private var sessionShell: android.os.IBinder? = null
 
@@ -2747,7 +2775,7 @@ class SessionManager(
     private suspend fun stopSession(userRequested: Boolean = false, keepDisplayConfig: Boolean = false) = withContext(NonCancellable) {
         // Keeping the display's configuration is a restart: a start follows.
         if (keepDisplayConfig && !userRequested) markRestarting()
-        sessionMutex.withLock { stopSessionLocked(userRequested, keepDisplayConfig) }
+        lockToClose { stopSessionLocked(userRequested, keepDisplayConfig) }
     }
 
     private suspend fun stopSessionLocked(userRequested: Boolean, keepDisplayConfig: Boolean = false) {

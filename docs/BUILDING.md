@@ -413,7 +413,9 @@ The controls of mockup 2A add 0.06 ms per frame (POCO).
       no soft keyboard there, kept awake; the app's picture-in-picture off (`PipGuard`: the value it
       had goes to a journal first and comes back when the window closes, or at the next start after a
       process died); the app started with `am start --activity-clear-task` on the window's
-      display, checked after 500 ms and tried once more (`SpaceLaunch`). An app that runs already on
+      display, looked for every 100 ms up to 500 ms (it counts when seen twice in a row) and tried
+      once more (`SpaceLaunch`). When the space must close while it opens the last space's windows, it
+      stops between two of them, and the next open goes on with the rest. An app that runs already on
       another display (the phone, the glasses' own, another window) comes in as `SpaceWindows.Arrival` says. From
       the dock, the picker or the trackpad the window asks first (`SpaceAskActivity`, a task of its
       own on the window's display): "Move it here" moves the app's root task to the window's display

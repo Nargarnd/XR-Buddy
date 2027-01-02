@@ -12,7 +12,9 @@ import dev.nargarnd.xrbuddy.shell.IShellService
 object SpaceLaunch {
     /** (ref) How long the app gets to show up on its display before the start is tried again. */
     const val CHECK_MS = 500L
-    /** (ref) How long a moved app gets to show up on its new display, checked every [CHECK_MS] / 2. */
+    /** How often the app is looked for in that time ([appears]). */
+    const val STEP_MS = 100L
+    /** (ref) How long a moved app gets to show up on its new display. */
     const val MOVE_WAIT_MS = 2_000L
 
     /**
@@ -46,19 +48,17 @@ object SpaceLaunch {
             "-a android.intent.action.MAIN -c android.intent.category.LAUNCHER -p ${AppLauncher.shellQuote(pkg)}"
 
     /**
-     * Starts [component] on [displayId], fresh. A task of the app on another display is
-     * force-stopped first, or Android would reuse it where it is; never for [ownPackage] (that would
-     * end the session). To keep the app as it is, [move] its task instead. Checks after [CHECK_MS] that the app is on the display and tries once more if not.
+     * Starts [component] on [displayId], fresh. A task of the app on another display ([elsewhere],
+     * from the function of that name) is force-stopped first, or Android would reuse it where it is;
+     * never for XR Buddy's own package (that would end the session). To keep the app as it is, [move]
+     * its task instead. Waits up to [CHECK_MS] for the app to be on the display and tries once more if it is not.
      * Returns null when it is there, else why not.
      */
-    fun start(shell: IShellService, component: ComponentName, displayId: Int, ownPackage: String, log: (String) -> Unit): String? {
+    fun start(shell: IShellService, component: ComponentName, displayId: Int, elsewhere: Set<Int>, log: (String) -> Unit): String? {
         val pkg = component.packageName
-        if (pkg != ownPackage) {
-            val elsewhere = TaskLister.displaysOf(shell, pkg) - displayId
-            if (elsewhere.isNotEmpty()) {
-                log("XR Space: $pkg runs on display(s) ${elsewhere.joinToString()}; stopped to start it in its window")
-                shell.exec("am force-stop ${AppLauncher.shellQuote(pkg)}")
-            }
+        if (elsewhere.isNotEmpty()) {
+            log("XR Space: $pkg runs on display(s) ${elsewhere.joinToString()}; stopped to start it in its window")
+            shell.exec("am force-stop ${AppLauncher.shellQuote(pkg)}")
         }
         var why: String? = null
         for (attempt in 1..2) {
@@ -66,8 +66,7 @@ object SpaceLaunch {
             if (AppLauncher.refusal(out) != null) out = shell.exec(implicitCommand(pkg, displayId))
             why = AppLauncher.refusal(out)
             if (why != null) break // Android said no: asking again gets the same answer.
-            Thread.sleep(CHECK_MS)
-            if (on(shell, pkg, displayId)) { TaskLister.changed(); return null }
+            if (appears(CHECK_MS) { on(shell, pkg, displayId) }) { TaskLister.changed(); return null }
             why = "it did not show up on its display"
             if (attempt == 1) log("XR Space: $pkg did not show up on display $displayId; starting it again")
         }
@@ -90,12 +89,26 @@ object SpaceLaunch {
         val out = shell.exec(moveCommand(task.rootTaskId, displayId))
         // Android said no (it prints nothing when the move is done): waiting changes nothing.
         moveRefusal(out)?.let { return it }
-        val step = CHECK_MS / 2
-        repeat((MOVE_WAIT_MS / step).toInt()) {
-            Thread.sleep(step)
-            if (on(shell, pkg, displayId)) { TaskLister.changed(); return null }
-        }
+        if (appears(MOVE_WAIT_MS) { on(shell, pkg, displayId) }) { TaskLister.changed(); return null }
         return "it did not show up on its display"
+    }
+
+    /**
+     * Looks for the app ([there]) every [STEP_MS], up to [limitMs]. It counts once it is there twice in
+     * a row: an app can show up and be gone at once. Seen for the first time at the limit, it gets one more look.
+     */
+    fun appears(limitMs: Long, now: () -> Long = { System.nanoTime() / 1_000_000 }, sleep: (Long) -> Unit = { Thread.sleep(it) }, there: () -> Boolean): Boolean {
+        val end = now() + limitMs
+        var seen = false
+        while (true) {
+            // Judged before the look, which takes a moment itself: the last one starts at the limit.
+            val last = now() >= end
+            val here = there()
+            if (here && seen) return true
+            if (!here && last) return false
+            seen = here
+            sleep(STEP_MS)
+        }
     }
 
     /** The first line of `am display move-stack`'s output when it names an error, else null. */
