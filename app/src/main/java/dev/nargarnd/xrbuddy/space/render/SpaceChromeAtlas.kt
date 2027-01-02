@@ -114,11 +114,15 @@ object SpaceChromeAtlas {
     const val DOCK_BUTTON_PX = 72
     const val DOCK_GAP_PX = 18
     const val DOCK_PAD_PX = 24
+    /** The dock's padding above and below its buttons. */
+    const val DOCK_PAD_Y_PX = 18
+    /** The line between Moonlight and the dock's own buttons. */
+    const val DOCK_SEPARATOR_PX = 1
 
     /** The dock's buttons with [apps] favourites, each with its centre from the dock part's centre (x right). */
     fun dockItems(apps: Int): List<Pair<DockItem, Float>> {
-        // Apps and Moonlight, a 1-pixel separator, then the dock's own buttons, all DOCK_GAP_PX apart.
-        val widths = List(apps + 1) { DOCK_BUTTON_PX } + listOf(1) + List(DOCK_BUTTONS.size) { DOCK_BUTTON_PX }
+        // Apps and Moonlight, the separator, then the dock's own buttons, all DOCK_GAP_PX apart.
+        val widths = List(apps + 1) { DOCK_BUTTON_PX } + listOf(DOCK_SEPARATOR_PX) + List(DOCK_BUTTONS.size) { DOCK_BUTTON_PX }
         val total = DOCK_PAD_PX * 2 + widths.sum() + DOCK_GAP_PX * (widths.size - 1)
         var x = -total / 2f + DOCK_PAD_PX
         val centres = widths.map { w -> (x + w / 2f).also { x += w + DOCK_GAP_PX } }

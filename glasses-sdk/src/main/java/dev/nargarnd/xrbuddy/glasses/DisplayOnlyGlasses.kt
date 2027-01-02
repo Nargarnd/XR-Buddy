@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.update
  * Glasses the app can only show a picture on: any USB-C (DisplayPort) glasses without a control
  * SDK here. Nothing to connect, nothing to control; the canvas is whatever the glasses output,
  * which their own buttons choose. A display 3840 wide is side-by-side 3D or ultrawide depending on
- * the model, which the user tells once ([wideIsSbs]).
+ * the model ([wideIsSbs]).
  */
 class DisplayOnlyGlasses : XrGlasses {
 

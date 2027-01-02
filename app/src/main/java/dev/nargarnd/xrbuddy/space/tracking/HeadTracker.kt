@@ -48,9 +48,6 @@ class HeadTracker(
 
     @Volatile private var recenterAsked = true
 
-    /** Freezes the pose (to read lying down); the tracking goes on underneath. */
-    @Volatile var paused = false
-
     /** A manual bias capture in progress; null otherwise. Set one to start it. */
     @Volatile var capture: BiasCapture? = null
 
@@ -126,7 +123,6 @@ class HeadTracker(
         // the first one is read from an estimate that does not know yet which way is up.
         if (!settled && tNs - firstTNs >= SETTLE_NS) { settled = true; recenterAsked = true }
         if (recenterAsked) { recenterAsked = false; Quat.heading(filter.q, reference) }
-        if (paused) return
 
         Quat.conj(reference, scratch)
         Quat.mul(scratch, filter.q, scratch)
@@ -164,7 +160,7 @@ class HeadTracker(
         }
         if (!has) { Quat.identity(out); return false }
         val ahead = atNs - at
-        if (ahead <= 0 || ahead > GAP_NS || paused) return true
+        if (ahead <= 0 || ahead > GAP_NS) return true
         val t = minOf(ahead, MAX_PREDICT_NS) / 1e9f
         Quat.fromRotationVector(x * t, y * t, z * t, step)
         Quat.mul(out, step, out)

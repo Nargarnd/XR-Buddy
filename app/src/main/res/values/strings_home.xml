@@ -47,8 +47,6 @@
     <string name="home_space_film">Stop the film first</string>
     <!-- The hint in the empty search field. -->
     <string name="home_search">Search apps</string>
-    <!-- TalkBack: empties the search field. -->
-    <string name="home_search_clear">Clear</string>
     <!-- TalkBack: the button that closes a running app. %1$s: its name. -->
     <string name="home_close_app">Close %1$s</string>
     <!-- The menu of an app. -->
