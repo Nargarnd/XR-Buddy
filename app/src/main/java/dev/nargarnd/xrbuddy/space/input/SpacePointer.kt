@@ -12,6 +12,8 @@ import dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas
 import dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas.Handle
 import dev.nargarnd.xrbuddy.space.render.SpaceMarkers
 import dev.nargarnd.xrbuddy.space.render.SpaceScene
+import dev.nargarnd.xrbuddy.space.render.SpaceWindowLayout
+import dev.nargarnd.xrbuddy.space.render.SpaceWindowLayout.MenuItem
 import dev.nargarnd.xrbuddy.space.windows.SpaceWindows
 import dev.nargarnd.xrbuddy.text.us
 import dev.nargarnd.xrbuddy.trackpad.MouseInjector
@@ -82,6 +84,7 @@ class SpacePointer(
     private val shift = FloatArray(2)
     private val ray = FloatArray(3)
     private val local = FloatArray(2)
+    private val layout = SpaceWindowLayout()
     private val main = Handler(Looper.getMainLooper())
 
     private val mouse = MouseInjector("XR Space pointer", "space-pointer", shell, log)
@@ -334,17 +337,7 @@ class SpacePointer(
         val controls = controlsDrawn()
         if (controls) scene.closeMenu?.let { id ->
             val w = window(id) ?: return@let
-            val bar = SpaceChromeAtlas.barFor(w.width, w.height, w.left)
-            val menu = SpaceChromeAtlas.CLOSE_MENU
-            val below = barBelow(w, bar)
-            val ox = (bar.width - menu.width) / 2f * w.scale
-            val oy = below + (bar.height / 2f + SpaceChromeAtlas.CLOSE_MENU_GAP_PX + menu.height / 2f) * w.scale
-            if (SpaceCamera.hitPlane(ray, w.yawDeg, w.pitchDeg, pxPerRad, local, ox, -oy)) {
-                val mx = local[0] / w.scale + menu.width / 2f; val my = menu.height / 2f - local[1] / w.scale
-                if (mx in 0f..menu.width.toFloat() && my in 0f..menu.height.toFloat()) {
-                    return Hit.Menu(id, if (mx < menu.width / 2f) SpaceWindows.Close.Phone else SpaceWindows.Close.App)
-                }
-            }
+            hitCloseMenu(ray, w, layout.set(w), pxPerRad, local)?.let { return it }
         }
         // Paused, the dock is drawn on the picture, over the windows (#136); not while a close menu
         // is open (it is drawn over the dock then, and a click anywhere closes it).
@@ -354,29 +347,7 @@ class SpacePointer(
         // The markers of windows out of view lie over the picture, where the last frame drew them.
         if (controls && !scene.paused) SpaceMarkers.at(scene.markers, x, y)?.let { return Hit.Marker(it.windowId) }
         for (w in scene.windows.sortedByDescending { it.order }) {
-            val bar = SpaceChromeAtlas.barFor(w.width, w.height, w.left)
-            if (controls && SpaceCamera.hitPlane(ray, w.yawDeg, w.pitchDeg, pxPerRad, local, 0f, -barBelow(w, bar))) {
-                val bx = local[0] / w.scale + bar.width / 2f; val by = bar.height / 2f - local[1] / w.scale
-                for (handle in Handle.entries) {
-                    val pad = if (handle == Handle.Close) CLOSE_PAD_PX else HANDLE_PAD_PX
-                    val d = hypot(bx - SpaceChromeAtlas.handleX(handle, bar.width), by - bar.height / 2f)
-                    if (d <= SpaceChromeAtlas.HANDLE_PX / 2f + pad) return Hit.Handle(w.id, handle)
-                }
-                if (bx in 0f..bar.width.toFloat() && by in 0f..bar.height.toFloat()) return Hit.Bar(w.id)
-            }
-            if (SpaceCamera.hitPlane(ray, w.yawDeg, w.pitchDeg, pxPerRad, local)) {
-                val ax = local[0] / w.scale + w.width / 2f; val ay = w.height / 2f - local[1] / w.scale
-                val inside = ax in 0f..w.width.toFloat() && ay in 0f..w.height.toFloat()
-                // A corner: within its reach of both edges, inside or a little outside (view pixels).
-                val reach = CORNER_PX / w.scale; val out = CORNER_OUT_PX / w.scale
-                val left = ax in -out..reach; val right = ax in (w.width - reach)..(w.width + out)
-                val top = ay in -out..reach; val bottom = ay in (w.height - reach)..(w.height + out)
-                if ((left || right) && (top || bottom)) {
-                    val corner = (if (right) 1 else 0) + (if (bottom) 2 else 0)
-                    return Hit.Corner(w.id, corner, ax.coerceIn(0f, w.width - 1f), ay.coerceIn(0f, w.height - 1f))
-                }
-                if (inside) return Hit.Content(w.id, ax, ay)
-            }
+            hitWindow(ray, w, layout.set(w), pxPerRad, controls, local)?.let { return it }
         }
         if (controls && !scene.paused) {
             if (SpaceCamera.hitPlane(ray, 0f, scene.dockPitchDeg, pxPerRad, local, tiltDeg = SpaceChromeAtlas.DOCK_TILT_DEG)) {
@@ -405,18 +376,16 @@ class SpacePointer(
             if (px in 0f..viewWidth.toFloat() && py in 0f..viewHeight.toFloat()) out += "$name %.0f,%.0f".us(px, py)
         }
         for (w in scene.windows) {
-            val bar = SpaceChromeAtlas.barFor(w.width, w.height, w.left)
-            val below = barBelow(w, bar)
+            val controls = layout.set(w)
+            fun centre(name: String, r: SpaceWindowLayout.Rect) = at(name, w.yawDeg, w.pitchDeg, r.x, r.y)
             at("w${w.id}", w.yawDeg, w.pitchDeg, 0f, 0f)
-            at("w${w.id}.grab", w.yawDeg, w.pitchDeg, -100f * w.scale, -below)
-            for (h in Handle.entries) at("w${w.id}.${h.name.lowercase()}", w.yawDeg, w.pitchDeg, (SpaceChromeAtlas.handleX(h, bar.width) - bar.width / 2f) * w.scale, -below)
+            // On the bar, away from its handles.
+            at("w${w.id}.grab", w.yawDeg, w.pitchDeg, -100f * w.scale, controls.bar.y)
+            for (h in Handle.entries) centre("w${w.id}.${h.name.lowercase()}", controls.handle(h))
             at("w${w.id}.corner", w.yawDeg, w.pitchDeg, (w.width / 2f - 10f) * w.scale, -(w.height / 2f - 10f) * w.scale)
             if (scene.closeMenu == w.id) {
-                val menu = SpaceChromeAtlas.CLOSE_MENU
-                val ox = (bar.width - menu.width) / 2f * w.scale
-                val oy = below + (bar.height / 2f + SpaceChromeAtlas.CLOSE_MENU_GAP_PX + menu.height / 2f) * w.scale
-                at("w${w.id}.phone", w.yawDeg, w.pitchDeg, ox - menu.width / 4f * w.scale, -oy)
-                at("w${w.id}.app", w.yawDeg, w.pitchDeg, ox + menu.width / 4f * w.scale, -oy)
+                centre("w${w.id}.phone", controls.menuItem(MenuItem.Phone))
+                centre("w${w.id}.app", controls.menuItem(MenuItem.App))
             }
         }
         for (mk in scene.markers) out += "marker.w${mk.windowId} %.0f,%.0f".us(mk.x, mk.y)
@@ -430,10 +399,6 @@ class SpacePointer(
         }
         return out
     }
-
-    /** How far below a window's centre its handle bar's centre is, in view pixels. */
-    private fun barBelow(w: SpaceScene.Window, bar: SpaceChromeAtlas.Part): Float =
-        (w.height / 2f + SpaceChromeAtlas.BAR_GAP_PX + bar.height / 2f) * w.scale
 
     /** The cursor's disc and what it shows (the plan, 4.2 and 6.2). */
     private fun update() {
@@ -466,17 +431,37 @@ class SpacePointer(
     companion object {
         /** (ref) Trackpad movement to cursor movement: one pixel of the glasses each, as on a display. */
         const val GAIN = 1f
-        /** A handle's hit area reaches this much past its circle; Close's further (the plan, 6.2). */
-        const val HANDLE_PAD_PX = 12f
-        const val CLOSE_PAD_PX = 20f
-        /** A corner reaches this far into the window, and this far out of it. */
-        const val CORNER_PX = 40f
-        const val CORNER_OUT_PX = 16f
         /** A dock button's hit area past its square. */
         const val DOCK_PAD_PX = 6f
         /** How long a handle the cursor left stays larger. */
         const val LINGER_MS = 500L
         /** A wheel tick while a window is held: 60 px of finger at 0.004 each (the plan, 6.2). */
         const val RESIZE_PER_TICK = 0.24f
+
+        /** What of the open close menu of [w] (laid out in [layout]) the ray [d] points at; [local] is scratch. */
+        internal fun hitCloseMenu(d: FloatArray, w: SpaceScene.Window, layout: SpaceWindowLayout, pxPerRad: Float, local: FloatArray): Hit? {
+            if (!SpaceCamera.hitPlane(d, w.yawDeg, w.pitchDeg, pxPerRad, local)) return null
+            return when (layout.menuItemAt(local[0], local[1])) {
+                MenuItem.Phone -> Hit.Menu(w.id, SpaceWindows.Close.Phone)
+                MenuItem.App -> Hit.Menu(w.id, SpaceWindows.Close.App)
+                null -> null
+            }
+        }
+
+        /**
+         * What of the window [w] (laid out in [layout]) the ray [d] points at: its handles, its bar, its
+         * corners, its content. The handles and the bar only with [controls] drawn; [local] is scratch.
+         */
+        internal fun hitWindow(d: FloatArray, w: SpaceScene.Window, layout: SpaceWindowLayout, pxPerRad: Float, controls: Boolean, local: FloatArray): Hit? {
+            if (!SpaceCamera.hitPlane(d, w.yawDeg, w.pitchDeg, pxPerRad, local)) return null
+            val u = local[0]; val v = local[1]
+            if (controls) {
+                layout.handleAt(u, v)?.let { return Hit.Handle(w.id, it) }
+                if (layout.bar.contains(u, v)) return Hit.Bar(w.id)
+            }
+            val ax = u / w.scale + w.width / 2f; val ay = w.height / 2f - v / w.scale
+            layout.cornerAt(u, v)?.let { return Hit.Corner(w.id, it, ax.coerceIn(0f, w.width - 1f), ay.coerceIn(0f, w.height - 1f)) }
+            return if (ax in 0f..w.width.toFloat() && ay in 0f..w.height.toFloat()) Hit.Content(w.id, ax, ay) else null
+        }
     }
 }
