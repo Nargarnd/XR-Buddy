@@ -2,7 +2,7 @@
 """Runs XR Buddy's HUD shaders on a PC, to see what a shader change does without the glasses.
 
 The GLSL is read straight out of StereoShaders.kt (its const strings), turned from GLSL ES 1.00
-into desktop GLSL 3.30, and run through the same passes as StereoView.drawHud:
+into desktop GLSL 3.30, and run through the same passes as HudPasses.draw:
 picture at 1/8 size, labels on filled shapes, polarity vote, the picture copied with its luma
 for the ink pass, ink, composite. The input is any
 picture of a screen (PNG), or one of the built-in synthetic pages.

@@ -230,84 +230,23 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
         return renderer.releaseSurface()
     }
 
-    /** Attribute and uniform handles of one linked program. */
-    private class Program(vs: String, fs: String) {
-        val id = linkProgram(vs, fs)
-        val aPos = GLES20.glGetAttribLocation(id, "aPos")
-        val uScale = GLES20.glGetUniformLocation(id, "uScale")
-        val uCrop = GLES20.glGetUniformLocation(id, "uCrop")
-        val uSt = GLES20.glGetUniformLocation(id, "uSt")
-        val uHdr = GLES20.glGetUniformLocation(id, "uHdr")
-        val uPeak = GLES20.glGetUniformLocation(id, "uPeakNits")
-        val uDepth = GLES20.glGetUniformLocation(id, "uDepth")
-        val uShift = GLES20.glGetUniformLocation(id, "uShift")
-        val uShowDepth = GLES20.glGetUniformLocation(id, "uShowDepth")
-        val uTaps = GLES20.glGetUniformLocation(id, "uTaps")
-        val uTexel = GLES20.glGetUniformLocation(id, "uTexel")
-        val uInk = GLES20.glGetUniformLocation(id, "uInk")
-        val uColor = GLES20.glGetUniformLocation(id, "uColor")
-        val uFill = GLES20.glGetUniformLocation(id, "uFill")
-        val uGlow = GLES20.glGetUniformLocation(id, "uGlow")
-        val uStroke = GLES20.glGetUniformLocation(id, "uStroke")
-        val uBg = GLES20.glGetUniformLocation(id, "uBg")
-        val uOutSize = GLES20.glGetUniformLocation(id, "uOutSize")
-        val uDebug = GLES20.glGetUniformLocation(id, "uDebug")
-        val uPol = GLES20.glGetUniformLocation(id, "uPol")
-        val uLocal = GLES20.glGetUniformLocation(id, "uLocal")
-        val uSrc = GLES20.glGetUniformLocation(id, "uSrc")
-        val uCur = GLES20.glGetUniformLocation(id, "uCur")
-        val uPrev = GLES20.glGetUniformLocation(id, "uPrev")
-        val uMotion = GLES20.glGetUniformLocation(id, "uMotion")
-        val uPin = GLES20.glGetUniformLocation(id, "uPin")
-        val uPinView = GLES20.glGetUniformLocation(id, "uPinView")
-        val uKey = GLES20.glGetUniformLocation(id, "uKey")
-        val uFlow = GLES20.glGetUniformLocation(id, "uFlow")
-        val uWarp = GLES20.glGetUniformLocation(id, "uWarp")
-        val uFlowRange = GLES20.glGetUniformLocation(id, "uFlowRange")
-    }
-
     private inner class Renderer : GLSurfaceView.Renderer {
         @Volatile private var texture: SurfaceTexture? = null
         @Volatile private var surface: Surface? = null
         private val stMatrix = FloatArray(16)
         private var width = 0
         private var height = 0
-        private lateinit var plain: Program
-        private lateinit var immersive: Program
-        private lateinit var depthGuide: Program
-        private lateinit var motionPass: Program
-        private lateinit var pinMaskPass: Program
-        private lateinit var flowPass: Program
-        private lateinit var hudInk: Program
-        private lateinit var hudComposite: Program
-        private lateinit var hudPolarity: Program
-        private lateinit var hudSmall: Program
-        private lateinit var hudLocal: Program
-        private lateinit var hudCopy: Program
+        private lateinit var plain: GlProgram
+        private lateinit var immersive: GlProgram
+        private lateinit var depthGuide: GlProgram
+        private lateinit var motionPass: GlProgram
+        private lateinit var pinMaskPass: GlProgram
+        private lateinit var flowPass: GlProgram
 
-        // HUD state, GL-thread only: the ink pass renders into this offscreen buffer at output size,
-        // after a small copy of the picture (1/8 size, mipmapped) gives the background brightness
-        // and, in two more buffers of that size, which side is foreground where.
-        private var inkFbo = 0
-        private var inkTex = 0
-        private var inkW = 0
-        private var inkH = 0
-        private var bgFbo = 0
-        private var bgTex = 0
-        private var bgW = 0
-        private var bgH = 0
-        private var polFbo = 0
-        private var polTex = 0
-        private var localFbo = 0
-        private var localTex = 0
-        // Issue #3: the picture copied once per frame into a 2D texture at its own size, with its
-        // luma in A, so the ink pass's 49 reads per pixel are plain 2D reads.
-        private var srcFbo = 0
-        private var srcTex = 0
-        private var srcW = 0
-        private var srcH = 0
         private val quad = ByteBuffer.allocateDirect(8 * 4).order(ByteOrder.nativeOrder()).asFloatBuffer()
             .apply { put(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f)); position(0) }
+
+        private val hud = HudPasses(quad, stMatrix)
 
         // Immersive 3D state, all GL-thread only.
         private var fbo = 0
@@ -364,7 +303,7 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
         private fun build(set: ShaderSet): Boolean {
             val t = System.nanoTime()
             var programs = 0
-            fun program(vs: String, fs: String): Program { programs++; return Program(vs, if (ShaderSets.failing == set) StereoShaders.FRAGMENT_BROKEN else fs) }
+            fun program(vs: String, fs: String): GlProgram { programs++; return GlProgram(vs, if (ShaderSets.failing == set) StereoShaders.FRAGMENT_BROKEN else fs) }
             val log = (context.applicationContext as? dev.nargarnd.xrbuddy.XrBuddyApp)?.log
             return try {
                 when (set) {
@@ -376,14 +315,7 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
                         pinMaskPass = program(StereoShaders.VERTEX_SCREEN, StereoShaders.FRAGMENT_PIN_MASK)
                         flowPass = program(StereoShaders.VERTEX_SCREEN, StereoShaders.FRAGMENT_FLOW)
                     }
-                    ShaderSet.Hud -> {
-                        hudInk = program(StereoShaders.VERTEX_PICTURE, StereoShaders.FRAGMENT_HUD_INK)
-                        hudComposite = program(StereoShaders.VERTEX_SCREEN, StereoShaders.FRAGMENT_HUD_COMPOSITE)
-                        hudPolarity = program(StereoShaders.VERTEX_SCREEN, StereoShaders.FRAGMENT_HUD_POLARITY)
-                        hudSmall = program(StereoShaders.VERTEX, StereoShaders.FRAGMENT_HUD_SMALL)
-                        hudLocal = program(StereoShaders.VERTEX_SCREEN, StereoShaders.FRAGMENT_HUD_LOCAL)
-                        hudCopy = program(StereoShaders.VERTEX_PICTURE, StereoShaders.FRAGMENT_HUD_COPY)
-                    }
+                    ShaderSet.Hud -> hud.build(::program)
                 }
                 log?.log("shaders: " + ShaderSets.built(set, programs, System.nanoTime() - t))
                 true
@@ -406,7 +338,7 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
             val ids = IntArray(1)
             GLES20.glGenTextures(1, ids, 0)
             GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, ids[0])
-            linearClamp(GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
+            StereoGl.linearClamp(GLES11Ext.GL_TEXTURE_EXTERNAL_OES)
 
             // GL objects of a previous context are gone; recreate lazily.
             fbo = 0; fboTex = 0; fboW = 0; fboH = 0
@@ -417,11 +349,7 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
             depthTex = 0; depthW = 0; depthH = 0; hasDepth = false
             guideFbo = 0; guideTex = 0; guideW = 0; guideH = 0
             motion.reset()
-            inkFbo = 0; inkTex = 0; inkW = 0; inkH = 0
-            bgFbo = 0; bgTex = 0; bgW = 0; bgH = 0
-            polFbo = 0; polTex = 0
-            localFbo = 0; localTex = 0
-            srcFbo = 0; srcTex = 0; srcW = 0; srcH = 0
+            hud.reset()
 
             // A new context (first start, or the old one was lost) needs a new decoder surface.
             releaseSurface()
@@ -521,7 +449,7 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
             if (f == null || width <= 1 || height <= 0 || f.eyeAspect <= 0f) return
             if (!ready(ShaderSet.Plain)) return
-            f.hud?.let { if (ready(ShaderSet.Hud)) drawHud(f, it) else drawWhole(f); return }
+            f.hud?.let { if (ready(ShaderSet.Hud)) hud.draw(f, it, width, height, panelAspect, bufferSize) else drawWhole(f); return }
 
             // Not told by comparing programs: a view without AI 3D never builds that one.
             val deep = engine != null && hasDepth
@@ -537,7 +465,7 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
                 GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
                 GLES20.glViewport(0, 0, width, height)
             }
-            use(p, f)
+            p.use(f, stMatrix, quad)
             if (deep) {
                 GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
                 GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, guideTex)
@@ -577,188 +505,11 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
         /** The plain picture in one view over the whole surface, letterboxed to the panel: HUD without its programs. */
         private fun drawWhole(f: StereoFrame) {
             val viewAspect = panelAspect.takeIf { it > 0f } ?: (width.toFloat() / height)
-            use(plain, f)
+            plain.use(f, stMatrix, quad)
             GLES20.glUniform2f(plain.uScale, (if (f.eyeAspect > viewAspect) 1f else f.eyeAspect / viewAspect) * f.zoom, (if (f.eyeAspect > viewAspect) viewAspect / f.eyeAspect else 1f) * f.zoom)
             GLES20.glUniform4f(plain.uCrop, 0f, 0f, 1f, 1f)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
             GLES20.glDisableVertexAttribArray(plain.aPos)
-        }
-
-        private fun use(p: Program, f: StereoFrame) {
-            GLES20.glUseProgram(p.id)
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-            GLES20.glUniformMatrix4fv(p.uSt, 1, false, stMatrix, 0)
-            GLES20.glUniform1i(p.uHdr, f.hdr.ordinal)
-            GLES20.glUniform1f(p.uPeak, f.peakNits)
-            GLES20.glEnableVertexAttribArray(p.aPos)
-            GLES20.glVertexAttribPointer(p.aPos, 2, GLES20.GL_FLOAT, false, 0, quad)
-        }
-
-        /**
-         * HUD: one view over the whole surface, letterboxed to the panel. Pass 1 writes "ink" (how
-         * much each pixel stands out from its surroundings) plus its brightness into an offscreen
-         * buffer; pass 2 turns that into neon: ink as solid colour, a blurred copy of it as glow,
-         * and the brightness as a faint tint.
-         */
-        private fun drawHud(f: StereoFrame, style: HudStyle) {
-            val viewAspect = panelAspect.takeIf { it > 0f } ?: (width.toFloat() / height)
-            val sx = if (f.eyeAspect > viewAspect) 1f else f.eyeAspect / viewAspect
-            val sy = if (f.eyeAspect > viewAspect) viewAspect / f.eyeAspect else 1f
-
-            // Pass 0: the picture at 1/8 size, same placement, mipmapped, with the mean brightness
-            // of each 8 px square in its alpha. Passes 0a and 0b read it to tell what the
-            // background around each point is.
-            val src = bufferSize
-            ensureBgFbo(maxOf(1, width / 8), maxOf(1, height / 8))
-            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, bgFbo)
-            GLES20.glViewport(0, 0, bgW, bgH)
-            GLES20.glClearColor(0f, 0f, 0f, 1f)
-            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-            use(hudSmall, f)
-            GLES20.glUniform2f(hudSmall.uScale, sx * f.zoom, sy * f.zoom)
-            GLES20.glUniform4f(hudSmall.uCrop, 0f, 0f, 1f, 1f)
-            GLES20.glUniform2f(hudSmall.uTexel, 1f / (src?.width ?: width), 1f / (src?.height ?: height))
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-            GLES20.glDisableVertexAttribArray(hudSmall.aPos)
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, bgTex)
-            GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
-
-            // Pass 0a, at the same small size: lines of text on a filled shape (a button's label),
-            // where the shape and not the page around it is the background.
-            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, localFbo)
-            GLES20.glViewport(0, 0, bgW, bgH)
-            GLES20.glUseProgram(hudLocal.id)
-            GLES20.glUniform1i(hudLocal.uBg, 0)
-            GLES20.glUniform2f(hudLocal.uTexel, 1f / bgW, 1f / bgH)
-            GLES20.glEnableVertexAttribArray(hudLocal.aPos)
-            GLES20.glVertexAttribPointer(hudLocal.aPos, 2, GLES20.GL_FLOAT, false, 0, quad)
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-            GLES20.glDisableVertexAttribArray(hudLocal.aPos)
-
-            // Pass 0b, at the same small size: foreground polarity by majority vote, where a large
-            // light area (a white page) is the background, which gets no tint, and the labels of
-            // pass 0a spread to their full extent.
-            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, polFbo)
-            GLES20.glViewport(0, 0, bgW, bgH)
-            GLES20.glUseProgram(hudPolarity.id)
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, localTex)
-            GLES20.glUniform1i(hudPolarity.uLocal, 1)
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, bgTex)
-            GLES20.glUniform1i(hudPolarity.uBg, 0)
-            GLES20.glUniform2f(hudPolarity.uTexel, 1f / bgW, 1f / bgH)
-            GLES20.glEnableVertexAttribArray(hudPolarity.aPos)
-            GLES20.glVertexAttribPointer(hudPolarity.aPos, 2, GLES20.GL_FLOAT, false, 0, quad)
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-            GLES20.glDisableVertexAttribArray(hudPolarity.aPos)
-
-            // Pass 0c: the picture, once, into a 2D texture at its own size with its luma in A.
-            val sw = src?.width ?: width
-            val sh = src?.height ?: height
-            ensureSrcFbo(sw, sh)
-            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, srcFbo)
-            GLES20.glViewport(0, 0, sw, sh)
-            // Every texel is drawn: the last frame's copy needn't be loaded into tile memory.
-            GLES30.glInvalidateFramebuffer(GLES20.GL_FRAMEBUFFER, 1, intArrayOf(GLES20.GL_COLOR_ATTACHMENT0), 0)
-            use(hudCopy, f)
-            GLES20.glUniform2f(hudCopy.uScale, 1f, 1f)
-            GLES20.glUniform4f(hudCopy.uCrop, 0f, 0f, 1f, 1f)
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-            GLES20.glDisableVertexAttribArray(hudCopy.aPos)
-
-            // Pass 1: ink, from that copy.
-            ensureInkFbo(width, height)
-            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, inkFbo)
-            GLES20.glViewport(0, 0, width, height)
-            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
-            use(hudInk, f)
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, polTex)
-            GLES20.glUniform1i(hudInk.uPol, 1)
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE2)
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, srcTex)
-            GLES20.glUniform1i(hudInk.uSrc, 2)
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-            GLES20.glUniform2f(hudInk.uOutSize, width.toFloat(), height.toFloat())
-            GLES20.glUniform2f(hudInk.uScale, sx * f.zoom, sy * f.zoom)
-            GLES20.glUniform4f(hudInk.uCrop, 0f, 0f, 1f, 1f)
-            GLES20.glUniform2f(hudInk.uTexel, 1f / (src?.width ?: width), 1f / (src?.height ?: height))
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-            GLES20.glDisableVertexAttribArray(hudInk.aPos)
-
-            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0)
-            GLES20.glViewport(0, 0, width, height)
-            GLES20.glUseProgram(hudComposite.id)
-            GLES20.glActiveTexture(GLES20.GL_TEXTURE0)
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, inkTex)
-            // The glow reads blurred ink from the mip levels.
-            GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
-            GLES20.glUniform1i(hudComposite.uInk, 0)
-            val c = style.color
-            GLES20.glUniform3f(hudComposite.uColor, ((c shr 16) and 0xff) / 255f, ((c shr 8) and 0xff) / 255f, (c and 0xff) / 255f)
-            GLES20.glUniform1f(hudComposite.uFill, style.fill)
-            GLES20.glUniform1f(hudComposite.uGlow, style.glow)
-            GLES20.glUniform1f(hudComposite.uStroke, style.stroke)
-            GLES20.glUniform2f(hudComposite.uTexel, 1f / width, 1f / height)
-            GLES20.glUniform1i(hudComposite.uDebug, if (style.debugPolarity) 1 else 0)
-            GLES20.glEnableVertexAttribArray(hudComposite.aPos)
-            GLES20.glVertexAttribPointer(hudComposite.aPos, 2, GLES20.GL_FLOAT, false, 0, quad)
-            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
-            GLES20.glDisableVertexAttribArray(hudComposite.aPos)
-        }
-
-        private fun ensureBgFbo(w: Int, h: Int) {
-            if (bgFbo != 0 && w == bgW && h == bgH) return
-            if (bgTex == 0) {
-                bgTex = genTexture2D()
-                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR)
-            }
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, bgTex)
-            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
-            if (bgFbo == 0) bgFbo = IntArray(1).also { GLES20.glGenFramebuffers(1, it, 0) }[0]
-            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, bgFbo)
-            GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, bgTex, 0)
-            // The polarity map has the same size; plain linear filtering, read smoothly by the ink pass.
-            if (polTex == 0) polTex = genTexture2D()
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, polTex)
-            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
-            if (polFbo == 0) polFbo = IntArray(1).also { GLES20.glGenFramebuffers(1, it, 0) }[0]
-            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, polFbo)
-            GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, polTex, 0)
-            // So has the map of labels that the polarity pass reads.
-            if (localTex == 0) localTex = genTexture2D()
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, localTex)
-            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
-            if (localFbo == 0) localFbo = IntArray(1).also { GLES20.glGenFramebuffers(1, it, 0) }[0]
-            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, localFbo)
-            GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, localTex, 0)
-            bgW = w; bgH = h
-        }
-
-        private fun ensureSrcFbo(w: Int, h: Int) {
-            if (srcFbo != 0 && w == srcW && h == srcH) return
-            if (srcTex == 0) srcTex = genTexture2D()
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, srcTex)
-            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
-            if (srcFbo == 0) srcFbo = IntArray(1).also { GLES20.glGenFramebuffers(1, it, 0) }[0]
-            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, srcFbo)
-            GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, srcTex, 0)
-            srcW = w; srcH = h
-        }
-
-        private fun ensureInkFbo(w: Int, h: Int) {
-            if (inkFbo != 0 && w == inkW && h == inkH) return
-            if (inkTex == 0) {
-                inkTex = genTexture2D()
-                GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR)
-            }
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, inkTex)
-            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
-            if (inkFbo == 0) inkFbo = IntArray(1).also { GLES20.glGenFramebuffers(1, it, 0) }[0]
-            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, inkFbo)
-            GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, inkTex, 0)
-            inkW = w; inkH = h
         }
 
         /** Renders the model's depth map, upsampled against the current picture, into [guideTex]. */
@@ -768,7 +519,7 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
             ensureGuideFbo(w, maxOf(1, (w / f.eyeAspect).toInt()))
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, guideFbo)
             GLES20.glViewport(0, 0, guideW, guideH)
-            use(depthGuide, f)
+            depthGuide.use(f, stMatrix, quad)
             GLES20.glUniform2f(depthGuide.uScale, 1f, 1f)
             GLES20.glUniform4f(depthGuide.uCrop, 0f, 0f, 1f, 1f)
             GLES20.glUniform2f(depthGuide.uTexel, 1f / depthW, 1f / depthH)
@@ -802,7 +553,7 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
         private fun drawThumb(f: StereoFrame, target: Int) {
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, target)
             GLES20.glViewport(0, 0, MOTION_W, MOTION_H)
-            use(plain, f)
+            plain.use(f, stMatrix, quad)
             GLES20.glUniform2f(plain.uScale, 1f, 1f)
             GLES20.glUniform4f(plain.uCrop, 0f, 0f, 1f, 1f)
             GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
@@ -872,7 +623,7 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
 
         private fun ensureGuideFbo(w: Int, h: Int) {
             if (guideFbo != 0 && w == guideW && h == guideH) return
-            if (guideTex == 0) guideTex = genTexture2D()
+            if (guideTex == 0) guideTex = StereoGl.genTexture2D()
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, guideTex)
             GLES30.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES30.GL_R8, w, h, 0, GLES30.GL_RED, GLES20.GL_UNSIGNED_BYTE, null)
             if (guideFbo == 0) guideFbo = IntArray(1).also { GLES20.glGenFramebuffers(1, it, 0) }[0]
@@ -887,7 +638,7 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
          */
         private fun feedDepth(engine: DepthEngine, f: StereoFrame, frameTime: Long, offer: Boolean = true) {
             engine.poll()?.let { m ->
-                if (depthTex == 0) depthTex = genTexture2D()
+                if (depthTex == 0) depthTex = StereoGl.genTexture2D()
                 GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, depthTex)
                 GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1)
                 if (m.width != depthW || m.height != depthH) {
@@ -922,7 +673,7 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
             ensureFbo(w, h)
             GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo)
             GLES20.glViewport(0, 0, w, h)
-            use(plain, f)
+            plain.use(f, stMatrix, quad)
             GLES20.glUniform2f(plain.uScale, 1f, 1f)
             // The whole picture, upside down so that glReadPixels' first row is the picture's top row.
             GLES20.glUniform4f(plain.uCrop, 0f, 1f, 1f, -1f)
@@ -1025,7 +776,7 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
 
         private fun ensureFbo(w: Int, h: Int) {
             if (fbo != 0 && w == fboW && h == fboH) return
-            if (fboTex == 0) fboTex = genTexture2D()
+            if (fboTex == 0) fboTex = StereoGl.genTexture2D()
             GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, fboTex)
             GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
             if (fbo == 0) fbo = IntArray(1).also { GLES20.glGenFramebuffers(1, it, 0) }[0]
@@ -1045,7 +796,7 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
             val es32 = Regex("OpenGL ES (\\d+)\\.(\\d+)").find(version)?.destructured?.let { (a, b) -> a.toInt() * 10 + b.toInt() >= 32 } ?: false
             val ok = (es32 || "GL_EXT_color_buffer_float" in extensions) &&
                 try {
-                    prepProgram = linkProgram(StereoShaders.VERTEX_PREP, StereoShaders.FRAGMENT_PREP)
+                    prepProgram = StereoGl.linkProgram(StereoShaders.VERTEX_PREP, StereoShaders.FRAGMENT_PREP)
                     listOf("uSrc", "uSize", "uRowTexels", "uPlanar", "uMean", "uInvStd").forEachIndexed { i, n ->
                         prepLoc[i] = GLES20.glGetUniformLocation(prepProgram, n)
                     }
@@ -1152,7 +903,7 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
         }
 
         private fun target(fbos: IntArray, i: Int, mipmap: Boolean, w: Int = MOTION_W, h: Int = MOTION_H): Int {
-            val tex = genTexture2D()
+            val tex = StereoGl.genTexture2D()
             if (mipmap) GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR_MIPMAP_LINEAR)
             GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null)
             if (mipmap) GLES20.glGenerateMipmap(GLES20.GL_TEXTURE_2D)
@@ -1231,43 +982,5 @@ class StereoView(context: Context) : GLSurfaceView(context), Unseen.Drawer {
         const val FLOW_W = 32
         const val FLOW_H = 18
 
-        fun genTexture2D(): Int {
-            val id = IntArray(1).also { GLES20.glGenTextures(1, it, 0) }[0]
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id)
-            linearClamp(GLES20.GL_TEXTURE_2D)
-            return id
-        }
-
-        fun linearClamp(target: Int) {
-            GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
-            GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
-            GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
-            GLES20.glTexParameteri(target, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
-        }
-
-        fun linkProgram(vs: String, fs: String): Int {
-            val v = compile(GLES20.GL_VERTEX_SHADER, vs)
-            val f = try { compile(GLES20.GL_FRAGMENT_SHADER, fs) } catch (e: IllegalStateException) { GLES20.glDeleteShader(v); throw e }
-            val p = GLES20.glCreateProgram()
-            GLES20.glAttachShader(p, v)
-            GLES20.glAttachShader(p, f)
-            GLES20.glLinkProgram(p)
-            // The linked program needs them no more: they go now, not with the context.
-            for (s in intArrayOf(v, f)) { GLES20.glDetachShader(p, s); GLES20.glDeleteShader(s) }
-            val ok = IntArray(1)
-            GLES20.glGetProgramiv(p, GLES20.GL_LINK_STATUS, ok, 0)
-            if (ok[0] == 0) { val why = GLES20.glGetProgramInfoLog(p); GLES20.glDeleteProgram(p); error("link failed: $why") }
-            return p
-        }
-
-        fun compile(type: Int, src: String): Int {
-            val s = GLES20.glCreateShader(type)
-            GLES20.glShaderSource(s, src)
-            GLES20.glCompileShader(s)
-            val ok = IntArray(1)
-            GLES20.glGetShaderiv(s, GLES20.GL_COMPILE_STATUS, ok, 0)
-            if (ok[0] == 0) { val why = GLES20.glGetShaderInfoLog(s); GLES20.glDeleteShader(s); error("compile failed: $why") }
-            return s
-        }
     }
 }
