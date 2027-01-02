@@ -31,18 +31,33 @@ object XrealProtocol {
     const val GET_FIRMWARE = 0x271D
     const val GET_DSP_FIRMWARE = 0x272D
     const val GET_CONFIG = 0x271F
-    /** 0..9. */
+    const val GET_BRIGHTNESS_COUNT = 0x271A
+    const val GET_BRIGHTNESS = 0x271B
     const val SET_BRIGHTNESS = 0x271C
+    const val KEY_STATE_CHANGE = 0x272E
     /** The lens tint: 0 clear, 1 medium, 2 dark. */
+    const val GET_DIMMER = 0x2726
     const val SET_DIMMER = 0x2727
     /** What the glasses take on their video input: 0 one picture, 1 side-by-side 3D (3840 wide). */
     const val SET_INPUT_MODE = 0x2822
+    /** Native display mode. Only GET_SPATIAL_MODE is a getter. */
+    const val GET_SPATIAL_MODE = 0x28B5
+    const val SET_SPATIAL_MODE = 0x282C
     /** The picture stabilizer of the glasses' own chip: it moves the picture against the head. */
     const val GET_STABILIZER = 0x28A6
     const val SET_STABILIZER = 0x28A7
+    /** Native screen scale as a fraction (1.0 = 100%) and distance in metres. */
+    const val GET_SCREEN_SIZE = 0x289D
+    const val SET_SCREEN_SIZE = 0x289E
+    const val GET_SCREEN_DISTANCE = 0x28A0
+    const val SET_SCREEN_DISTANCE = 0x28A1
+    /** Read the current virtual screen diagonal in inches on supported firmware. */
+    const val GET_SCREEN_DIAGONAL = 0x28B9
+    const val RECENTER = 0x2827
 
     const val INPUT_REGULAR = 0
     const val INPUT_SBS = 1
+    /** Common One series range, retained for existing presets and automation. */
     const val BRIGHTNESS_MAX = 9
     const val DIMMER_MAX = 2
 
@@ -50,11 +65,23 @@ object XrealProtocol {
     const val HEADER = 6
     /** The body of a control request that asks for a value. */
     val GET: ByteArray get() = byteArrayOf(0x18, 0x00)
+    /** Recenter is a one-shot action with an empty setter payload. */
+    val RECENTER_BODY: ByteArray get() = byteArrayOf(0x1A, 0x00)
 
     /** The body of a control request that sets a small number. */
     fun set(value: Int): ByteArray {
         val v = varint(value)
         return byteArrayOf(0x1A, (v.size + 1).toByte(), 0x08) + v
+    }
+
+    /** Protobuf field 1, fixed32. The float is little endian even though the header is big endian. */
+    fun setFloat(value: Float): ByteArray {
+        require(value.isFinite())
+        val bits = value.toBits()
+        return byteArrayOf(
+            0x1A, 0x05, 0x0D,
+            bits.toByte(), (bits ushr 8).toByte(), (bits ushr 16).toByte(), (bits ushr 24).toByte(),
+        )
     }
 
     /** A whole control request: header, transaction number (its top bit marks a request), body. */
@@ -70,9 +97,10 @@ object XrealProtocol {
 
     /** What the glasses answered to a control request. */
     sealed interface Reply {
-        /** Done; for a question, also the value 0. */
+        /** Done. Some integer getters also use this for zero. It is never a screen measurement. */
         data object Ok : Reply
         data class Number(val value: Int) : Reply
+        data class Decimal(val value: Float) : Reply
         /** [text] can hold the glasses' serial number: it is not logged. */
         data class Text(val text: String) : Reply { override fun toString() = "text of ${text.length} characters" }
         data class Refused(val status: Int) : Reply
@@ -81,10 +109,14 @@ object XrealProtocol {
         /** No answer in time, or the link closed meanwhile. */
         data object None : Reply
 
+        /** A successful text reply to a firmware query. */
+        val isVersion: Boolean get() = this is Text && text.isNotBlank()
+
         /** For a log and a report: English, with no content that could identify the glasses. */
         val said: String get() = when (this) {
             Ok -> "ok"
             is Number -> "value $value"
+            is Decimal -> "value $value"
             is Text -> toString()
             is Refused -> "refused, status $status"
             is Odd -> "a reply of $bytes bytes in an unknown layout"
@@ -98,32 +130,42 @@ object XrealProtocol {
         if (c.byte() != 0x22) throw IllegalArgumentException()
         val inner = c.sub(c.varint())
         if (c.left != 0) throw IllegalArgumentException()
-        var status = 0
-        var number: Int? = null
-        var text: String? = null
-        while (inner.left > 0) when (inner.byte()) {
-            0x08 -> status = inner.varint()
-            0x10 -> number = inner.varint()
-            0x12 -> text = inner.sub(inner.varint()).text()
-            else -> throw IllegalArgumentException()
+        var status: Int? = null
+        var value: Reply? = null
+        while (inner.left > 0) {
+            val tag = inner.byte()
+            if (tag == 0x08) {
+                require(status == null)
+                status = inner.varint()
+            } else {
+                // The three encodings all belong to field 2. Only one value is meaningful.
+                require(value == null)
+                value = when (tag) {
+                    0x10 -> Reply.Number(inner.varint())
+                    0x12 -> Reply.Text(inner.sub(inner.varint()).text())
+                    0x15 -> Reply.Decimal(inner.float())
+                    else -> throw IllegalArgumentException()
+                }
+            }
         }
-        when {
-            text != null -> Reply.Text(text)
-            status != 0 -> Reply.Refused(status)
-            number != null -> Reply.Number(number)
-            else -> Reply.Ok
-        }
+        if (status != null && status != 0) Reply.Refused(status) else value ?: Reply.Ok
     } catch (e: IllegalArgumentException) { Reply.Odd(body.size) }
 
     private class Cursor(val b: ByteArray, var at: Int, val end: Int) {
         val left get() = end - at
         fun byte(): Int { require(at < end); return b[at++].toInt() and 0xFF }
+        fun float(): Float {
+            val bits = byte() or (byte() shl 8) or (byte() shl 16) or (byte() shl 24)
+            return Float.fromBits(bits).also { require(it.isFinite()) }
+        }
         fun varint(): Int {
-            var v = 0L
-            for (shift in 0..63 step 7) {
+            var v = 0
+            for (shift in 0..28 step 7) {
                 val x = byte()
-                v = v or ((x and 0x7F).toLong() shl shift)
-                if (x and 0x80 == 0) return v.toInt()
+                // An overflowing length or status must not wrap to a valid size or success.
+                require(shift != 28 || x <= 0x0F)
+                v = v or ((x and 0x7F) shl shift)
+                if (x and 0x80 == 0) return v
             }
             throw IllegalArgumentException()
         }
@@ -145,8 +187,15 @@ object XrealProtocol {
     /** The app's tint steps (0..8) on the glasses' three levels: only 0 is clear. */
     fun dimmer(step: Int): Int = ceil(step.coerceIn(0, Viture.BEAST_FILM_STEPS) * DIMMER_MAX / Viture.BEAST_FILM_STEPS.toFloat()).toInt()
 
-    /** The tint step the slider shows for a level: where the three levels are on it. */
+    /** The common state and preset step for a native level: 0, 4 or 8. */
     fun tintStep(level: Int): Int = level * Viture.BEAST_FILM_STEPS / DIMMER_MAX
+
+    /** Only for GET_DIMMER. A successful empty reply omits the default value (clear). */
+    fun tintLevel(reply: Reply): Int? = when (reply) {
+        Reply.Ok -> 0
+        is Reply.Number -> reply.value.takeIf { it in 0..DIMMER_MAX }
+        else -> null
+    }
 }
 
 /**
@@ -157,21 +206,26 @@ data class XrealModel(
     val name: String,
     /** The USB product id it was found with. */
     val pid: Int,
-    /** XREAL's published figure, for a pair whose factory configuration can't be read; null when the model is not known. */
+    /** XREAL's published figure, for a pair whose factory configuration can't be read. */
     val fovDiagonalDeg: Float?,
 ) {
+    val isOneS: Boolean get() = name == ONE_S
+
     companion object {
+        private const val ONE_S = "XREAL 1S"
+        private val ONE_S_NAME = Regex("""XREAL[ _-]*(?:1|One)[ _-]*S""", RegexOption.IGNORE_CASE)
         val ONE = XrealModel("XREAL One", 0x0438, 50f)
         private val ALL = listOf(ONE, XrealModel("XREAL One Pro", 0x0436, 57f))
 
         /**
-         * Ids nobody confirmed: they only give the name of a pair that has the network interface.
+         * Require a network interface for these IDs. A 1S with PID 0x043E has been
+         * observed on a OnePlus 13. Keep checking CDC and conflicts with the product name.
          * 0x0435 and 0x0437 are also what the One Pro and the One show in their firmware's recovery
          * mode (xr-tools), where they are not to be controlled.
          */
         private val UNCONFIRMED = mapOf(
             0x0437 to "XREAL One", 0x0435 to "XREAL One Pro",
-            0x043D to "XREAL 1S", 0x043E to "XREAL 1S",
+            0x043D to ONE_S, 0x043E to ONE_S,
             0x0443 to "XREAL One Pro+", 0x0444 to "XREAL One Pro+",
             0x1D9C to "ROG XREAL R1", 0x1D9D to "ROG XREAL R1", 0x1E74 to "ROG XREAL R1",
         )
@@ -186,11 +240,12 @@ data class XrealModel(
         private val SUBCLASS_NETWORK = setOf(6, 13)
 
         /**
-         * The model of a USB device: a known product, or another XREAL product with a network
-         * interface (a One model whose product id nobody reported yet). Null for everything else.
+         * Known products and exact One-series names. A CDC interface alone does not identify glasses.
          * [interfaces]: class and subclass of each.
          */
         fun of(vid: Int, pid: Int, productName: String?, interfaces: List<Pair<Int, Int>>): XrealModel? {
+            val product = productName?.trim().orEmpty()
+            if (product.contains("recovery", ignoreCase = true) || product.contains("bootloader", ignoreCase = true)) return null
             val name = UNCONFIRMED[pid]
             when (vid) {
                 XrealProtocol.VENDOR_ID -> ALL.firstOrNull { it.pid == pid }?.let { return it }
@@ -199,7 +254,14 @@ data class XrealModel(
             }
             if (pid in OTHERS) return null
             if (interfaces.none { (c, s) -> c == CLASS_COMM && s in SUBCLASS_NETWORK }) return null
-            return XrealModel(name ?: productName?.trim().orEmpty().ifEmpty { "XREAL" }, pid, null)
+            val identified = name ?: when {
+                ONE_S_NAME.matches(product) -> ONE_S
+                else -> UNCONFIRMED.values.firstOrNull { it.equals(product, ignoreCase = true) } ?: return null
+            }
+            // A provisional PID is weaker evidence than an explicit, conflicting model name.
+            if (identified == ONE_S && (product.contains("XREAL", true) || product.contains("Nreal", true)) &&
+                !product.equals("XREAL", true) && !ONE_S_NAME.matches(product)) return null
+            return XrealModel(identified, pid, if (identified == ONE_S) 52f else null)
         }
     }
 }
@@ -223,6 +285,9 @@ class XrealConfig(
     val gyroBias: List<FloatArray>,
     val notes: List<String>,
 ) {
+    /** A saved setting belongs to this pair only when we know its serial hash. */
+    fun matchesSerialHash(saved: String?): Boolean = serialHash.isNotBlank() && serialHash == saved
+
     /** The gyroscope's bias at [tempC] into [out], between the two nearest measured temperatures. */
     fun gyroBiasAt(tempC: Float, out: FloatArray) {
         if (gyroBias.isEmpty()) { out.fill(0f); return }
@@ -286,7 +351,7 @@ class XrealConfig(
             val accel = imu?.numbers("accel_bias", 3)?.takeIf { v -> v.all { abs(it) < MAX_ACCEL_BIAS } }
             if (accel == null) notes += "no accelerometer bias in it"
 
-            val serial = (root["FSN"] as? JsonPrimitive)?.contentOrNull.orEmpty()
+            val serial = (root["FSN"] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull.orEmpty()
             return XrealConfig(
                 version = (root["glasses_version"] as? JsonPrimitive)?.intOrNull,
                 serialHash = if (serial.isBlank()) "" else HidLink.serialHash(serial.toByteArray(Charsets.US_ASCII)),

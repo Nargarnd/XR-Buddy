@@ -72,15 +72,47 @@ on a head that is still or turns (`--motion still|yaw|pitch|roll`). It also fail
 `--mute` answers nothing, `--refuse` refuses each set command, `--drop <s>` ends each
 motion sensor connection after that time, `--silent <s>` stops answering on an open control connection,
 `--spike` sends impossible gyroscope values. Diag `xreal:sim:replug[:<ms>]` takes the pair off USB for
-a moment. With a debug build on the phone:
+a moment. Unplug physical glasses and run the server on the PC:
 
 ```bash
 python tools/xreal-sim/server.py --motion yaw
+```
+
+With the debug build open, use a second terminal. Check `adb logcat -s XrBuddy` for each
+reply before sending the next command. A broadcast result alone does not confirm a setting.
+
+```bash
 adb reverse tcp:52999 tcp:52999
 adb reverse tcp:52998 tcp:52998
-adb shell am broadcast ... --es check xreal:sim       # xreal:sim:off ends it
-adb shell am broadcast ... --es check hostimu:on
+diag() {
+    adb shell am broadcast -n dev.nargarnd.xrbuddy.debug/dev.nargarnd.xrbuddy.session.DiagReceiver \
+        -a dev.nargarnd.xrbuddy.DIAG --es check "$1"
+    sleep 1  # allow the previous setting to settle on the local simulator
+}
+diag glasses:auto
+diag xreal:sim:1s             # xreal:sim selects the original One
+diag xreal:bright1s           # opens the link and reads the settings
+diag xreal:mode:follow
+diag xreal:stabilizer:0
+diag xreal:bright1s:13
+diag xreal:distance:9
+diag xreal:size:130           # screen sync reports 377 inches (450 with --panel-diagonal)
+diag xreal:mode:anchor
+diag xreal:recenter           # native recenter, one acknowledgement
+diag xreal:sim:replug:500     # wait for XREAL 1S on USB again
+diag xreal:bright1s           # brightness maximum 9 in Anchor
+diag xreal                    # check the model and command replies
+diag xreal:mode:follow
+diag hostimu:5
+sleep 5                       # wait for the stream to end
+diag xreal:sim:off
+adb reverse --remove tcp:52999
+adb reverse --remove tcp:52998
 ```
+
+Wait for `spatial sync` after changing mode or stabilization, and `screen sync` after
+changing distance or size. If the link goes idle, run `diag xreal:bright1s` again.
+Stop the server with Ctrl+C. The simulator acknowledges recentering without moving a display.
 
 It follows [XREAL-PROTOCOL.md](XREAL-PROTOCOL.md). It tests XR Buddy's code against that document, not the
 document against real glasses, and not the phone's USB network.

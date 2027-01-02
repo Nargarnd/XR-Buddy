@@ -150,8 +150,8 @@ vibe coded: AI helped, but I directed the implementation.
 <summary><b>Does it work with phone X and glasses Y?</b></summary>
 
 You tell me! I've tried to make it device-agnostic: it talks to VITURE glasses with its own
-implementation of their USB protocol, to XREAL One series glasses the same way (not verified on a
-real pair yet), and other USB-C glasses work as plain displays. But my
+implementation of their USB protocol, to XREAL One series glasses the same way (see the
+[1S test notes](docs/XREAL-1S.md)), and other USB-C glasses work as plain displays. But my
 testing only goes as far as the devices I own. If something is off, the device report in
 Diagnostics helps me add support.
 </details>

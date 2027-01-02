@@ -59,7 +59,15 @@ class GlassesSelector(
         scope.launch {
             var last: XrGlasses = viture
             active.collect { g ->
-                if (g !== last) log(when { g === viture -> "Glasses: VITURE (${viture.link.kind} control)"; g === xreal -> "Glasses: XREAL One series (USB network control)"; else -> "Glasses: display-only" })
+                if (g !== last) {
+                    // A display drop alone leaves the USB controller selected. Drop pending
+                    // writes only if another driver takes over while XREAL is still on USB.
+                    if (last === xreal && xreal.usbPresent.value) xreal.deselect()
+                    if (g === xreal) {
+                        if (xreal.autoConnect) xreal.connect() else xreal.resumeAfterSelection()
+                    }
+                    log(when { g === viture -> "Glasses: VITURE (${viture.link.kind} control)"; g === xreal -> "Glasses: XREAL One series (USB network control)"; else -> "Glasses: display-only" })
+                }
                 last = g
             }
         }

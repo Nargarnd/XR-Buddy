@@ -69,11 +69,9 @@ import dev.nargarnd.xrbuddy.ui.theme.PrimaryButton
 import dev.nargarnd.xrbuddy.ui.theme.QuietButton
 import dev.nargarnd.xrbuddy.ui.theme.SectionLabel
 import dev.nargarnd.xrbuddy.ui.theme.StatusDot
-import dev.nargarnd.xrbuddy.ui.theme.ValueSlider
 import dev.nargarnd.xrbuddy.ui.theme.Xr
 import dev.nargarnd.xrbuddy.ui.theme.XrCard
 import dev.nargarnd.xrbuddy.ui.theme.XrTheme
-import dev.nargarnd.xrbuddy.glasses.Viture
 import dev.nargarnd.xrbuddy.ui.theme.AvailableWhen
 import dev.nargarnd.xrbuddy.setup.SetupModel
 import dev.nargarnd.xrbuddy.setup.SetupWizard
@@ -529,10 +527,7 @@ private fun HomeScreen(onOpen: (Screen) -> Unit) {
             AvailableWhen(controlReason) { PresetChips(app.glasses, app.presets) }
             Spacer(Modifier.height(14.dp))
             AvailableWhen(if (caps.brightness) null else controlReason, showReason = false) {
-                ValueSlider(
-                    stringResource(R.string.common_brightness), glasses.brightness.toFloat(), 0f..Viture.BEAST_BRIGHTNESS_MAX.toFloat(), Viture.BEAST_BRIGHTNESS_MAX - 1,
-                    { v -> if (glasses.brightness < 0) "—" else "${v.toInt()} / ${Viture.BEAST_BRIGHTNESS_MAX}" },
-                ) { app.glasses.setBrightness(it.toInt()) }
+                BrightnessSlider(app.glasses, glasses)
             }
         }
 
