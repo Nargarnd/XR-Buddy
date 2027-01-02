@@ -43,7 +43,7 @@ class HeadTrackingTest {
         tracking.release()
         assertEquals(StartCheck.Verdict.Pending, tracking.startVerdict())
 
-        // Also after one that stopped by itself: whoever closes the space calls stop() then.
+        // Also after one that stopped by itself.
         tracking.acquire()
         glasses.end(anchor)
         tracking.stop()
