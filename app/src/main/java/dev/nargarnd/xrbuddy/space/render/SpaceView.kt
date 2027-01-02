@@ -357,28 +357,28 @@ class SpaceView(
             drawQuad()
             if (chrome == null) return
             // The handle bar, in the window's plane, under it; scaled with it (the plan, 4.2).
-            val at = layout.set(w)
-            val bar = at.bar
+            val places = layout.set(w)
+            val bar = places.bar
             camera.windowMatrix(w.yawDeg, w.pitchDeg, bar.width, bar.height, m, offsetXPx = bar.x, offsetYPx = bar.y)
-            drawPart(chrome, at.barPart, m, opacity)
+            drawPart(chrome, places.barPart, m, opacity)
             val hover = scene.hover?.takeIf { it.windowId == w.id }
             // The handle under the cursor, larger (the plan, 6.2).
             hover?.handle?.let { h ->
-                val r = at.handle(h)
+                val r = places.handle(h)
                 camera.windowMatrix(w.yawDeg, w.pitchDeg, r.width * HOVER_GROW, r.height * HOVER_GROW, m, offsetXPx = r.x, offsetYPx = r.y)
                 // Round: the circle without the bar around it.
-                drawPart(chrome, SpaceChromeAtlas.handlePart(at.barPart, h), m, 1f, radiusPx = SpaceChromeAtlas.HANDLE_PX / 2f)
+                drawPart(chrome, SpaceChromeAtlas.handlePart(places.barPart, h), m, 1f, radiusPx = SpaceChromeAtlas.HANDLE_PX / 2f)
             }
             // The resize marker on the corner under the cursor, mirrored to fit it.
             hover?.corner?.let { c ->
-                val r = at.corner(c)
+                val r = places.corner(c)
                 val sx = if (SpaceWindowLayout.isRight(c)) 1f else -1f; val sy = if (SpaceWindowLayout.isBottom(c)) 1f else -1f
                 camera.windowMatrix(w.yawDeg, w.pitchDeg, sx * r.width, sy * r.height, m, offsetXPx = r.x, offsetYPx = r.y)
                 drawPart(chrome, SpaceChromeAtlas.RESIZE, m, 1f)
             }
             // The close menu, under the bar's right end.
             if (scene.closeMenu == w.id) {
-                val r = at.menu
+                val r = places.menu
                 camera.windowMatrix(w.yawDeg, w.pitchDeg, r.width, r.height, m, offsetXPx = r.x, offsetYPx = r.y)
                 drawPart(chrome, SpaceChromeAtlas.CLOSE_MENU, m, 1f)
             }

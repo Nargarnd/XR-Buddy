@@ -5,6 +5,7 @@ import dev.nargarnd.xrbuddy.space.render.SpaceCamera
 import dev.nargarnd.xrbuddy.space.render.SpaceChromeAtlas
 import dev.nargarnd.xrbuddy.space.render.SpaceGrid
 import dev.nargarnd.xrbuddy.space.render.SpaceScene
+import dev.nargarnd.xrbuddy.space.render.SpaceWindowLayout
 import dev.nargarnd.xrbuddy.space.tracking.Quat
 import dev.nargarnd.xrbuddy.text.UiText
 import dev.nargarnd.xrbuddy.texts.EnglishTexts
@@ -150,13 +151,12 @@ class SpaceSessionTest {
 
     @Test fun `a handle bar is 12 pixels under its window, in the window's plane`() {
         val c = camera()
-        val bar = SpaceChromeAtlas.BAR
-        val below = 900f / 2f + SpaceChromeAtlas.BAR_GAP_PX + bar.height / 2f
-        val top = partPx(c, 0f, bar.width.toFloat(), bar.height.toFloat(), 1f, 1f, offsetY = -below)
+        val bar = SpaceWindowLayout().set(SpaceScene.Window(1, 1600, 900, 0f, 0f, 1f)).bar
+        val top = partPx(c, 0f, bar.width, bar.height, 1f, 1f, offsetY = bar.y)
         assertEquals(-450f - 12f, top[1], 0.05f)
         assertEquals(bar.width / 2f, top[0], 0.05f)
         // Half the width of a 1600-pixel window (the plan, 4.2).
-        assertEquals(800, bar.width)
+        assertEquals(800f, bar.width, 0f)
     }
 
     @Test fun `the dock leans back, under the handle bars, in view at a look down`() {
@@ -170,8 +170,8 @@ class SpaceSessionTest {
         // Its top goes away from the wearer: it looks shorter than flat.
         assertTrue(top[1] - centre[1] < flatTop[1] - centre[1])
         // Its top is under the handle bar of a window straight ahead at scale 1.
-        val bar = SpaceChromeAtlas.BAR
-        val barBottom = -(900f / 2f + SpaceChromeAtlas.BAR_GAP_PX + bar.height)
+        val bar = SpaceWindowLayout().set(SpaceScene.Window(1, 1600, 900, 0f, 0f, 1f)).bar
+        val barBottom = bar.y - bar.height / 2f
         assertTrue("dock top at ${top[1]}, bar bottom at $barBottom", top[1] < barBottom)
         // Looking 10 degrees down, all of it is on the picture (1200 pixels tall).
         val down = camera(pitchDeg = -10f)

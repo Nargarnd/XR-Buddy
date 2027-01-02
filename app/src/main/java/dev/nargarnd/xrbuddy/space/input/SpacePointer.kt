@@ -376,16 +376,16 @@ class SpacePointer(
             if (px in 0f..viewWidth.toFloat() && py in 0f..viewHeight.toFloat()) out += "$name %.0f,%.0f".us(px, py)
         }
         for (w in scene.windows) {
-            val controls = layout.set(w)
+            val places = layout.set(w)
             fun centre(name: String, r: SpaceWindowLayout.Rect) = at(name, w.yawDeg, w.pitchDeg, r.x, r.y)
             at("w${w.id}", w.yawDeg, w.pitchDeg, 0f, 0f)
             // On the bar, away from its handles.
-            at("w${w.id}.grab", w.yawDeg, w.pitchDeg, -100f * w.scale, controls.bar.y)
-            for (h in Handle.entries) centre("w${w.id}.${h.name.lowercase()}", controls.handle(h))
+            at("w${w.id}.grab", w.yawDeg, w.pitchDeg, -100f * w.scale, places.bar.y)
+            for (h in Handle.entries) centre("w${w.id}.${h.name.lowercase()}", places.handle(h))
             at("w${w.id}.corner", w.yawDeg, w.pitchDeg, (w.width / 2f - 10f) * w.scale, -(w.height / 2f - 10f) * w.scale)
             if (scene.closeMenu == w.id) {
-                centre("w${w.id}.phone", controls.menuItem(MenuItem.Phone))
-                centre("w${w.id}.app", controls.menuItem(MenuItem.App))
+                centre("w${w.id}.phone", places.menuItem(MenuItem.Phone))
+                centre("w${w.id}.app", places.menuItem(MenuItem.App))
             }
         }
         for (mk in scene.markers) out += "marker.w${mk.windowId} %.0f,%.0f".us(mk.x, mk.y)
