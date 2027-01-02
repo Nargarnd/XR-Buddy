@@ -187,8 +187,9 @@ assets. What carries over is the technique, which is short:
 
 ### Status in XR Buddy (2026-10-29)
 
-Steps 1–4 are done: `media/StereoView` (GL renderer and stereo shader, written from scratch),
-`media/depth/DepthEngine` (LiteRT, GPU delegate) and `media/depth/DepthNormalizer`.
+Steps 1–4 are done: `media/StereoView` (GL renderer) with `media/StereoShaders`
+(the stereo shader, written from scratch), `media/depth/DepthEngine` (LiteRT, GPU delegate) and
+`media/depth/DepthNormalizer`.
 
 On device, the SpaceWalker model takes `[1, 352, 640, 3]` float32 with plain `[0,1]` RGB and
 returns `[1, 352, 640, 1]` inverse depth (larger = nearer). The LiteRT GPU delegate takes the

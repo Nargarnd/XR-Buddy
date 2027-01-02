@@ -5,7 +5,7 @@ One still frame goes through what StereoView and DepthEngine do on the phone: th
 down to the model's input size, the depth model (LiteRT, on the CPU here), the percentile
 normalisation of DepthNormalizer, the depth guide pass (FRAGMENT_DEPTH_GUIDE) and the view
 synthesis pass (FRAGMENT_IMMERSIVE) for both eyes at Weak, Medium and Strong. The GLSL is read
-from StereoView.kt and the strengths from SbsSession.kt, so there is no second copy.
+from StereoShaders.kt and the strengths from SbsSession.kt, so there is no second copy.
 
     pip install moderngl numpy pillow ai-edge-litert
     python tools/stereo-sim/stereo_sim.py --scene all -o build/stereo-sim
@@ -26,7 +26,7 @@ import numpy as np
 from PIL import Image
 
 REPO = Path(__file__).resolve().parents[2]
-STEREO_VIEW = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/StereoView.kt"
+STEREO_SHADERS = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/StereoShaders.kt"
 SBS_SESSION = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/SbsSession.kt"
 DEPTH_NORMALIZER = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/depth/DepthNormalizer.kt"
 DEPTH_ENGINE = REPO / "app/src/main/java/dev/nargarnd/xrbuddy/media/depth/DepthEngine.kt"
@@ -268,7 +268,7 @@ class Normalizer:
 # ---- the GL passes ----
 
 class StereoSim:
-    def __init__(self, model: Path, shader_source: Path = STEREO_VIEW):
+    def __init__(self, model: Path, shader_source: Path = STEREO_SHADERS):
         self.ctx = moderngl.create_standalone_context()
         s = hud_sim.kotlin_shaders(shader_source)
 
@@ -726,7 +726,7 @@ def main():
     p.add_argument("input", nargs="?", help="one eye's picture (PNG), Mono; or a video (.mp4 ...): full SBS videos out")
     p.add_argument("--scene", choices=[*SCENES, "all"], help="a built-in synthetic scene instead of a file")
     p.add_argument("-o", "--output", required=True, help="output directory (one per scene with --scene all)")
-    p.add_argument("--shaders", type=Path, default=STEREO_VIEW, help="the StereoView.kt to take the shaders from")
+    p.add_argument("--shaders", type=Path, default=STEREO_SHADERS, help="the StereoShaders.kt (or a StereoView.kt from before it) to take the shaders from")
     p.add_argument("--model", default="video", help="video, game, or a .tflite file")
     p.add_argument("--strength", default="all", help="weak, medium, strong, all, or a list (weak,strong)")
     p.add_argument("--eye", default="1920x1080", help="one eye's panel size (the Beast in 3D SBS: 1920x1080)")
